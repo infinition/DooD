@@ -78,6 +78,7 @@ const btn = (action, content, title = '', cls = '') =>
 const ib = (k, action = k, cls = '') => btn(action, icon(k), k, 'square ' + cls)
 const save = () => {
   planNext()
+  if (typeof syncWatchersNative === 'function') syncWatchersNative()
   const json = JSON.stringify(state)
   if (bridge) post('save', json)
   else localStorage.setItem('studio', json)
@@ -96,6 +97,7 @@ window.setDetached = (val) => {
 window.boot = (args) => {
   locales = args.locales
   isPet = args.pet
+  if (typeof hasApiKey !== 'undefined') hasApiKey = !!args.hasKey
   try {
     state = JSON.parse(args.state)
   } catch {}
@@ -142,7 +144,10 @@ window.boot = (args) => {
     return
   }
   if (state.version === 2 && (!args.state || !args.state.includes('"version":2'))) save()
-  else planNext()
+  else {
+    planNext()
+    if (typeof syncWatchersNative === 'function') syncWatchersNative()
+  }
   document.body.classList.toggle('native', !!bridge)
   if (bridge) page = 'chat'
   render()
@@ -196,11 +201,27 @@ function popup() {
         ),
       )
       .join('')
-  if (menu === 'settings')
+  if (menu === 'settings') {
+    const ai = state.ai || defaultAI()
     html = `<h3>${t('settings')}</h3>
  ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge'] : [])].map((k) => btn(k, t(k) + `<span class="switch ${state[k] ? 'on' : ''}"></span>`, k)).join('')}
  <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
- <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p><small>${t('local')}</small>`
+ ${
+   bridge
+     ? `<div class="aiSection">
+ <div class="overline">${t('aiModels')}</div>
+ ${btn('toggleAI', t('liveAI') + `<span class="switch ${ai.enabled ? 'on' : ''}"></span>`, 'liveAI')}
+ <label>${t('provider')}<select id="aiPreset">${['deepseek', 'openai', 'ollama', 'custom'].map((k) => `<option value="${k}" ${ai.preset === k ? 'selected' : ''}>${t('preset_' + k)}</option>`).join('')}</select></label>
+ <label class="stackField">${t('apiUrl')}<input id="aiUrl" value="${esc(ai.baseURL || '')}" placeholder="https://api.deepseek.com"></label>
+ <label class="stackField">${t('modelId')}<input id="aiModel" value="${esc(ai.model || '')}" placeholder="deepseek-v4-flash"></label>
+ <label class="stackField">${t('apiKey')}<input id="aiKey" type="password" autocomplete="off" placeholder="${esc(hasApiKey ? t('keySaved') : t('keyPlaceholder'))}"></label>
+ <div class="aiActions">${btn('saveApiKey', t('saveKey'), 'saveKey', 'primary')}${hasApiKey ? btn('clearApiKey', t('clearKey'), 'clearKey', 'danger') : ''}${btn('testApi', t('testAI'), 'testAI')}</div>
+ <small id="aiTestStatus" role="status">${esc(aiTestMessage || (hasApiKey ? t('keyInKeychain') : t('localMode')))}</small>
+ </div>`
+     : ''
+ }
+ <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p><small>${t(isLiveAI() ? 'liveMode' : 'local')}</small>`
+  }
   if (menu === 'help')
     html = `<h3>${t('help')}</h3><p>${t('instructions')}</p>${page === 'pods' ? '<p>' + t('podHint') + '</p>' : ''}`
   if (menu === 'clearThread')
@@ -263,6 +284,12 @@ function forge() {
  ${Object.keys(fields)
    .map((field) => styleFieldRow(field, draft))
    .join('')}
+ <div class="brainBox">
+  <div class="overline">${t('doodBrain')}</div>
+  <label>${t('doodRole')}<input maxlength="40" id="doodRole" value="${esc(draft.role || '')}" placeholder="${esc(defaultRole(draft))}"></label>
+  <label class="promptField"><span>${t('doodPrompt')}</span><textarea id="doodPrompt" rows="3" maxlength="1600" placeholder="${esc(t('doodPromptHint'))}">${esc(draft.prompt || '')}</textarea></label>
+  <label>${t('modelOverride')}<input maxlength="64" id="doodModel" value="${esc(draft.model || '')}" placeholder="${esc(state.ai?.model || 'deepseek-v4-flash')}"></label>
+ </div>
  `
  }
  <div class="bottom">${editing && state.bots.length > 1 ? ib('erase', 'delete', 'danger') : ''}${btn('save', icon('save') + t(editing ? 'save' : 'new'), 'save', 'primary')}</div></section></main>`
@@ -270,6 +297,9 @@ function forge() {
 function wireForge() {
   bindRig()
   if ($('#name')) $('#name').oninput = (e) => (draft.name = e.target.value)
+  if ($('#doodRole')) $('#doodRole').oninput = (e) => (draft.role = e.target.value)
+  if ($('#doodPrompt')) $('#doodPrompt').oninput = (e) => (draft.prompt = e.target.value)
+  if ($('#doodModel')) $('#doodModel').oninput = (e) => (draft.model = e.target.value)
   document.querySelectorAll('.swatch').forEach((v, i) => {
     v.style.background = colors[i]
     v.setAttribute('aria-label', t('color') + ' ' + (i + 1))
@@ -345,6 +375,27 @@ function render() {
       state.lang = e.target.value
       save()
       render()
+    }
+  if ($('#aiPreset'))
+    $('#aiPreset').onchange = (e) => {
+      const preset = e.target.value
+      state.ai.preset = preset
+      if (AI_PRESETS[preset]?.baseURL) state.ai.baseURL = AI_PRESETS[preset].baseURL
+      if (AI_PRESETS[preset]?.model) state.ai.model = AI_PRESETS[preset].model
+      aiTestMessage = ''
+      save()
+      render()
+    }
+  if ($('#aiUrl'))
+    $('#aiUrl').onchange = (e) => {
+      state.ai.baseURL = e.target.value.trim()
+      state.ai.preset = 'custom'
+      save()
+    }
+  if ($('#aiModel'))
+    $('#aiModel').onchange = (e) => {
+      state.ai.model = e.target.value.trim()
+      save()
     }
   post('lang', state.lang)
   if (page === 'chat') wireInbox()
@@ -445,6 +496,39 @@ function action(key) {
     menu = ''
   }
   if (['auto', 'night', 'reduce', 'edge', 'leftEdge'].includes(k)) state[k] = !state[k]
+  if (k === 'toggleAI') {
+    state.ai.enabled = !state.ai.enabled
+    aiTestMessage = ''
+  }
+  if (k === 'saveApiKey') {
+    const raw = $('#aiKey')?.value?.trim() || ''
+    if (!raw) {
+      toast(t('keyRequired'))
+      return
+    }
+    post('saveKey', raw)
+    if ($('#aiKey')) $('#aiKey').value = ''
+    toast(t('keySavedToast'))
+    return
+  }
+  if (k === 'clearApiKey') {
+    post('clearKey')
+    aiTestMessage = ''
+    toast(t('keyClearedToast'))
+    return
+  }
+  if (k === 'testApi') {
+    const baseURL = $('#aiUrl')?.value?.trim() || state.ai.baseURL
+    const model = $('#aiModel')?.value?.trim() || state.ai.model
+    const inlineKey = $('#aiKey')?.value?.trim() || ''
+    state.ai.baseURL = baseURL
+    state.ai.model = model
+    save()
+    aiTestMessage = t('testingAI')
+    if ($('#aiTestStatus')) $('#aiTestStatus').textContent = aiTestMessage
+    post('testAI', JSON.stringify({ baseURL, model, apiKey: inlineKey }))
+    return
+  }
   if (k === 'select') {
     state.selected = i
     if (acknowledge(i)) cueActivity()

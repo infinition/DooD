@@ -38,6 +38,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private var pet: PetPanel?
   private var mini: WKWebView?
   private var statusItem: NSStatusItem?
+  private let llm = LLMClient()
+  private lazy var monitor = WatcherMonitor { [weak self] payload in
+    self?.dispatchWatcherEvent(payload)
+  }
   private lazy var edge = EdgeController(
     create: { [unowned self] in self.makeWeb($0) },
     onVisibility: { [weak self] in self?.visibility() })
@@ -92,7 +96,11 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     if capture == nil { edge.configure(json: state) }
   }
 
-  func applicationWillTerminate(_ note: Notification) { edge.stop() }
+  func applicationWillTerminate(_ note: Notification) {
+    llm.cancelAll()
+    monitor.stop()
+    edge.stop()
+  }
   func applicationDidChangeScreenParameters(_ note: Notification) { edge.screensChanged() }
 
   private func makeWeb(_ host: NSWindow) -> WKWebView {
@@ -128,6 +136,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           "edgeView": view === edge.view, "pet": view === mini, "state": state, "locales": locales,
           "lang": capture == nil ? locale : "fr",
           "reduced": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+          "hasKey": capture == nil && KeychainStore.hasKey(),
         ] as [String: Any]
       ], in: nil, in: .page
     ) { [weak self] result in
@@ -206,8 +215,76 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           value == "add" ? "window.pageTo('forge',true)" : "window.pageTo('\(value)')")
       }
     case "detach": togglePet()
+    case "saveKey":
+      let ok = KeychainStore.save(value)
+      broadcastJS("window.onKeyStatus?.(\(ok && KeychainStore.hasKey()))")
+    case "clearKey":
+      KeychainStore.delete()
+      broadcastJS("window.onKeyStatus?.(false)")
+    case "testAI":
+      if let data = value.data(using: .utf8),
+        let req = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+      {
+        let baseURL = req["baseURL"] as? String ?? "https://api.deepseek.com"
+        let model = req["model"] as? String ?? "deepseek-v4-flash"
+        let inlineKey = req["apiKey"] as? String
+        let key = (inlineKey?.isEmpty == false) ? inlineKey : KeychainStore.load()
+        llm.testConnection(baseURL: baseURL, model: model, apiKey: key) { [weak self] ok, detail in
+          let out: [String: Any] = ["ok": ok, "detail": detail]
+          if let json = try? JSONSerialization.data(withJSONObject: out),
+            let str = String(data: json, encoding: .utf8)
+          {
+            DispatchQueue.main.async {
+              self?.broadcastJS("window.onAITestResult?.(val)", arg: str)
+            }
+          }
+        }
+      }
+    case "llmRequest":
+      let targetView = message.webView
+      if let data = value.data(using: .utf8),
+        let req = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let reqId = req["id"] as? String
+      {
+        let key = KeychainStore.load()
+        llm.stream(requestId: reqId, payload: req, apiKey: key) { event in
+          guard let json = try? JSONSerialization.data(withJSONObject: event),
+            let str = String(data: json, encoding: .utf8)
+          else { return }
+          DispatchQueue.main.async {
+            targetView?.callAsyncJavaScript(
+              "window.onLLMEvent?.(val)", arguments: ["val": str], in: nil, in: .page)
+          }
+        }
+      }
+    case "llmCancel":
+      llm.cancel(requestId: value)
+    case "syncWatchers":
+      if capture == nil { monitor.sync(json: value) }
+    case "checkWatcher":
+      monitor.checkNow(id: value)
+    case "notifyEdge":
+      if let idx = Int(value) { edge.notify(botIndex: idx) }
     default: break
     }
+  }
+
+  private func broadcastJS(_ script: String, arg: String? = nil) {
+    for view in [main, edge.view].compactMap({ $0 }) {
+      if let arg {
+        view.callAsyncJavaScript(script, arguments: ["val": arg], in: nil, in: .page)
+      } else {
+        view.evaluateJavaScript(script)
+      }
+    }
+  }
+
+  private func dispatchWatcherEvent(_ payload: [String: Any]) {
+    guard let json = try? JSONSerialization.data(withJSONObject: payload),
+      let str = String(data: json, encoding: .utf8)
+    else { return }
+    main?.callAsyncJavaScript(
+      "window.onWatcherFired?.(val)", arguments: ["val": str], in: nil, in: .page)
   }
 
   @objc func togglePet() {

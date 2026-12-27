@@ -802,3 +802,63 @@
     opacity: 1;
   }
 }
+.aiSection {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.popup .stackField {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0;
+}
+.popup .stackField input {
+  width: 100%;
+  min-height: 34px;
+  font-size: 12px;
+  background: #121422;
+}
+.aiActions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.aiActions button {
+  margin-top: 0;
+  justify-content: center;
+  min-height: 34px;
+  font-size: 12px;
+}
+.brainBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #131524;
+  border: 1px solid var(--line);
+}
+.brainBox .promptField {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+.brainBox textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 64px;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  background: #121320;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  line-height: 1.45;
+  user-select: text;
+  -webkit-user-select: text;
+}

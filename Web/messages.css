@@ -775,3 +775,67 @@ body:not(.messagesView) header .tools button:hover {
     font-size: 14px;
   }
 }
+.liveStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: #1a221c;
+  border: 1px solid #bcfb6636;
+  font-size: 12px;
+  color: #d6fb9c;
+}
+.liveStatus[hidden] {
+  display: none;
+}
+.liveStatus button {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  border-radius: 8px;
+  background: #ff667c22;
+}
+.liveBadge {
+  color: #bcfb66 !important;
+  font-weight: 500;
+}
+.activityPill {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0;
+}
+.activityPill span {
+  display: inline-block;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #1d2030;
+  border: 1px solid #ffffff1a;
+  color: #b7c2e2;
+  font-size: 11px;
+  line-height: 1.4;
+  max-width: 92%;
+  text-align: center;
+}
+.promptSnippet {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+  color: #a9b2cc !important;
+  white-space: pre-wrap;
+}
+.watcherCard .watcherOps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.watcherCard .watcherOps button {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+  background: #252525;
+  border-radius: 8px;
+}

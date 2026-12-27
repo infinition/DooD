@@ -88,6 +88,15 @@ function sendFromScene(g) {
     created: Date.now(),
   }
   existing.lines.push({ mine: true, text, at: request.created, task: null })
+  input.value = ''
+  g.at = Date.now()
+  if (typeof isLiveAI === 'function' && isLiveAI()) {
+    save()
+    runLiveConversation(request, g.key).then(() => {
+      if (groupForScene()) playReplies(g, 100)
+    })
+    return
+  }
   const accept = (event) => {
     collectReply(existing, request, event, t)
   }
@@ -97,8 +106,6 @@ function sendFromScene(g) {
   } catch {
     accept({ type: 'error' })
   }
-  g.at = Date.now()
-  input.value = ''
   save()
   clearTimeout(visitTimer)
   visitTimer = setTimeout(() => {

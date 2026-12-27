@@ -40,4 +40,19 @@ final class EdgeLayoutTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(clampedLeft.minX, secondary.minX + 8)
     XCTAssertGreaterThanOrEqual(clampedLeft.minY, secondary.minY + 8)
   }
+
+  func testLLMURLBuilderNormalizesEndpoints() {
+    XCTAssertEqual(
+      LLMURLBuilder.completionsURL(baseURL: "https://api.deepseek.com")?.absoluteString,
+      "https://api.deepseek.com/v1/chat/completions")
+    XCTAssertEqual(
+      LLMURLBuilder.completionsURL(baseURL: "https://api.openai.com/v1/")?.absoluteString,
+      "https://api.openai.com/v1/chat/completions")
+    XCTAssertEqual(
+      LLMURLBuilder.completionsURL(baseURL: "http://127.0.0.1:8001/v1/chat/completions")?
+        .absoluteString,
+      "http://127.0.0.1:8001/v1/chat/completions")
+    XCTAssertTrue(LLMURLBuilder.isLocalEndpoint("http://127.0.0.1:11434/v1"))
+    XCTAssertFalse(LLMURLBuilder.isLocalEndpoint("https://api.deepseek.com"))
+  }
 }

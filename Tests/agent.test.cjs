@@ -1,0 +1,115 @@
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const { runInNewContext } = require('node:vm')
+const { readFileSync } = require('node:fs')
+const { resolve } = require('node:path')
+
+function sandbox(llmHandler) {
+  let seqId = 0
+  const posted = []
+  const state = {
+    lang: 'en',
+    bots: [
+      { id: 'ooze', name: 'Ooze', mood: 0, room: 0, sleep: false, items: [], role: 'Coordinator', prompt: 'Be sharp and concise.' },
+      { id: 'brainy', name: 'Brainy', mood: 1, room: 1, sleep: true, items: [], role: 'Analyst', prompt: 'Check edge cases.' },
+    ],
+    tasks: [],
+    watchers: [],
+    threads: { ooze: { id: 't-ooze', lines: [{ mine: true, text: 'Ask Brainy and schedule a check', at: Date.now() }] } },
+    ai: { enabled: true, preset: 'deepseek', baseURL: 'https://api.deepseek.com', model: 'deepseek-v4-flash' },
+  }
+  const visits = []
+  const ctx = {
+    window: {},
+    document: { querySelector: () => null },
+    $: () => null,
+    bridge: true,
+    isPet: false,
+    isEdge: false,
+    menu: '',
+    page: 'pods',
+    state,
+    locales: { en: { role0: 'Coordinator', role1: 'Analyst' } },
+    moods: ['curious', 'grumpy', 'speedy', 'dreamy'],
+    worlds: ['lab', 'grove', 'abyss'],
+    t: (k) => k,
+    byID: (id) => state.bots.find((b) => b.id === id),
+    podContext: (b) => ({ name: b.name, personality: 'curious', habitat: 'lab', animals: [], items: [], active: [] }),
+    taskPhase: (m) => (m.cancelled ? 'cancelled' : m.start ? 'working' : 'planned'),
+    stamp: () => '12:00',
+    shortSpeech: (s) => s,
+    threadId: () => 'ooze',
+    refreshInbox() {},
+    render() {},
+    toast() {},
+    save() {},
+    startVisit: (ids) => visits.push(ids),
+    newID: () => 'id-' + ++seqId,
+    clamp: (v, a, b) => Math.max(a, Math.min(v, b)),
+    post: (action, value) => {
+      posted.push({ action, value })
+      if (action === 'llmRequest' && llmHandler) {
+        const req = JSON.parse(value)
+        const reply = llmHandler(req)
+        queueMicrotask(() => {
+          if (reply.token) ctx.window.onLLMEvent(JSON.stringify({ id: req.id, type: 'token', text: reply.token }))
+          ctx.window.onLLMEvent(
+            JSON.stringify({ id: req.id, type: 'done', text: reply.text || '', toolCalls: reply.toolCalls || [] }),
+          )
+        })
+      }
+    },
+  }
+  runInNewContext(readFileSync(resolve(__dirname, '../Web/agent.js'), 'utf8'), ctx)
+  ctx.window.onKeyStatus(true)
+  return { ctx, state, posted, visits }
+}
+
+test('system prompt includes custom prompt, role and live teammate roster', () => {
+  const { ctx, state } = sandbox()
+  const prompt = ctx.buildSystemPrompt(state.bots[0], ['ooze'])
+  assert.match(prompt, /Coordinator/)
+  assert.match(prompt, /Be sharp and concise\./)
+  assert.match(prompt, /Brainy \(Analyst/)
+  assert.match(prompt, /ask_dood/)
+})
+
+test('ReAct loop executes ask_dood, schedule_mission and create_watcher end-to-end', async () => {
+  let calls = 0
+  const { ctx, state, visits } = sandbox((req) => {
+    calls++
+    if (calls === 1) {
+      return {
+        toolCalls: [
+          { id: 'c1', name: 'ask_dood', arguments: JSON.stringify({ target_name: 'Brainy', question: 'Is 42 safe?' }) },
+          { id: 'c2', name: 'schedule_mission', arguments: JSON.stringify({ title: 'Audit logs', delay_minutes: 10 }) },
+          {
+            id: 'c3',
+            name: 'create_watcher',
+            arguments: JSON.stringify({ name: 'Status page', kind: 'url', target: 'https://example.com', interval_minutes: 5 }),
+          },
+        ],
+      }
+    }
+    if (calls === 2) {
+      return { token: 'Yes, 42 checks out.', text: 'Yes, 42 checks out.' }
+    }
+    return { token: 'Brainy confirmed, mission and watcher ready.', text: 'Brainy confirmed, mission and watcher ready.' }
+  })
+
+  await ctx.runLiveConversation({ id: 'r1', kind: 'conversation', members: ['ooze'], created: Date.now() }, 'ooze')
+
+  assert.equal(calls, 3)
+  assert.equal(state.bots[1].sleep, false)
+  assert.equal(state.tasks.length, 1)
+  assert.equal(state.tasks[0].text, 'Audit logs')
+  assert.equal(state.watchers.length, 1)
+  assert.equal(state.watchers[0].name, 'Status page')
+  assert.equal(state.watchers[0].target, 'https://example.com')
+  assert(visits.some((v) => v.includes('ooze') && v.includes('brainy')))
+  const spoken = state.threads.ooze.lines.filter((l) => l.from).map((l) => [l.from, l.text])
+  assert.deepEqual(spoken, [
+    ['brainy', 'Yes, 42 checks out.'],
+    ['ooze', 'Brainy confirmed, mission and watcher ready.'],
+  ])
+})

@@ -219,6 +219,13 @@ final class EdgeController {
     show(on: target, expanded: false, notice: true)
   }
 
+  func notify(botIndex: Int) {
+    guard enabled, botIndex >= 0, botIndex < count else { return }
+    lead = botIndex
+    pending = true
+    restoreNotice()
+  }
+
   func ready() {
     viewReady = true
     if panel?.isVisible != true {

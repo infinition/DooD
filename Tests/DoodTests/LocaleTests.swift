@@ -21,7 +21,7 @@ final class LocaleTests: XCTestCase {
     }
     for file in [
       "app.js", "life.js", "activity.js", "pods.js", "commons.js", "rig.js", "habits.js",
-      "inbox.js", "runtime.js", "portraits.js", "incubator.js", "vector.js", "catalog.js", "social.js", "edge.js",
+      "inbox.js", "runtime.js", "agent.js", "portraits.js", "incubator.js", "vector.js", "catalog.js", "social.js", "edge.js",
     ] {
       let code = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
       for match in code.matches(of: try Regex("[^a-zA-Z]t\\('([a-zA-Z]+)'\\)")) {

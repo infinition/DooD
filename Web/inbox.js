@@ -10,9 +10,13 @@ function migrate() {
   state.gallery ??= []
   state.library ??= []
   state.tasks ??= []
+  state.watchers ??= []
   state.threads ??= {}
   state.follow ??= true
   state.common ??= 0
+  state.ai ??= typeof defaultAI === 'function'
+    ? defaultAI()
+    : { enabled: true, preset: 'deepseek', baseURL: 'https://api.deepseek.com', model: 'deepseek-v4-flash' }
   state.bots.forEach((bot, i) => {
     if (!bot.id) {
       bot.id = 'original-' + i
@@ -62,11 +66,13 @@ function planNext() {
         return
       }
       const now = Date.now()
-      Object.assign(m, { start: now, share: now + 4600, finish: now + 15600 })
+      const live = typeof isLiveAI === 'function' && isLiveAI()
+      Object.assign(m, { start: now, share: now + 4600, finish: now + (live ? 90000 : 15600) })
       const [lead, peer = -1] = ids
       state.job = { task: m.id, lead, peer, share: m.share, finish: m.finish }
       ids.forEach((i) => (state.bots[i].sleep = false))
       save()
+      if (live && typeof runLiveMission === 'function') runLiveMission(m)
       if (page === 'home' || page === 'pods') render()
       else if (page === 'chat' || page === 'meet') cueActivity()
     },
@@ -165,25 +171,31 @@ function inbox() {
  <div class="threadHead">${btn('plan', thumbnail(byID(recipients[0])) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
  <div class="scrollLog"></div>
- <div class="composer"><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}
- ${compose === 'mission' ? `<input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : `<small title="${t('offlineMsg')}">${t('localMode')}</small>`}</div>
+ <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}
+ ${compose === 'mission' ? `<input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI() ? `<small class="liveBadge" title="${esc(state.ai.baseURL)}">${esc(t('liveMode') + ' · ' + state.ai.model)}</small>` : `<small title="${t('offlineMsg')}">${t('localMode')}</small>`}</div>
  <div class="textRow"><textarea id="quick" rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
  <section class="agenda"></section>
  </main>`
 }
-function profile(tasks) {
+function profile(tasks, watchersHTML = '') {
   const bots = recipients.map(byID)
   const contexts = bots.map(podContext)
   const list = contexts
     .map((c, i) => {
+      const bot = bots[i]
+      const role = typeof defaultRole === 'function' ? defaultRole(bot) : ''
       const items =
         detailView === 'activity'
-          ? [c.personality, c.habitat, ...c.animals.map((a) => a.name)].join(' · ')
+          ? [role, c.personality, c.habitat, ...c.animals.map((a) => a.name)].filter(Boolean).join(' · ')
           : [
               ...c.animals.map((a) => a.name + ' · ' + a.species),
               ...c.items.map((it) => it.name + ' × ' + it.count.toLocaleString(state.lang)),
             ].join('\n') || t('emptyRoom')
-      return `<article class="about">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p></article>`
+      const promptNote =
+        detailView === 'activity' && bot.prompt?.trim()
+          ? `<small class="promptSnippet">${esc(bot.prompt.trim())}</small>`
+          : ''
+      return `<article class="about">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p>${promptNote}</article>`
     })
     .join('')
   return `<div class="detailTop">${ib('erase', 'clearThread') + ib('close', 'plan')}</div>
@@ -191,7 +203,7 @@ function profile(tasks) {
  <h3>${esc(compactName(recipients))}</h3>
  <div class="detailTabs">${['activity', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
  <h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}
- ${detailView === 'activity' ? `<h4>${t('scheduleBrief')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}` : ''}
+ ${detailView === 'activity' ? `<h4>${t('scheduleBrief')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
 }
 function filterRows() {
@@ -209,9 +221,13 @@ function refreshInbox() {
   log.innerHTML = lines.length
     ? lines
         .map((line) => {
+          if (line.activity) {
+            return `<div class="activityPill"><span>${esc(line.text)}</span></div>`
+          }
           const m = state.tasks.find((m) => m.id === line.task)
           const sender = byID(line.from)
-          const bubble = `<div class="line ${line.mine ? 'mine' : ''}"><small>${esc(line.mine ? t('me') : byID(line.from)?.name || t('preview'))} · ${stamp(line.at)}</small><p>${esc(line.text)}</p>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
+          const streamAttr = line.stream ? ` data-stream="${esc(line.stream)}"` : ''
+          const bubble = `<div class="line ${line.mine ? 'mine' : ''}"${streamAttr}><small>${esc(line.mine ? t('me') : byID(line.from)?.name || t('preview'))} · ${stamp(line.at)}</small><p>${esc(line.text)}</p>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
           return sender && !line.mine
             ? `<div class="answerRow" data-at="${line.at}">${thumbnail(sender)}${bubble}</div>`
             : bubble
@@ -232,6 +248,15 @@ function refreshInbox() {
     .filter((m) => m.members.some((id) => recipients.includes(id)))
     .slice()
     .reverse()
+  const watchers = (state.watchers || [])
+    .filter((w) => recipients.includes(w.botId))
+    .slice()
+    .reverse()
+    .map(
+      (w) =>
+        `<article class="watcherCard"><strong>${esc(w.name)}</strong><p>${esc(w.kind + ' · ' + w.target)}</p><small>${esc(w.lastSummary || t('everyMins').replace('{n}', w.intervalMinutes.toLocaleString(state.lang)))}${w.lastCheck ? ' · ' + stamp(w.lastCheck) : ''}</small><div class="watcherOps">${btn('checkWatcher:' + w.id, t('checkNow'), 'checkNow')}${btn('toggleWatcher:' + w.id, t(w.active ? 'pause' : 'resume'), w.active ? 'pause' : 'resume')}${btn('delWatcher:' + w.id, t('delete'), 'delete', 'danger')}</div></article>`,
+    )
+    .join('')
   $('.agenda').innerHTML = profile(
     tasks
       .map((m) => {
@@ -239,6 +264,7 @@ function refreshInbox() {
         return `<article><strong>${t(status)}</strong><p>${esc(m.text)}</p><small>${stamp(m.due)} · ${esc(m.members.map((id) => byID(id)?.name || t('noAgent')).join(', '))}</small>${!['complete', 'cancelled'].includes(status) ? btn('abort:' + m.id, t('stop'), 'stop', 'danger') : ''}</article>`
       })
       .join(''),
+    watchers,
   )
   refreshPortraits()
   filterRows()
@@ -294,6 +320,19 @@ function deliver() {
     task: compose === 'mission' ? request.id : null,
   })
   const key = threadId()
+  const useLive = typeof isLiveAI === 'function' && isLiveAI()
+  if (useLive) {
+    drafts.delete(draftKey())
+    $('#quick').value = ''
+    $('#quick').style.height = 'auto'
+    if ($('#due')) $('#due').value = ''
+    save()
+    if (recipients.length > 1 && !document.querySelector('[data-action="reopen:' + threadId() + '"]')) render()
+    else refreshInbox()
+    runLiveConversation(request, key)
+    $('#quick').focus()
+    return
+  }
   let sending = true
   const accept = (event) => {
     if (!collectReply(state.threads[key], request, event, t) || sending) return
@@ -366,6 +405,25 @@ function inboxAction(k, v) {
       if(state.social?.key===threadId())delete state.social
       delete state.threads[threadId()]
       menu = ''
+      save()
+      break
+    case 'stopStream':
+      if (typeof stopActiveTurn === 'function') stopActiveTurn()
+      return true
+    case 'checkWatcher':
+      post('checkWatcher', v)
+      toast(t('checkingWatcher'))
+      return true
+    case 'toggleWatcher': {
+      const w = (state.watchers || []).find((x) => x.id === v)
+      if (w) {
+        w.active = !w.active
+        save()
+      }
+      break
+    }
+    case 'delWatcher':
+      state.watchers = (state.watchers || []).filter((x) => x.id !== v)
       save()
       break
     case 'abort': {
