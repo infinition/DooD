@@ -14,7 +14,18 @@ struct Turn {
     step: u32,
     limit: u32,
     budget: usize,
+    max_tokens: u64,
+    used_tokens: u64,
+    max_calls: u32,
+    used_calls: u32,
+    mutated: bool,
     allowed: HashSet<String>,
+}
+fn is_mutating_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "write_file" | "edit_file" | "run_shell" | "git_worktree" | "open_mac" | "mcp_call"
+    )
 }
 fn text(v: &V) -> &str {
     v.as_str().unwrap_or("")
@@ -65,12 +76,34 @@ impl Turn {
         if !self.pending.is_empty() {
             return json!({"error":"order"});
         }
+        let step_tokens = req["usage"]["total_tokens"]
+            .as_u64()
+            .or_else(|| req["tokens"].as_u64())
+            .unwrap_or(0);
+        self.used_tokens = self.used_tokens.saturating_add(step_tokens);
+        if self.max_tokens > 0 && self.used_tokens >= self.max_tokens {
+            return json!({
+                "action":"budget",
+                "usedTokens":self.used_tokens,
+                "maxTokens":self.max_tokens,
+                "usedCalls":self.used_calls
+            });
+        }
         let calls = req["calls"].as_array().cloned().unwrap_or_default();
         if calls.is_empty() {
-            return json!({"action":"done"});
+            return json!({"action":"done","usedTokens":self.used_tokens,"usedCalls":self.used_calls});
         }
         if calls.len() > 32 || self.step >= self.limit {
             return json!({"action":"limit"});
+        }
+        self.used_calls = self.used_calls.saturating_add(calls.len() as u32);
+        if self.max_calls > 0 && self.used_calls > self.max_calls {
+            return json!({
+                "action":"budget",
+                "usedTokens":self.used_tokens,
+                "maxTokens":self.max_tokens,
+                "usedCalls":self.used_calls
+            });
         }
         let mut ids = HashSet::new();
         let mut seen = HashSet::new();
@@ -94,6 +127,9 @@ impl Turn {
             } else {
                 ""
             };
+            if blocked.is_empty() && is_mutating_tool(name) {
+                self.mutated = true;
+            }
             parallel &= matches!(
                 name,
                 "ask_dood"
@@ -156,18 +192,58 @@ struct Engine {
 impl Engine {
     fn open(db: Connection) -> rusqlite::Result<Self> {
         db.execute_batch("PRAGMA busy_timeout=2000;
-      CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY,run TEXT,step INTEGER,event TEXT,at INTEGER DEFAULT(unixepoch()));
-      CREATE INDEX IF NOT EXISTS run_seq ON events(run,seq);
-      INSERT INTO events(run,step,event) SELECT run,step,'interrupted' FROM events WHERE seq IN (SELECT MAX(seq) FROM events GROUP BY run) AND event IN ('model','tools');
+      CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY,run TEXT,step INTEGER,event TEXT,mutated INTEGER DEFAULT 0,at INTEGER DEFAULT(unixepoch()));
+      CREATE INDEX IF NOT EXISTS run_seq ON events(run,seq);")?;
+        let mut has_mutated = false;
+        {
+            let mut stmt = db.prepare("PRAGMA table_info(events)")?;
+            let mut rows = stmt.query([])?;
+            while let Some(row) = rows.next()? {
+                let col: String = row.get(1)?;
+                if col == "mutated" {
+                    has_mutated = true;
+                    break;
+                }
+            }
+        }
+        if !has_mutated {
+            db.execute("ALTER TABLE events ADD COLUMN mutated INTEGER DEFAULT 0", [])?;
+        }
+        db.execute_batch("
+      INSERT INTO events(run,step,event,mutated)
+      SELECT e.run,e.step,'interrupted',COALESCE((SELECT MAX(mutated) FROM events x WHERE x.run=e.run),0)
+      FROM events e
+      WHERE e.seq IN (SELECT MAX(seq) FROM events GROUP BY run) AND e.event IN ('model','tools');
       DELETE FROM events WHERE at<unixepoch()-2592000;")?;
         Ok(Self {
             db,
             turns: HashMap::new(),
         })
     }
+    fn interrupted_runs(&self) -> rusqlite::Result<V> {
+        let mut stmt = self.db.prepare(
+            "SELECT run, step, mutated, at FROM events WHERE seq IN (SELECT MAX(seq) FROM events GROUP BY run) AND event = 'interrupted' ORDER BY seq DESC LIMIT 20",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                let mutated: i64 = r.get(2)?;
+                Ok(json!({
+                    "run": r.get::<_, String>(0)?,
+                    "step": r.get::<_, u32>(1)?,
+                    "mutated": mutated != 0,
+                    "safeToResume": mutated == 0,
+                    "at": r.get::<_, i64>(3)?
+                }))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(json!({"runs": rows}))
+    }
     fn dispatch(&mut self, r: V) -> rusqlite::Result<V> {
-        let id = text(&r["turn"]);
         let op = text(&r["op"]);
+        if op == "interrupted" {
+            return self.interrupted_runs();
+        }
+        let id = text(&r["turn"]);
         if id.is_empty() || id.len() > 128 {
             return Ok(json!({"error":"turn"}));
         }
@@ -181,13 +257,16 @@ impl Engine {
                 .flatten()
                 .map(|s| text(s).to_owned())
                 .collect();
+            let limit = r["limit"].as_u64().unwrap_or(10).clamp(1, 32) as u32;
             self.turns.insert(
                 id.to_owned(),
                 Turn {
                     messages: r["messages"].as_array().cloned().unwrap_or_default(),
                     allowed,
-                    limit: r["limit"].as_u64().unwrap_or(10).clamp(1, 32) as u32,
+                    limit,
                     budget: if r["local"] == true { 63360 } else { 253440 },
+                    max_tokens: r["maxTokens"].as_u64().unwrap_or(0),
+                    max_calls: r["maxCalls"].as_u64().unwrap_or((limit * 4) as u64).clamp(1, 128) as u32,
                     ..Default::default()
                 },
             );
@@ -204,9 +283,10 @@ impl Engine {
         };
         let event = res["action"].as_str().unwrap_or("failed");
         let step = t.step;
+        let mutated = if t.mutated { 1 } else { 0 };
         let saved = self.db.execute(
-            "INSERT INTO events(run,step,event) VALUES(?,?,?)",
-            params![id, step, event],
+            "INSERT INTO events(run,step,event,mutated) VALUES(?,?,?,?)",
+            params![id, step, event, mutated],
         );
         if saved.is_err() || !matches!(event, "model" | "tools") {
             self.turns.remove(id);
@@ -284,5 +364,42 @@ mod tests {
         assert!(turn.compact());
         assert_eq!(turn.messages[3]["role"], "assistant");
         assert_eq!(turn.messages[4]["role"], "tool")
+    }
+    #[test]
+    fn budget_and_safe_resume_tracking() {
+        let mut e = setup();
+        assert_eq!(
+            e.dispatch(json!({"turn":"b1","op":"begin","allowed":["edit_file"],"maxTokens":500}))
+                .unwrap()["action"],
+            "model"
+        );
+        let over = e
+            .dispatch(json!({"turn":"b1","op":"respond","usage":{"total_tokens":520},"calls":[]}))
+            .unwrap();
+        assert_eq!(over["action"], "budget");
+
+        // Interrupted before mutation => safeToResume: true; after mutation => safeToResume: false
+        assert_eq!(
+            e.dispatch(json!({"turn":"clean","op":"begin","allowed":["read_file"]}))
+                .unwrap()["action"],
+            "model"
+        );
+        assert_eq!(
+            e.dispatch(json!({"turn":"dirty","op":"begin","allowed":["edit_file"]}))
+                .unwrap()["action"],
+            "model"
+        );
+        assert_eq!(
+            e.dispatch(json!({"turn":"dirty","op":"respond","calls":[{"id":"1","name":"edit_file","arguments":"{\"path\":\"a.txt\"}"}]}))
+                .unwrap()["action"],
+            "tools"
+        );
+        let mut resumed = Engine::open(e.db).unwrap();
+        let list = resumed.dispatch(json!({"op":"interrupted"})).unwrap();
+        let runs = list["runs"].as_array().unwrap();
+        let clean = runs.iter().find(|r| r["run"] == "clean").unwrap();
+        let dirty = runs.iter().find(|r| r["run"] == "dirty").unwrap();
+        assert_eq!(clean["safeToResume"], true);
+        assert_eq!(dirty["safeToResume"], false);
     }
 }
