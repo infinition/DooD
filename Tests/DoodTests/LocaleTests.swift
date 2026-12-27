@@ -17,10 +17,10 @@ final class LocaleTests: XCTestCase {
       for plural in ["One", "Other"] {
         XCTAssertTrue(dict["count" + plural]?.contains("{n}") == true)
       }
-      for i in 0..<18 { XCTAssertNotNil(dict["use\(i)"]) }
+      for i in 0..<27 { XCTAssertNotNil(dict["use\(i)"]) }
     }
     for file in [
-      "app.js", "life.js", "activity.js", "pods.js", "commons.js", "rig.js", "habits.js",
+      "app.js", "life.js", "activity.js", "pods.js", "commons.js", "rig.js", "habits.js", "decor.js",
       "exchange.js", "sessions.js", "inbox.js", "timeline.js", "schedule.js", "runtime.js", "markdown.js", "agent.js", "portraits.js", "incubator.js", "vector.js", "catalog.js", "social.js", "edge.js",
     ] {
       let code = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)

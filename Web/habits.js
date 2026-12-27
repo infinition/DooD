@@ -51,14 +51,17 @@ function releasePet(p) {
 function trot(p, x, y, done) {
   clearTimeout(p.timer)
   if (!staged.includes(p)) return
-  p.el.classList.add('trotting')
   const dx = (x - p.x) * 3000,
     dy = (y - p.y) * 560
+  if (Math.abs(dx) > 4) p.el.classList.toggle('faceRight', dx > 0)
+  p.el.classList.add('trotting')
+  const speeds = { 17: 0.1, 19: 0.29, 20: 0.15, 21: 0.27 }
+  const speed = speeds[p.kind] || 0.244
   p.goal = { x, y }
   p.motion = p.el.animate(
-    groundFrames(p,dx,dy,y),
+    groundFrames(p, dx, dy, y),
     {
-      duration: state.reduce ? 75 : clamp(Math.hypot(dx, dy) / (p.kind === 17 ? 0.1 : 0.244), 400, 3600),
+      duration: state.reduce ? 75 : clamp(Math.hypot(dx, dy) / speed, 400, 3600),
       easing: 'ease-in-out',
     },
   )
@@ -81,14 +84,16 @@ function petStep(p) {
   }
   p.turn = (p.turn || 0) + 1
   if (p.turn >= (state.night ? 2 : 5)) {
-    const couch = staged.find((x) => [6, 14].includes(x.kind) && Math.abs(p.x - x.x) < 0.24)
-    if (couch) trot(p, couch.x, clamp(couch.y - 0.065, 0.54, 0.88), () => petSleep(p, true))
-    else petSleep(p, true)
+    const couch = staged.find((x) => [6, 14, 22, 25].includes(x.kind) && Math.abs(p.x - x.x) < 0.28)
+    if (couch) {
+      const restY = couch.kind === RUG || couch.kind === MAT ? clamp(couch.y - 0.01, 0.72, 0.93) : clamp(couch.y - 0.065, 0.54, 0.88)
+      trot(p, couch.x, restY, () => petSleep(p, true))
+    } else petSleep(p, true)
     return
   }
   const object = pick(
     staged.filter(
-      (o) => o !== drag?.object && [2, 3, 7, 8, 9, 10, 11, 13].includes(o.kind) && Math.abs(o.x - p.x) < 0.28,
+      (o) => o !== drag?.object && [2, 3, 7, 8, 9, 10, 11, 13, 23, 26].includes(o.kind) && Math.abs(o.x - p.x) < 0.28,
     ),
   )
   if (object && p.turn % 2 === 0) {

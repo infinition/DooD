@@ -88,9 +88,11 @@ function stop(a) {
   }
   a.el.classList.remove('walking')
 }
-// Ground contact is the bottom centre of the sprite. Equal depths keep pets reachable.
-function floorDepth(entity,y=entity.y){
- return 10+3*Math.round(y*1000)+(entity.bot?1:isAnimal(entity.kind)?2:0)
+// Ground contact is the bottom centre of the sprite. Floor mats stay below feet; equal depths keep pets reachable.
+function floorDepth(entity, y = entity.y) {
+  if (!entity.bot && entity.kind === RUG) return 5
+  if (!entity.bot && entity.kind === MAT) return 6
+  return 10 + 3 * Math.round(y * 1000) + (entity.bot ? 1 : isAnimal(entity.kind) ? 2 : 0)
 }
 function groundFrames(entity,dx,dy,y){
  return [
@@ -170,7 +172,7 @@ function walk(a, x, y, arrive, maxTime = 4900) {
     dy = (y - a.y) * height
   const dist = Math.hypot(dx, dy)
   const duration = state.reduce ? 80 : clamp(dist / [0.115, 0.085, 0.185, 0.092][a.bot.mood], 380, maxTime)
-  a.el.classList.toggle('left', dx < 0)
+  if (Math.abs(dx) > 4) a.el.classList.toggle('left', dx < 0)
   a.el.classList.add('walking')
   a.goal = { x, y }
   a.motion = a.el.animate(
@@ -240,14 +242,7 @@ function routine(a) {
   )
   if (obj && a.steps % 2 === 0) {
     a.last = obj
-    const near = nearPosition(a, obj),
-      spot = landing(a, near.x, near.y)
-    walk(a, spot.x, spot.y, () => {
-      if (staged.includes(obj) && obj !== drag?.object && Math.abs(obj.x - a.x) < 0.15) {
-        toggleProp(obj, false)
-        animate(a, 'play', t('use' + obj.kind))
-      }
-    })
+    interactWithProp(a, obj, false)
   } else {
     const goal = landing(
       a,
@@ -285,6 +280,22 @@ function environmentFX(obj) {
       })),
       { duration: 1750, easing: 'ease-out' },
     )
+  }
+  if (obj.kind === BAG) {
+    const bagPart = obj.el.querySelector('.punchBag')
+    if (bagPart) {
+      bagPart.animate(
+        [
+          { transform: 'rotate(0deg)' },
+          { transform: 'rotate(24deg)', offset: 0.16 },
+          { transform: 'rotate(-16deg)', offset: 0.42 },
+          { transform: 'rotate(9deg)', offset: 0.66 },
+          { transform: 'rotate(-4deg)', offset: 0.84 },
+          { transform: 'rotate(0deg)' },
+        ],
+        { duration: 980, easing: 'ease-out' },
+      )
+    }
   }
   if (obj.kind === 13) {
     for (let i = 0; i < 8; i++) {
@@ -348,30 +359,111 @@ function environmentFX(obj) {
 }
 function toggleProp(obj, persist = true) {
   obj.on = !obj.on
-  obj.el.innerHTML = prop(obj.kind, obj.on, obj.item)
+  const owner = obj.owner || current()
+  obj.el.innerHTML =
+    prop(obj.kind, obj.on, obj.item) + (obj.kind === CRT && typeof tubeDisplay === 'function' ? tubeDisplay(owner) : '')
   obj.el.classList.toggle('powered', obj.on)
   if (!state.reduce) {
-    obj.el
-      .querySelector('svg')
-      .animate(
+    const svg = obj.el.querySelector('svg')
+    if (svg && obj.kind !== FRIDGE && obj.kind !== RUG && obj.kind !== MAT && obj.kind !== BAG) {
+      svg.animate(
         [{ transform: 'scale(1)' }, { transform: 'scale(.89,1.09) rotate(5deg)' }, { transform: 'scale(1)' }],
         { duration: 460 },
       )
+    }
     environmentFX(obj)
   }
   if (obj.item && persist) {
+    if (obj.item.virtual && current().items.length < 48) {
+      delete obj.item.virtual
+      delete current().noScreen
+      current().items.push(obj.item)
+    }
     obj.item.on = obj.on
     refreshContext()
     save()
   }
 }
-function addProp(stage, kind, x, y, item) {
+function interactWithProp(a, obj, manual = false) {
+  if (!a || !obj || !staged.includes(obj)) return
+  const cue = () => (typeof objectCue === 'function' ? objectCue(obj.kind) : t('use' + obj.kind))
+  if (obj.kind === MAT) {
+    walk(a, obj.x, clamp(obj.y - 0.015, 0.72, 0.94), () => {
+      if (!staged.includes(obj) || obj === drag?.object) return
+      toggleProp(obj, manual)
+      animate(a, 'play', cue())
+    })
+    return
+  }
+  if (obj.kind === BAG) {
+    const punchX = clamp(obj.x - 0.048, 0.05, 0.94)
+    walk(a, punchX, clamp(obj.y - 0.005, 0.75, 0.95), () => {
+      if (!staged.includes(obj) || obj === drag?.object) return
+      a.el.classList.remove('left')
+      if (!state.reduce) {
+        const hand = a.el.querySelector('[data-rig="rightArm"] .arm,[data-rig="rightArm"] .handmade')
+        hand?.animate(
+          [
+            { transform: 'translate(0,0) rotate(0deg)' },
+            { transform: 'translate(14px,-6px) rotate(-32deg)', offset: 0.35 },
+            { transform: 'translate(0,0) rotate(0deg)' },
+          ],
+          { duration: 360, easing: 'ease-out' },
+        )
+      }
+      setTimeout(() => {
+        if (staged.includes(obj)) toggleProp(obj, manual)
+      }, state.reduce ? 0 : 120)
+      animate(a, 'play', cue())
+    })
+    return
+  }
+  if (obj.kind === FRIDGE) {
+    const near = nearPosition(a, obj),
+      spot = landing(a, near.x, near.y)
+    walk(a, spot.x, spot.y, () => {
+      if (!staged.includes(obj) || obj === drag?.object) return
+      toggleProp(obj, manual)
+      animate(a, 'pet', cue())
+      const stove = staged.find((p) => p.kind === STOVE && p !== drag?.object)
+      if (stove && !manual) {
+        setTimeout(() => {
+          if (!actors.includes(a) || !staged.includes(stove) || a.motion) return
+          const stoveSpot = nearPosition(a, stove)
+          walk(a, stoveSpot.x, stoveSpot.y, () => {
+            if (staged.includes(stove)) {
+              toggleProp(stove, false)
+              animate(a, 'play', typeof objectCue === 'function' ? objectCue(STOVE) : t('use' + STOVE))
+            }
+          })
+        }, 1250)
+      }
+    })
+    return
+  }
+  const near = nearPosition(a, obj),
+    spot = landing(a, near.x, near.y)
+  walk(a, spot.x, spot.y, () => {
+    if (staged.includes(obj) && obj !== drag?.object && Math.abs(obj.x - a.x) < 0.17) {
+      if (!manual) toggleProp(obj, false)
+      animate(a, 'play', cue())
+    }
+  })
+}
+function addProp(stage, kind, x, y, item, owner = current()) {
   const el = document.createElement('button')
-  const obj = { el, kind, x, y, item, on: item?.on || false }
+  const obj = { el, kind, x, y, item, owner, on: item?.on || false }
   el.className = 'object' + (item ? ' placed' : '') + (obj.on ? ' powered' : '')
-  el.innerHTML = prop(kind, obj.on, item)
+  if (kind === CRT) el.classList.add('crtScreen')
+  if (kind === RUG) el.classList.add('floorMat', 'rugItem')
+  if (kind === MAT) el.classList.add('floorMat', 'gymMat')
+  if (kind === FRIDGE) el.classList.add('fridgeProp')
+  if (kind === STOVE) el.classList.add('stoveProp')
+  if (kind === BAG) el.classList.add('punchProp')
+  el.innerHTML =
+    prop(kind, obj.on, item) + (kind === CRT && typeof tubeDisplay === 'function' ? tubeDisplay(owner) : '')
   if (isAnimal(kind)) {
-    el.classList.add('critter')
+    el.classList.add('critter', 'species-' + objects[kind])
     el.dataset.label = item.name
     el.dataset.sleep = t('sleepSymbol')
   }
@@ -389,6 +481,7 @@ function addProp(stage, kind, x, y, item) {
 function activate(obj) {
   if (erase && obj.item) {
     current().items = current().items.filter((p) => p !== obj.item)
+    if (obj.kind === CRT) current().noScreen = true
     render()
     save()
     return
@@ -397,7 +490,14 @@ function activate(obj) {
     petActions(obj)
     return
   }
-  toggleProp(obj)
+  if (obj.kind === CRT) {
+    if (typeof openScreenThread === 'function') openScreenThread(obj.owner || current())
+    else enterChat(state.selected)
+    return
+  }
+  if (obj.kind !== BAG && obj.kind !== MAT && obj.kind !== FRIDGE) {
+    toggleProp(obj)
+  }
   const a = actors.find((a) => a.bot === current())
   if (a && !a.bot.sleep) {
     const dog = staged.find((p) => p.kind === 16)
@@ -406,9 +506,9 @@ function activate(obj) {
       return
     }
     wake(a)
-    const near = nearPosition(a, obj),
-      spot = landing(a, near.x, near.y)
-    walk(a, spot.x, spot.y, () => animate(a, 'play', t('use' + obj.kind)))
+    interactWithProp(a, obj, true)
+  } else if (obj.kind === BAG || obj.kind === MAT || obj.kind === FRIDGE) {
+    toggleProp(obj)
   }
 }
 function addActor(stage, bot, x, y) {
@@ -495,6 +595,11 @@ function beginDrag(e, actor, object, stage) {
         animate(a, 'pet', by ? t('use' + by.kind) : '')
       })
     } else if (object.item) {
+      if (object.item.virtual && current().items.length < 48) {
+        delete object.item.virtual
+        delete current().noScreen
+        current().items.push(object.item)
+      }
       Object.assign(object.item, { x: a.x, y: a.y })
       if (isAnimal(object.kind)) petLater(object)
       save()
@@ -508,7 +613,10 @@ function startStage(stage) {
   const list = pod ? [current()] : state.bots
   addProp(stage, pod ? room * 2 : fixtures[room][0], pod ? 0.342 : 0.322, 0.79)
   addProp(stage, pod ? room * 2 + 1 : fixtures[room][1], pod ? 0.658 : 0.678, 0.795)
-  if (pod) for (const item of current().items) addProp(stage, item.kind, item.x, item.y, item)
+  if (pod) {
+    const inv = typeof podInventory === 'function' ? podInventory(current()) : current().items
+    for (const item of inv) addProp(stage, item.kind, item.x, item.y, item, current())
+  }
   list.forEach((bot, i) => {
     const cols = Math.min(4, list.length),
       row = Math.floor(i / cols)

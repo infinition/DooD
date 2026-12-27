@@ -6,37 +6,42 @@ let lens = null,
   petIndex = -1,
   contextOpen = false
 const lenses = new WeakMap()
-const categories = ['basics', 'outdoor', 'animals', 'science']
+const categories = ['basics', 'kitchen', 'fitness', 'outdoor', 'animals', 'science']
 const groups = [
-  [6, 7, 8, 9, 10, 11],
+  [18, 22, 6, 7, 8, 9, 10, 11],
+  [23, 24, 12, 11],
+  [25, 26, 10, 14],
   [12, 13, 14, 2, 3, 5],
-  [15, 16, 17],
-  [0, 1, 2, 3, 4, 5],
+  [15, 16, 17, 19, 20, 21],
+  [0, 1, 2, 3, 4, 5, 18],
 ]
-const coats = ['#f7a353', '#f6e8d2', '#777992', '#38364d', '#a77257', '#b991fe', '#66e4ce', '#ff91b3']
+const coats = [
+  '#f7a353',
+  '#f6e8d2',
+  '#777992',
+  '#38364d',
+  '#a77257',
+  '#b991fe',
+  '#66e4ce',
+  '#ff91b3',
+  '#16161d',
+  '#69db7c',
+]
 const patterns = ['solid', 'patch', 'stripe']
 const collars = ['plain', 'scarf', 'bow', 'bell']
-const isAnimal = (k) => k >= 15 && k <= 17
+const isAnimal = (k) => (k >= 15 && k <= 17) || (k >= 19 && k <= 21)
 function animalSVG(k, config = {}, active = false) {
   const cat = k === 15,
     dog = k === 16,
     ink = '#151328',
     white = '#ffefda'
-  const c = coats[config.coat ?? [0, 4, 6][k - 15]]
+  const c = coats[config.coat ?? (typeof petColors !== 'undefined' ? petColors[k] : 0) ?? 0]
   const p = config.pattern ?? 1
-  const ears = cat
-    ? `<path fill="${c}" d="M37 67L36 16Q40 10 69 44M89 46L117 13Q124 6 120 70"/><path d="M44 48L43 31L56 46M100 44L114 27L113 48" fill="#ffb5af" stroke="none"/>`
-    : dog
-      ? `<path d="M70 45Q28 9 14 66Q6 110 43 90L72 55M94 41Q121 11 145 60C157 87 132 102 121 88L94 55" fill="#693e42"/>`
-      : `<path d="M60 47L43 18M93 48L112 16" stroke-width="6"/>${point(43, 18, 10, c)}${point(112, 16, 10, c)}`
-  const tail =
-    k === 17
-      ? point(116, 109, 32, '#9960e0') +
-        '<path d="M97 122q32 12 35 -11q-5 -24 -20 -10q-8 9 4 11" fill="none"/>'
-      : `<g class="wag"><path d="M103 130 Q144 143 139 90" stroke="${ink}" stroke-width="20" fill="none"/><path d="M103 130 Q144 143 139 90" stroke="${c}" stroke-width="11" fill="none"/></g>`
+  const solid = p === 0
+  const darkCoat = c === '#16161d' || c === '#38364d'
   const eye = (x) =>
     active
-      ? `<path d="M${x - 10} 74q10 -16 20 0" fill="none"/>`
+      ? `<path d="M${x - 10} 74q10 -16 20 0" fill="none" stroke="${darkCoat ? '#d8d8e8' : ink}"/>`
       : point(x, 69, 14, '#fff') + point(x + 2, 70, 5, ink)
   const accessory = [
     '',
@@ -44,17 +49,40 @@ function animalSVG(k, config = {}, active = false) {
     '<path d="M79 107L52 94V122L79 112L105 122V95Z" fill="#fe6caf"/>' + point(79, 106, 7, '#ffadd0'),
     '<path d="M54 100H109" stroke="#66ceff" stroke-width="9"/>' + point(80, 113, 11, '#ffd869'),
   ][config.collar ?? 3]
-  return `${tail}<path d="M49 90Q24 133 55 142H103Q132 132 111 90Z" fill="${c}"/>${point(80, 120, 21, white)}
- ${round(43, 132, 34, 15, white, 9)}${round(85, 132, 34, 15, white, 9)}
- <g class="petHead">${ears}<path fill="${c}" d="M33 73C29 20 126 21 126 71Q129 105 81 104Q32 109 33 73Z"/>
- ${p === 1 ? point(57, 66, 21, '#8e625d') : p === 2 ? '<path d="M67 42l4 10m9-14v12m14-9-5 10" stroke="#573d4c" stroke-width="6"/>' : ''}
+  if (k >= 19 && k <= 21 && typeof companionArt === 'function') {
+    return companionArt(k, c, p, eye, accessory)
+  }
+  const outline = darkCoat ? '#3b3b4e' : ink
+  const belly = solid ? c : white
+  const paw = solid ? c : white
+  const earInner = solid ? (darkCoat ? '#2a2a38' : c) : '#ffb5af'
+  const dogEar = solid ? c : '#693e42'
+  const ears = cat
+    ? `<path fill="${c}" stroke="${outline}" d="M37 67L36 16Q40 10 69 44M89 46L117 13Q124 6 120 70"/>${solid && !darkCoat ? '' : `<path d="M44 48L43 31L56 46M100 44L114 27L113 48" fill="${earInner}" stroke="none"/>`}`
+    : dog
+      ? `<path d="M70 45Q28 9 14 66Q6 110 43 90L72 55M94 41Q121 11 145 60C157 87 132 102 121 88L94 55" fill="${dogEar}" stroke="${outline}"/>`
+      : `<path d="M60 47L43 18M93 48L112 16" stroke="${outline}" stroke-width="6"/>${point(43, 18, 10, c)}${point(112, 16, 10, c)}`
+  const tail =
+    k === 17
+      ? point(116, 109, 32, solid ? c : '#9960e0') +
+        `<path d="M97 122q32 12 35 -11q-5 -24 -20 -10q-8 9 4 11" fill="none" stroke="${outline}"/>`
+      : `<g class="wag"><path d="M103 130 Q144 143 139 90" stroke="${outline}" stroke-width="20" fill="none"/><path d="M103 130 Q144 143 139 90" stroke="${c}" stroke-width="11" fill="none"/></g>`
+  const muzzle = dog
+    ? `${solid ? '' : '<ellipse cx="80" cy="87" rx="19" ry="12" fill="#fff1d2" stroke="none"/>'}<path d="M75 91q4 21 12 0" fill="#ff8daf"/>`
+    : `<path d="M31 80L16 76M34 87L19 91M125 80L142 75M124 87L140 91" stroke="${outline}" stroke-width="3"/>`
+  const nose = darkCoat ? '#5a5970' : '#1e1932'
+  return `${tail}<path d="M49 90Q24 133 55 142H103Q132 132 111 90Z" fill="${c}" stroke="${outline}"/>${solid ? '' : point(80, 120, 21, belly)}
+ ${round(43, 132, 34, 15, paw, 9)}${round(85, 132, 34, 15, paw, 9)}
+ <g class="petHead">${ears}<path fill="${c}" stroke="${outline}" d="M33 73C29 20 126 21 126 71Q129 105 81 104Q32 109 33 73Z"/>
+ ${p === 1 ? point(57, 66, 21, darkCoat ? '#2c2c3c' : '#8e625d') : p === 2 ? `<path d="M67 42l4 10m9-14v12m14-9-5 10" stroke="${darkCoat ? '#3c3c4f' : '#573d4c'}" stroke-width="6"/>` : ''}
  ${eye(58)}${eye(101)}
- ${dog ? '<ellipse cx="80" cy="87" rx="19" ry="12" fill="#fff1d2" stroke="none"/><path d="M75 91q4 21 12 0" fill="#ff8daf"/>' : '<path d="M31 80L16 76M34 87L19 91M125 80L142 75M124 87L140 91" stroke-width="3"/>'}
- <path d="M74 81H85L80 85Z" fill="#1e1932"/><path d="M68 90q6 6 12-3q4 8 12 2" fill="none" stroke-width="3"/>
+ ${muzzle}
+ <path d="M74 81H85L80 85Z" fill="${nose}" stroke="${outline}" stroke-width="1.5"/><path d="M68 90q6 6 12-3q4 8 12 2" fill="none" stroke="${outline}" stroke-width="3"/>
  </g>${accessory}`
 }
 function extras(n, on, config) {
   if (isAnimal(n)) return animalSVG(n, config, on)
+  if (n >= 18 && typeof furnitureArt === 'function') return furnitureArt(n, on)
   if (n === 12)
     return `<path d="M60 92L38 145M95 92L120 145M81 91V139" stroke-width="9"/>${point(39, 143, 10, '#7c789c')}${point(120, 143, 10, '#7c789c')}
  <path fill="#fa664f" d="M19 62H141Q135 118 81 114Q22 110 19 62Z"/>
@@ -136,7 +164,8 @@ function wing(n, right) {
 function podContext(bot) {
   const things = new Map(),
     animals = []
-  for (const item of bot.items) {
+  const inv = typeof podInventory === 'function' ? podInventory(bot) : bot.items
+  for (const item of inv) {
     if (isAnimal(item.kind)) {
       animals.push({
         name: item.name,
@@ -156,7 +185,7 @@ function podContext(bot) {
     habitat: t(worlds[bot.room]),
     animals,
     items: [...things].map(([name, count]) => ({ name, count })),
-    active: bot.items.filter((item) => item.on && !isAnimal(item.kind)).map((item) => t(objects[item.kind])),
+    active: inv.filter((item) => item.on && !isAnimal(item.kind)).map((item) => t(objects[item.kind])),
   }
 }
 function contextCard() {
@@ -197,7 +226,13 @@ function makeAnimal(kind, index = -1) {
   petIndex = index
   petDraft =
     index < 0
-      ? { kind, name: t('animal' + kind), coat: [0, 4, 6][kind - 15], pattern: 1, collar: 3 }
+      ? {
+          kind,
+          name: t('animal' + kind),
+          coat: (typeof petColors !== 'undefined' ? petColors[kind] : 0) ?? 0,
+          pattern: 1,
+          collar: 3,
+        }
       : { ...current().items[index] }
   const overlay = document.createElement('div')
   overlay.className = 'petEditor'
@@ -252,10 +287,12 @@ function makeAnimal(kind, index = -1) {
 }
 function placeObject(item) {
   const bag = current().items
+  if (item.kind === CRT) delete current().noScreen
   const x = lens?.x ?? 0.5
   const spread = Math.min(0.09, 0.28 * (lens?.view ?? 0.32))
   let spot
-  for (const y of [0.88, 0.69, 0.49, 0.34]) {
+  const rows = item.kind === RUG || item.kind === MAT ? [0.9, 0.82, 0.74] : [0.88, 0.69, 0.49, 0.34]
+  for (const y of rows) {
     for (const delta of [-1, 1, -1.7, 1.7, 0, -2.5, 2.5]) {
       spot = { x: clamp(x + spread * delta, 0.036, 0.964), y }
       if (
@@ -263,12 +300,12 @@ function placeObject(item) {
           (p) => Math.abs(p.x - spot.x) < 0.049 && Math.abs(p.y - y) < 0.17,
         )
       ) {
-        bag.push({ ...item, ...spot, on: false })
+        bag.push({ ...item, ...spot, on: item.kind === CRT })
         return
       }
     }
   }
-  bag.push({ ...item, ...spot, on: false })
+  bag.push({ ...item, ...spot, on: item.kind === CRT })
 }
 function setupCamera(stage) {
   const frame = stage.parentElement

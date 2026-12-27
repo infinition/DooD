@@ -323,7 +323,7 @@ function scene() {
     room = pod ? current().room : state.common
   const activeJob = !pod && state.job
   return `<main class="habitat"><section class="frame panorama ${pod ? 'privateRoom' : 'publicRoom'} ${state.night ? 'night' : ''}">
- <div id="stage">${pod ? landscape(room) + wing(room, false) + wing(room, true) + monitor(current()) : commonRoom(room)}</div>${podTools(pod)}
+ <div id="stage">${pod ? landscape(room) + wing(room, false) + wing(room, true) : commonRoom(room)}</div>${podTools(pod)}
  ${activeJob ? btn('quick', t(phase()), 'openChat', 'glass jobControl') : ''}
  <div class="hud">${btn('rooms', icon('room') + t((pod ? worlds : venues)[room]) + icon('down'), 'room', 'glass')}<div>${ib(state.night ? 'day' : 'night', 'night', 'glass')}${ib('help', 'help', 'glass')}</div></div>
  </section>${pod ? `<section class="furniture">${furnitureBar()}</section>` : ''}

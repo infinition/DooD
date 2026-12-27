@@ -34,15 +34,33 @@ const threadId = () => recipients.slice().sort().join('_')
 const byID = (id) => state.bots.find((b) => b.id === id)
 const stamp = (date) =>
   new Intl.DateTimeFormat(state.lang, { dateStyle: 'short', timeStyle: 'short' }).format(date)
-function summaryFor(bot) {
+function summaryTaskFor(bot) {
   const tasks = state.tasks.filter((m) => m.members.includes(bot.id) && !m.cancelled)
   const active = tasks.find((m) => ['working', 'collab'].includes(taskPhase(m)))
   const future = tasks.filter((m) => !m.start).sort((a, b) => a.due - b.due)[0]
-  const m = active || future || tasks.at(-1)
+  return active || future || tasks.at(-1) || null
+}
+function summaryFor(bot) {
+  const m = summaryTaskFor(bot)
   if (m) return [t(taskPhase(m)), m.text, stamp(m.start || m.due)]
   if (state.job && [state.job.lead, state.job.peer].includes(state.bots.indexOf(bot)))
     return [t(phase()), t('previewLabel'), '']
   return [bot.name, t('noSchedule'), t(moods[bot.mood])]
+}
+function openScreenThread(bot) {
+  if (!bot) return enterChat()
+  const task = summaryTaskFor(bot)
+  const validMembers = (task?.members || []).filter(byID)
+  if (validMembers.length > 1) {
+    recipients = validMembers.slice()
+    agendaOpen = false
+    searchText = ''
+    compose = 'conversation'
+    pageTo('chat')
+    return
+  }
+  const idx = state.bots.indexOf(bot)
+  enterChat(idx >= 0 ? idx : state.selected)
 }
 function screenHTML(bot) {
   const [status, title, when] = summaryFor(bot)

@@ -170,54 +170,70 @@ function commonRoom(index) {
   }
   return `<svg class="hall" viewBox="0 0 3000 560">${art}</svg>`
 }
-function monitor(bot) {
-  return `<button type="button" class="wallScreen" data-action="quick" aria-label="${t('screen')}" data-screen="${bot.id}">${screenHTML(bot)}</button>`
-}
 function miniRoom(b, i) {
-  const props = b.items
-    .map(
-      (item, k) =>
-        `<span class="miniItem ${isAnimal(item.kind) ? 'miniPet' : ''}" data-item="${k}">${prop(item.kind, item.on, item)}</span>`,
-    )
+  const inv = typeof podInventory === 'function' ? podInventory(b) : b.items
+  const props = inv
+    .map((item, k) => {
+      const cls = [
+        'miniItem',
+        isAnimal(item.kind) ? 'miniPet' : '',
+        item.kind === CRT ? 'miniCrt' : '',
+        item.kind === RUG || item.kind === MAT ? 'miniMat' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+      const tube = item.kind === CRT && typeof tubeDisplay === 'function' ? tubeDisplay(b) : ''
+      return `<span class="${cls}" data-item="${k}">${prop(item.kind, item.on, item)}${tube}</span>`
+    })
     .join('')
-  return `<div class="miniRoom">${landscape(b.room)}${props}<div class="model ${b.sleep ? 'asleep' : ''}"><div class="bounce">${creature(b)}</div></div><div class="guestSlot"></div><div class="miniScreen" data-screen="${b.id}">${screenHTML(b)}</div></div>`
+  return `<div class="miniRoom" data-bot="${esc(b.id)}">${landscape(b.room)}${props}<div class="model ${b.sleep ? 'asleep' : ''}"><div class="bounce">${creature(b)}</div></div><div class="guestSlot"></div></div>`
 }
 function updateVisitors() {
   document.querySelectorAll('.miniRoom').forEach((room, i) => {
-    const bot = state.bots[i]
+    const bot = (room.dataset.bot ? byID(room.dataset.bot) : null) || state.bots[i]
     if (!bot) return
+    const botIdx = state.bots.indexOf(bot)
+    const inv = typeof podInventory === 'function' ? podInventory(bot) : bot.items
     let pets = 0
     const occupied = []
     for (const node of room.querySelectorAll('.miniItem')) {
-      const item = bot.items[+node.dataset.item]
+      const item = inv[+node.dataset.item]
       if (!item) continue
       const pet = isAnimal(item.kind)
+      const isFlat = item.kind === RUG || item.kind === MAT
       const slot = pets
       let x = pet ? [0.24, 0.76, 0.45, 0.61][pets++ % 4] : clamp(0.5 + (item.x - 0.5) * 2.35, 0.084, 0.916)
       if (pet && item.x > 0.5) x = 1 - x
-      let y = pet ? 97 : clamp(item.y * 100, 30, 92)
-      for (
-        let n = 0;
-        n < 12 && occupied.some((o) => Math.abs(o.x - x) < 0.13 && Math.abs(o.y - y) < 14);
-        n++
-      ) {
-        y -= 16
-        if (y < 34) {
-          x = x > 0.5 ? x - 0.15 : x + 0.15
-          y = 94
+      let y = pet ? 97 : item.kind === CRT ? clamp(item.y * 100, 32, 74) : clamp(item.y * 100, 30, 92)
+      if (!isFlat) {
+        for (
+          let n = 0;
+          n < 12 && occupied.some((o) => Math.abs(o.x - x) < 0.13 && Math.abs(o.y - y) < 14);
+          n++
+        ) {
+          y -= 16
+          if (y < 34) {
+            x = x > 0.5 ? x - 0.15 : x + 0.15
+            y = 94
+          }
         }
+        occupied.push({ x, y })
       }
-      occupied.push({ x, y })
       node.style.left = x * 100 + '%'
       node.style.top = y + '%'
-      node.style.zIndex=floorDepth(item,y/100)
+      node.style.zIndex = floorDepth(item, y / 100)
       if (pet) node.style.animationDelay = -(i * 2.7 + slot * 1.6) + 's'
       if (pet) node.style.setProperty('--shift', x < 0.5 ? '55%' : '-55%')
     }
-    const g=groupForScene()
-    const guests=phase()==='collab'&&state.job.lead===i?[state.bots[state.job.peer]]:g?.ids[0]===bot.id?g.ids.slice(1).map(byID):[]
-    room.classList.toggle('hosting',guests.length>0)
-    room.classList.toggle('crowd',guests.length>1)
-    room.querySelector('.guestSlot').innerHTML=guests.map(b=>creature(b)).join('')
+    const g = groupForScene()
+    const guests =
+      phase() === 'collab' && state.job?.lead === botIdx
+        ? [state.bots[state.job.peer]].filter(Boolean)
+        : g?.ids[0] === bot.id
+          ? g.ids.slice(1).map(byID).filter(Boolean)
+          : []
+    room.classList.toggle('hosting', guests.length > 0)
+    room.classList.toggle('crowd', guests.length > 1)
+    room.querySelector('.guestSlot').innerHTML = guests.map((b) => creature(b)).join('')
   })
 }

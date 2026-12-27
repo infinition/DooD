@@ -39,6 +39,7 @@ function portableBot(source, personality = false) {
   }
   requireValue(bot.name.trim())
   if (source.iris) bot.iris = color(source.iris)
+  if (source.noScreen === true) bot.noScreen = true
   for (const [key, options] of Object.entries(fields)) bot[key] = index(source[key], options)
   bot.items = list(source.items, 48).map((it) => {
     const item = { kind: index(it.kind, objects), x: num(it.x, 0, 1), y: num(it.y, 0, 1), on: it.on === true }

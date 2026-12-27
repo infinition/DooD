@@ -627,6 +627,13 @@ small {
 .left.walking .face {
   transform: translateX(-5px);
 }
+.tailFlip {
+  transform-origin: 100px 151px;
+  transition: transform 0.18s ease-out;
+}
+.actor.left .tailFlip {
+  transform: scaleX(-1);
+}
 .walking .arm,
 .happy .arm {
   animation: wave 0.24s ease-in-out infinite alternate;

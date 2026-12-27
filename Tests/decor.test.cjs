@@ -1,0 +1,182 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const vm = require('node:vm')
+const fs = require('node:fs')
+const path = require('node:path')
+
+function loadDecorContext() {
+  const en = JSON.parse(fs.readFileSync(path.join(__dirname, '../Web/locales/en.json'), 'utf8'))
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, '../Web/locales/fr.json'), 'utf8'))
+  const state = { lang: 'en', bots: [], selected: 0, threads: {} }
+  const ctx = {
+    window: {},
+    document: { querySelectorAll: () => [], getElementById: () => null },
+    Math,
+    Map,
+    Set,
+    Array,
+    Object,
+    JSON,
+    Date,
+    locales: { en, fr },
+    state,
+    t: (k) => (locales[state.lang] && locales[state.lang][k]) || k,
+    esc: (s) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;'),
+    clamp: (v, a, b) => Math.max(a, Math.min(v, b)),
+    seq: (n, f) => Array.from({ length: n }, (_, i) => f(i)).join(''),
+    round: (x, y, w, h, fill, r = 6) =>
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`,
+    point: (cx, cy, r, fill) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`,
+    shade: (c) => c,
+    screenHTML: (b) => `<strong>${b.name}</strong><span>Active</span>`,
+    colors: ['#57e86b'],
+    fields: { hat: [0] },
+    pivots: { eyes: [0, 0] },
+  }
+  ctx.locales = { en, fr }
+  ctx.t = (k) => (ctx.locales[ctx.state.lang] && ctx.locales[ctx.state.lang][k]) || k
+  const vmCtx = vm.createContext(ctx)
+  for (const file of ['worlds.js', 'decor.js', 'pods.js', 'vector.js', 'exchange.js', 'life.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../Web', file), 'utf8'), vmCtx)
+  }
+  vmCtx._objects = [...vm.runInContext('objects', vmCtx)]
+  vmCtx._coats = [...vm.runInContext('coats', vmCtx)]
+  vmCtx.isAnimal = vm.runInContext('isAnimal', vmCtx)
+  return vmCtx
+}
+
+test('catalogue indices 0..17 stay unchanged and 18..26 are appended in order', () => {
+  const ctx = loadDecorContext()
+  assert.deepEqual(ctx._objects.slice(18, 27), [
+    'crt',
+    'lizard',
+    'medusa',
+    'minibot',
+    'rug',
+    'fridge',
+    'stove',
+    'mat',
+    'bag',
+  ])
+  assert.equal(ctx._coats[8], '#16161d')
+  assert.equal(ctx._coats[9], '#69db7c')
+  assert.equal(ctx.isAnimal(15), true)
+  assert.equal(ctx.isAnimal(17), true)
+  assert.equal(ctx.isAnimal(18), false)
+  assert.equal(ctx.isAnimal(19), true)
+  assert.equal(ctx.isAnimal(20), true)
+  assert.equal(ctx.isAnimal(21), true)
+  assert.equal(ctx.isAnimal(22), false)
+  assert.equal(ctx.isAnimal(26), false)
+})
+
+test('floorDepth places rug and exercise mat beneath characters and pets at every y', () => {
+  const ctx = loadDecorContext()
+  assert.equal(ctx.floorDepth({ kind: 22 }, 0.99), 5)
+  assert.equal(ctx.floorDepth({ kind: 25 }, 0.99), 6)
+  const actorTop = ctx.floorDepth({ kind: -1 }, 0.52)
+  assert.ok(ctx.floorDepth({ kind: 22 }, 0.99) < actorTop)
+  assert.ok(ctx.floorDepth({ kind: 25 }, 0.99) < actorTop)
+  assert.ok(ctx.floorDepth({ kind: 23 }, 0.7) > ctx.floorDepth({ kind: 23 }, 0.6))
+})
+
+test('podInventory injects virtual CRT for legacy pods, avoids duplicates and respects noScreen', () => {
+  const ctx = loadDecorContext()
+  const legacy = { id: 'b1', name: 'Ooze', items: [{ kind: 6, x: 0.25, y: 0.72 }] }
+  const inv = ctx.podInventory(legacy)
+  assert.equal(inv.length, 2)
+  assert.equal(inv[1].kind, 18)
+  assert.equal(inv[1].virtual, true)
+
+  const withCrt = { id: 'b1', name: 'Ooze', items: [{ kind: 18, x: 0.4, y: 0.55, on: true }] }
+  assert.equal(ctx.podInventory(withCrt).length, 1)
+
+  const removed = { id: 'b1', name: 'Ooze', noScreen: true, items: [] }
+  assert.equal(ctx.podInventory(removed).length, 0)
+
+  const full = {
+    id: 'b1',
+    name: 'Ooze',
+    items: Array.from({ length: 48 }, (_, i) => ({ kind: 8, x: 0.1 + i * 0.01, y: 0.7 })),
+  }
+  assert.equal(ctx.podInventory(full).length, 48)
+})
+
+test('portableBot preserves noScreen, CRT, new pets, new coats and new furniture', () => {
+  const ctx = loadDecorContext()
+  const bot = {
+    name: 'Zor',
+    color: 0,
+    hat: 0,
+    room: 0,
+    noScreen: true,
+    draw: [],
+    items: [
+      { kind: 15, x: 0.3, y: 0.8, coat: 8, pattern: 0, collar: 0, name: 'Noir' },
+      { kind: 19, x: 0.4, y: 0.8, coat: 9, pattern: 0, collar: 0, name: 'Zek' },
+      { kind: 20, x: 0.5, y: 0.8, coat: 5, pattern: 1, collar: 2, name: 'Luma' },
+      { kind: 21, x: 0.6, y: 0.8, coat: 6, pattern: 0, collar: 0, name: 'Bip' },
+      { kind: 22, x: 0.5, y: 0.75 },
+      { kind: 23, x: 0.2, y: 0.65 },
+      { kind: 24, x: 0.28, y: 0.65 },
+      { kind: 25, x: 0.7, y: 0.75 },
+      { kind: 26, x: 0.8, y: 0.7 },
+    ],
+  }
+  const exported = ctx.portableBot(bot)
+  assert.equal(exported.noScreen, true)
+  assert.equal(exported.items.length, 9)
+  assert.equal(exported.items[0].coat, 8)
+  assert.equal(exported.items[1].kind, 19)
+  assert.equal(exported.items[1].coat, 9)
+})
+
+test('solid black cat and dog have true solid coats and new species render animated parts', () => {
+  const ctx = loadDecorContext()
+  const blackCat = ctx.animalSVG(15, { coat: 8, pattern: 0, collar: 0 })
+  assert.match(blackCat, /#16161d/)
+  assert.doesNotMatch(blackCat, /#ffefda/)
+  assert.doesNotMatch(blackCat, /#ffb5af/)
+
+  const blackDog = ctx.animalSVG(16, { coat: 8, pattern: 0, collar: 0 })
+  assert.match(blackDog, /#16161d/)
+  assert.doesNotMatch(blackDog, /#693e42/)
+  assert.doesNotMatch(blackDog, /#fff1d2/)
+
+  const lizard = ctx.animalSVG(19, { coat: 9, pattern: 0, collar: 0 })
+  assert.match(lizard, /class="flick"/)
+  const medusa = ctx.animalSVG(20, { coat: 5, pattern: 0, collar: 0 })
+  assert.match(medusa, /class="floatBell"/)
+  assert.match(medusa, /class="tendril"/)
+  const minibot = ctx.animalSVG(21, { coat: 6, pattern: 0, collar: 0 })
+  assert.match(minibot, /class="jet"/)
+})
+
+test('objectCue avoids consecutive repeats and falls back to useN when quips are missing', () => {
+  const ctx = loadDecorContext()
+  const seen = new Set()
+  let prev = null
+  for (let i = 0; i < 8; i++) {
+    const line = ctx.objectCue(18)
+    assert.notEqual(line, prev)
+    seen.add(line)
+    prev = line
+  }
+  assert.ok(seen.size >= 2)
+  assert.equal(ctx.objectCue(0), ctx.t('use0'))
+})
+
+test('furnitureArt renders CRT, rug, fridge, stove, mat and punching bag cleanly', () => {
+  const ctx = loadDecorContext()
+  assert.match(ctx.prop(18, true), /#09242a/)
+  assert.match(ctx.prop(22, false), /scale\(1 \.3\)/)
+  assert.match(ctx.prop(23, true), /#fae49e/)
+  assert.match(ctx.prop(24, true), /class="drift"/)
+  assert.match(ctx.prop(25, false), /#6fdba4/)
+  assert.match(ctx.prop(26, false), /class="punchBag"/)
+})

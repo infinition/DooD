@@ -73,7 +73,7 @@ function bodyArt(b, c, shape, id, wing, hat, eyes, mouth) {
       ? '<path fill="#473a6e" d="M51 69L38 53L54 53L34 31L74 40L68 16L100 28Q149 7 162 47L143 68L129 43L97 53L84 41L61 53Z"/>'
       : '<path d="M69 42Q58 8 118 9Q85 22 149 18L118 41L91 36Z" fill="#ffb452"/>'
   const humanBody = `<path d="M85 107v16l-13 9L68 158Q102 167 133 158L126 130L111 122V105Z" fill="${suit}"/><path d="M84 118L100 142L116 119Z" fill="#fff"/><path d="M76 148h47" stroke-width="3"/>${point(48, 81, 12, c)}${point(151, 81, 12, c)}`
-  return `${rigPart(b, 'tail')}<g class="legs">${sides('Leg', `<g class="foot">${leg}</g>`)}</g>
+  return `<g class="tailFlip">${rigPart(b, 'tail')}</g><g class="legs">${sides('Leg', `<g class="foot">${leg}</g>`)}</g>
  <g class="torso">${rigPart(b, 'back', `<g class="wings">${wing}</g>`)}
  ${sides('Arm', `<g class="arm">${arm}</g>`)}
  ${human ? humanBody : ''}
