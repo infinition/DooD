@@ -704,8 +704,8 @@ test('create_dood creates a unique Dood, respects configurable limit/duplicates/
     'create_dood',
     {
       name: 'Architecte',
-      role: 'GitHub PR & Issue Architect',
-      prompt: 'Watch PRs and issues carefully.',
+      role: 'GitHub PR &amp; Issue Architect',
+      prompt: 'Watch PRs &amp; issues carefully.',
       packs: ['dev', 'web'],
       inherit_workspace: true,
       on_edge: false,
@@ -714,6 +714,7 @@ test('create_dood creates a unique Dood, respects configurable limit/duplicates/
   )
   assert.equal(res.ok, true)
   assert.equal(res.name, 'Architecte')
+  assert.equal(res.role, 'GitHub PR & Issue Architect')
   assert.equal(res.workspace, '/tmp/project-repo')
   assert.equal(res.onEdge, false)
   assert.equal(state.bots.length, 3)

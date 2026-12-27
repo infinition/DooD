@@ -126,11 +126,8 @@ function botRow(ids, action, idx) {
  ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}</span><span class="personCopy">${esc(names)}<small data-preview="${key}"></small></span>`, 'openChat', 'person')}
  ${rowOps}${toggle}</div>`
 }
-function inbox() {
-  recipients = recipients.filter(byID)
-  if (!recipients.length) recipients = [current().id]
-  const names = compactName(recipients)
-  const groupKeys = Object.keys(state.threads).filter((k) => k.includes('_') && k.split('_').every(byID))
+function renderPeopleStripHTML() {
+  const groupKeys = Object.keys(state.threads || {}).filter((k) => k.includes('_') && k.split('_').every(byID))
   const allRows = [
     ...state.bots.map((bot, i) => ({ key: bot.id, ids: [bot.id], action: 'solo:' + i, idx: i })),
     ...groupKeys.map((k) => ({ key: k, ids: k.split('_'), action: 'reopen:' + k, idx: null })),
@@ -138,9 +135,16 @@ function inbox() {
   const archivedCount = allRows.filter((r) => state.threads[r.key]?.archived).length
   if (!archivedCount && showArchived) showArchived = false
   const visibleRows = allRows.filter((r) => Boolean(state.threads[r.key]?.archived) === showArchived)
-  const people = visibleRows.length
+  const html = visibleRows.length
     ? visibleRows.map((r) => botRow(r.ids, r.action, r.idx)).join('')
     : `<small class="emptyListNote">${t(showArchived ? 'noArchivedChats' : 'noActiveChats')}</small>`
+  return { html, archivedCount }
+}
+function inbox() {
+  recipients = recipients.filter(byID)
+  if (!recipients.length) recipients = [current().id]
+  const names = compactName(recipients)
+  const { html: people, archivedCount } = renderPeopleStripHTML()
   const primaryBot = byID(recipients[0])
   const resolvedEngine = typeof resolveProviderForBot === 'function' && primaryBot ? resolveProviderForBot(primaryBot) : null
   const hint = compose === 'mission' ? t('promptMission') : t('chatHint').replace('{name}', names)
@@ -536,6 +540,12 @@ function refreshInbox() {
       save()
       render()
     }
+  }
+  const strip = $('.peopleStrip')
+  if (strip) {
+    const prevScroll = strip.scrollTop
+    strip.innerHTML = renderPeopleStripHTML().html
+    strip.scrollTop = prevScroll
   }
   refreshPortraits()
   filterRows()

@@ -2692,7 +2692,15 @@ async function executeAgentTool(name, args, ctx) {
   }
 
   if (name === 'create_dood') {
-    const rawName = String(args.name || '').trim().slice(0, 24)
+    const cleanText = (v) =>
+      String(v || '')
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .trim()
+    const rawName = cleanText(args.name).slice(0, 24)
     if (!rawName) return { ok: false, error: 'name is required' }
     const cap = typeof maxBotsLimit === 'function' ? maxBotsLimit() : clamp(Number(state.maxBots) || 12, 4, 24)
     if (state.bots.length >= cap) {
@@ -2733,8 +2741,8 @@ async function executeAgentTool(name, args, ctx) {
       ? args.packs.map((p) => String(p).toLowerCase()).filter((p) => ['dev', 'web', 'mac'].includes(p))
       : []
     const packs = validPacks.length ? [...new Set(validPacks)] : ['web']
-    const role = String(args.role || '').trim().slice(0, 60)
-    const prompt = String(args.prompt || '').trim().slice(0, 2000)
+    const role = cleanText(args.role).slice(0, 60)
+    const prompt = cleanText(args.prompt).slice(0, 2000)
     const created = {
       ...base,
       id: newID(),
@@ -2757,10 +2765,8 @@ async function executeAgentTool(name, args, ctx) {
     state.threads ??= {}
     state.threads[created.id] = { id: newID(), lines: [] }
     save()
-    if (typeof render === 'function' && (page === 'home' || page === 'pods' || page === 'chat')) {
-      if (page === 'chat') refreshInbox()
-      else render()
-    }
+    if (page === 'chat' && typeof refreshInbox === 'function') refreshInbox()
+    else if (typeof render === 'function' && ['home', 'pods', 'meet'].includes(page)) render()
     pushActivityLine(
       threadObj,
       threadKey,
