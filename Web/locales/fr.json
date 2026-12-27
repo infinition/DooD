@@ -702,5 +702,7 @@
   "quip25_1": "Gainage à 100 %.",
   "quip25_2": "Étirements avant le code.",
   "quip26_1": "Crochet gauche, crochet droit !",
-  "quip26_2": "Stress neutralisé."
+  "quip26_2": "Stress neutralisé.",
+  "budgetReached": "Budget de la mission atteint. Vérifie l’avancement avant de continuer.",
+  "callingMCP": "{name} a utilisé MCP ({tool})"
 }

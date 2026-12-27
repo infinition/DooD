@@ -94,6 +94,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     if capture == nil {
       window.setFrameAutosaveName("studio")
       setupStatusItem()
+      DispatchQueue.global(qos: .utility).async {
+        _ = MemoryStore.shared.consolidate()
+      }
     }
     present()
     if capture == nil { edge.configure(json: state) }
@@ -501,7 +504,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let shared = obj["shared"] as? Bool ?? false
         let category = (obj["category"] as? String) ?? "fact"
         _ = MemoryStore.shared.remember(
-          scope: shared ? "shared" : (obj["project"] as? Bool == true ? projectScope(botId) ?? "" : botId), category: category, content: content)
+          scope: shared ? "shared" : (obj["project"] as? Bool == true ? projectScope(botId) ?? "" : botId), category: category, content: content, source: "user")
         let rows = MemoryStore.shared.list(botId: botId, project:projectScope(botId))
         let payload: [String: Any] = ["botId": botId, "memories": rows]
         if let json = try? JSONSerialization.data(withJSONObject: payload),

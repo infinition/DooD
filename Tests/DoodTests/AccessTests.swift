@@ -80,4 +80,151 @@ final class AccessTests: XCTestCase {
     _ = store.remember(scope: "b", content: "replacement", supersedeId: id)
     XCTAssertEqual(store.recall(botId: "a", query: "fixture").first?["id"] as? String, id)
   }
+
+  func testSemanticRecallContradictionAndConsolidation() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = MemoryStore(path: dir.appendingPathComponent("semantic.sqlite"))
+
+    // 1. Local semantic recall catches inflections & accent-insensitive queries
+    let deploy = store.remember(
+      scope: "a", category: "rule", content: "Déploiement production: utiliser le script build_app", source: "user")
+    XCTAssertEqual(deploy["ok"] as? Bool, true)
+    let hits = store.recall(botId: "a", query: "deploier script build", reinforce: false)
+    XCTAssertEqual(hits.first?["id"] as? String, deploy["id"] as? String)
+    XCTAssertEqual(hits.first?["source"] as? String, "user")
+
+    // 2. Automatic contradiction resolution on same subject prefix
+    let oldPref = store.remember(scope: "a", content: "Preferred editor: Vim")
+    let newPref = store.remember(scope: "a", content: "Preferred editor: Zed")
+    XCTAssertEqual(newPref["contradictionResolved"] as? Bool, true)
+    XCTAssertEqual(newPref["superseded"] as? String, oldPref["id"] as? String)
+    let active = store.list(botId: "a").compactMap { $0["content"] as? String }
+    XCTAssertTrue(active.contains("Preferred editor: Zed"))
+    XCTAssertFalse(active.contains("Preferred editor: Vim"))
+
+    // 3. In-place edit updates searchable text
+    let newId = try XCTUnwrap(newPref["id"] as? String)
+    XCTAssertTrue(store.update(id: newId, content: "Preferred editor: Helix", scope: "a"))
+    XCTAssertEqual(store.recall(botId: "a", query: "Helix", reinforce: false).first?["id"] as? String, newId)
+
+    // 4. Consolidation merges near-duplicate active facts
+    _ = store.remember(scope: "a", content: "Always run swift test before tagging a release")
+    _ = store.remember(scope: "a", content: "Always run swift test before tagging a release!")
+    let summary = store.consolidate()
+    XCTAssertGreaterThanOrEqual(summary["merged"] ?? 0, 1)
+  }
+
+  func testControlledGitWorktreeReviewAndMerge() async throws {
+    let fm = FileManager.default
+    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: dir) }
+
+    func git(_ args: [String], cwd: URL = dir) throws {
+      let p = Process()
+      p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+      p.arguments = args
+      p.currentDirectoryURL = cwd
+      p.standardOutput = FileHandle.nullDevice
+      p.standardError = FileHandle.nullDevice
+      try p.run()
+      p.waitUntilExit()
+      XCTAssertEqual(p.terminationStatus, 0, "git \(args.joined(separator: " ")) failed")
+    }
+
+    try git(["init", "-b", "main"])
+    try git(["config", "user.email", "test@dood.local"])
+    try git(["config", "user.name", "Dood Test"])
+    try "base\n".write(to: dir.appendingPathComponent("app.txt"), atomically: true, encoding: .utf8)
+    try git(["add", "app.txt"])
+    try git(["commit", "-m", "init"])
+
+    let wt = dir.appendingPathComponent("wt-feature")
+    let created = await ToolRunner.run(
+      name: "git_worktree",
+      args: ["action": "create", "branch": "dood/feat", "target": "wt-feature"],
+      workspace: dir.path)
+    XCTAssertEqual(created["ok"] as? Bool, true)
+
+    try "feature\n".write(to: wt.appendingPathComponent("feat.txt"), atomically: true, encoding: .utf8)
+    try git(["add", "feat.txt"], cwd: wt)
+    try git(["commit", "-m", "feat"], cwd: wt)
+
+    // Dirty human edit in main protects against merge
+    try "human edit\n".write(to: dir.appendingPathComponent("app.txt"), atomically: true, encoding: .utf8)
+    let rev = await ToolRunner.run(
+      name: "git_worktree",
+      args: ["action": "review", "target": "wt-feature"],
+      workspace: dir.path)
+    XCTAssertEqual(rev["ok"] as? Bool, true)
+    XCTAssertEqual(rev["mainDirty"] as? Bool, true)
+
+    let refused = await ToolRunner.run(
+      name: "git_worktree",
+      args: ["action": "merge", "branch": "dood/feat"],
+      workspace: dir.path)
+    XCTAssertEqual(refused["ok"] as? Bool, false)
+
+    // Restore clean main, merge cleanly, remove worktree & merged branch
+    try "base\n".write(to: dir.appendingPathComponent("app.txt"), atomically: true, encoding: .utf8)
+    let merged = await ToolRunner.run(
+      name: "git_worktree",
+      args: ["action": "merge", "branch": "dood/feat"],
+      workspace: dir.path)
+    XCTAssertEqual(merged["ok"] as? Bool, true)
+    XCTAssertTrue(fm.fileExists(atPath: dir.appendingPathComponent("feat.txt").path))
+
+    let removed = await ToolRunner.run(
+      name: "git_worktree",
+      args: ["action": "remove", "target": "wt-feature", "branch": "dood/feat", "delete_branch": true],
+      workspace: dir.path)
+    XCTAssertEqual(removed["ok"] as? Bool, true)
+  }
+
+  func testLocalMCPPermissionsAndStdioSession() async throws {
+    let fm = FileManager.default
+    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: dir) }
+
+    // Per-Dood ToolAccess rejects unauthorized servers
+    let botNoMCP: [String: Any] = ["id": "a"]
+    XCTAssertNil(ToolAccess(name: "mcp_call", args: ["server": "demo", "tool": "ping"], bot: botNoMCP))
+    let botWithMCP: [String: Any] = ["id": "a", "mcpServers": ["demo"]]
+    XCTAssertNil(ToolAccess(name: "mcp_call", args: ["server": "other", "tool": "ping"], bot: botWithMCP))
+    XCTAssertNotNil(ToolAccess(name: "mcp_call", args: ["server": "demo", "tool": "ping"], bot: botWithMCP))
+
+    // Spin up a tiny mock stdio MCP server in Python to test real JSON-RPC handshake + list + call
+    let script = dir.appendingPathComponent("mock_mcp.py")
+    let py = """
+    import json, sys
+    for line in sys.stdin:
+      msg = json.loads(line)
+      m = msg.get("method")
+      if m == "initialize":
+        print(json.dumps({"jsonrpc":"2.0","id":msg["id"],"result":{"protocolVersion":"2024-11-05","capabilities":{}}}), flush=True)
+      elif m == "tools/list":
+        print(json.dumps({"jsonrpc":"2.0","id":msg["id"],"result":{"tools":[{"name":"echo","description":"Echo text","inputSchema":{"type":"object"}}]}}), flush=True)
+      elif m == "tools/call":
+        txt = msg.get("params",{}).get("arguments",{}).get("text","")
+        print(json.dumps({"jsonrpc":"2.0","id":msg["id"],"result":{"content":[{"type":"text","text":"pong:" + txt}]}}), flush=True)
+    """
+    try py.write(to: script, atomically: true, encoding: .utf8)
+
+    let client = MCPClient(configURL: dir.appendingPathComponent("mcp.json"))
+    try client.saveServers([
+      MCPServerConfig(
+        id: "demo", name: "Demo", command: "/usr/bin/python3", args: [script.path], env: nil, enabled: true)
+    ])
+    let listed = await client.listTools(serverId: "demo")
+    XCTAssertEqual(listed["ok"] as? Bool, true)
+    let tools = listed["tools"] as? [[String: Any]] ?? []
+    XCTAssertEqual(tools.first?["name"] as? String, "echo")
+
+    let called = await client.callTool(serverId: "demo", toolName: "echo", arguments: ["text": "hello"])
+    XCTAssertEqual(called["ok"] as? Bool, true)
+    XCTAssertEqual(called["output"] as? String, "pong:hello")
+  }
 }

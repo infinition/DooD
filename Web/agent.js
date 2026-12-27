@@ -199,6 +199,8 @@ const NATIVE_TOOLS = new Set([
   'remember_fact',
   'recall_memory',
   'forget_memory',
+  'mcp_list',
+  'mcp_call',
 ])
 
 const TOOL_CATALOG = {
@@ -685,21 +687,68 @@ const TOOL_CATALOG = {
   git_worktree: {
     pack: 'dev',
     hot: false,
-    summary: 'List, create, or remove isolated git worktrees for safe parallel development.',
-    keywords: 'git worktree branch isolate parallel',
+    summary: 'List, create, review, merge or remove isolated git worktrees safely.',
+    keywords: 'git worktree branch isolate parallel review merge',
     schema: {
       type: 'function',
       function: {
         name: 'git_worktree',
-        description: 'Manage git worktrees (action: list, create, remove).',
+        description:
+          'Manage isolated git worktrees (action: list, create, review, merge, remove). Merge protects dirty main workspaces and never pushes.',
         parameters: {
           type: 'object',
           properties: {
-            action: { type: 'string', enum: ['list', 'create', 'remove'], description: 'Worktree operation.' },
+            action: {
+              type: 'string',
+              enum: ['list', 'create', 'review', 'merge', 'remove'],
+              description: 'Worktree operation.',
+            },
             path: { type: 'string', description: 'Repository path (defaults to Pod workspace).' },
-            target: { type: 'string', description: 'Target folder path for create or remove.' },
-            branch: { type: 'string', description: 'Branch name for create.' },
+            target: { type: 'string', description: 'Target folder path for create, review or remove.' },
+            branch: { type: 'string', description: 'Branch name for create, merge or remove.' },
+            delete_branch: { type: 'boolean', description: 'Safely delete merged branch on remove.' },
           },
+        },
+      },
+    },
+  },
+  mcp_list: {
+    pack: 'mcp',
+    hot: false,
+    summary: 'List enabled local MCP servers or discover tools exposed by a server.',
+    keywords: 'mcp server tools connector plugin catalog',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'mcp_list',
+        description: 'List allowed local MCP servers for this Dood, or list tools on one server.',
+        parameters: {
+          type: 'object',
+          properties: {
+            server: { type: 'string', description: 'Optional MCP server id to inspect.' },
+          },
+        },
+      },
+    },
+  },
+  mcp_call: {
+    pack: 'mcp',
+    hot: false,
+    summary: 'Invoke a tool on an authorized local MCP server.',
+    keywords: 'mcp call tool connector external',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'mcp_call',
+        description: 'Call a tool on an authorized local MCP server.',
+        parameters: {
+          type: 'object',
+          properties: {
+            server: { type: 'string', description: 'Authorized MCP server id.' },
+            tool: { type: 'string', description: 'Exact MCP tool name.' },
+            arguments: { type: 'object', description: 'JSON arguments object for the MCP tool.' },
+          },
+          required: ['server', 'tool'],
         },
       },
     },
@@ -833,8 +882,10 @@ function shouldRequireApproval(bot, toolName, args = {}) {
     return isDangerousCommand(args.command)
   }
   if (toolName === 'git_worktree') {
-    return String(args.action || '').toLowerCase() === 'remove'
+    const act = String(args.action || '').toLowerCase()
+    return act === 'remove' || act === 'merge'
   }
+  if (toolName === 'mcp_call') return true
   return true
 }
 
@@ -1014,13 +1065,18 @@ function enabledSkillsFor(bot) {
 
 function isMutatingTool(name, args = {}) {
   if (name === 'remember_fact' && args.shared || name === 'forget_memory') return true
-  if (['edit_file', 'write_file', 'run_shell', 'open_mac'].includes(name)) return true
-  if (name === 'git_worktree' && ['create', 'remove'].includes(String(args.action || '').toLowerCase())) return true
+  if (['edit_file', 'write_file', 'run_shell', 'open_mac', 'mcp_call'].includes(name)) return true
+  if (
+    name === 'git_worktree' &&
+    ['create', 'merge', 'remove'].includes(String(args.action || '').toLowerCase())
+  )
+    return true
   return false
 }
 
 function allowedToolNames(bot, allowAskDood = true, delegated = false) {
   const packs = new Set(['core', ...botPacks(bot)])
+  if (Array.isArray(bot?.mcpServers) && bot.mcpServers.length > 0) packs.add('mcp')
   const names = []
   for (const [name, entry] of Object.entries(TOOL_CATALOG)) {
     if (!packs.has(entry.pack)) continue
@@ -1574,6 +1630,8 @@ function summarizeToolActivity(bot, name, args) {
   if (name === 'forget_memory') return t('forgotNote').replace('{name}', bot.name)
   if (name === 'discover_tools') return t('discoveringTools').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || 'all', 48))
   if (name === 'open_mac') return t('openingTarget').replace('{name}', bot.name).replace('{target}', shortSpeech(args.target || '', 64))
+  if (name === 'mcp_list' || name === 'mcp_call')
+    return t('callingMCP').replace('{name}', bot.name).replace('{tool}', shortSpeech(args.tool || args.server || 'MCP', 48))
   return `${bot.name}: ${name}`
 }
 
@@ -1659,7 +1717,11 @@ async function runDoodTurn({
       if (result.stopped || run.cancelled) return streamed
 
       const text = (result.text || streamed || '').trim()
-      frame = await transition(turn, 'respond', { text: text || null, calls: result.toolCalls || [] })
+      frame = await transition(turn, 'respond', {
+        text: text || null,
+        calls: result.toolCalls || [],
+        usage: result.usage || null,
+      })
       let line = threadObj.lines.findLast((l) => l.stream === streamId && l.from === bot.id)
       if (frame.action === 'done' && text && !line) {
         line = { from: bot.id, text, at: Date.now() }
@@ -1693,6 +1755,7 @@ async function runDoodTurn({
       frame = await transition(turn, 'observe', { items })
     }
     if (frame.action === 'limit') throw new Error(t('stepLimit'))
+    if (frame.action === 'budget') throw new Error(t('budgetReached'))
     return ''
   } finally {
     if (frame && ['model', 'tools'].includes(frame.action)) await transition(turn, 'cancel').catch(() => {})
@@ -1762,6 +1825,7 @@ async function executeAgentTool(name, args, ctx) {
     if (name === 'remember_fact' || name === 'forget_memory') {
       requestMemories(bot.id)
     }
+    if (typeof reactToAgentTool === 'function') reactToAgentTool(bot.id, name, res?.ok !== false)
     if (pill) {
       pill.detail = formatToolDetail(name, args, res)
       if (res?.ok && res?.checkpointId) {

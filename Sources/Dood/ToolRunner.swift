@@ -102,13 +102,78 @@ enum ToolRunner {
         return await runGit(
           ["worktree", "add", "-b", branch, resolvePath(wtPath, workspace: workspace)], cwd: cwd)
       }
+      if action == "review" {
+        let wtPath = ((args["target"] as? String) ?? (args["path"] as? String) ?? "").trimmingCharacters(
+          in: .whitespacesAndNewlines)
+        let reviewCwd = wtPath.isEmpty ? cwd : resolvePath(wtPath, workspace: workspace)
+        let mainDirty = await isWorkspaceDirty(cwd: cwd)
+        let wtStatus = await runGit(["status", "--short", "--branch"], cwd: reviewCwd)
+        let diffStat = await runGit(["diff", "--stat"], cwd: reviewCwd)
+        let diffBody = await runGit(["diff"], cwd: reviewCwd)
+        let commits = await runGit(["log", "--oneline", "-n", "10"], cwd: reviewCwd)
+        return [
+          "ok": (wtStatus["ok"] as? Bool ?? false),
+          "mainDirty": mainDirty,
+          "status": wtStatus["stdout"] as? String ?? "",
+          "diffStat": diffStat["stdout"] as? String ?? "",
+          "diff": truncateHeadTail(diffBody["stdout"] as? String ?? "", maxChars: 8000),
+          "commits": commits["stdout"] as? String ?? "",
+        ]
+      }
+      if action == "merge" {
+        let branch = (args["branch"] as? String ?? "").trimmingCharacters(
+          in: .whitespacesAndNewlines)
+        guard !branch.isEmpty, !branch.hasPrefix("-") else {
+          return ["ok": false, "error": "Valid branch name is required to merge"]
+        }
+        if await isWorkspaceDirty(cwd: cwd) {
+          return [
+            "ok": false,
+            "error": "Main workspace has uncommitted changes. Commit or stash them before merging.",
+          ]
+        }
+        let merged = await runGit(
+          ["merge", "--no-ff", branch, "-m", "Merge branch '\(branch)'"], cwd: cwd)
+        if merged["ok"] as? Bool != true {
+          _ = await runGit(["merge", "--abort"], cwd: cwd)
+          var out = merged
+          out["aborted"] = true
+          return out
+        }
+        return merged
+      }
       if action == "remove" {
         let wtPath = ((args["target"] as? String) ?? (args["path"] as? String) ?? "").trimmingCharacters(
           in: .whitespacesAndNewlines)
         guard !wtPath.isEmpty else { return ["ok": false, "error": "target path is required"] }
-        return await runGit(["worktree", "remove", resolvePath(wtPath, workspace: workspace)], cwd: cwd)
+        let removed = await runGit(
+          ["worktree", "remove", resolvePath(wtPath, workspace: workspace)], cwd: cwd)
+        if removed["ok"] as? Bool == true,
+          args["delete_branch"] as? Bool == true,
+          let branch = args["branch"] as? String, !branch.isEmpty, !branch.hasPrefix("-")
+        {
+          _ = await runGit(["branch", "-d", branch], cwd: cwd)
+        }
+        return removed
       }
       return await runGit(["worktree", "list"], cwd: cwd)
+
+    case "mcp_list":
+      let serverId = (args["server"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      if serverId.isEmpty {
+        let allowed = args["allowed_servers"] as? [String] ?? []
+        let servers = MCPClient.shared.configuredServers().filter { allowed.contains($0.id) }.map {
+          ["id": $0.id, "name": $0.name]
+        }
+        return ["ok": true, "servers": servers]
+      }
+      return await MCPClient.shared.listTools(serverId: serverId)
+
+    case "mcp_call":
+      let serverId = (args["server"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let toolName = (args["tool"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let toolArgs = args["arguments"] as? [String: Any] ?? [:]
+      return await MCPClient.shared.callTool(serverId: serverId, toolName: toolName, arguments: toolArgs)
 
     case "load_skill":
       let skillName = (args["name"] as? String ?? "").trimmingCharacters(
@@ -550,6 +615,28 @@ enum ToolRunner {
       return ["ok": true, "path": full, "bytes": content.utf8.count, "checkpointId": checkpointId]
     } catch {
       return ["ok": false, "error": error.localizedDescription]
+    }
+  }
+
+  private static func isWorkspaceDirty(cwd: String) async -> Bool {
+    let status = await runGit(["status", "--porcelain"], cwd: cwd)
+    let raw = status["stdout"] as? String ?? ""
+    let lines = raw.split(separator: "\n").map(String.init).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+    if lines.isEmpty { return false }
+    let wtList = await runGit(["worktree", "list", "--porcelain"], cwd: cwd)
+    let root = URL(fileURLWithPath: cwd).resolvingSymlinksInPath().standardizedFileURL.path
+    let wtRelPaths: [String] = (wtList["stdout"] as? String ?? "")
+      .split(separator: "\n")
+      .compactMap { line -> String? in
+        guard line.hasPrefix("worktree ") else { return nil }
+        let full = URL(fileURLWithPath: String(line.dropFirst(9))).resolvingSymlinksInPath().standardizedFileURL.path
+        guard full != root, full.hasPrefix(root + "/") else { return nil }
+        return String(full.dropFirst(root.count + 1))
+      }
+    return lines.contains { line in
+      guard line.hasPrefix("?? ") else { return true }
+      let entry = String(line.dropFirst(3)).trimmingCharacters(in: CharacterSet(charactersIn: "/\""))
+      return !wtRelPaths.contains { $0 == entry || $0.hasPrefix(entry + "/") }
     }
   }
 

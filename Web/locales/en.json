@@ -702,5 +702,7 @@
   "quip25_1": "Core stability: 100%.",
   "quip25_2": "Stretch before coding.",
   "quip26_1": "Left hook, right hook!",
-  "quip26_2": "Stress neutralized."
+  "quip26_2": "Stress neutralized.",
+  "budgetReached": "Mission budget reached. Review progress before continuing.",
+  "callingMCP": "{name} used MCP ({tool})"
 }

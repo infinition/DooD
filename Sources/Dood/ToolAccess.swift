@@ -32,6 +32,17 @@ struct ToolAccess {
         return nil
       }
       checked["name"] = match.slug
+    case "mcp_list", "mcp_call":
+      let allowedServers = bot["mcpServers"] as? [String] ?? []
+      guard !allowedServers.isEmpty else { return nil }
+      if let server = args["server"] as? String, !server.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        let clean = server.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard allowedServers.contains(clean) else { return nil }
+        checked["server"] = clean
+      } else if name == "mcp_call" {
+        return nil
+      }
+      checked["allowed_servers"] = allowedServers
     case "read_file", "list_files", "search_files", "write_file", "edit_file", "run_shell",
       "git_status", "git_diff", "git_log", "git_worktree":
       guard packs.contains("dev"), let path = bot["workspace"] as? String, path.hasPrefix("/")

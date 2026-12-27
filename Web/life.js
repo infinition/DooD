@@ -252,6 +252,44 @@ function routine(a) {
     walk(a, goal.x, goal.y)
   }
 }
+function reactToAgentTool(botId, toolName, ok = true) {
+  if (state.reduce || (page !== 'home' && page !== 'pods')) return
+  const actor = actors.find((a) => a.bot.id === botId)
+  if (!actor || actor.drag || actor.bot.sleep) return
+  const preferred =
+    toolName === 'web_search' || toolName === 'web_fetch'
+      ? [13, 1, CRT]
+      : toolName === 'recall_memory' || toolName === 'remember_fact' || toolName === 'forget_memory'
+        ? [0, CRT, 1]
+        : [1, CRT, 9]
+  const target = preferred
+    .map((k) => props.find((p) => p.kind === k && !p.drag))
+    .find(Boolean)
+  if (target) {
+    walk(actor, clamp(target.x + (actor.x < target.x ? -0.055 : 0.055), 0.07, 0.93), clamp(target.y + 0.02, 0.62, 0.94))
+    if (!target.el.classList.contains('powered')) {
+      target.el.classList.add('powered')
+      setTimeout(() => {
+        if (!target.on) target.el.classList.remove('powered')
+      }, 1500)
+    }
+  }
+  const bounce = actor.el.querySelector('.bounce')
+  if (bounce) {
+    bounce.animate(
+      ok
+        ? [{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }, { transform: 'translateY(0)' }]
+        : [
+            { transform: 'translateX(0)' },
+            { transform: 'translateX(-5px)' },
+            { transform: 'translateX(5px)' },
+            { transform: 'translateX(0)' },
+          ],
+      { duration: ok ? 420 : 340, easing: 'ease-out' },
+    )
+  }
+  if (ok) sparks(actor.el, 3)
+}
 function environmentFX(obj) {
   const stage = $('#stage')
   if (!stage || state.reduce) return
