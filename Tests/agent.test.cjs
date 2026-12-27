@@ -481,3 +481,20 @@ test('background reply detection respects open threads, settings and disabled ed
   const flags = posted.filter((ev) => ev.action === 'notifyEdge').map((ev) => JSON.parse(ev.value).reading)
   assert.deepEqual(flags, ['yes', 'no', 'no'])
 })
+
+test('watchers and completed live missions report their own sender, independently of selection', async () => {
+  const { ctx, state, posted } = sandbox(() => ({ text: 'Ready' }))
+  state.edge = true
+  state.selected = 0
+  state.watchers = [{ id: 'w', name: 'Check', botId: 'brainy' }]
+  await ctx.window.onWatcherFired(JSON.stringify({ id: 'w', summary: 'Updated' }))
+  const mission = { id: 'm', members: ['ooze', 'brainy'], text: 'Review' }
+  state.job = { task: mission.id, live: true, finish: Date.now() + 90000 }
+  await ctx.runLiveMission(mission)
+  assert.equal(state.job.finish, mission.finish)
+  const notices = posted.filter((event) => event.action === 'notifyEdge').map((event) => JSON.parse(event.value))
+  assert.deepEqual(notices, [
+    { sender: 'brainy', thread: 'brainy', reading: 'no' },
+    { sender: 'ooze', thread: 'brainy_ooze', reading: 'no' },
+  ])
+})

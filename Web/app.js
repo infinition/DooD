@@ -284,7 +284,7 @@ function popup() {
   ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge'] : [])].map((k) => btn(k, t(k) + `<span class="switch ${state[k] ? 'on' : ''}"></span>`, k)).join('')}
   <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
   <div class="settingsDivider"></div>
-  ${bridge && state.edge ? btn('previewEdge', icon('play') + t('previewEdge'), 'previewEdge') : ''}
+  ${bridge && state.edge ? btn('previewEdge', icon('follow') + t('previewEdge'), 'previewEdge') : ''}
   <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p>
  </div>`
     html = `<div class="modalHead"><h3>${t('settings')}</h3>${ib('close', 'dismiss')}</div>
@@ -1170,7 +1170,14 @@ window.hideEdge = () => {
   document.body.className = 'edgeOff'
   app.replaceChildren()
 }
-window.showPeek = (firstX,firstY) => {
+let edgeSenders = []
+window.markAlerts = (senders) => {
+  edgeSenders = senders
+  document.querySelectorAll('.head').forEach((head, i) => {
+    head.classList.toggle('hasNotice', senders.includes(state.bots[i]?.id))
+  })
+}
+window.showPeek = (firstX, firstY, senders = edgeSenders) => {
   clearLife()
   document.documentElement.lang = state.lang
   document.body.className = 'peekMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
@@ -1190,7 +1197,8 @@ window.showPeek = (firstX,firstY) => {
     head.style.setProperty('--delay', i * 40 + 'ms')
     head.setAttribute('aria-label', state.bots[i].name)
   })
-  wireEdge(heads,firstX,firstY)
+  markAlerts(senders)
+  wireEdge(heads, firstX, firstY)
   cueActivity()
   const pull = $('.pull')
   pull.onpointerdown = (e) => {

@@ -340,7 +340,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     case "checkWatcher":
       monitor.checkNow(id: value)
     case "notifyEdge":
-      guard let notice = try? JSONDecoder().decode([String:String].self, from: Data(value.utf8)),
+      guard let notice = try? JSONDecoder().decode([String: String].self, from: Data(value.utf8)),
         let sender = notice["sender"], let thread = notice["thread"] else { return }
       if notice["reading"] == "yes", message.webView?.window?.isKeyWindow == true { return }
       edge.notify(sender: sender, thread: thread)

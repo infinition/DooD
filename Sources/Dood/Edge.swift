@@ -88,7 +88,7 @@ final class EdgeController {
       if oldCount != count, let screen, panel?.isVisible == true, !drawer, !passive {
         show(on: screen, expanded: false)
       }
-      if oldLead != lead || oldCount != count || !passive { refreshNotice() }
+      if oldLead != lead || oldCount != count || panel?.isVisible != true { refreshNotice() }
       return
     }
     enabled = nextEnabled
@@ -242,6 +242,11 @@ final class EdgeController {
 
   private func refreshNotice() {
     if passive { dismiss(restore: false) }
+    if panel?.isVisible == true, !drawer, viewReady {
+      view?.callAsyncJavaScript(
+        "window.markAlerts(senders)", arguments: ["senders": notices.pending.map(\.sender)],
+        in: nil, in: .page)
+    }
     restoreNotice()
   }
 
@@ -254,9 +259,9 @@ final class EdgeController {
   }
 
   func read(_ key: String) {
-    let previous = notices.current
+    let previous = notices.pending
     notices.read(key)
-    if previous != notices.current { refreshNotice() }
+    if previous != notices.pending, !passive || previous.last != notices.current { refreshNotice() }
   }
 
   func previewNotice() {
@@ -319,7 +324,12 @@ final class EdgeController {
   private func showRoster() {
     guard let frame = panel?.frame else { return }
     let point = cursor ?? NSEvent.mouseLocation
-    view?.evaluateJavaScript("window.showPeek?.(\(point.x-frame.minX),\(frame.maxY-point.y))")
+    view?.callAsyncJavaScript(
+      "window.showPeek(x, y, senders)",
+      arguments: [
+        "x": point.x - frame.minX, "y": frame.maxY - point.y,
+        "senders": notices.pending.map(\.sender),
+      ], in: nil, in: .page)
   }
 
   private func show(on display: NSScreen, expanded: Bool, notice: Bool = false) {
