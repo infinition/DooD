@@ -9,6 +9,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 const positions = new WeakMap()
 function clearLife() {
+  clearTimeline()
   clearVisit()
   portraitObserver?.disconnect()
   releasePets()
@@ -34,6 +35,7 @@ function setVisible(flag) {
   if (visible === flag) return
   visible = flag
   creaturePause(!flag)
+  if (page === 'timeline') timelineVisibility(flag)
   if(flag&&groupForScene()&&($('.visitBar')||$('.miniRoom')))playReplies(groupForScene(),250)
   document.body.classList.toggle('paused', !visible)
   for (const a of actors) {

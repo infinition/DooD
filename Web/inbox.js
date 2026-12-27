@@ -34,51 +34,6 @@ const threadId = () => recipients.slice().sort().join('_')
 const byID = (id) => state.bots.find((b) => b.id === id)
 const stamp = (date) =>
   new Intl.DateTimeFormat(state.lang, { dateStyle: 'short', timeStyle: 'short' }).format(date)
-function taskPhase(m) {
-  if (m.cancelled) return 'cancelled'
-  if (!m.start) return m.due > Date.now() ? 'planned' : 'queued'
-  return Date.now() >= m.finish
-    ? 'complete'
-    : m.share <= Date.now() && m.members.length > 1
-      ? 'collab'
-      : 'working'
-}
-function stopJob() {
-  const task = state.tasks.find((m) => m.id === state.job?.task)
-  if (task && taskPhase(task) !== 'complete') task.cancelled = true
-  delete state.job
-}
-function planNext() {
-  clearTimeout(taskAlarm)
-  if (isPet || isEdge) return
-  const queue = state.tasks.filter((m) => !m.cancelled && !m.start).sort((a, b) => a.due - b.due)
-  if (!queue.length) return
-  const due = Math.max(queue[0].due, state.job?.finish || 0)
-  taskAlarm = setTimeout(
-    () => {
-      const m = queue[0]
-      if (!state.tasks.includes(m) || m.cancelled || m.start) return planNext()
-      if (Date.now() < Math.max(m.due, state.job?.finish || 0)) return planNext()
-      const ids = m.members.map((id) => state.bots.findIndex((b) => b.id === id))
-      if (ids.includes(-1)) {
-        m.cancelled = true
-        save()
-        return
-      }
-      const now = Date.now()
-      const live = typeof isLiveAI === 'function' && isLiveAI()
-      Object.assign(m, { start: now, share: now + 4600, finish: now + (live ? 90000 : 15600) })
-      const [lead, peer = -1] = ids
-      state.job = { task: m.id, lead, peer, live, share: m.share, finish: m.finish }
-      ids.forEach((i) => (state.bots[i].sleep = false))
-      save()
-      if (live && typeof runLiveMission === 'function') runLiveMission(m)
-      if (page === 'home' || page === 'pods') render()
-      else if (page === 'chat' || page === 'meet') cueActivity()
-    },
-    clamp(due - Date.now(), 10, 2147483000),
-  )
-}
 function summaryFor(bot) {
   const tasks = state.tasks.filter((m) => m.members.includes(bot.id) && !m.cancelled)
   const active = tasks.find((m) => ['working', 'collab'].includes(taskPhase(m)))
@@ -113,6 +68,7 @@ function envelope(text, due) {
     kind: compose,
     text,
     due,
+    repeat: $('#missionRepeat')?.value || 'once',
     members: recipients.slice(),
     context: recipients.map((id) => ({ id, ...podContext(byID(id)) })),
     created: Date.now(),
@@ -185,7 +141,7 @@ function inbox() {
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
  <div class="scrollLog"></div>
  <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${permHTML}
- ${compose === 'mission' ? `<input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? `<small class="liveBadge" title="${esc(resolvedEngine?.baseURL || state.ai.baseURL)}">${esc((resolvedEngine ? resolvedEngine.label + ' · ' + resolvedEngine.model : t('liveMode') + ' · ' + state.ai.model))}</small>` : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
+ ${compose === 'mission' ? `<select id="missionRepeat" aria-label="${t('timeRepeat')}">${repeatOptions('once')}</select><input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? `<small class="liveBadge" title="${esc(resolvedEngine?.baseURL || state.ai.baseURL)}">${esc((resolvedEngine ? resolvedEngine.label + ' · ' + resolvedEngine.model : t('liveMode') + ' · ' + state.ai.model))}</small>` : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
  <div class="textRow"><textarea id="quick" rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
  <section class="agenda"></section>
  </main>`
@@ -310,7 +266,7 @@ function profile(tasks, watchersHTML = '') {
  <h3>${esc(compactName(recipients))}</h3>
  <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
  ${detailView === 'memory' ? memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}${singleCaps}`}
- ${detailView === 'activity' ? `<h4>${t('scheduleBrief')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
+ ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
 }
 function filterRows() {
@@ -480,12 +436,14 @@ function wireInbox() {
   size()
   const capture = () => {
     size()
-    drafts.set(key, { text: field.value, due: $('#due')?.value })
+    drafts.set(key, { text: field.value, due: $('#due')?.value, repeat: $('#missionRepeat')?.value })
   }
   field.oninput = capture
   if ($('#due')) {
     $('#due').value = drafts.get(key)?.due || ''
     $('#due').oninput = capture
+    $('#missionRepeat').value = drafts.get(key)?.repeat || 'once'
+    $('#missionRepeat').onchange = capture
   }
   field.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {

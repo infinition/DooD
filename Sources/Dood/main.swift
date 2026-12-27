@@ -39,6 +39,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private var mini: WKWebView?
   private var statusItem: NSStatusItem?
   private let engine = Engine()
+  private var scheduleWake: DispatchWorkItem?
   private let llm = LLMClient()
   private lazy var monitor = WatcherMonitor { [weak self] payload in
     self?.dispatchWatcherEvent(payload)
@@ -98,6 +99,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
 
   func applicationWillTerminate(_ note: Notification) {
+    scheduleWake?.cancel()
     engine.stop()
     llm.cancelAll()
     monitor.stop()
@@ -222,7 +224,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     case "studio":
       edge.dismiss()
       present()
-      if ["home", "pods", "forge", "add", "chat"].contains(value) {
+      if ["home", "pods", "forge", "add", "chat", "timeline"].contains(value) {
         main.evaluateJavaScript(
           value == "add" ? "window.pageTo('forge',true)" : "window.pageTo('\(value)')")
       }
@@ -319,6 +321,18 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           }
         }
       }
+    case "scheduleWake":
+      guard capture == nil, message.webView === main else { return }
+      scheduleWake?.cancel()
+      scheduleWake = nil
+      guard let deadline = Double(value), deadline.isFinite else { return }
+      let delay = min(2147483, max(0.01, deadline / 1000 - Date().timeIntervalSince1970))
+      let alarm = DispatchWorkItem { [weak self] in
+        self?.main.callAsyncJavaScript(
+          "window.onScheduleWake?.(val)", arguments: ["val": value], in: nil, in: .page)
+      }
+      scheduleWake = alarm
+      DispatchQueue.main.asyncAfter(wallDeadline: .now() + delay, execute: alarm)
     case "engine":
       guard let req = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String:Any],
         let id = req["id"] as? String else { return }

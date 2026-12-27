@@ -5,7 +5,7 @@ function phase() {
   const job = state.job
   if (!job) return 'simulate'
   const now = Date.now()
-  if (now >= job.finish) return 'complete'
+  if (job.finish && now >= job.finish) return 'complete'
   return now >= job.share && job.peer >= 0 ? 'collab' : 'working'
 }
 function acknowledge(index) {
@@ -49,7 +49,7 @@ function cueActivity() {
   for (const mark of document.querySelectorAll('.jobMark,.parcel')) mark.remove()
   refreshActivity()
   if (!job) return
-  if (mode !== 'complete') {
+  if (mode !== 'complete' && job.finish) {
     const target = mode === 'working' && job.peer >= 0 ? job.share : job.finish
     cueTimer = setTimeout(cueActivity, Math.max(1, target - Date.now() + 30))
   }

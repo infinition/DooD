@@ -23,6 +23,8 @@ const icons = {
   group: 'M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a7 5 0 0 1 14 0v2M17 5a4 4 0 0 1 0 7m2 3q3 1 3 6',
   follow: 'M3 12Q12 -3 21 12Q12 27 3 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
   chat: 'M3 4H21V17H10L5 21V17H3ZM7 9h10m-10 4h6',
+  repeat: 'M4 10V8a3 3 0 0 1 3-3h13m-4-4 4 4-4 4M20 14v2a3 3 0 0 1-3 3H4m4-4-4 4 4 4',
+  timeline: 'M4 3v18M8 6h8v3H8zm5 9h8v3h-8z',
   plan: 'M3 5H21V21H3ZM3 10H21M8 3v5m8-5v5M8 14h2m4 0h2m-8 3h2',
   minus: 'M5 12h14',
   fit: 'M9 4H4v5M15 4h5v5M4 15v5h5m6 0h5v-5',
@@ -152,7 +154,7 @@ window.boot = (args) => {
     window.syncPet(JSON.stringify(state))
     return
   }
-  if (state.version === 2 && (!args.state || !args.state.includes('"version":2'))) save()
+  if (recoverMissions() || (state.version === 2 && (!args.state || !args.state.includes('"version":2')))) save()
   else {
     planNext()
     if (typeof syncWatchersNative === 'function') syncWatchersNative()
@@ -191,7 +193,7 @@ if (!bridge)
 function header() {
   if (isEdge)
     return `<header><nav>${['chat', 'home', 'pods'].map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav><div class="tools">${btn('studio', icon('float'), 'studio', 'square')}${ib('close', 'hideEdge')}</div></header>`
-  const pages = ['home', 'pods', 'forge', 'chat', 'meet']
+  const pages = ['home', 'pods', 'forge', 'chat', 'timeline', 'meet']
   return `<header><div class="brand"><img src="icon.png" alt="">${t('brand')}</div>
  <nav>${pages.map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
  <div class="tools">${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
@@ -527,10 +529,10 @@ function render() {
   document.documentElement.lang = state.lang
   document.title = t('brand')
   document.body.classList.toggle('reduced', state.reduce)
-  document.body.classList.toggle('messagesView', page === 'chat')
+  document.body.classList.toggle('messagesView', page === 'chat' || page === 'timeline')
   app.innerHTML =
     header() +
-    (page === 'chat' ? inbox() : page === 'forge' ? forge() : page === 'meet' ? meet() : scene()) +
+    (page === 'timeline' ? timelineHTML() : page === 'chat' ? inbox() : page === 'forge' ? forge() : page === 'meet' ? meet() : scene()) +
     popup()
   if ($('#lang'))
     $('#lang').onchange = (e) => {
@@ -565,7 +567,8 @@ function render() {
       render()
     }
   post('lang', state.lang)
-  if (page === 'chat') wireInbox()
+  if (page === 'timeline') wireTimeline()
+  else if (page === 'chat') wireInbox()
   else if (page === 'forge') wireForge()
   else if (page === 'meet') {
     if ($('#meetTopicInput')) $('#meetTopicInput').oninput = (e) => (meetTopic = e.target.value)
@@ -653,6 +656,7 @@ function action(key) {
     else post('studio', k === 'add' ? 'add' : page)
     return
   }
+  if (isEdge && k === 'page' && v === 'timeline') return post('studio', 'timeline')
   if (k === 'page') {
     pageTo(v)
     return
@@ -1145,6 +1149,7 @@ window.syncStudio = (json) => {
   $('.petEditor')?.remove()
   const previous = state
   state = JSON.parse(json)
+  if (page === 'timeline' && $('.planDialog[open]')) return planNext()
   if (page === 'forge' && editing && byID(draft.id)) {
     state.selected = state.bots.indexOf(byID(draft.id))
     draft.items = clone(current().items)

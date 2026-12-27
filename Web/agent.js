@@ -284,6 +284,7 @@ const TOOL_CATALOG = {
               type: 'number',
               description: 'Minutes from now before starting (use 0 or omit if due_iso is provided).',
             },
+            repeat: { type: 'string', enum: ['once','daily','weekdays','weekly','monthly'], description: 'Optional recurrence in local wall time.' },
             due_iso: { type: 'string', description: 'Optional ISO-8601 timestamp.' },
             assignees: {
               type: 'array',
@@ -1220,6 +1221,7 @@ window.onLLMEvent = (raw) => {
 
 window.onKeyStatus = (has) => {
   hasApiKey = !!has
+  if (typeof taskAlarm !== 'undefined' && state?.tasks) planNext()
   if (menu === 'settings' || page === 'chat' || page === 'meet') render()
 }
 
@@ -1235,6 +1237,7 @@ window.onAuthStatus = (raw) => {
       hasApiKey = !!snap.hasLegacyKey || Object.values(authStatus.apiKeys).some(Boolean)
     }
   } catch {}
+  if (typeof planNext === 'function' && typeof isEdge !== 'undefined' && typeof state !== 'undefined' && state?.tasks && typeof $ === 'function' && $('#app')) planNext()
   if (menu === 'settings' || page === 'chat' || page === 'meet' || page === 'forge') render()
 }
 
@@ -1854,7 +1857,8 @@ async function executeAgentTool(name, args, ctx) {
       created: Date.now(),
       live: true,
     }
-    state.tasks.push(mission)
+    mission.repeat = repeatsFor(args)
+    state.tasks.push(anchorRule(mission))
     save()
     pushActivityLine(
       threadObj,
@@ -1968,7 +1972,7 @@ function notifyReply(sender, thread, backgroundOnly = false) {
 }
 
 async function runLiveConversation(request, threadKey) {
-  if (activeRun) stopActiveTurn()
+  if (activeRun && activeRun !== missionRun) stopActiveTurn()
   const run = { requestIds: new Set(), cancelled: false, status: '' }
   activeRun = run
   const threadObj = state.threads[threadKey]
@@ -1978,7 +1982,7 @@ async function runLiveConversation(request, threadKey) {
   }
   try {
     if (request.kind === 'mission') {
-      state.tasks.push({ ...request, live: true })
+      state.tasks.push(anchorRule({ ...request, live: true }))
       const note = t(request.due > request.created + 1500 ? 'plannedMsg' : 'newMission')
       threadObj.lines.push({ activity: true, text: note, at: Date.now() })
       save()
@@ -2040,7 +2044,7 @@ async function runLiveMeet(text, targetIdx = -1, invitedIds = null, topic = '') 
     historyLog = historyLog.slice(-60)
     if (page === 'meet') render()
   }
-  if (activeRun) stopActiveTurn()
+  if (activeRun && activeRun !== missionRun) stopActiveTurn()
   const run = { requestIds: new Set(), cancelled: false, status: '' }
   activeRun = run
   const tempThread = {
@@ -2104,20 +2108,20 @@ async function runLiveMission(m) {
   const key = m.members.slice().sort().join('_')
   const threadObj = (state.threads[key] ??= { id: newID(), lines: [] })
   const run = { requestIds: new Set(), cancelled: false, status: '' }
+  missionRun = run
   if (!activeRun) activeRun = run
   try {
     pushActivityLine(threadObj, key, t('missionStartedNote').replace('{title}', shortSpeech(m.text, 64)))
     const extra = `You are now executing a scheduled mission assigned to you: "${m.text}". Use your enabled tools if needed and deliver a concrete result directly.`
     for (const id of m.members) {
+      if (run.cancelled) break
       const bot = byID(id)
       if (!bot) continue
       bot.sleep = false
       await runDoodTurn({ bot, threadObj, threadKey: key, groupIds: m.members, extraNote: extra, hop: 0, run })
     }
-    m.finish = Date.now()
-    if (state.job?.task === m.id) state.job.finish = m.finish
-    startVisit(m.members)
-    save()
+    if(!run.cancelled) startVisit(m.members)
+    finishMission(m,run)
     if (!m.cancelled && !run.cancelled) notifyReply(lead.id, key)
     if (page === 'chat' && threadId() === key) refreshInbox()
     else if (['home', 'pods', 'meet'].includes(page)) render()
@@ -2127,9 +2131,7 @@ async function runLiveMission(m) {
       text: `${t('runtimeError')} (${err?.message || err})`,
       at: Date.now(),
     })
-    m.finish = Date.now()
-    if (state.job?.task === m.id) state.job.finish = m.finish
-    save()
+    finishMission(m,run,true)
     if (!m.cancelled && !run.cancelled) notifyReply(lead.id, key)
   } finally {
     if (activeRun === run) activeRun = null

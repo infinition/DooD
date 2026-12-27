@@ -5,7 +5,7 @@ const { readFileSync } = require('node:fs')
 const { resolve } = require('node:path')
 function sandbox(stubs = {}) {
   const ctx = { window: {}, ...stubs }
-  for (const file of ['runtime', 'inbox'])
+  for (const file of ['runtime', 'schedule', 'inbox'])
     runInNewContext(readFileSync(resolve(__dirname, '../Web', file + '.js'), 'utf8'), ctx)
   return ctx
 }
@@ -33,6 +33,7 @@ test('timer selects the earliest eligible request, defers the next and skips can
   }
   const api = sandbox({
     state,
+    bridge:true, isLiveAI:()=>true, runLiveMission(){},cueActivity(){},activeRun:null,
     page: 'forge',
     isPet: false,
     isEdge: false,
@@ -49,7 +50,8 @@ test('timer selects the earliest eligible request, defers the next and skips can
   tick()
   assert.equal(state.job.task, 'first')
   assert.equal(state.job.peer, 1)
-  assert.equal(delay, 15600)
+  assert.equal(state.tasks[2].running, true)
+  assert.equal(state.job.finish, undefined)
   assert.equal(api.taskPhase(state.tasks[1]), 'cancelled')
   api.stopJob()
   assert.equal(state.tasks[2].cancelled, true)

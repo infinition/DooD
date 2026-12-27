@@ -10,6 +10,7 @@ struct WatcherSpec: Codable, Equatable {
   let keyword: String?
   let intervalMinutes: Double
   let active: Bool
+  var created: Double?
 }
 
 final class WatcherMonitor: @unchecked Sendable {
@@ -48,7 +49,9 @@ final class WatcherMonitor: @unchecked Sendable {
       for (id, spec) in nextActive where self.timers[id] == nil {
         let interval = max(15.0, spec.intervalMinutes * 60.0)
         let timer = DispatchSource.makeTimerSource(queue: self.queue)
-        timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .seconds(2))
+        let age = Date().timeIntervalSince1970 - (spec.created ?? 0) / 1000
+        let first = spec.created == nil ? interval : interval - max(0, age).truncatingRemainder(dividingBy: interval)
+        timer.schedule(deadline: .now() + first, repeating: interval, leeway: .seconds(2))
         timer.setEventHandler { [weak self] in
           self?.evaluate(spec: spec, manual: false)
         }

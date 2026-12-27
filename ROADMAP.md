@@ -18,8 +18,8 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 
 ## P1. Moteur et fournisseurs
 
-- [ ] Embarquer un moteur Rust supervisé à la demande. Journaliser les étapes et détecter les interruptions sans stocker les prompts dans le journal.
-- [ ] Piloter la boucle modèle, outils et résultats avec limites par profil, protection contre la répétition, compaction et annulation. Retirer les anciens adaptateurs.
+- [x] Embarquer un moteur Rust supervisé à la demande. Journaliser les étapes et détecter les interruptions sans stocker les prompts dans le journal.
+- [x] Piloter la boucle modèle, outils et résultats avec limites par profil, protection contre la répétition, compaction et annulation. Retirer les anciens adaptateurs.
 - [x] Conserver la diffusion progressive, les profils par Dood et les transports locaux, API et OAuth.
 - [ ] Vérifier chaque fournisseur en conditions réelles avec texte, outils, annulation et expiration d’accès. Ajouter le repli explicite entre profils compatibles et les budgets par mission.
 
@@ -48,9 +48,13 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 
 ## P5. Missions et collaboration
 
+- [x] Planning par Dood et par groupe, avatars, filtres, zoom continu de six heures à trente jours, navigation à la date et déplacement des missions avec validation.
+- [x] Planifier depuis le fil et le planning, répéter, suspendre, décaler ou ignorer une occurrence. Suivre la fin réelle, même après 90 secondes. Détecter les interruptions sans rejouer les actions.
+- [ ] Réveil après veille prolongée sur Mac réel, historique des exceptions, autres fuseaux horaires et périodes silencieuses.
+
 - [ ] Déduire l’état de la mission des événements réels. Reprendre après coupure uniquement si les effets précédents sont connus. Conserver les validations en attente et éviter les doubles exécutions.
 - [x] Routines sur URL, fichier et minuterie. Délégation entre Doods et notifications par fil.
-- [ ] Programmer en langage naturel, gérer répétitions, fuseaux, périodes silencieuses et seuils d’importance. Tester mise en veille, dépassement de 90 secondes et redémarrage.
+- [ ] Tester les demandes en langage naturel avec chaque fournisseur et ajouter les seuils d’importance.
 - [ ] Réunir des avis indépendants, une critique et une synthèse à la demande, sans rôle permanent ni coût systématique.
 - [ ] Connexions MCP facultatives par Dood, catalogue différé et validation des appels. Commencer par les processus locaux. HTTP authentifié, gestion des consentements et connecteurs grand public ensuite.
 

@@ -81,6 +81,7 @@ function sandbox(llmHandler) {
       }
     },
   }
+  runInNewContext(readFileSync(resolve(__dirname, '../Web/schedule.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/runtime.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/agent.js'), 'utf8'), ctx)
   ctx.window.onKeyStatus(true)

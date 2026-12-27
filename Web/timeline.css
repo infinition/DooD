@@ -1,0 +1,637 @@
+.planner {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(12px, 2.5vw, 36px);
+  padding-bottom: max(env(safe-area-inset-bottom), 16px);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+  --mint: #b6ef86;
+  --soft: #989898;
+}
+.planner button {
+  border-radius: 10px;
+  color: #ccc;
+  padding: 6px 9px;
+  min-width: 30px;
+}
+.planner button[hidden],
+.planner label[hidden] {
+  display: none;
+}
+.planner button.timePrimary {
+  background: #e8f7db;
+  color: #17220f;
+  font-weight: 600;
+  min-height: 35px;
+  padding: 7px 15px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.planner button.timePrimary:hover {
+  background: #bced91;
+  color: #121912;
+}
+.timeTools,
+.timePeriod,
+.timeScale,
+.nextTop,
+.timePeople,
+.timeActions,
+.timeFaces,
+.ruleName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.timeTools {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.timePeriod {
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+.timePeriod strong {
+  font-size: clamp(16px, 1.8vw, 22px);
+  font-weight: 550;
+  letter-spacing: -0.55px;
+  white-space: nowrap;
+  margin-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.timePeriod button[data-plan='timeNow'] {
+  background: #222;
+  font-size: 12px;
+  border-radius: 16px;
+  margin-left: 4px;
+}
+.planner #jumpDay {
+  width: 26px;
+  min-width: 0;
+  color: transparent;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  position: relative;
+  cursor: pointer;
+}
+#jumpDay::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 17px;
+  height: 17px;
+  margin: auto;
+  opacity: 0.65;
+  cursor: pointer;
+}
+.planner select,
+.planner input:not([type='range']),
+.planner textarea {
+  color: #ddd;
+  background: #212121;
+  border: 1px solid #ffffff0f;
+  border-radius: 9px;
+  padding: 7px 10px;
+  min-width: 0;
+  font: inherit;
+}
+.planner select {
+  font-size: 12px;
+  min-height: 30px;
+}
+.timeScale {
+  gap: 0;
+}
+.timeScale input {
+  width: 84px;
+  accent-color: #e8f7db;
+}
+.timeScale select {
+  margin-left: 7px;
+}
+.timeGrid {
+  background: #171717;
+  border: 1px solid #ffffff17;
+  border-radius: 18px;
+  overflow: auto;
+  flex: 0 1 auto;
+  min-height: 205px;
+  max-height: 54vh;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+.timeAxis,
+.timeLane {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr);
+}
+.timeAxis {
+  position: sticky;
+  top: 0;
+  background: #1a1a1a;
+  z-index: 5;
+  height: 58px;
+  color: #ddd;
+  border-bottom: 1px solid #ffffff12;
+}
+.timeAxis > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--soft);
+}
+.timeLane {
+  border-bottom: 1px solid #ffffff10;
+}
+.timeLane:last-child {
+  border: 0;
+}
+.planner button.laneName {
+  justify-content: flex-start;
+  font-size: 14px;
+  padding: 12px;
+  border-radius: 0;
+  color: #ddd;
+  gap: 10px;
+}
+.laneName b,
+.timeEvent b,
+.nextTitle b,
+.nextTitle small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-weight: 500;
+  display: block;
+}
+.planner .avatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.planner .avatar .toon {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.laneGroup,
+.laneSpace,
+.axisTicks {
+  position: relative;
+  min-width: 0;
+}
+.laneSpace,
+.axisTicks {
+  overflow: hidden;
+  cursor: grab;
+  border-left: 1px solid #ffffff12;
+}
+.laneSpace:active,
+.axisTicks:active {
+  cursor: grabbing;
+}
+.axisTicks span {
+  position: absolute;
+  top: 10px;
+  display: grid;
+  gap: 2px;
+  white-space: nowrap;
+  padding-left: 9px;
+  font-weight: 500;
+  font-size: 13px;
+}
+.axisTicks small,
+.timeEvent small,
+.nextTitle small {
+  color: var(--soft);
+  font-size: 11px;
+  font-weight: 400;
+}
+.timeLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #ffffff0d;
+  pointer-events: none;
+}
+.timeLane:hover {
+  background: #ffffff03;
+}
+.planner button.timeEvent {
+  background: color-mix(in srgb, var(--ink) 12%, #181818);
+  border: 1px solid color-mix(in srgb, var(--ink) 21%, transparent);
+  box-shadow: inset 2px 0 color-mix(in srgb, var(--ink) 85%, #171717);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  text-align: left;
+  gap: 4px;
+  position: absolute;
+  color: #eee;
+  font-size: 13px;
+  min-height: 49px;
+  cursor: grab;
+  touch-action: none;
+  padding: 7px 9px 7px 11px;
+  transition: background 0.12s;
+}
+.timeEvent b {
+  max-width: 100%;
+}
+.timeEvent small {
+  display: flex;
+  color: color-mix(in srgb, var(--ink) 70%, white);
+  gap: 4px;
+  align-items: center;
+}
+.timeEvent small .icon {
+  width: 12px;
+  height: 12px;
+}
+.planner button.timeEvent:hover,
+.planner button.timeEvent.moving {
+  background: color-mix(in srgb, var(--ink) 22%, #171717);
+  z-index: 3;
+}
+.planner button.timeEvent.pin {
+  min-height: 16px;
+  min-width: 12px;
+  height: 16px;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--ink);
+  box-shadow: none;
+}
+.planner button.timeEvent.pin:hover {
+  background: white;
+}
+.planner .timeEvent.dim,
+.planner .timeEvent.past {
+  opacity: 0.6;
+  filter: saturate(0.55);
+}
+.needleWrap {
+  position: absolute;
+  left: var(--label);
+  right: 0;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+.timeNeedle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #e6ffbd;
+  filter: drop-shadow(0 0 3px #abfa7326);
+}
+.timeNeedle b {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  padding: 3px 6px;
+  border-radius: 0 0 6px 6px;
+  background: var(--mint);
+  color: #182410;
+  font-size: 10px;
+}
+.nextTimes {
+  min-height: 150px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.nextTop {
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+.planner h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 550;
+  letter-spacing: -0.3px;
+}
+.nextList {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.planner .timeListItem {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 12px;
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid #ffffff0a;
+  color: #ddd;
+}
+.timeFaces {
+  min-width: 62px;
+  gap: 0;
+}
+.timeFaces .avatar {
+  width: 32px;
+  height: 32px;
+}
+.timeFaces .avatar + .avatar {
+  margin-left: -9px;
+}
+.nextTitle {
+  flex: 1;
+  min-width: 0;
+}
+.nextTitle b {
+  font-size: 14px;
+}
+.nextTitle small {
+  margin-top: 5px;
+}
+.ruleName,
+.timeListItem time {
+  color: var(--soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.timeListItem time b {
+  margin-left: 10px;
+  color: #ddd;
+  font-size: 13px;
+  font-weight: 500;
+}
+.timeListItem time {
+  text-align: right;
+  min-width: 130px;
+}
+.planEmpty {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  place-items: center;
+  color: var(--soft);
+  text-align: center;
+}
+.planEmpty b {
+  font-size: 14px;
+  color: #ddd;
+}
+.planEmpty .icon {
+  width: 23px;
+  height: 23px;
+}
+.planner .planDialog {
+  width: min(430px, 94vw);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+  background: #1b1b1b;
+  color: white;
+  padding: 20px;
+  border: 1px solid #ffffff1f;
+  border-radius: 22px;
+  box-shadow: 0 24px 80px #000a;
+}
+.planDialog::backdrop {
+  background: #0009;
+  backdrop-filter: blur(4px);
+}
+.planner .planDialog textarea {
+  width: 100%;
+  background: #101010;
+  resize: vertical;
+  min-height: 66px;
+  color: white;
+  line-height: 1.45;
+}
+.timePeople,
+.timeActions {
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.timePeople .avatar {
+  width: 26px;
+  height: 26px;
+}
+.planner .timePeople button {
+  border: 1px solid #ffffff14;
+  font-size: 12px;
+  border-radius: 20px;
+}
+.planner .timePeople button[aria-pressed='true'] {
+  border-color: #b6ef8688;
+  background: #b6ef8611;
+  color: #e3fcd1;
+}
+.planDialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 13px;
+  color: #b5b5b5;
+}
+.planDialog label select,
+.planDialog input {
+  max-width: 65%;
+}
+.timeActions {
+  margin: 15px 0 0;
+  justify-content: flex-end;
+}
+.planner .timeActions button {
+  font-size: 13px;
+}
+.planner .timeActions button.danger {
+  margin-right: auto;
+  color: #fc9997;
+}
+#timeInfo {
+  color: #f9cd87;
+  display: block;
+}
+.composeModes:has(#missionRepeat) {
+  flex-wrap: wrap;
+}
+.composeModes #missionRepeat {
+  background: #202020;
+  border: 0;
+  color: #ccc;
+  padding: 4px;
+  max-width: 148px;
+  font-size: 12px;
+}
+@media (max-width: 1020px) {
+  .timeTools {
+    gap: 8px;
+  }
+  .timeScale {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+  .timeScale input {
+    width: min(38vw, 180px);
+  }
+  .timePeriod strong {
+    font-size: 16px;
+  }
+  .timeGrid {
+    max-height: 46vh;
+  }
+  header:not(.drawerMode header) .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 750px) {
+  body:not(.drawerMode) header nav button {
+    font-size: 0;
+    padding: 5px;
+    gap: 0;
+    min-width: 28px;
+  }
+  body:not(.drawerMode) header nav button .icon {
+    display: block;
+    width: 17px;
+    height: 17px;
+  }
+  .brand {
+    display: none;
+  }
+  .tools {
+    flex: 0;
+  }
+  .timePeriod {
+    flex-wrap: wrap;
+  }
+  .timePeriod strong {
+    flex: 1 0 100%;
+  }
+  .timePeriod button[data-plan='timeNow'] {
+    margin: 0;
+    font-size: 11px;
+  }
+  .planner .laneName b,
+  .ruleName,
+  .timeListItem > .icon {
+    display: none;
+  }
+  .planner .timeListItem {
+    gap: 7px;
+    padding: 10px 0;
+  }
+  .timeFaces {
+    min-width: 35px;
+  }
+  .timeFaces .avatar {
+    width: 26px;
+    height: 26px;
+  }
+  .timeFaces .avatar:nth-child(n + 4) {
+    display: none;
+  }
+  .timeListItem time {
+    min-width: 65px;
+    font-size: 11px;
+  }
+  .timeListItem time b {
+    display: block;
+    margin: 4px 0 0;
+  }
+  .planner {
+    gap: 10px;
+  }
+  .planner button.laneName {
+    justify-content: center;
+    padding: 5px;
+  }
+  .planner .timePeople button {
+    max-width: 100%;
+  }
+  .planDialog input {
+    font-size: 16px;
+  }
+}
+@media (max-height: 620px) {
+  .timeGrid {
+    flex-shrink: 0;
+    max-height: 270px;
+  }
+  .nextTimes {
+    min-height: 215px;
+  }
+}
+.planner button.timeStrip {
+  position: absolute;
+  right: 0;
+  height: 16px;
+  min-height: 16px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 4px;
+  opacity: 0.66;
+  background:
+    repeating-linear-gradient(to right, var(--ink) 0 2px, transparent 2px var(--spacing)),
+    color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.planner button.timeStrip:hover {
+  opacity: 1;
+}
+.planner .timeEvent:not(.pin)::before {
+  position: absolute;
+  top: -5px;
+  left: var(--offset);
+  content: '';
+  width: 1px;
+  height: 5px;
+  background: var(--ink);
+}
+.planner .timeEvent:not(.pin)::after {
+  position: absolute;
+  top: -5px;
+  left: calc(var(--offset) - 2px);
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.needleWrap {
+  z-index: 1;
+}
+.planner button.timeEvent {
+  z-index: 2;
+}
+.timeGrid .timeLane {
+  isolation: isolate;
+}
+.planner .timeLane .timeEvent {
+  min-height: 44px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.planner .timeLane .timeEvent.pin {
+  min-height: 16px;
+}
+.timeLane .avatar {
+  width: 41px;
+  height: 41px;
+}
+@media (min-width: 751px) {
+  .timeGrid {
+    max-height: 55vh;
+  }
+}
