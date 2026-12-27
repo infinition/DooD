@@ -29,6 +29,7 @@ function sandbox(llmHandler) {
   const visits = []
   const ctx = {
     window: {},
+    setTimeout,clearTimeout,
     document: { querySelector: () => null },
     $: () => null,
     bridge: true,
@@ -90,6 +91,7 @@ function sandbox(llmHandler) {
   runInNewContext(readFileSync(resolve(__dirname, '../Web/schedule.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/runtime.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, "../Web/sessions.js"), "utf8"), ctx)
+  runInNewContext(readFileSync(resolve(__dirname, '../Web/continuity.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/agent.js'), 'utf8'), ctx)
   ctx.window.onKeyStatus(true)
   return { ctx, state, posted, visits }
@@ -742,4 +744,64 @@ test('create_dood creates a unique Dood, respects configurable limit/duplicates/
   assert.equal(watch.ok, true)
   assert.equal(watch.owner, 'Architecte')
   assert.equal(state.watchers.at(-1).botId, res.id)
+})
+
+test('rolling context restores an old decision after 1000 messages, edits and a restart',async()=>{
+  const models=[]
+  const {ctx,state}=sandbox(req=>{models.push(req);return {text:'ready'}})
+  const th=state.threads.ooze
+  th.lines=Array.from({length:1000},(_,i)=>({mine:i%2===1,from:'ooze',text:'Blabla '+i,at:1e12+i*3600000}))
+  th.lines[1].text='Objectif du projet Nebuleuse'
+  th.lines[5].text='Décision couleur rouge'
+  th.lines[105].text='Correction couleur verte'
+  th.lines[999].text='Continue'
+  const run=()=>ctx.runDoodTurn({bot:state.bots[0],threadKey:'ooze',threadObj:state.threads.ooze,run:{requestIds:new Set()}})
+  await run()
+  assert.match(models[0].messages[0].content,/Nebuleuse/)
+  assert.match(models[0].messages[0].content,/Correction couleur verte/)
+  assert.doesNotMatch(models[0].messages[0].content,/couleur rouge/)
+  assert.ok(Object.keys(th.digest.days).length>30)
+  state.threads.ooze=JSON.parse(JSON.stringify(th))
+  state.threads.ooze.lines.push({mine:true,text:'Et après ?',at:Date.now()})
+  await run()
+  assert.match(models[1].messages[0].content,/Nebuleuse/)
+  state.threads.ooze.lines[1].noRecall=true
+  await run()
+  assert.doesNotMatch(JSON.stringify(models[2]),/Nebuleuse/)
+  assert.equal(models.length,3)
+})
+
+test('personal curator saves explicit preferences once and looks up facts without keyword triggers',async()=>{
+  const models=[],writes=[],lookups=[]
+  const {ctx,state}=sandbox(req=>{models.push(req);return {text:'Ready'}})
+  const native=ctx.post
+  ctx.post=(action,value)=>{
+    if(action!=='runTool')return native(action,value)
+    const req=JSON.parse(value)
+    const writing=req.name==='remember_fact'
+    ;(writing?writes:lookups).push(req)
+    const result=writing?{ok:true,id:'test-id'}:{ok:true,memories:[{scope:'ooze',id:'test-id',category:'fact',content:'note-from-store'}]}
+    queueMicrotask(()=>ctx.window.onToolResult(JSON.stringify({id:req.id,result})))
+  }
+  const th=state.threads.ooze
+  const talk=(text,groupIds=['ooze'])=>{
+    th.lines.push({mine:true,text,at:Date.now()})
+    return ctx.runDoodTurn({bot:state.bots[0],threadObj:th,threadKey:'ooze',groupIds,run:{requestIds:new Set()}})
+  }
+  await talk('Je préfère les réponses en français.')
+  await talk('Continue')
+  assert.equal(writes.length,1)
+  assert.equal(writes[0].args.shared,false)
+  assert.equal(lookups.length,2)
+  assert.match(models[1].messages[0].content,/note-from-store/)
+  await talk('Retiens mon mot de passe test')
+  await talk('Remember that I prefer blue',['ooze','brainy'])
+  assert.equal(writes.length,1)
+  assert.equal(lookups.length,3)
+  assert.doesNotMatch(models.at(-1).messages[0].content,/note-from-store/)
+  state.bots[0].autoRecall=false
+  state.bots[0].autoRemember=false
+  await talk('Souviens-toi que ma couleur est verte')
+  assert.equal(lookups.length,3)
+  assert.equal(writes.length,1)
 })

@@ -702,6 +702,7 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if(key==='threadMemory')return openThreadMemory()
   if(key==='doodImport')return post('importDood')
   if(key==='doodExport')return exportDood()
   if(key==='session')return openSession()
@@ -802,7 +803,7 @@ function action(key) {
     const sep2 = arg.indexOf(':')
     const botId = sep2 >= 0 ? arg.slice(0, sep2) : ''
     const id = sep2 >= 0 ? arg.slice(sep2 + 1) : ''
-    if (bridge && id && botId) post('deleteMemory', JSON.stringify({ botId, id }))
+    if (bridge && id && botId) {excludeFactSource(id);save();post('deleteMemory', JSON.stringify({ botId, id }))}
     return
   }
   if (k === 'settingsTab') {

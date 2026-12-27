@@ -323,7 +323,7 @@ final class MemoryStore: @unchecked Sendable {
   }
 
   func recall(
-    botId: String, query: String, project: String? = nil, limit: Int = 6, reinforce: Bool = true
+    botId: String, query: String, project: String? = nil, limit: Int = 6, reinforce: Bool = true, relevantOnly: Bool = false
   ) -> [[String: Any]] {
     let cap = max(1, min(20, limit))
     let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -398,7 +398,7 @@ final class MemoryStore: @unchecked Sendable {
       var seen = Set(rows.compactMap { $0["id"] as? String })
 
       // Fill with top Hebbian memories if query was empty or had few matches
-      if rows.count < min(3, cap) {
+      if !relevantOnly && rows.count < min(3, cap) {
         let sql = """
           SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at
           FROM memories

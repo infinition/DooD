@@ -214,7 +214,7 @@ enum ToolRunner {
       let limit = max(1, min(15, args["limit"] as? Int ?? 6))
       let reinforce = args["reinforce"] as? Bool ?? true
       let rows = MemoryStore.shared.recall(
-        botId: botId, query: query, project:args["project_scope"] as? String, limit: limit, reinforce: reinforce)
+        botId: botId, query: query, project:args["project_scope"] as? String, limit: limit, reinforce: reinforce, relevantOnly: args["relevant_only"] as? Bool ?? false)
       return ["ok": true, "memories": rows]
 
     case "forget_memory":
