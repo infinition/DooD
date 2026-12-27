@@ -276,7 +276,8 @@
   flex: 1;
   flex-direction: column;
   gap: 17px;
-  padding: 16px 3px 24px;
+  padding: 16px 3px 44px;
+  scroll-padding-bottom: 44px;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -313,7 +314,11 @@
   white-space: pre-wrap;
 }
 .composer {
-  padding: 5px 0 16px;
+  flex: none;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
+  padding: 8px 0 16px;
 }
 .composeModes {
   gap: 4px;
@@ -781,12 +786,19 @@ body:not(.messagesView) header .tools button:hover {
   justify-content: space-between;
   gap: 8px;
   padding: 6px 10px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   border-radius: 10px;
   background: #1a221c;
   border: 1px solid #bcfb6636;
   font-size: 12px;
   color: #d6fb9c;
+}
+.liveStatus > span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .liveStatus[hidden] {
   display: none;

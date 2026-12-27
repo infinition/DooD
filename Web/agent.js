@@ -1928,9 +1928,17 @@ function updateLiveStatus(text) {
   if (activeRun) activeRun.status = text
   const bar = $('.liveStatus')
   if (bar) {
+    const log = $('.scrollLog')
+    const nearBottom = log ? log.scrollHeight - log.scrollTop - log.clientHeight < 140 : false
+    const wasHidden = bar.hidden
     bar.hidden = !activeRun
     const label = bar.querySelector('span')
     if (label) label.textContent = text || ''
+    if (log && (nearBottom || (wasHidden && !bar.hidden))) {
+      requestAnimationFrame(() => {
+        log.scrollTop = log.scrollHeight
+      })
+    }
   }
 }
 

@@ -426,6 +426,9 @@ function refreshInbox() {
     }
   }
   log.scrollTop = log.scrollHeight
+  requestAnimationFrame(() => {
+    log.scrollTop = log.scrollHeight
+  })
   observeReplies()
   const tasks = state.tasks
     .filter((m) => m.members.some((id) => recipients.includes(id)))
