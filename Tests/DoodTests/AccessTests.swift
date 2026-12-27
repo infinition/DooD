@@ -4,6 +4,18 @@ import XCTest
 @testable import Dood
 
 final class AccessTests: XCTestCase {
+  func testPersonalProcedure() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let slug = try SkillStore.create(name: "Review", steps: "Inspect the patch", root: dir)
+    let content = try String(
+      contentsOf: dir.appendingPathComponent(slug).appendingPathComponent("SKILL.md"),
+      encoding: .utf8)
+    XCTAssertTrue(content.contains("name: Review"))
+    XCTAssertTrue(content.contains("Inspect the patch"))
+    XCTAssertThrowsError(try SkillStore.create(name: "Title\n---", steps: "x", root: dir))
+  }
   func testPersistentUndoAndConflict() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }

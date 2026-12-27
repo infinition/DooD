@@ -140,7 +140,7 @@ function inbox() {
  <div class="threadHead">${btn('plan', thumbnail(primaryBot) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
  <div class="scrollLog"></div>
- <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${permHTML}
+ <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${compose==='conversation'?btn('session', t(recipients.length>1?'sessionTeam':'sessionTemp'),recipients.length>1?'sessionTeam':'sessionTemp'):''}${permHTML}
  ${compose === 'mission' ? `<select id="missionRepeat" aria-label="${t('timeRepeat')}">${repeatOptions('once')}</select><input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? `<small class="liveBadge" title="${esc(resolvedEngine?.baseURL || state.ai.baseURL)}">${esc((resolvedEngine ? resolvedEngine.label + ' · ' + resolvedEngine.model : t('liveMode') + ' · ' + state.ai.model))}</small>` : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
  <div class="textRow"><textarea id="quick" rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
  <section class="agenda"></section>
@@ -173,7 +173,6 @@ function engineSelectorHTML(bot, targetKey) {
 }
 function capabilityControls(bot, targetKey) {
   const packs = typeof botPacks === 'function' ? botPacks(bot) : ['dev', 'web']
-  const disabledSkills = new Set(Array.isArray(bot?.disabledSkills) ? bot.disabledSkills : [])
   const skills = typeof installedSkills !== 'undefined' && Array.isArray(installedSkills) ? installedSkills : []
   const ws = bot?.workspace?.trim() || ''
   const wsShort = ws ? ws.replace(/^\/Users\/[^/]+/, '~') : t('noWorkspace')
@@ -195,6 +194,7 @@ function capabilityControls(bot, targetKey) {
    <div class="capRow">
     <div class="capHead">
      <span class="capLabel">${t('skills')}</span>
+     ${bridge&&targetKey!=='draft'?btn('newProcedure:'+targetKey,icon('add'), 'skillNew','chipBtn'):''}
      ${bridge ? `<div class="capMiniOps">${btn('refreshSkills', t('refreshSkills'), 'refreshSkills', 'chipBtn')}${btn('openSkillsFolder', t('openSkills'), 'openSkills', 'chipBtn')}</div>` : ''}
     </div>
     ${
@@ -205,7 +205,7 @@ function capabilityControls(bot, targetKey) {
                 'toggleSkill:' + targetKey + ':' + s.slug,
                 esc(s.name || s.slug),
                 'skills',
-                'chipToggle ' + (!disabledSkills.has(s.slug) ? 'on' : ''),
+                'chipToggle ' + (skillEnabled(bot,s.slug) ? 'on' : ''),
               ),
             )
             .join('')}</div>`
@@ -253,7 +253,7 @@ function profile(tasks, watchersHTML = '') {
             ? rows
                 .map(
                   (m) =>
-                    `<article class="memItem"><div class="memHead"><span class="memBadge ${m.scope === 'shared' ? 'shared' : ''}">${t(m.scope === 'shared' ? 'memShared' : 'memPrivate')} · ${esc(m.category)}</span><span class="memStrength">×${Number(m.strength || 1).toFixed(1)}</span>${btn('deleteMemory:' + b.id + ':' + m.id, icon('close'), 'delete', 'miniDel')}</div><p>${esc(m.content)}</p></article>`,
+                    `<article class="memItem"><div class="memHead"><span class="memBadge ${m.scope === 'shared' ? 'shared' : ''}">${t(m.scope === 'shared' ? 'memShared' : 'memPrivate')} · ${esc(m.category)}</span><span class="memStrength">×${Number(m.strength || 1).toFixed(1)}</span>${bridge&&m.scope!=='shared'&&state.bots.length>1?btn('shareFact:'+b.id+':'+m.id,icon('group'),'shareFact','miniDel'):''}${btn('deleteMemory:' + b.id + ':' + m.id, icon('close'), 'delete', 'miniDel')}</div><p>${esc(m.content)}</p></article>`,
                 )
                 .join('')
             : `<small class="capEmpty">${t('noMemories')}</small>`

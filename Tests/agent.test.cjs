@@ -83,6 +83,7 @@ function sandbox(llmHandler) {
   }
   runInNewContext(readFileSync(resolve(__dirname, '../Web/schedule.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/runtime.js'), 'utf8'), ctx)
+  runInNewContext(readFileSync(resolve(__dirname, "../Web/sessions.js"), "utf8"), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/agent.js'), 'utf8'), ctx)
   ctx.window.onKeyStatus(true)
   return { ctx, state, posted, visits }
@@ -514,4 +515,34 @@ test('watchers and completed live missions report their own sender, independentl
     { sender: 'brainy', thread: 'brainy', reading: 'no' },
     { sender: 'ooze', thread: 'brainy_ooze', reading: 'no' },
   ])
+})
+test('temporary conversations and group opinions have no tool or recall channel', async () => {
+  const calls=[]
+  const {ctx,state,posted}=sandbox(req=>{
+    calls.push(req)
+    return {text:'answer-'+calls.length}
+  })
+  const before=JSON.stringify(state.threads)
+  const run={requestIds:new Set()}
+  await ctx.sessionReply(state.bots[0],[{role:'user',content:'temporary'}],run,()=>{})
+  assert.equal(await ctx.compareReplies(state.bots,'test',run,()=>()=>{}),'answer-5')
+  assert.equal(calls.length,5)
+  for(const req of calls){
+    assert.equal(req.tools.length,0)
+    assert.doesNotMatch(JSON.stringify(req.messages),/schedule a check/)
+  }
+  assert.doesNotMatch(calls[2].messages.at(-1).content,/answer-2/)
+  assert.match(calls[3].messages.at(-1).content,/answer-2/)
+  assert.match(calls[4].messages.at(-1).content,/answer-4/)
+  assert.equal(posted.filter(e=>e.action==='runTool').length,0)
+  assert.equal(JSON.stringify(state.threads),before)
+  assert.equal(run.requestIds.size,0)
+})
+
+test('personal procedures require explicit activation for each Dood',()=>{
+  const {ctx}=sandbox()
+  const slug='personal-example'
+  ctx.window.onSkillsLoaded([{slug}])
+  assert.equal(ctx.enabledSkillsFor({}).length,0)
+  assert.equal(ctx.enabledSkillsFor({procedures:[slug]}).length,1)
 })

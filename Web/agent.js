@@ -1003,9 +1003,12 @@ function hasPack(bot, pack) {
   return botPacks(bot).includes(pack)
 }
 
+function skillEnabled(bot,slug){
+  if(slug.startsWith('personal-'))return !!bot?.procedures?.includes(slug)
+  return !bot?.disabledSkills?.includes(slug)
+}
 function enabledSkillsFor(bot) {
-  const disabled = new Set(Array.isArray(bot?.disabledSkills) ? bot.disabledSkills : [])
-  return installedSkills.filter((s) => s?.slug && !disabled.has(s.slug))
+  return installedSkills.filter(s=>s?.slug && skillEnabled(bot,s.slug))
 }
 
 function isMutatingTool(name, args = {}) {

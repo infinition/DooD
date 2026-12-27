@@ -1830,3 +1830,26 @@ details.activityPill.handoffLine summary:hover {
     display: none;
   }
 }
+.sessionSheet{
+  box-sizing:border-box; width:min(540px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;
+  color:#eee;background:#191919;border:1px solid #ffffff20;border-radius:22px;padding:20px;
+  box-shadow:0 20px 70px #0007;overflow-wrap:anywhere; color-scheme:dark
+}
+.sessionSheet::backdrop{background:#0009}
+.sessionSheet header,.sessionSheet form,.sessionNames,.sessionNames span,.sessionLog b{
+  display:flex;align-items:center;gap:9px
+}
+.sessionSheet header{justify-content:space-between;margin-bottom:12px}
+.sessionSheet small{display:block;color:#bbb;line-height:1.55}
+.sessionSheet form{margin-top:16px}
+.sessionSheet .stack{flex-direction:column;align-items:stretch}
+.sessionSheet :is(textarea,input,select){border-radius:12px;padding:12px;min-width:0;flex:1;background:#242424;color:inherit;font:inherit;border:1px solid #ffffff18}
+.sessionSheet textarea{resize:vertical;min-height:60px;max-height:40dvh}
+.sessionSheet .stack textarea{min-height:min(28dvh,230px)}
+.sessionSheet form button{background:#c5ed97;color:#162111;padding:10px 14px;min-height:38px;max-width:48%}
+.sessionSheet .stack button{max-width:none}
+.sessionNames{flex-wrap:wrap;font-size:12px;color:#ccc;margin:14px 0}
+.sessionSheet .avatar{width:28px;height:28px}
+.sessionLog{overflow:auto;max-height:40dvh;overscroll-behavior:contain}
+.sessionLog p{white-space:pre-wrap;line-height:1.5;font-size:14px;margin:6px 0 16px}
+.sessionLog b{font-size:12px;color:#c5ed97}

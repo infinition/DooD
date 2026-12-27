@@ -63,6 +63,20 @@ enum SkillStore {
     }
   }
 
+  static func create(name: String, steps: String, root: URL = rootURL) throws -> String {
+    guard !name.isEmpty, name.count <= 64, !name.contains(where: { $0.isNewline }), !steps.isEmpty,
+      steps.count <= 12000
+    else { throw CocoaError(.fileWriteInvalidFileName) }
+    let slug = "personal-" + UUID().uuidString.lowercased()
+    let destination = root.appendingPathComponent(slug)
+    try FileManager.default.createDirectory(
+      at: destination, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    let note = "---\nname: \(name)\ndescription: \(name)\n---\n\n" + steps + "\n"
+    try Data(note.utf8).write(
+      to: destination.appendingPathComponent("SKILL.md"), options: .withoutOverwriting)
+    return slug
+  }
+
   static func list() -> [SkillMeta] {
     ensureDefaults()
     let fm = FileManager.default
@@ -87,13 +101,15 @@ enum SkillStore {
     let needle = slugOrName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     let all = list()
     guard
-      let match = all.first(where: {
-        $0.slug.lowercased() == needle || $0.name.lowercased() == needle
-      })
+      let match = all.first(where: { $0.slug == needle })
+        ?? all.first(where: {
+          $0.slug.lowercased() == needle || $0.name.lowercased() == needle
+        })
     else {
       return [
         "ok": false,
-        "error": "Skill '\(slugOrName)' not found. Available: \(all.map { $0.slug }.joined(separator: ", "))",
+        "error":
+          "Skill '\(slugOrName)' not found. Available: \(all.map { $0.slug }.joined(separator: ", "))",
       ]
     }
     guard let content = try? String(contentsOfFile: match.path, encoding: .utf8) else {
@@ -128,10 +144,11 @@ enum SkillStore {
       }
     }
     if desc.isEmpty {
-      desc = lines.first(where: {
-        let t = $0.trimmingCharacters(in: .whitespaces)
-        return !t.isEmpty && !t.hasPrefix("---") && !t.hasPrefix("#")
-      })?.trimmingCharacters(in: .whitespaces) ?? name
+      desc =
+        lines.first(where: {
+          let t = $0.trimmingCharacters(in: .whitespaces)
+          return !t.isEmpty && !t.hasPrefix("---") && !t.hasPrefix("#")
+        })?.trimmingCharacters(in: .whitespaces) ?? name
     }
     return (name, String(desc.prefix(160)))
   }

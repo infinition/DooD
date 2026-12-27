@@ -166,7 +166,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
 
   private func snapshot() {
-    let pages = ["home", "pods", "forge", "chat", "meet"]
+    let pages = ["home", "pods", "forge", "chat", "meet", "timeline"]
     guard let capture, shot < pages.count else {
       NSApp.terminate(nil)
       return
@@ -430,6 +430,13 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       {
         targetView?.callAsyncJavaScript(
           "window.onCheckpointUndone?.(val)", arguments: ["val": str], in: nil, in: .page)
+      }
+    case "saveProcedure":
+      guard let req = try? JSONDecoder().decode([String:String].self, from:Data(value.utf8)),
+            let name=req["name"],let steps=req["steps"],let id=req["id"] else { return }
+      let slug=(try? SkillStore.create(name:name,steps:steps)) ?? ""
+      if let json=try? JSONEncoder().encode(["id":id,"slug":slug]),let str=String(data:json,encoding:.utf8){
+        message.webView?.callAsyncJavaScript("window.onProcedureSaved?.(val)",arguments:["val":str],in:nil,in:.page)
       }
     case "refreshSkills":
       let list = SkillStore.list().map {

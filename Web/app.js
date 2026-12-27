@@ -615,6 +615,9 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if(key==='session')return openSession()
+  if(key.startsWith('shareFact:'))return shareFact(...key.split(':').slice(1))
+  if(key.startsWith('newProcedure:'))return newProcedure(key.slice(13))
   const sep = key.indexOf(':')
   const k = sep < 0 ? key : key.slice(0, sep)
   const arg = sep < 0 ? '' : key.slice(sep + 1)
@@ -883,10 +886,11 @@ function action(key) {
     const slug = idx >= 0 ? arg.slice(idx + 1) : ''
     const targetBot = target === 'draft' ? draft : byID(target)
     if (targetBot && slug) {
-      const disabled = new Set(Array.isArray(targetBot.disabledSkills) ? targetBot.disabledSkills : [])
+      const field=slug.startsWith('personal-')?'procedures':'disabledSkills'
+      const disabled = new Set(targetBot[field]||[])
       if (disabled.has(slug)) disabled.delete(slug)
       else disabled.add(slug)
-      targetBot.disabledSkills = [...disabled]
+      targetBot[field] = [...disabled]
       if (target !== 'draft') save()
       if (page === 'chat') refreshInbox()
       else render()

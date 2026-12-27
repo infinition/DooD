@@ -24,6 +24,11 @@ struct ToolAccess {
           $0.slug.lowercased() == needle || $0.name.lowercased() == needle
         }), !disabled.contains(match.slug)
       else { return nil }
+      if match.slug.hasPrefix("personal-"),
+        !(bot["procedures"] as? [String] ?? []).contains(match.slug)
+      {
+        return nil
+      }
       checked["name"] = match.slug
     case "read_file", "list_files", "search_files", "write_file", "edit_file", "run_shell",
       "git_status", "git_diff", "git_log", "git_worktree":
