@@ -704,6 +704,8 @@
   "quip26_1": "Left hook, right hook!",
   "quip26_2": "Stress neutralized.",
   "budgetReached": "Mission budget reached. Review progress before continuing.",
+  "emptyRetry": "{name} hit output limit, retrying in smaller steps…",
+  "emptyModelReply": "The model returned an empty response (likely cut off by output token limit). Ask to continue in smaller steps.",
   "callingMCP": "{name} used MCP ({tool})",
   "fallbackProvider": "Fallback provider",
   "fallbackUsed": "Switched to fallback provider ({provider} · {model}).",

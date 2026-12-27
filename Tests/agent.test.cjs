@@ -75,7 +75,13 @@ function sandbox(llmHandler) {
         queueMicrotask(() => {
           if (reply.token) ctx.window.onLLMEvent(JSON.stringify({ id: req.id, type: 'token', text: reply.token }))
           ctx.window.onLLMEvent(
-            JSON.stringify({ id: req.id, type: 'done', text: reply.text || '', toolCalls: reply.toolCalls || [] }),
+            JSON.stringify({
+              id: req.id,
+              type: 'done',
+              text: reply.text || '',
+              toolCalls: reply.toolCalls || [],
+              finishReason: reply.finishReason || '',
+            }),
           )
         })
       }
@@ -650,4 +656,32 @@ test('hitting step limit triggers a final tool-less wrap-up synthesis instead of
   assert.equal(seen[1].messages.at(-1).role, 'user')
   assert.match(seen[1].messages.at(-1).content, /Step or budget limit reached/)
   assert.equal(out, 'Final verified synthesis with sources.')
+})
+
+test('empty or truncated model output retries automatically instead of ending silently', async () => {
+  const seen = []
+  const { ctx, state } = sandbox((req) => {
+    seen.push(req)
+    if (seen.length === 1) return { text: '', toolCalls: [], finishReason: 'length' }
+    if (seen.length === 2) {
+      return {
+        text: '',
+        toolCalls: [{ id: 'broken_1', name: 'write_file', arguments: '{"path":"a.py","content":"unterminated' }],
+        finishReason: 'length',
+      }
+    }
+    return { text: 'Recovered cleanly in smaller steps.', toolCalls: [], finishReason: 'stop' }
+  })
+  state.threads.ooze = { id: 't_empty', lines: [{ mine: true, text: 'Build module', at: Date.now() }] }
+  const out = await ctx.runDoodTurn({
+    bot: state.bots[0],
+    threadObj: state.threads.ooze,
+    threadKey: 'ooze',
+    run: { id: 'r_empty', requestIds: new Set(), cancelled: false },
+  })
+  assert.equal(seen.length, 3)
+  assert.equal(seen[0].maxTokens, 16384)
+  assert.match(seen[1].messages.at(-1).content, /previous response returned empty/i)
+  assert.match(seen[2].messages.at(-1).content, /truncated before valid JSON/i)
+  assert.equal(out, 'Recovered cleanly in smaller steps.')
 })

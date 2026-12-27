@@ -704,6 +704,8 @@
   "quip26_1": "Crochet gauche, crochet droit !",
   "quip26_2": "Stress neutralisé.",
   "budgetReached": "Budget de la mission atteint. Vérifie l’avancement avant de continuer.",
+  "emptyRetry": "{name} a atteint la limite de sortie, reprise par petites étapes…",
+  "emptyModelReply": "Le modèle a renvoyé une réponse vide (coupée par la limite de sortie). Demande-lui de continuer par petites étapes.",
   "callingMCP": "{name} a utilisé MCP ({tool})",
   "fallbackProvider": "Fournisseur de secours",
   "fallbackUsed": "Bascule vers le fournisseur de secours ({provider} · {model}).",

@@ -1637,7 +1637,7 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
     skills.length
       ? `Available Skills (call load_skill(name) only when the task matches):\n${skills.map((s) => `- ${s.slug}: ${s.description}`).join('\n')}`
       : '',
-    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Prefer edit_file over write_file when modifying existing files. Never invent tool results or claim an action succeeded unless the tool returned ok:true.${hasPack(bot, 'web') ? ' For web research: whenever the user writes in a non-English language, systematically run parallel queries in BOTH English AND the user’s language (using natural local terms, forums and fan sites), including on follow-up searches; use web_discover to inspect links, download buttons, frames and Wayback archives; never conclude a resource does not exist from major English hubs alone; if a site enforces login, CAPTCHA or a download countdown/wait-gate, stop immediately and give the user the direct page URL instead of sleeping or automating the gate.' : ''}`,
+    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Prefer edit_file over write_file when modifying existing files. Never invent tool results or claim an action succeeded unless the tool returned ok:true.${hasPack(bot, 'dev') ? ' For coding tasks: keep internal reasoning concise, write one file per step (never bundle multiple large files in one turn so output never truncates), and run tests after creating or editing code.' : ''}${hasPack(bot, 'web') ? ' For web research: whenever the user writes in a non-English language, systematically run parallel queries in BOTH English AND the user’s language (using natural local terms, forums and fan sites), including on follow-up searches; use web_discover to inspect links, download buttons, frames and Wayback archives; never conclude a resource does not exist from major English hubs alone; if a site enforces login, CAPTCHA or a download countdown/wait-gate, stop immediately and give the user the direct page URL instead of sleeping or automating the gate.' : ''}`,
     extraNote || '',
   ]
   return lines.filter(Boolean).join('\n\n')
@@ -1717,6 +1717,7 @@ window.onLLMEvent = (raw) => {
       usage: ev.usage || null,
       model: ev.model || '',
       durationMs: ev.durationMs || 0,
+      finishReason: ev.finishReason || '',
     })
   } else if (ev.type === 'stopped') {
     entry.resolve({ text: '', toolCalls: [], stopped: true })
@@ -2169,6 +2170,24 @@ function summarizeToolActivity(bot, name, args) {
   return `${bot.name}: ${name}`
 }
 
+function hasMalformedToolCall(calls) {
+  if (!Array.isArray(calls) || !calls.length) return false
+  for (const c of calls) {
+    if (!c || !c.name) return true
+    try {
+      const parsed = JSON.parse(typeof c.arguments === 'string' ? c.arguments : '{}')
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return true
+    } catch {
+      return true
+    }
+  }
+  return false
+}
+
+function stepMaxTokens(resolved) {
+  return resolved?.authMode === 'local' ? 8192 : 16384
+}
+
 async function runDoodTurn({
   bot,
   threadObj,
@@ -2223,6 +2242,42 @@ async function runDoodTurn({
   let frame
   let lastModelMessages = messages
   setDoodLiveState(bot.id, liveMode, liveLabel || t('doodThinking').replace('{name}', bot.name))
+  const requestModel = async (msgs, onChunk, toolsList) => {
+    const buildReq = (prov) => ({
+      providerId: prov.id,
+      kind: prov.kind,
+      authMode: prov.authMode,
+      baseURL: prov.baseURL,
+      model: prov.model,
+      messages: msgs,
+      tools: toolsList,
+      temperature: soul.temperature,
+      reasoning: soul.reasoning,
+      maxTokens: stepMaxTokens(prov),
+    })
+    let hadChunk = false
+    try {
+      return await callNativeLLM(
+        buildReq(resolved),
+        (chunk) => {
+          hadChunk = true
+          onChunk(chunk)
+        },
+        run,
+      )
+    } catch (err) {
+      const fb = !usedFallback && !hadChunk ? resolveFallbackProvider(resolved) : null
+      if (!fb) throw err
+      usedFallback = true
+      resolved = fb
+      pushActivityLine(
+        threadObj,
+        threadKey,
+        t('fallbackUsed').replace('{provider}', fb.label).replace('{model}', fb.model),
+      )
+      return await callNativeLLM(buildReq(resolved), onChunk, run)
+    }
+  }
   try {
     frame = await transition(turn, 'begin', {
       limit, messages, local: resolved.authMode === 'local', allowed: [...allowedNames],
@@ -2230,69 +2285,85 @@ async function runDoodTurn({
     while (frame.action === 'model' && !run.cancelled) {
       if (Array.isArray(frame.messages)) lastModelMessages = frame.messages
       updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
-      const streamId = newID()
+      let streamId = newID()
       let streamed = ''
       if (frame.compacted) pushActivityLine(threadObj, threadKey, t('contextShortened'))
-      let result
-      try {
-        result = await callNativeLLM(
-          {
-            providerId: resolved.id,
-            kind: resolved.kind,
-            authMode: resolved.authMode,
-            baseURL: resolved.baseURL,
-            model: resolved.model,
-            messages: frame.messages,
-            tools: schemasForTools(loadedTools),
-            temperature: soul.temperature,
-            reasoning: soul.reasoning,
-            maxTokens: resolved.authMode === 'local' ? 4096 : 8192,
-          },
-          (chunk) => {
-            if (run.cancelled) return
-            streamed += chunk
-            streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
-          },
-          run,
-        )
-      } catch (err) {
-        const fb = !usedFallback && !streamed ? resolveFallbackProvider(resolved) : null
-        if (!fb) throw err
-        usedFallback = true
-        resolved = fb
-        pushActivityLine(
-          threadObj,
-          threadKey,
-          t('fallbackUsed').replace('{provider}', fb.label).replace('{model}', fb.model),
-        )
-        result = await callNativeLLM(
-          {
-            providerId: resolved.id,
-            kind: resolved.kind,
-            authMode: resolved.authMode,
-            baseURL: resolved.baseURL,
-            model: resolved.model,
-            messages: frame.messages,
-            tools: schemasForTools(loadedTools),
-            temperature: soul.temperature,
-            reasoning: soul.reasoning,
-            maxTokens: resolved.authMode === 'local' ? 4096 : 8192,
-          },
-          (chunk) => {
-            if (run.cancelled) return
-            streamed += chunk
-            streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
-          },
-          run,
-        )
-      }
+      let result = await requestModel(
+        frame.messages,
+        (chunk) => {
+          if (run.cancelled) return
+          streamed += chunk
+          streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
+        },
+        schemasForTools(loadedTools),
+      )
 
       if (result.stopped || run.cancelled) return streamed
 
-      const text = (result.text || streamed || '').trim()
+      let text = (result.text || streamed || '').trim()
+      let calls = result.toolCalls || []
+      let truncated = result.finishReason === 'length' || result.finishReason === 'max_tokens'
+      let brokenCall = calls.length > 0 && hasMalformedToolCall(calls)
+
+      let retries = 0
+      while (((!text && calls.length === 0) || brokenCall) && retries < 2 && !run.cancelled) {
+        retries++
+        pushActivityLine(threadObj, threadKey, t('emptyRetry').replace('{name}', bot.name))
+        updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
+        const retryNotice = brokenCall
+          ? '[System notice] Your previous tool call arguments were truncated before valid JSON completed (output token limit). Keep reasoning brief and execute one smaller tool call (one small file or concise command) right now.'
+          : '[System notice] Your previous response returned empty (likely hit output token limit during internal reasoning). Keep reasoning brief and take one small concrete step right now (write one file, run one command, or reply concisely).'
+        streamId = newID()
+        streamed = ''
+        result = await requestModel(
+          [...frame.messages, { role: 'user', content: retryNotice }],
+          (chunk) => {
+            if (run.cancelled) return
+            streamed += chunk
+            streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
+          },
+          schemasForTools(loadedTools),
+        )
+        if (result.stopped || run.cancelled) return streamed
+        text = (result.text || streamed || '').trim()
+        calls = result.toolCalls || []
+        truncated = result.finishReason === 'length' || result.finishReason === 'max_tokens'
+        brokenCall = calls.length > 0 && hasMalformedToolCall(calls)
+      }
+
+      if (brokenCall) calls = []
+      if (!text && calls.length === 0) text = t('emptyModelReply')
+
+      if (truncated && text && calls.length === 0 && !run.cancelled) {
+        updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
+        let extra = ''
+        const cont = await requestModel(
+          [
+            ...frame.messages,
+            { role: 'assistant', content: text },
+            { role: 'user', content: 'Continue directly from where your response stopped, without repeating.' },
+          ],
+          (chunk) => {
+            if (run.cancelled) return
+            extra += chunk
+            streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
+          },
+          [],
+        )
+        if (!cont.stopped && !run.cancelled) {
+          const added = (cont.text || extra || '').trim()
+          if (added) {
+            if (!extra && threadObj.lines.findLast((l) => l.stream === streamId && l.from === bot.id)) {
+              streamIntoThread(threadObj, threadKey, bot, streamId, `\n${added}`)
+            }
+            text = `${text}\n${added}`.trim()
+          }
+        }
+      }
+
       frame = await transition(turn, 'respond', {
         text: text || null,
-        calls: result.toolCalls || [],
+        calls,
         usage: result.usage || null,
       })
       let line = threadObj.lines.findLast((l) => l.stream === streamId && l.from === bot.id)
@@ -2380,7 +2451,7 @@ async function runDoodTurn({
           tools: [],
           temperature: soul.temperature,
           reasoning: soul.reasoning,
-          maxTokens: resolved.authMode === 'local' ? 4096 : 8192,
+          maxTokens: stepMaxTokens(resolved),
         },
         (chunk) => {
           if (run.cancelled) return

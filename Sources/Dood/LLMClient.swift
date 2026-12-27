@@ -182,7 +182,8 @@ final class LLMClient: @unchecked Sendable {
       body["temperature"] = temp
     }
     if let maxTokens = payload["maxTokens"] as? Int {
-      body["max_tokens"] = maxTokens
+      let capped = model.lowercased() == "deepseek-chat" ? min(maxTokens, 8192) : maxTokens
+      body["max_tokens"] = capped
     }
     if let reasoning = payload["reasoning"] as? String,
       ["low", "medium", "high"].contains(reasoning.lowercased()),
@@ -221,6 +222,7 @@ final class LLMClient: @unchecked Sendable {
       var fullText = ""
       var toolCalls = [Int: LLMToolCallDelta]()
       var usage: [String: Any]?
+      var finishReason: String?
       let startedAt = Date()
 
       for try await line in bytes.lines {
@@ -243,6 +245,10 @@ final class LLMClient: @unchecked Sendable {
         guard let choices = obj["choices"] as? [[String: Any]],
           let first = choices.first
         else { continue }
+
+        if let fr = first["finish_reason"] as? String, !fr.isEmpty {
+          finishReason = fr
+        }
 
         if let delta = first["delta"] as? [String: Any] {
           if let content = delta["content"] as? String, !content.isEmpty {
@@ -287,6 +293,7 @@ final class LLMClient: @unchecked Sendable {
         "durationMs": Int(Date().timeIntervalSince(startedAt) * 1000),
       ]
       if let usage { donePayload["usage"] = usage }
+      if let finishReason { donePayload["finishReason"] = finishReason }
       onEvent(donePayload)
     } catch is CancellationError {
       onEvent(["id": requestId, "type": "stopped"])
@@ -434,6 +441,7 @@ final class LLMClient: @unchecked Sendable {
       var toolBlocks = [Int: LLMToolCallDelta]()
       var promptTokens = 0
       var completionTokens = 0
+      var finishReason: String?
       let startedAt = Date()
 
       for try await line in bytes.lines {
@@ -477,11 +485,17 @@ final class LLMClient: @unchecked Sendable {
             acc.arguments += partial
             toolBlocks[idx] = acc
           }
-        } else if evType == "message_delta",
-          let u = obj["usage"] as? [String: Any],
-          let out = u["output_tokens"] as? Int
-        {
-          completionTokens = out
+        } else if evType == "message_delta" {
+          if let delta = obj["delta"] as? [String: Any],
+            let sr = delta["stop_reason"] as? String, !sr.isEmpty
+          {
+            finishReason = sr
+          }
+          if let u = obj["usage"] as? [String: Any],
+            let out = u["output_tokens"] as? Int
+          {
+            completionTokens = out
+          }
         } else if evType == "message_stop" {
           break
         }
@@ -516,6 +530,7 @@ final class LLMClient: @unchecked Sendable {
           "total_tokens": promptTokens + completionTokens,
         ]
       }
+      if let finishReason { donePayload["finishReason"] = finishReason }
       onEvent(donePayload)
     } catch is CancellationError {
       onEvent(["id": requestId, "type": "stopped"])
@@ -637,6 +652,7 @@ final class LLMClient: @unchecked Sendable {
       var callOrder = [String]()
       var callsByItem = [String: LLMToolCallDelta]()
       var usage: [String: Any]?
+      var finishReason: String?
       let startedAt = Date()
 
       for try await line in bytes.lines {
@@ -682,6 +698,7 @@ final class LLMClient: @unchecked Sendable {
           acc.arguments = args
           callsByItem[itemId] = acc
         } else if evType == "response.completed" || evType == "response.incomplete" {
+          finishReason = evType == "response.incomplete" ? "length" : "stop"
           if let resp = obj["response"] as? [String: Any], let u = resp["usage"] as? [String: Any] {
             let inp = (u["input_tokens"] as? Int) ?? 0
             let out = (u["output_tokens"] as? Int) ?? 0
@@ -718,6 +735,7 @@ final class LLMClient: @unchecked Sendable {
         "durationMs": Int(Date().timeIntervalSince(startedAt) * 1000),
       ]
       if let usage { donePayload["usage"] = usage }
+      if let finishReason { donePayload["finishReason"] = finishReason }
       onEvent(donePayload)
     } catch is CancellationError {
       onEvent(["id": requestId, "type": "stopped"])
