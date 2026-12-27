@@ -124,7 +124,7 @@ enum ToolRunner {
       let botId = (args["bot_id"] as? String ?? "shared")
       let supersede = args["supersede_id"] as? String
       return MemoryStore.shared.remember(
-        scope: shared ? "shared" : botId, category: category, content: content,
+        scope: shared ? "shared" : (args["project"] as? Bool == true ? args["project_scope"] as? String ?? "" : botId), category: category, content: content,
         supersedeId: supersede)
 
     case "recall_memory":
@@ -133,13 +133,13 @@ enum ToolRunner {
       let limit = max(1, min(15, args["limit"] as? Int ?? 6))
       let reinforce = args["reinforce"] as? Bool ?? true
       let rows = MemoryStore.shared.recall(
-        botId: botId, query: query, limit: limit, reinforce: reinforce)
+        botId: botId, query: query, project:args["project_scope"] as? String, limit: limit, reinforce: reinforce)
       return ["ok": true, "memories": rows]
 
     case "forget_memory":
       let id = (args["id"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       guard !id.isEmpty else { return ["ok": false, "error": "Memory id is required"] }
-      return ["ok": MemoryStore.shared.forget(id: id, scope:args["bot_id"] as? String ?? ""), "id": id]
+      return ["ok": MemoryStore.shared.forget(id: id, scope:args["bot_id"] as? String ?? "",project:args["project_scope"] as? String), "id": id]
 
     case "open_mac":
       let target = (args["target"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

@@ -186,6 +186,14 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     }
   }
 
+  private func storedBot(_ id:String) -> [String:Any]? {
+    let studio = try? JSONSerialization.jsonObject(with: Data(state.utf8)) as? [String:Any]
+    return (studio?["bots"] as? [[String:Any]])?.first { $0["id"] as? String == id }
+  }
+  private func projectScope(_ id:String)->String? {
+    MemoryStore.projectScope(botId:id,workspace:storedBot(id)?["workspace"] as? String)
+  }
+
   func userContentController(
     _ controller: WKUserContentController, didReceive message: WKScriptMessage
   ) {
@@ -391,9 +399,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let name = req["name"] as? String
       {
         let args = req["args"] as? [String: Any] ?? [:]
-        let studio = try? JSONSerialization.jsonObject(with: Data(state.utf8)) as? [String:Any]
-        let bots = studio?["bots"] as? [[String:Any]] ?? []
-        let bot = bots.first { ($0["id"] as? String) == (req["botId"] as? String) }
+        let bot = storedBot(req["botId"] as? String ?? "")
         let access = bot.flatMap { ToolAccess(name:name,args:args,bot:$0) }
         Task {
           let result: [String:Any]
@@ -478,7 +484,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       SkillStore.openFolder()
     case "listMemories":
       let botId = value.trimmingCharacters(in: .whitespacesAndNewlines)
-      let rows = MemoryStore.shared.list(botId: botId)
+      let rows = MemoryStore.shared.list(botId: botId, project:projectScope(botId))
       let payload: [String: Any] = ["botId": botId, "memories": rows]
       if let json = try? JSONSerialization.data(withJSONObject: payload),
         let str = String(data: json, encoding: .utf8)
@@ -495,8 +501,8 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let shared = obj["shared"] as? Bool ?? false
         let category = (obj["category"] as? String) ?? "fact"
         _ = MemoryStore.shared.remember(
-          scope: shared ? "shared" : botId, category: category, content: content)
-        let rows = MemoryStore.shared.list(botId: botId)
+          scope: shared ? "shared" : (obj["project"] as? Bool == true ? projectScope(botId) ?? "" : botId), category: category, content: content)
+        let rows = MemoryStore.shared.list(botId: botId, project:projectScope(botId))
         let payload: [String: Any] = ["botId": botId, "memories": rows]
         if let json = try? JSONSerialization.data(withJSONObject: payload),
           let str = String(data: json, encoding: .utf8)
@@ -510,8 +516,8 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let id = obj["id"] as? String,
         let botId = obj["botId"] as? String
       {
-        _ = MemoryStore.shared.forget(id: id,scope:botId,includeShared:true)
-        let rows = MemoryStore.shared.list(botId: botId)
+        _ = MemoryStore.shared.forget(id: id,scope:botId,project:projectScope(botId),includeShared:true)
+        let rows = MemoryStore.shared.list(botId: botId, project:projectScope(botId))
         let payload: [String: Any] = ["botId": botId, "memories": rows]
         if let json = try? JSONSerialization.data(withJSONObject: payload),
           let str = String(data: json, encoding: .utf8)

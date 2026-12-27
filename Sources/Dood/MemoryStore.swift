@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SQLite3
 
@@ -5,6 +6,13 @@ private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self
 
 final class MemoryStore: @unchecked Sendable {
   static let shared = MemoryStore()
+
+  static func projectScope(botId: String, workspace: String?) -> String? {
+    guard let workspace, workspace.hasPrefix("/") else { return nil }
+    let path = URL(fileURLWithPath: workspace).resolvingSymlinksInPath().standardizedFileURL.path
+    return "project:"
+      + Data(SHA256.hash(data: Data((botId + "\0" + path).utf8))).base64EncodedString()
+  }
 
   private let lock = NSLock()
   private var db: OpaquePointer?
@@ -70,7 +78,8 @@ final class MemoryStore: @unchecked Sendable {
     supersedeId: String? = nil
   ) -> [String: Any] {
     let cleanScope = scope.trimmingCharacters(in: .whitespacesAndNewlines)
-    let cleanCat = category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    let cleanCat =
+      category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       ? "fact" : category.trimmingCharacters(in: .whitespacesAndNewlines)
     let cleanContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !cleanScope.isEmpty, !cleanContent.isEmpty else {
@@ -148,7 +157,9 @@ final class MemoryStore: @unchecked Sendable {
     }
   }
 
-  func recall(botId: String, query: String, limit: Int = 6, reinforce: Bool = true) -> [[String: Any]] {
+  func recall(
+    botId: String, query: String, project: String? = nil, limit: Int = 6, reinforce: Bool = true
+  ) -> [[String: Any]] {
     let cap = max(1, min(20, limit))
     let ftsQuery = buildFTSQuery(query)
 
@@ -162,7 +173,7 @@ final class MemoryStore: @unchecked Sendable {
           SELECT m.id, m.scope, m.category, m.content, m.strength, m.recall_count, m.updated_at
           FROM memories_fts f
           JOIN memories m ON m.id = f.id
-          WHERE memories_fts MATCH ? AND m.superseded_by IS NULL AND m.scope IN (?, 'shared')
+          WHERE memories_fts MATCH ? AND m.superseded_by IS NULL AND m.scope IN (?, 'shared', ?)
           ORDER BY (bm25(memories_fts) - m.strength * 0.4) ASC
           LIMIT ?
           """
@@ -170,7 +181,8 @@ final class MemoryStore: @unchecked Sendable {
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
           sqlite3_bind_text(stmt, 1, ftsQuery, -1, sqliteTransient)
           sqlite3_bind_text(stmt, 2, botId, -1, sqliteTransient)
-          sqlite3_bind_int(stmt, 3, Int32(cap))
+          sqlite3_bind_text(stmt, 3, project ?? botId, -1, sqliteTransient)
+          sqlite3_bind_int(stmt, 4, Int32(cap))
           while sqlite3_step(stmt) == SQLITE_ROW {
             let row = readMemoryRow(stmt)
             if let id = row["id"] as? String, !seen.contains(id) {
@@ -187,14 +199,15 @@ final class MemoryStore: @unchecked Sendable {
         let sql = """
           SELECT id, scope, category, content, strength, recall_count, updated_at
           FROM memories
-          WHERE superseded_by IS NULL AND scope IN (?, 'shared')
+          WHERE superseded_by IS NULL AND scope IN (?, 'shared', ?)
           ORDER BY strength DESC, updated_at DESC
           LIMIT ?
           """
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
           sqlite3_bind_text(stmt, 1, botId, -1, sqliteTransient)
-          sqlite3_bind_int(stmt, 2, Int32(cap))
+          sqlite3_bind_text(stmt, 2, project ?? botId, -1, sqliteTransient)
+          sqlite3_bind_int(stmt, 3, Int32(cap))
           while sqlite3_step(stmt) == SQLITE_ROW && rows.count < cap {
             let row = readMemoryRow(stmt)
             if let id = row["id"] as? String, !seen.contains(id) {
@@ -228,14 +241,14 @@ final class MemoryStore: @unchecked Sendable {
     }
   }
 
-  func list(botId: String, limit: Int = 50) -> [[String: Any]] {
+  func list(botId: String, project: String? = nil, limit: Int = 50) -> [[String: Any]] {
     let cap = max(1, min(100, limit))
     return lock.withLock {
       guard let db else { return [] }
       let sql = """
         SELECT id, scope, category, content, strength, recall_count, updated_at
         FROM memories
-        WHERE superseded_by IS NULL AND scope IN (?, 'shared')
+        WHERE superseded_by IS NULL AND scope IN (?, 'shared', ?)
         ORDER BY CASE WHEN scope = ? THEN 0 ELSE 1 END, strength DESC, updated_at DESC
         LIMIT ?
         """
@@ -243,8 +256,9 @@ final class MemoryStore: @unchecked Sendable {
       var stmt: OpaquePointer?
       if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
         sqlite3_bind_text(stmt, 1, botId, -1, sqliteTransient)
-        sqlite3_bind_text(stmt, 2, botId, -1, sqliteTransient)
-        sqlite3_bind_int(stmt, 3, Int32(cap))
+        sqlite3_bind_text(stmt, 2, project ?? botId, -1, sqliteTransient)
+        sqlite3_bind_text(stmt, 3, botId, -1, sqliteTransient)
+        sqlite3_bind_int(stmt, 4, Int32(cap))
         while sqlite3_step(stmt) == SQLITE_ROW {
           rows.append(readMemoryRow(stmt))
         }
@@ -254,23 +268,30 @@ final class MemoryStore: @unchecked Sendable {
     }
   }
 
-  func forget(id: String,scope:String,includeShared:Bool=false) -> Bool {
+  func forget(id: String, scope: String, project: String? = nil, includeShared: Bool = false)
+    -> Bool
+  {
     let clean = id.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !clean.isEmpty else { return false }
     return lock.withLock {
       guard let db else { return false }
       var s1: OpaquePointer?
-      let sql = "DELETE FROM memories WHERE id = ? AND (scope = ? OR (scope = 'shared' AND ? = 1))"
+      let sql =
+        "DELETE FROM memories WHERE id = ? AND (scope = ? OR scope = ? OR (scope = 'shared' AND ? = 1))"
       if sqlite3_prepare_v2(db, sql, -1, &s1, nil) == SQLITE_OK {
         sqlite3_bind_text(s1, 1, clean, -1, sqliteTransient)
         sqlite3_bind_text(s1, 2, scope, -1, sqliteTransient)
-        sqlite3_bind_int(s1, 3, includeShared ? 1 : 0)
+        sqlite3_bind_text(s1, 3, project ?? scope, -1, sqliteTransient)
+        sqlite3_bind_int(s1, 4, includeShared ? 1 : 0)
         let removed = sqlite3_step(s1) == SQLITE_DONE && sqlite3_changes(db) == 1
         sqlite3_finalize(s1)
         if !removed { return false }
-      } else { return false }
+      } else {
+        return false
+      }
       var s2: OpaquePointer?
-      if sqlite3_prepare_v2(db, "DELETE FROM memories_fts WHERE id = ?", -1, &s2, nil) == SQLITE_OK {
+      if sqlite3_prepare_v2(db, "DELETE FROM memories_fts WHERE id = ?", -1, &s2, nil) == SQLITE_OK
+      {
         sqlite3_bind_text(s2, 1, clean, -1, sqliteTransient)
         sqlite3_step(s2)
       }
@@ -302,7 +323,9 @@ final class MemoryStore: @unchecked Sendable {
     guard let db else { return }
     var s1: OpaquePointer?
     if sqlite3_prepare_v2(
-      db, "UPDATE memories SET superseded_by = ?, updated_at = ? WHERE id = ? AND scope = (SELECT scope FROM memories WHERE id = ?)", -1, &s1, nil)
+      db,
+      "UPDATE memories SET superseded_by = ?, updated_at = ? WHERE id = ? AND scope = (SELECT scope FROM memories WHERE id = ?)",
+      -1, &s1, nil)
       == SQLITE_OK
     {
       sqlite3_bind_text(s1, 1, newId, -1, sqliteTransient)
@@ -311,8 +334,10 @@ final class MemoryStore: @unchecked Sendable {
       sqlite3_bind_text(s1, 4, newId, -1, sqliteTransient)
       let changed = sqlite3_step(s1) == SQLITE_DONE && sqlite3_changes(db) == 1
       sqlite3_finalize(s1)
-      if !changed {return}
-    } else {return}
+      if !changed { return }
+    } else {
+      return
+    }
     var s2: OpaquePointer?
     if sqlite3_prepare_v2(db, "DELETE FROM memories_fts WHERE id = ?", -1, &s2, nil) == SQLITE_OK {
       sqlite3_bind_text(s2, 1, oldId, -1, sqliteTransient)
@@ -338,7 +363,8 @@ final class MemoryStore: @unchecked Sendable {
   }
 
   private func buildFTSQuery(_ raw: String) -> String {
-    let tokens = raw
+    let tokens =
+      raw
       .lowercased()
       .components(separatedBy: CharacterSet.alphanumerics.inverted)
       .filter { $0.count >= 3 }

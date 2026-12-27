@@ -660,5 +660,6 @@
   "doodPersona": "Include role, identity and style",
   "doodPreview": "This creation will open in the Forge with optional tools disabled. Save to give it a fresh identity.",
   "doodLoad": "Open in Forge",
-  "doodSaved": "Dood file saved."
+  "doodSaved": "Dood file saved.",
+  "memProject": "This project"
 }

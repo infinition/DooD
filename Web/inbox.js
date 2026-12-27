@@ -253,11 +253,11 @@ function profile(tasks, watchersHTML = '') {
             ? rows
                 .map(
                   (m) =>
-                    `<article class="memItem"><div class="memHead"><span class="memBadge ${m.scope === 'shared' ? 'shared' : ''}">${t(m.scope === 'shared' ? 'memShared' : 'memPrivate')} · ${esc(m.category)}</span><span class="memStrength">×${Number(m.strength || 1).toFixed(1)}</span>${bridge&&m.scope!=='shared'&&state.bots.length>1?btn('shareFact:'+b.id+':'+m.id,icon('group'),'shareFact','miniDel'):''}${btn('deleteMemory:' + b.id + ':' + m.id, icon('close'), 'delete', 'miniDel')}</div><p>${esc(m.content)}</p></article>`,
+                    `<article class="memItem"><div class="memHead"><span class="memBadge ${m.scope === 'shared' ? 'shared' : ''}">${t(m.scope === 'shared' ? 'memShared' : m.scope.startsWith('project:')?'memProject':'memPrivate')} · ${esc(m.category)}</span><span class="memStrength">×${Number(m.strength || 1).toFixed(1)}</span>${bridge&&m.scope!=='shared'&&state.bots.length>1?btn('shareFact:'+b.id+':'+m.id,icon('group'),'shareFact','miniDel'):''}${btn('deleteMemory:' + b.id + ':' + m.id, icon('close'), 'delete', 'miniDel')}</div><p>${esc(m.content)}</p></article>`,
                 )
                 .join('')
             : `<small class="capEmpty">${t('noMemories')}</small>`
-          return `<h4>${t('memory')}</h4><div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps">${btn('toggleMemShared', t(typeof memorySharedToggle !== 'undefined' && memorySharedToggle ? 'memShared' : 'memPrivate'), 'memScope', 'chipToggle ' + (typeof memorySharedToggle !== 'undefined' && memorySharedToggle ? 'on' : ''))}${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}`
+          return `<h4>${t('memory')}</h4><div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps"><select id="memScope" aria-label="${t('memScope')}" class="chipToggle"><option value="private">${t('memPrivate')}</option>${b.workspace?`<option value="project">${t('memProject')}</option>`:''}<option value="shared">${t('memShared')}</option></select>${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}`
         })()
       : ''
   const isArchived = !!state.threads[threadId()]?.archived

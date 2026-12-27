@@ -546,3 +546,16 @@ test('personal procedures require explicit activation for each Dood',()=>{
   assert.equal(ctx.enabledSkillsFor({}).length,0)
   assert.equal(ctx.enabledSkillsFor({procedures:[slug]}).length,1)
 })
+test('cancelling a scheduled run leaves an unrelated approval intact',async()=>{
+  const {ctx,state}=sandbox()
+  state.ai.permissionMode='ask'
+  const first={requestIds:new Set()},second={requestIds:new Set()}
+  const one=ctx.requestToolApproval(state.bots[0],'write_file',{path:'one'},'ooze',first)
+  const two=ctx.requestToolApproval(state.bots[1],'write_file',{path:'two'},'brainy',second)
+  ctx.cancelRun(first)
+  assert.equal(await one,false)
+  const next=runInNewContext('pendingApproval',ctx)
+  assert.equal(next.threadKey,'brainy')
+  ctx.resolveToolApproval(next.id,true)
+  assert.equal(await two,true)
+})

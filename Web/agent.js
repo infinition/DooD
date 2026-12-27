@@ -399,6 +399,7 @@ const TOOL_CATALOG = {
           properties: {
             content: { type: 'string', description: 'Concise factual statement to remember.' },
             category: { type: 'string', description: 'Category such as preference, project, decision, person, fact.' },
+            project: { type: 'boolean', description: 'Use only for facts specific to your current project folder. Private to this Dood.' },
             shared: { type: 'boolean', description: 'True to store in shared Doodarium memory; false for your own memory.' },
             supersede_id: { type: 'string', description: 'Optional previous memory id replaced by this updated fact.' },
           },
@@ -746,7 +747,7 @@ const pendingLLM = new Map()
 const pendingTools = new Map()
 const liveDoodStates = new Map()
 const memoriesByBot = new Map()
-let memorySharedToggle = false
+
 
 function setDoodLiveState(botId, mode = 'working', label = '') {
   if (!botId) return
@@ -1384,19 +1385,12 @@ function resolveToolApproval(id, approved, nextMode = '') {
   }
   const fn = pendingApproval.resolve
   pendingApproval = null
-  if (approvalQueue.length) {
-    pendingApproval = approvalQueue.shift()
-    if (pendingApproval && !shouldRequireApproval(pendingApproval.bot, pendingApproval.tool, pendingApproval.args)) {
-      const autoFn = pendingApproval.resolve
-      pendingApproval = null
-      autoFn(true)
-    }
-  }
+  advanceApprovals()
   if (page === 'chat') refreshInbox()
   fn(approved)
 }
 
-function requestToolApproval(bot, toolName, args, threadKey) {
+function requestToolApproval(bot, toolName, args, threadKey, owner = activeRun) {
   if (!shouldRequireApproval(bot, toolName, args)) return Promise.resolve(true)
   let preview = ''
   if (toolName === 'run_shell') {
@@ -1422,6 +1416,7 @@ function requestToolApproval(bot, toolName, args, threadKey) {
       tool: toolName,
       args,
       preview,
+      owner,
       resolve,
     }
     if (!pendingApproval) {
@@ -1435,19 +1430,34 @@ function requestToolApproval(bot, toolName, args, threadKey) {
   })
 }
 
+function advanceApprovals(){
+  while(!pendingApproval && approvalQueue.length){
+    const item=approvalQueue.shift()
+    if(item.owner?.cancelled) item.resolve(false)
+    else if(!shouldRequireApproval(item.bot,item.tool,item.args))item.resolve(true)
+    else {
+      pendingApproval=item
+      notifyReply(item.bot.id,item.threadKey,true)
+    }
+  }
+}
+
+function cancelRun(run) {
+  if(!run || run.cancelled)return
+  run.cancelled=true
+  for(const id of run.requestIds) post('llmCancel',id)
+  for(let i=approvalQueue.length-1;i>=0;i--){
+    if(approvalQueue[i].owner===run)approvalQueue.splice(i,1)[0].resolve(false)
+  }
+  if(pendingApproval?.owner===run) {
+    pendingApproval.resolve(false)
+    pendingApproval=null
+    advanceApprovals()
+  }
+}
+
 function stopActiveTurn() {
-  if (pendingApproval) {
-    const fn = pendingApproval.resolve
-    pendingApproval = null
-    fn(false)
-  }
-  while (approvalQueue.length) {
-    const item = approvalQueue.shift()
-    item?.resolve?.(false)
-  }
-  if (!activeRun) return
-  activeRun.cancelled = true
-  for (const id of activeRun.requestIds) post('llmCancel', id)
+  cancelRun(activeRun)
   activeRun = null
   updateLiveStatus('')
   if (page === 'chat') refreshInbox()
@@ -1737,7 +1747,7 @@ async function executeAgentTool(name, args, ctx) {
     }
     const activity = summarizeToolActivity(bot, name, args)
     if (isMutatingTool(name, args)) {
-      const approved = await requestToolApproval(bot, name, args, threadKey)
+      const approved = await requestToolApproval(bot, name, args, threadKey, run)
       if (!approved || run.cancelled) {
         pushActivityLine(threadObj, threadKey, t('toolDeniedNote').replace('{tool}', name))
         return { ok: false, error: 'User denied permission for this action.' }

@@ -114,9 +114,8 @@ function stopJob() {
   if (task && task.running) {
     task.cancelled = true
     if (missionRun) {
-      missionRun.cancelled = true
-      for (const id of missionRun.requestIds) post('llmCancel', id)
       if (missionRun === activeRun) stopActiveTurn()
+      else cancelRun(missionRun)
     }
   }
   delete state.job

@@ -702,16 +702,11 @@ function action(key) {
     }
     return
   }
-  if (k === 'toggleMemShared') {
-    memorySharedToggle = !memorySharedToggle
-    if (page === 'chat') refreshInbox()
-    return
-  }
   if (k === 'addMemory') {
     const text = $('#memInput')?.value?.trim() || ''
     if (!text) return
     if (bridge) {
-      post('addMemory', JSON.stringify({ botId: v, content: text, shared: !!memorySharedToggle, category: 'fact' }))
+      post('addMemory', JSON.stringify({ botId: v, content: text, shared: $('#memScope').value==='shared', project: $('#memScope').value==='project', category: 'fact' }))
     }
     if ($('#memInput')) $('#memInput').value = ''
     return

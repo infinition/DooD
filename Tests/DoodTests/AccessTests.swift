@@ -4,6 +4,23 @@ import XCTest
 @testable import Dood
 
 final class AccessTests: XCTestCase {
+  func testScopedRecall() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = MemoryStore(path: dir.appendingPathComponent("mem.sqlite"))
+    let scope = try XCTUnwrap(MemoryStore.projectScope(botId: "a", workspace: dir.path))
+    let other = MemoryStore.projectScope(botId: "b", workspace: dir.path)
+    let id = try XCTUnwrap(
+      store.remember(scope: scope, content: "project example")["id"] as? String)
+    XCTAssertTrue(store.list(botId: "a").isEmpty)
+    XCTAssertTrue(store.recall(botId: "b", query: "example", project: other).isEmpty)
+    XCTAssertEqual(store.recall(botId: "a", query: "example", project: scope).count, 1)
+    XCTAssertEqual(store.list(botId: "a", project: scope).count, 1)
+    XCTAssertFalse(store.forget(id: id, scope: "a", project: other))
+    XCTAssertTrue(store.forget(id: id, scope: "a", project: scope))
+  }
+
   func testPersonalProcedure() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

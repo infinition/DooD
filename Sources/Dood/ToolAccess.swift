@@ -11,6 +11,8 @@ struct ToolAccess {
     switch name {
     case "remember_fact", "forget_memory", "recall_memory":
       checked["bot_id"] = id
+      checked["project_scope"] = MemoryStore.projectScope(
+        botId: id, workspace: bot["workspace"] as? String)
     case "web_search", "web_fetch":
       guard packs.contains("web") else { return nil }
     case "open_mac":
