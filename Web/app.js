@@ -263,7 +263,10 @@ function popup() {
  <datalist id="aiModelList">${modelOptions}</datalist>
  ${authBlock}
  <div class="aiActions">${btn('discoverModels', t('loadModels'), 'loadModels')}${btn('testApi', t('testAI'), 'testAI')}</div>
- ${btn('toggleAutoApprove', t('autoApprove') + `<span class="switch ${ai.autoApprove ? 'on' : ''}"></span>`, 'autoApprove')}
+ <div class="permRow"><span>${t('permMode')}</span><div class="permSwitch">${['ask', 'auto', 'turbo']
+   .map((m) => btn('setPermMode:' + m, t('perm_' + m), 'permTip_' + m, 'permChip ' + m + (currentPermissionMode() === m ? ' on' : '')))
+   .join('')}</div></div>
+ <small class="permHint">${t('permTip_' + currentPermissionMode())}</small>
  <small id="aiTestStatus" role="status">${esc(aiTestMessage || (ready ? t('providerReady') : t('setupAIHint')))}</small>
  </div>`
      : ''
@@ -594,8 +597,51 @@ function action(key) {
   if (k === 'toggleAutoApprove') {
     state.ai.autoApprove = !state.ai.autoApprove
   }
-  if (k === 'approveTool' || k === 'denyTool') {
-    if (typeof resolveToolApproval === 'function') resolveToolApproval(v, k === 'approveTool')
+  if (k === 'openBotThread') {
+    const idx = state.bots.findIndex((b) => b.id === v)
+    if (idx >= 0) {
+      recipients = [state.bots[idx].id]
+      state.selected = idx
+      save()
+      render()
+    }
+    return
+  }
+  if (k === 'toggleMemShared') {
+    memorySharedToggle = !memorySharedToggle
+    if (page === 'chat') refreshInbox()
+    return
+  }
+  if (k === 'addMemory') {
+    const text = $('#memInput')?.value?.trim() || ''
+    if (!text) return
+    if (bridge) {
+      post('addMemory', JSON.stringify({ botId: v, content: text, shared: !!memorySharedToggle, category: 'fact' }))
+    }
+    if ($('#memInput')) $('#memInput').value = ''
+    return
+  }
+  if (k === 'deleteMemory') {
+    const sep2 = arg.indexOf(':')
+    const botId = sep2 >= 0 ? arg.slice(0, sep2) : ''
+    const id = sep2 >= 0 ? arg.slice(sep2 + 1) : ''
+    if (bridge && id && botId) post('deleteMemory', JSON.stringify({ botId, id }))
+    return
+  }
+  if (k === 'setPermMode') {
+    if (typeof setPermissionMode === 'function') {
+      setPermissionMode(v)
+      save()
+      render()
+    }
+    return
+  }
+  if (k === 'approveTool' || k === 'denyTool' || k === 'approveAuto' || k === 'approveTurbo') {
+    if (typeof resolveToolApproval === 'function') {
+      const nextMode = k === 'approveAuto' ? 'auto' : k === 'approveTurbo' ? 'turbo' : ''
+      resolveToolApproval(v, k !== 'denyTool', nextMode)
+      if (nextMode) render()
+    }
     return
   }
   if (k === 'undoCheckpoint') {

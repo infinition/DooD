@@ -231,7 +231,7 @@ final class EdgeController {
     if panel?.isVisible != true {
       view?.evaluateJavaScript("window.hideEdge()")
     } else if passive {
-      view?.evaluateJavaScript("window.showEyes()")
+      view?.evaluateJavaScript("window.showEyes?.(\(lead))")
     } else if drawer, let pending = pendingDrawer {
       pendingDrawer = nil
       view?.evaluateJavaScript(
@@ -274,9 +274,9 @@ final class EdgeController {
     clearPopoverMonitors()
     let visible = display.visibleFrame
     let layout = EdgeLayout(visible: visible, count: count)
-    let width: CGFloat = notice ? 94 : expanded ? min(492, visible.width - 12) : 278
+    let width: CGFloat = notice ? 48 : expanded ? min(492, visible.width - 12) : 278
     let height: CGFloat =
-      notice ? layout.rowHeight : expanded ? min(visible.height - 20, 664) : layout.stackHeight
+      notice ? max(96, layout.rowHeight) : expanded ? min(visible.height - 20, 664) : layout.stackHeight
     let y = (notice ? layout.center(of: lead) : visible.midY) - height / 2
     let outer = expanded ? visible : display.frame
     let x = left ? outer.minX : outer.maxX - width
@@ -289,7 +289,7 @@ final class EdgeController {
     panel.setFrame(frame, display: true)
     panel.orderFrontRegardless()
     if !expanded {
-      if notice { view?.evaluateJavaScript("window.showEyes?.()") } else { showRoster() }
+      if notice { view?.evaluateJavaScript("window.showEyes?.(\(lead))") } else { showRoster() }
     }
     onVisibility()
   }

@@ -398,6 +398,49 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       }
     case "openSkillsFolder":
       SkillStore.openFolder()
+    case "listMemories":
+      let botId = value.trimmingCharacters(in: .whitespacesAndNewlines)
+      let rows = MemoryStore.shared.list(botId: botId)
+      let payload: [String: Any] = ["botId": botId, "memories": rows]
+      if let json = try? JSONSerialization.data(withJSONObject: payload),
+        let str = String(data: json, encoding: .utf8)
+      {
+        message.webView?.callAsyncJavaScript(
+          "window.onMemoriesLoaded?.(val)", arguments: ["val": str], in: nil, in: .page)
+      }
+    case "addMemory":
+      if let data = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let botId = obj["botId"] as? String,
+        let content = obj["content"] as? String
+      {
+        let shared = obj["shared"] as? Bool ?? false
+        let category = (obj["category"] as? String) ?? "fact"
+        _ = MemoryStore.shared.remember(
+          scope: shared ? "shared" : botId, category: category, content: content)
+        let rows = MemoryStore.shared.list(botId: botId)
+        let payload: [String: Any] = ["botId": botId, "memories": rows]
+        if let json = try? JSONSerialization.data(withJSONObject: payload),
+          let str = String(data: json, encoding: .utf8)
+        {
+          broadcastJS("window.onMemoriesLoaded?.(val)", arg: str)
+        }
+      }
+    case "deleteMemory":
+      if let data = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let id = obj["id"] as? String,
+        let botId = obj["botId"] as? String
+      {
+        _ = MemoryStore.shared.forget(id: id)
+        let rows = MemoryStore.shared.list(botId: botId)
+        let payload: [String: Any] = ["botId": botId, "memories": rows]
+        if let json = try? JSONSerialization.data(withJSONObject: payload),
+          let str = String(data: json, encoding: .utf8)
+        {
+          broadcastJS("window.onMemoriesLoaded?.(val)", arg: str)
+        }
+      }
     default: break
     }
   }

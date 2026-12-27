@@ -1457,23 +1457,64 @@ body.drawerMode {
   padding: 0;
 }
 .noticeHead {
- position:absolute;inset:0;display:grid;place-items:center;
+  position: absolute;
+  top: 50%;
+  width: 96px;
+  height: 96px;
+  left: 2px;
+  transform: translateY(-50%) rotate(-79deg);
+  transform-origin: center;
+  animation: peekEdgeNotice 0.38s cubic-bezier(0.22, 1.28, 0.46, 1) both;
 }
-.noticeHead .toon{width:min(82vw,82vh);height:min(82vw,82vh);transform:rotate(-13deg);filter:drop-shadow(0 2px 3px #09091c55)}
-.onLeft .noticeHead .toon{transform:rotate(13deg)}
-.noticeHead .eyes{animation:blink 4.3s linear infinite}
-.noticeHead .arm{animation:tilt .78s ease-in-out alternate infinite}
-.noticeHead .wings{animation:flap .95s ease-in-out alternate infinite}
-.noticeHead .torso{animation:breathe 3s ease-in-out infinite}
+.onLeft .noticeHead {
+  left: auto;
+  right: 2px;
+  transform: translateY(-50%) rotate(79deg);
+  animation: peekEdgeNoticeLeft 0.38s cubic-bezier(0.22, 1.28, 0.46, 1) both;
+}
+@keyframes peekEdgeNotice {
+  from {
+    transform: translate(38px, -50%) rotate(-79deg);
+  }
+  to {
+    transform: translate(0, -50%) rotate(-79deg);
+  }
+}
+@keyframes peekEdgeNoticeLeft {
+  from {
+    transform: translate(-38px, -50%) rotate(79deg);
+  }
+  to {
+    transform: translate(0, -50%) rotate(79deg);
+  }
+}
+.noticeHead .toon {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px #09091c55);
+}
+.noticeHead .eyes {
+  animation: blink 4.8s linear infinite;
+}
+.noticeHead .arm {
+  animation: tilt 0.9s ease-in-out alternate infinite;
+}
+.noticeHead .wings {
+  animation: flap 1.1s ease-in-out alternate infinite;
+}
+.noticeHead .torso {
+  animation: breathe 3.2s ease-in-out infinite;
+}
 .dot {
   top: 9px;
-  left: 9px;
-  width: 13px;
-  height: 13px;
+  left: 6px;
+  width: 11px;
+  height: 11px;
 }
 .onLeft .dot {
   left: auto;
-  right: 9px;
+  right: 6px;
 }
 @media (max-width: 595px) {
   .jobControl {

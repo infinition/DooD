@@ -3,6 +3,9 @@ function thumbnail(bot) {
   return `<span class="avatar" data-bot="${bot.id}">${creature(bot)}</span>`
 }
 function portraitActivity(bot) {
+  if (typeof liveDoodStates !== 'undefined' && liveDoodStates.has(bot.id)) {
+    return liveDoodStates.get(bot.id).mode || 'working'
+  }
   if (bot.sleep) return 'sleep'
   const job = state.job
   const task = state.tasks.find((m) => m.id === job?.task)
@@ -29,9 +32,19 @@ function refreshPortraits() {
     const id = node.dataset.preview,
       bot = byID(id)
     const status = states.get(id)
+    const liveInfo = typeof liveDoodStates !== 'undefined' ? liveDoodStates.get(id) : null
     const last = state.threads[id]?.lines.at(-1)
-    node.textContent =
-      bot && status !== 'idle' ? t(status) : last?.text || (bot ? t(moods[bot.mood]) : t('group'))
+    const previewText = liveInfo?.label
+      ? liveInfo.label
+      : bot && status !== 'idle'
+        ? t(status)
+        : last?.kind === 'handoff' && last?.targetBotId
+          ? `${last.text} ${byID(last.targetBotId)?.name || ''}`.trim()
+          : last?.kind === 'solicited' && last?.targetBotId
+            ? `${last.text} ${byID(last.targetBotId)?.name || ''}`.trim()
+            : last?.text || (bot ? t(moods[bot.mood]) : t('group'))
+    node.textContent = previewText
+    node.classList.toggle('livePreview', Boolean(liveInfo))
     node.parentNode.parentNode.setAttribute('aria-label', compactName(id.split('_')))
     const toggle = node.closest('.personRow').querySelector('.include')
     if (toggle) toggle.setAttribute('aria-pressed', String(recipients.includes(id)))

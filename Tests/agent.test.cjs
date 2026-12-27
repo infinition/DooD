@@ -48,6 +48,14 @@ function sandbox(llmHandler) {
     clamp: (v, a, b) => Math.max(a, Math.min(v, b)),
     post: (action, value) => {
       posted.push({ action, value })
+      if (action === 'runTool') {
+        const req = JSON.parse(value)
+        if (req.name === 'recall_memory') {
+          queueMicrotask(() =>
+            ctx.window.onToolResult(JSON.stringify({ id: req.id, result: { ok: true, memories: [] } })),
+          )
+        }
+      }
       if (action === 'llmRequest' && llmHandler) {
         const req = JSON.parse(value)
         const reply = llmHandler(req)
@@ -107,16 +115,47 @@ test('ReAct loop executes ask_dood, schedule_mission and create_watcher end-to-e
   assert.equal(state.watchers[0].name, 'Status page')
   assert.equal(state.watchers[0].target, 'https://example.com')
   assert(visits.some((v) => v.includes('ooze') && v.includes('brainy')))
-  const spoken = state.threads.ooze.lines.filter((l) => l.from).map((l) => [l.from, l.text])
-  assert.deepEqual(spoken, [
-    ['brainy', 'Yes, 42 checks out.'],
-    ['ooze', 'Brainy confirmed, mission and watcher ready.'],
-  ])
-  const askPill = state.threads.ooze.lines.find((l) => l.activity && l.detail?.includes('Is 42 safe?'))
+  const oozeSpoken = Array.from(state.threads.ooze.lines.filter((l) => l.from), (l) => [l.from, l.text])
+  assert.deepEqual(oozeSpoken, [['ooze', 'Brainy confirmed, mission and watcher ready.']])
+  const brainySpoken = Array.from(state.threads.brainy.lines.filter((l) => l.from), (l) => [l.from, l.text])
+  assert.deepEqual(brainySpoken, [['brainy', 'Yes, 42 checks out.']])
+  const askPill = state.threads.ooze.lines.find(
+    (l) => l.activity && l.kind === 'handoff' && l.targetBotId === 'brainy' && l.detail?.includes('Is 42 safe?'),
+  )
   assert.ok(askPill)
+  assert.ok(askPill.detail.includes('Yes, 42 checks out.'))
+  const solicitedPill = state.threads.brainy.lines.find(
+    (l) => l.activity && l.kind === 'solicited' && l.targetBotId === 'ooze',
+  )
+  assert.ok(solicitedPill)
 })
 
-test('mutating computer tools wait for explicit user approval unless autoApprove is enabled', async () => {
+test('permission modes (ask, auto, turbo) enforce workspace and safety boundaries cleanly', async () => {
+  const { ctx, state } = sandbox()
+  const bot = { id: 'glitch', name: 'Glitch', workspace: '/Users/demo/project' }
+
+  // Ask mode: asks for all mutating tools
+  ctx.setPermissionMode('ask')
+  assert.equal(ctx.shouldRequireApproval(bot, 'run_shell', { command: 'echo hi' }), true)
+  assert.equal(ctx.shouldRequireApproval(bot, 'edit_file', { path: 'src/a.js' }), true)
+  assert.equal(ctx.shouldRequireApproval(bot, 'read_file', { path: 'src/a.js' }), false)
+
+  // Auto mode: safe commands and inside-workspace edits auto-run; dangerous or outside-workspace ask
+  ctx.setPermissionMode('auto')
+  assert.equal(ctx.shouldRequireApproval(bot, 'run_shell', { command: 'swift test' }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'edit_file', { path: 'src/a.js' }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'edit_file', { path: '/etc/hosts' }), true)
+  assert.equal(ctx.shouldRequireApproval(bot, 'run_shell', { command: 'rm -rf build' }), true)
+  assert.equal(ctx.shouldRequireApproval(bot, 'open_mac', { target: 'Safari' }), true)
+
+  // Turbo mode: auto-runs normal & risky dev commands, still guards catastrophic system wipes
+  ctx.setPermissionMode('turbo')
+  assert.equal(ctx.shouldRequireApproval(bot, 'run_shell', { command: 'rm -rf build' }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'edit_file', { path: '/tmp/out.txt' }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'run_shell', { command: 'rm -rf /' }), true)
+})
+
+test('mutating computer tools wait for explicit user approval in ask mode', async () => {
   let calls = 0
   let nativeRan = false
   const { ctx, state } = sandbox((req) => {
@@ -128,9 +167,13 @@ test('mutating computer tools wait for explicit user approval unless autoApprove
     }
     return { text: 'Understood, I did not run it.' }
   })
+  ctx.setPermissionMode('ask')
   const origPost = ctx.post
   ctx.post = (action, value) => {
-    if (action === 'runTool') nativeRan = true
+    if (action === 'runTool') {
+      const ev = JSON.parse(value)
+      if (ev.name !== 'recall_memory') nativeRan = true
+    }
     return origPost(action, value)
   }
 
@@ -138,7 +181,7 @@ test('mutating computer tools wait for explicit user approval unless autoApprove
     { id: 'r2', kind: 'conversation', members: ['ooze'], created: Date.now() },
     'ooze',
   )
-  await new Promise((r) => setTimeout(r, 10))
+  await new Promise((r) => setTimeout(r, 15))
   const pending = runInNewContext('pendingApproval', ctx)
   assert.ok(pending)
   assert.equal(pending.tool, 'run_shell')
@@ -191,8 +234,9 @@ test('Vigie blocks repeated identical failing tool calls on the third attempt', 
   const origPost = ctx.post
   ctx.post = (action, value) => {
     if (action === 'runTool') {
-      nativeCalls++
       const ev = JSON.parse(value)
+      if (ev.name === 'recall_memory') return origPost(action, value)
+      nativeCalls++
       queueMicrotask(() =>
         ctx.window.onToolResult(JSON.stringify({ id: ev.id, result: { ok: false, error: 'File not found' } })),
       )
@@ -233,6 +277,7 @@ test('edit_file checkpointId is attached to pill and marked reverted on onCheckp
   ctx.post = (action, value) => {
     if (action === 'runTool') {
       const ev = JSON.parse(value)
+      if (ev.name === 'recall_memory') return origPost(action, value)
       receivedWorkspace = ev.workspace
       queueMicrotask(() =>
         ctx.window.onToolResult(
@@ -305,4 +350,29 @@ test('per-Dood provider routing and granular Soul fields are sent in LLM request
   assert.equal(captured[1].model, 'gpt-5.4')
   assert.equal(captured[1].reasoning, 'medium')
   assert.match(captured[1].messages[0].content, /Sharp skeptic/)
+})
+
+test('Escale compaction folds oversized history while preserving system, mission and recent turns', () => {
+  const { ctx } = sandbox()
+  const bigChunk = 'x'.repeat(25000)
+  const messages = [
+    { role: 'system', content: 'SYSTEM_PROMPT' },
+    { role: 'user', content: 'ORIGINAL_MISSION' },
+    { role: 'tool', content: bigChunk },
+    { role: 'assistant', content: bigChunk },
+    { role: 'tool', content: bigChunk },
+    { role: 'assistant', content: bigChunk },
+    { role: 'user', content: 'recent-1' },
+    { role: 'assistant', content: 'recent-2' },
+    { role: 'user', content: 'recent-3' },
+    { role: 'assistant', content: 'recent-4' },
+    { role: 'user', content: 'recent-5' },
+    { role: 'assistant', content: 'recent-6' },
+  ]
+  const compacted = ctx.compactMessagesEscale(messages, { authMode: 'local' })
+  assert.equal(compacted, true)
+  assert.equal(messages[0].content, 'SYSTEM_PROMPT')
+  assert.equal(messages[1].content, 'ORIGINAL_MISSION')
+  assert.equal(messages.at(-1).content, 'recent-6')
+  assert(messages.some((m) => String(m.content).includes('Escale')))
 })

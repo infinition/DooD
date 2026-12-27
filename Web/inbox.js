@@ -164,6 +164,10 @@ function inbox() {
   const primaryBot = byID(recipients[0])
   const resolvedEngine = typeof resolveProviderForBot === 'function' && primaryBot ? resolveProviderForBot(primaryBot) : null
   const hint = compose === 'mission' ? t('promptMission') : t('chatHint').replace('{name}', names)
+  const permMode = typeof currentPermissionMode === 'function' ? currentPermissionMode() : 'auto'
+  const permHTML = `<div class="permSwitch" role="group" aria-label="${esc(t('permMode'))}">${['ask', 'auto', 'turbo']
+    .map((m) => btn('setPermMode:' + m, t('perm_' + m), 'permTip_' + m, 'permChip ' + m + (permMode === m ? ' on' : '')))
+    .join('')}</div>`
   return `<main class="inbox ${agendaOpen ? 'details' : ''}">
  <section class="people"><div class="peopleTitle">${t('botList')}${ib('add')}</div>
  <label class="findChat">${icon('search')}<input type="search" id="searchBot" placeholder="${t('findChat')}" value="${esc(searchText)}"></label>
@@ -173,7 +177,7 @@ function inbox() {
  <div class="threadHead">${btn('plan', thumbnail(primaryBot) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
  <div class="scrollLog"></div>
- <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}
+ <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${permHTML}
  ${compose === 'mission' ? `<input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? `<small class="liveBadge" title="${esc(resolvedEngine?.baseURL || state.ai.baseURL)}">${esc((resolvedEngine ? resolvedEngine.label + ' · ' + resolvedEngine.model : t('liveMode') + ' · ' + state.ai.model))}</small>` : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
  <div class="textRow"><textarea id="quick" rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
  <section class="agenda"></section>
@@ -277,11 +281,27 @@ function profile(tasks, watchersHTML = '') {
     detailView === 'activity' && bots.length === 1
       ? `<h4>${t('podStudio')}</h4><article class="capCard">${engineSelectorHTML(bots[0], bots[0].id)}${capabilityControls(bots[0], bots[0].id)}</article>`
       : ''
+  const memorySection =
+    detailView === 'memory' && bots.length === 1
+      ? (() => {
+          const b = bots[0]
+          const rows = typeof memoriesByBot !== 'undefined' ? memoriesByBot.get(b.id) || [] : []
+          const itemsHTML = rows.length
+            ? rows
+                .map(
+                  (m) =>
+                    `<article class="memItem"><div class="memHead"><span class="memBadge ${m.scope === 'shared' ? 'shared' : ''}">${t(m.scope === 'shared' ? 'memShared' : 'memPrivate')} · ${esc(m.category)}</span><span class="memStrength">×${Number(m.strength || 1).toFixed(1)}</span>${btn('deleteMemory:' + b.id + ':' + m.id, icon('close'), 'delete', 'miniDel')}</div><p>${esc(m.content)}</p></article>`,
+                )
+                .join('')
+            : `<small class="capEmpty">${t('noMemories')}</small>`
+          return `<h4>${t('memory')}</h4><div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps">${btn('toggleMemShared', t(typeof memorySharedToggle !== 'undefined' && memorySharedToggle ? 'memShared' : 'memPrivate'), 'memScope', 'chipToggle ' + (typeof memorySharedToggle !== 'undefined' && memorySharedToggle ? 'on' : ''))}${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}`
+        })()
+      : ''
   return `<div class="detailTop">${ib('erase', 'clearThread') + ib('close', 'plan')}</div>
  <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
  <h3>${esc(compactName(recipients))}</h3>
- <div class="detailTabs">${['activity', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
- <h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}${singleCaps}
+ <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
+ ${detailView === 'memory' ? memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}${singleCaps}`}
  ${detailView === 'activity' ? `<h4>${t('scheduleBrief')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
 }
@@ -302,35 +322,65 @@ function refreshInbox() {
   const formatBody = (txt) => (typeof renderMarkdown === 'function' ? renderMarkdown(txt) : `<p>${esc(txt)}</p>`)
   const approvalHTML =
     typeof pendingApproval !== 'undefined' && pendingApproval && pendingApproval.threadKey === threadId()
-      ? `<div class="approvalCard"><strong>${esc(t('approvalPrompt').replace('{name}', pendingApproval.botName).replace('{tool}', pendingApproval.tool))}</strong><pre>${esc(pendingApproval.preview)}</pre><div class="approvalOps">${btn('denyTool:' + pendingApproval.id, t('deny'), 'deny', 'danger')}${btn('approveTool:' + pendingApproval.id, t('approve'), 'approve', 'primary')}</div></div>`
+      ? `<div class="approvalCard"><strong>${esc(t('approvalPrompt').replace('{name}', pendingApproval.botName).replace('{tool}', pendingApproval.tool))}</strong><pre>${esc(pendingApproval.preview)}</pre><div class="approvalOps">${btn('denyTool:' + pendingApproval.id, t('deny'), 'deny', 'danger')}${currentPermissionMode() === 'ask' ? btn('approveAuto:' + pendingApproval.id, t('approveAndAuto'), 'approveAndAuto') : btn('approveTurbo:' + pendingApproval.id, t('approveAndTurbo'), 'approveAndTurbo')}${btn('approveTool:' + pendingApproval.id, t('approve'), 'approve', 'primary')}</div></div>`
       : ''
   const emptyHTML =
     typeof isLiveAI === 'function' && !isLiveAI()
       ? `<div class="chatStart">${thumbnail(byID(recipients[0]))}<div class="setupNotice"><p>${t('setupAIHint')}</p>${btn('settings', t('openAISettings'), 'openAISettings', 'primary')}</div></div>`
       : `<div class="chatStart">${thumbnail(byID(recipients[0]))}<p>${t('readyToTalk')}</p></div>`
+  const formatDayDivider = (ts) => {
+    const d = new Date(ts)
+    const now = new Date()
+    const time = new Intl.DateTimeFormat(state.lang, { hour: '2-digit', minute: '2-digit' }).format(d)
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+    const startOfMsg = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+    const diffDays = Math.round((startOfToday - startOfMsg) / 86400000)
+    if (diffDays === 0) return `${t('today')} ${time}`
+    if (diffDays === 1) return `${t('yesterday')} ${time}`
+    const dayStr = new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short' }).format(d)
+    return `${dayStr} ${time}`
+  }
+  let prevAt = 0
   log.innerHTML =
     (lines.length
       ? lines
           .map((line) => {
+            const divider =
+              line.at && (!prevAt || line.at - prevAt > 15 * 60 * 1000)
+                ? `<div class="timeDivider">${esc(formatDayDivider(line.at))}</div>`
+                : ''
+            if (line.at) prevAt = line.at
             if (line.activity) {
+              if ((line.kind === 'handoff' || line.kind === 'solicited') && line.targetBotId) {
+                const target = byID(line.targetBotId)
+                const mini = target ? `<span class="miniAvatar">${thumbnail(target)}</span>` : ''
+                const targetName = target ? `<b>${esc(target.name)}</b>` : ''
+                const jump = target
+                  ? `<div class="handoffJump">${btn('openBotThread:' + target.id, t('openBotThread').replace('{name}', target.name), 'openChat', 'chipBtn')}</div>`
+                  : ''
+                return `${divider}<details class="activityPill expandable handoffLine"><summary><span class="handoffLead">${esc(line.text)} ${mini} ${targetName}</span>${icon('down')}</summary><div class="activityDetail mdBody">${formatBody(line.detail || '')}${jump}</div></details>`
+              }
               const undoAction = line.checkpointId
                 ? line.undone
                   ? `<span class="undoDone">${t('reverted')}</span>`
                   : btn('undoCheckpoint:' + line.checkpointId, t('undoEdit'), 'undoEdit', 'undoPillBtn')
                 : ''
               if (line.detail) {
-                return `<details class="activityPill expandable"><summary><span>${esc(line.text)}</span><span class="pillRight">${undoAction}${icon('down')}</span></summary><div class="activityDetail mdBody">${formatBody(line.detail)}</div></details>`
+                return `${divider}<details class="activityPill expandable"><summary><span>${esc(line.text)}</span><span class="pillRight">${undoAction}${icon('down')}</span></summary><div class="activityDetail mdBody">${formatBody(line.detail)}</div></details>`
               }
-              return `<div class="activityPill"><span>${esc(line.text)}</span>${undoAction}</div>`
+              return `${divider}<div class="activityPill"><span>${esc(line.text)}</span>${undoAction}</div>`
             }
             const m = state.tasks.find((m) => m.id === line.task)
             const sender = byID(line.from)
             const streamAttr = line.stream ? ` data-stream="${esc(line.stream)}"` : ''
             const who = line.mine ? t('me') : sender?.name || t('brand')
             const bubble = `<div class="line ${line.mine ? 'mine' : ''}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small>${formatMeta(line)}</div><div class="mdBody">${formatBody(line.text)}</div>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
-            return sender && !line.mine
-              ? `<div class="answerRow" data-at="${line.at}">${thumbnail(sender)}${bubble}</div>`
-              : bubble
+            return (
+              divider +
+              (sender && !line.mine
+                ? `<div class="answerRow" data-at="${line.at}">${thumbnail(sender)}${bubble}</div>`
+                : bubble)
+            )
           })
           .join('')
       : emptyHTML) + approvalHTML
@@ -497,6 +547,9 @@ function inboxAction(k, v) {
       break
     case 'profile':
       detailView = v
+      if (v === 'memory' && recipients.length === 1 && typeof requestMemories === 'function') {
+        requestMemories(recipients[0])
+      }
       break
     case 'recipient': {
       const id = state.bots[+v].id

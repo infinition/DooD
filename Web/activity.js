@@ -105,13 +105,13 @@ function cueActivity() {
     }
   }
 }
-window.showEyes = () => {
-  window.edgeLook=null
+window.showEyes = (idx = state.job?.lead) => {
+  window.edgeLook = null
   clearLife()
-  const bot = state.bots[state.job?.lead]
+  const bot = state.bots[idx] || state.bots[state.job?.lead] || state.bots[state.selected]
   if (!bot) return
   document.body.className =
     'noticeMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
   app.innerHTML = `<div class="noticeHead">${creature(bot)}</div><span class="dot"></span>`
-  fitPortrait($(".noticeHead .toon"))
+  fitPortrait($('.noticeHead .toon'))
 }

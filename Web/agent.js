@@ -196,6 +196,9 @@ const NATIVE_TOOLS = new Set([
   'git_worktree',
   'open_mac',
   'load_skill',
+  'remember_fact',
+  'recall_memory',
+  'forget_memory',
 ])
 
 const TOOL_CATALOG = {
@@ -326,13 +329,121 @@ const TOOL_CATALOG = {
     pack: 'core',
     hot: false,
     summary: 'Inspect all planned/active missions and background watchers.',
-    keywords: 'schedule missions watchers list inspect agenda',
+    keywords: 'schedule missions watchers list inspect agenda routine',
     schema: {
       type: 'function',
       function: {
         name: 'list_schedule',
         description: 'Inspect all planned/active missions and active background watchers.',
         parameters: { type: 'object', properties: {} },
+      },
+    },
+  },
+  update_watcher: {
+    pack: 'core',
+    hot: false,
+    summary: 'Pause, resume, or update the interval/keyword of an existing background watcher or routine.',
+    keywords: 'watcher routine update pause resume disable enable interval',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'update_watcher',
+        description: 'Pause, resume, or update an existing watcher/routine by name or id.',
+        parameters: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Watcher name or id.' },
+            active: { type: 'boolean', description: 'Set true to enable, false to pause/disable.' },
+            interval_minutes: { type: 'number', description: 'Optional new interval in minutes.' },
+            keyword: { type: 'string', description: 'Optional updated keyword filter.' },
+          },
+          required: ['name'],
+        },
+      },
+    },
+  },
+  delete_watcher: {
+    pack: 'core',
+    hot: false,
+    summary: 'Delete an existing background watcher or routine permanently.',
+    keywords: 'watcher routine delete remove stop',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'delete_watcher',
+        description: 'Delete a background watcher/routine by name or id.',
+        parameters: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Watcher name or id.' },
+          },
+          required: ['name'],
+        },
+      },
+    },
+  },
+  remember_fact: {
+    pack: 'core',
+    hot: false,
+    summary: 'Save a durable fact, user preference, or project decision into cognitive SQLite memory (private or shared Doodarium).',
+    keywords: 'remember memory save fact preference decision store learn',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'remember_fact',
+        description:
+          'Store a concise durable fact, preference or decision in persistent cognitive memory. Set shared=true if all Doods should know it.',
+        parameters: {
+          type: 'object',
+          properties: {
+            content: { type: 'string', description: 'Concise factual statement to remember.' },
+            category: { type: 'string', description: 'Category such as preference, project, decision, person, fact.' },
+            shared: { type: 'boolean', description: 'True to store in shared Doodarium memory; false for your own memory.' },
+            supersede_id: { type: 'string', description: 'Optional previous memory id replaced by this updated fact.' },
+          },
+          required: ['content'],
+        },
+      },
+    },
+  },
+  recall_memory: {
+    pack: 'core',
+    hot: false,
+    summary: 'Search your persistent SQLite/FTS5 memory and shared Doodarium memory.',
+    keywords: 'recall memory search remember history facts',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'recall_memory',
+        description: 'Search your private cognitive memory and shared Doodarium memory by keywords.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Keywords to search.' },
+            limit: { type: 'integer', description: 'Max memories to return (1-15, default 6).' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+  },
+  forget_memory: {
+    pack: 'core',
+    hot: false,
+    summary: 'Delete an outdated or incorrect memory entry by id.',
+    keywords: 'forget delete memory remove',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'forget_memory',
+        description: 'Delete a specific memory item by its id.',
+        parameters: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', description: 'Memory id to remove.' },
+          },
+          required: ['id'],
+        },
       },
     },
   },
@@ -632,6 +743,90 @@ let installedSkills = []
 let workspaceTarget = ''
 const pendingLLM = new Map()
 const pendingTools = new Map()
+const liveDoodStates = new Map()
+const memoriesByBot = new Map()
+let memorySharedToggle = false
+
+function setDoodLiveState(botId, mode = 'working', label = '') {
+  if (!botId) return
+  liveDoodStates.set(botId, { mode, label })
+  if (typeof refreshPortraits === 'function') refreshPortraits()
+}
+
+function clearDoodLiveState(botId) {
+  if (!botId) return
+  liveDoodStates.delete(botId)
+  if (typeof refreshPortraits === 'function') refreshPortraits()
+}
+
+const PERMISSION_MODES = ['ask', 'auto', 'turbo']
+
+function currentPermissionMode() {
+  const m = state?.ai?.permissionMode
+  if (PERMISSION_MODES.includes(m)) return m
+  if (state?.ai?.autoApprove) return 'turbo'
+  return 'auto'
+}
+
+function setPermissionMode(mode) {
+  if (!PERMISSION_MODES.includes(mode)) return
+  const ai = ensureAIConfig()
+  ai.permissionMode = mode
+  ai.autoApprove = mode === 'turbo'
+}
+
+function isCatastrophicCommand(cmd = '') {
+  const s = String(cmd || '')
+  return (
+    /\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+(\/|~|\$HOME)(\s|$|\*)/i.test(s) ||
+    /\brm\s+-[a-z]*f[a-z]*r[a-z]*\s+(\/|~|\$HOME)(\s|$|\*)/i.test(s) ||
+    /\b(mkfs|diskutil\s+erase|shutdown|reboot)\b/i.test(s) ||
+    /\bdd\s+if=.*\bof=\/dev\//i.test(s)
+  )
+}
+
+function isDangerousCommand(cmd = '') {
+  const s = String(cmd || '')
+  if (isCatastrophicCommand(s)) return true
+  return (
+    /\brm\s+-[a-z]*[rf]/i.test(s) ||
+    /\bsudo\b/i.test(s) ||
+    /\bgit\s+(push\s+.*(-f|--force)|reset\s+--hard|clean\s+-[a-z]*f)/i.test(s) ||
+    /\b(chmod\s+-R\s+777|chown\s+-R|killall|pkill|launchctl|defaults\s+delete)\b/i.test(s) ||
+    /\|\s*(sh|bash|zsh)\b/i.test(s) ||
+    /\b(security|osascript)\b/i.test(s)
+  )
+}
+
+function isInsideWorkspace(filePath, workspace) {
+  const ws = String(workspace || '').trim().replace(/\/+$/, '')
+  const fp = String(filePath || '').trim()
+  if (!ws || !fp) return false
+  if (!fp.startsWith('/') && !fp.startsWith('~')) {
+    return !fp.split('/').includes('..')
+  }
+  return fp === ws || fp.startsWith(ws + '/')
+}
+
+function shouldRequireApproval(bot, toolName, args = {}) {
+  if (!isMutatingTool(toolName, args)) return false
+  const mode = currentPermissionMode()
+  if (mode === 'ask') return true
+  if (mode === 'turbo') {
+    return toolName === 'run_shell' && isCatastrophicCommand(args.command)
+  }
+  // mode === 'auto'
+  if (toolName === 'edit_file' || toolName === 'write_file') {
+    return !isInsideWorkspace(args.path, bot?.workspace)
+  }
+  if (toolName === 'run_shell') {
+    return isDangerousCommand(args.command)
+  }
+  if (toolName === 'git_worktree') {
+    return String(args.action || '').toLowerCase() === 'remove'
+  }
+  return true
+}
 
 function defaultAI() {
   return {
@@ -640,6 +835,7 @@ function defaultAI() {
     defaultProvider: 'deepseek',
     baseURL: 'https://api.deepseek.com',
     model: 'deepseek-v4-flash',
+    permissionMode: 'auto',
     autoApprove: false,
     providers: {},
   }
@@ -846,9 +1042,16 @@ function initialLoadedTools(bot, userText = '', allowAskDood = true, readOnly = 
     if (allowedSet.has('schedule_mission')) loaded.add('schedule_mission')
     if (allowedSet.has('list_schedule')) loaded.add('list_schedule')
   }
-  if (/\b(watch|veille|surveill|monitor|alert|alerte|check|vérifi)\b/i.test(text)) {
+  if (/\b(watch|veille|surveill|monitor|alert|alerte|check|vérifi|routine)\b/i.test(text)) {
     if (allowedSet.has('create_watcher')) loaded.add('create_watcher')
+    if (allowedSet.has('update_watcher')) loaded.add('update_watcher')
+    if (allowedSet.has('delete_watcher')) loaded.add('delete_watcher')
     if (allowedSet.has('list_schedule')) loaded.add('list_schedule')
+  }
+  if (/\b(remember|retiens|souviens|mémoire|memoire|memory|préférence|preference|oublie|forget|note que)\b/i.test(text)) {
+    if (allowedSet.has('remember_fact')) loaded.add('remember_fact')
+    if (allowedSet.has('recall_memory')) loaded.add('recall_memory')
+    if (allowedSet.has('forget_memory')) loaded.add('forget_memory')
   }
   if (/\b(open|ouvr|finder|safari|browser|navigateur|app)\b/i.test(text)) {
     if (allowedSet.has('open_mac')) loaded.add('open_mac')
@@ -1070,6 +1273,70 @@ window.onModelsDiscovered = (raw) => {
   if (menu === 'settings' || page === 'forge' || page === 'chat') render()
 }
 
+function estimateMessagesTokens(messages) {
+  let chars = 0
+  for (const m of messages || []) {
+    chars += String(m.content || '').length
+    if (Array.isArray(m.tool_calls)) chars += JSON.stringify(m.tool_calls).length
+  }
+  return Math.ceil(chars / 3.8)
+}
+
+function compactMessagesEscale(messages, providerCfg) {
+  const budget = providerCfg?.authMode === 'local' ? 22000 : 88000
+  const threshold = Math.floor(budget * 0.72)
+  if (estimateMessagesTokens(messages) <= threshold || messages.length <= 8) return false
+
+  // Pass 1: trim bulky middle tool results keeping head & tail
+  for (let i = 2; i < messages.length - 6; i++) {
+    const m = messages[i]
+    if (m.role === 'tool' && typeof m.content === 'string' && m.content.length > 1400) {
+      m.content =
+        m.content.slice(0, 650) +
+        `\n... [Escale: ${m.content.length - 1050} chars compacted] ...\n` +
+        m.content.slice(-400)
+    }
+  }
+  if (estimateMessagesTokens(messages) <= threshold) return true
+
+  // Pass 2: fold oldest middle turns while keeping system[0], first user turn[1], and last 6 messages
+  const head = messages.slice(0, 2)
+  const tail = messages.slice(-6)
+  const middle = messages.slice(2, -6)
+  if (!middle.length) return false
+  const digest = middle
+    .map((m) => {
+      const text = String(m.content || '').replace(/\s+/g, ' ').trim()
+      if (!text) return ''
+      return `- [${m.role}]: ${text.slice(0, 140)}`
+    })
+    .filter(Boolean)
+    .slice(-14)
+    .join('\n')
+  messages.length = 0
+  messages.push(
+    ...head,
+    { role: 'user', content: `[Escale Context Summary of ${middle.length} earlier messages]\n${digest}` },
+    ...tail,
+  )
+  return true
+}
+
+function requestMemories(botId) {
+  if (!bridge || !botId) return
+  post('listMemories', botId)
+}
+
+window.onMemoriesLoaded = (raw) => {
+  try {
+    const ev = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (ev?.botId && Array.isArray(ev.memories)) {
+      memoriesByBot.set(ev.botId, ev.memories)
+      if (page === 'chat' && detailView === 'memory') refreshInbox()
+    }
+  } catch {}
+}
+
 window.onSkillsLoaded = (raw) => {
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
@@ -1142,8 +1409,12 @@ function updateLiveStatus(text) {
   }
 }
 
-function resolveToolApproval(id, approved) {
+function resolveToolApproval(id, approved, nextMode = '') {
   if (!pendingApproval || pendingApproval.id !== id) return
+  if (approved && nextMode && PERMISSION_MODES.includes(nextMode)) {
+    setPermissionMode(nextMode)
+    save()
+  }
   const fn = pendingApproval.resolve
   pendingApproval = null
   if (page === 'chat') refreshInbox()
@@ -1151,7 +1422,7 @@ function resolveToolApproval(id, approved) {
 }
 
 function requestToolApproval(bot, toolName, args, threadKey) {
-  if (state.ai?.autoApprove) return Promise.resolve(true)
+  if (!shouldRequireApproval(bot, toolName, args)) return Promise.resolve(true)
   let preview = ''
   if (toolName === 'run_shell') {
     const cwd = args.cwd || bot.workspace || ''
@@ -1301,6 +1572,9 @@ function summarizeToolActivity(bot, name, args) {
   if (name === 'run_shell') return t('runningShell').replace('{name}', bot.name).replace('{cmd}', shortSpeech(args.command || '', 64))
   if (name.startsWith('git_')) return t('runningGit').replace('{name}', bot.name).replace('{cmd}', name.replace('git_', 'git '))
   if (name === 'load_skill') return t('loadingSkill').replace('{name}', bot.name).replace('{skill}', shortSpeech(args.name || '', 48))
+  if (name === 'remember_fact') return t('rememberedNote').replace('{name}', bot.name).replace('{text}', shortSpeech(args.content || '', 56))
+  if (name === 'recall_memory') return t('recalledNote').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || '', 48))
+  if (name === 'forget_memory') return t('forgotNote').replace('{name}', bot.name)
   if (name === 'discover_tools') return t('discoveringTools').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || 'all', 48))
   if (name === 'open_mac') return t('openingTarget').replace('{name}', bot.name).replace('{target}', shortSpeech(args.target || '', 64))
   return `${bot.name}: ${name}`
@@ -1313,6 +1587,8 @@ async function runDoodTurn({
   groupIds,
   extraNote = '',
   directQuestion = '',
+  liveMode = 'working',
+  liveLabel = '',
   hop = 0,
   run,
 }) {
@@ -1325,133 +1601,158 @@ async function runDoodTurn({
     ''
   const allowedNames = new Set(allowedToolNames(bot, allowAsk, readOnly))
   const loadedTools = initialLoadedTools(bot, lastUserText, allowAsk, readOnly)
+  let memoryNote = ''
+  if (bridge && lastUserText && typeof callNativeTool === 'function') {
+    try {
+      const memRes = await Promise.race([
+        callNativeTool('recall_memory', { bot_id: bot.id, query: lastUserText, limit: 5, reinforce: true }, ''),
+        new Promise((r) => setTimeout(() => r(null), 400)),
+      ])
+      if (Array.isArray(memRes?.memories) && memRes.memories.length) {
+        memoryNote =
+          '[Recalled Memory]\n' +
+          memRes.memories
+            .map((m) => `- (${m.scope === 'shared' ? 'shared' : 'private'}/${m.category}, id:${m.id.slice(0, 8)}): ${m.content}`)
+            .join('\n')
+      }
+    } catch {}
+  }
+  const combinedExtra = [memoryNote, extraNote].filter(Boolean).join('\n\n')
   const messages = directQuestion
     ? [
-        { role: 'system', content: buildSystemPrompt(bot, groupIds, extraNote, loadedTools) },
+        { role: 'system', content: buildSystemPrompt(bot, groupIds, combinedExtra, loadedTools) },
         { role: 'user', content: directQuestion },
       ]
-    : buildConversationMessages(bot, threadObj, groupIds, extraNote, loadedTools)
+    : buildConversationMessages(bot, threadObj, groupIds, combinedExtra, loadedTools)
 
-  const maxSteps = !readOnly && hasPack(bot, 'dev') ? 24 : 10
+  const maxSteps = !readOnly && currentPermissionMode() === 'turbo' ? 32 : !readOnly && hasPack(bot, 'dev') ? 24 : 10
   const vigieSigFails = new Map()
   const vigieToolStreak = new Map()
   let finalReply = ''
 
-  for (let step = 0; step < maxSteps; step++) {
-    if (run.cancelled) return finalReply
-    updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
-    const streamId = newID()
-    let streamed = ''
-    const resolved = resolveProviderForBot(bot)
-    const soul = botSoul(bot)
-    const result = await callNativeLLM(
-      {
-        providerId: resolved.id,
-        kind: resolved.kind,
-        authMode: resolved.authMode,
-        baseURL: resolved.baseURL,
-        model: resolved.model,
-        messages,
-        tools: schemasForTools(loadedTools),
-        temperature: soul.temperature,
-        reasoning: soul.reasoning,
-        maxTokens: 2048,
-      },
-      (chunk) => {
-        if (run.cancelled) return
-        streamed += chunk
-        streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
-      },
-    )
-
-    if (result.stopped || run.cancelled) return streamed || finalReply
-
-    const text = (result.text || streamed || '').trim()
-    const toolCalls = result.toolCalls || []
-
-    let targetLine = threadObj.lines.findLast((l) => l.stream === streamId && l.from === bot.id)
-    if (!toolCalls.length) {
-      if (text && !targetLine) {
-        targetLine = { from: bot.id, text, at: Date.now() }
-        threadObj.lines.push(targetLine)
+  setDoodLiveState(bot.id, liveMode, liveLabel || t('doodThinking').replace('{name}', bot.name))
+  try {
+    for (let step = 0; step < maxSteps; step++) {
+      if (run.cancelled) return finalReply
+      updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
+      const streamId = newID()
+      let streamed = ''
+      const resolved = resolveProviderForBot(bot)
+      const soul = botSoul(bot)
+      if (compactMessagesEscale(messages, resolved)) {
+        pushActivityLine(threadObj, threadKey, t('escaleCompacted'))
       }
+      const result = await callNativeLLM(
+        {
+          providerId: resolved.id,
+          kind: resolved.kind,
+          authMode: resolved.authMode,
+          baseURL: resolved.baseURL,
+          model: resolved.model,
+          messages,
+          tools: schemasForTools(loadedTools),
+          temperature: soul.temperature,
+          reasoning: soul.reasoning,
+          maxTokens: 2048,
+        },
+        (chunk) => {
+          if (run.cancelled) return
+          streamed += chunk
+          streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
+        },
+      )
+
+      if (result.stopped || run.cancelled) return streamed || finalReply
+
+      const text = (result.text || streamed || '').trim()
+      const toolCalls = result.toolCalls || []
+
+      let targetLine = threadObj.lines.findLast((l) => l.stream === streamId && l.from === bot.id)
+      if (!toolCalls.length) {
+        if (text && !targetLine) {
+          targetLine = { from: bot.id, text, at: Date.now() }
+          threadObj.lines.push(targetLine)
+        }
+        if (targetLine) {
+          if (result.usage) targetLine.usage = result.usage
+          if (result.durationMs) targetLine.durationMs = result.durationMs
+          if (result.model) targetLine.model = result.model
+        }
+        finalReply = text
+        save()
+        if (page === 'chat' && threadId() === threadKey) refreshInbox()
+        return finalReply
+      }
+
       if (targetLine) {
         if (result.usage) targetLine.usage = result.usage
         if (result.durationMs) targetLine.durationMs = result.durationMs
         if (result.model) targetLine.model = result.model
       }
-      finalReply = text
-      save()
-      if (page === 'chat' && threadId() === threadKey) refreshInbox()
-      return finalReply
-    }
 
-    if (targetLine) {
-      if (result.usage) targetLine.usage = result.usage
-      if (result.durationMs) targetLine.durationMs = result.durationMs
-      if (result.model) targetLine.model = result.model
-    }
+      messages.push({
+        role: 'assistant',
+        content: text || null,
+        tool_calls: toolCalls.map((tc) => ({
+          id: tc.id,
+          type: 'function',
+          function: { name: tc.name, arguments: tc.arguments },
+        })),
+      })
 
-    messages.push({
-      role: 'assistant',
-      content: text || null,
-      tool_calls: toolCalls.map((tc) => ({
-        id: tc.id,
-        type: 'function',
-        function: { name: tc.name, arguments: tc.arguments },
-      })),
-    })
-
-    for (const tc of toolCalls) {
-      if (run.cancelled) return finalReply
-      const sig = `${tc.name}:${tc.arguments || '{}'}`
-      const priorFails = vigieSigFails.get(sig) || 0
-      let output
-      if (priorFails >= 2) {
-        pushActivityLine(threadObj, threadKey, t('vigieBlocked').replace('{tool}', tc.name))
-        output = {
-          ok: false,
-          blocked: true,
-          error: '[Vigie] Repeated identical tool failure blocked. Change strategy, inspect the root cause, or explain the blocker to the user.',
-        }
-      } else {
-        let args = {}
-        try {
-          args = JSON.parse(tc.arguments || '{}')
-        } catch {}
-        output = await executeAgentTool(tc.name, args, {
-          bot,
-          threadObj,
-          threadKey,
-          groupIds,
-          hop,
-          run,
-          allowedNames,
-          loadedTools,
-        })
-        if (output && output.ok === false) {
-          const nextCount = priorFails + 1
-          vigieSigFails.set(sig, nextCount)
-          const streak = (vigieToolStreak.get(tc.name) || 0) + 1
-          vigieToolStreak.set(tc.name, streak)
-          if (nextCount >= 2 || streak >= 3) {
-            output = {
-              ...output,
-              vigie: 'Repeated failure detected. Do not retry the same call; change approach or report the blocker.',
-            }
+      for (const tc of toolCalls) {
+        if (run.cancelled) return finalReply
+        const sig = `${tc.name}:${tc.arguments || '{}'}`
+        const priorFails = vigieSigFails.get(sig) || 0
+        let output
+        if (priorFails >= 2) {
+          pushActivityLine(threadObj, threadKey, t('vigieBlocked').replace('{tool}', tc.name))
+          output = {
+            ok: false,
+            blocked: true,
+            error: '[Vigie] Repeated identical tool failure blocked. Change strategy, inspect the root cause, or explain the blocker to the user.',
           }
         } else {
-          vigieToolStreak.set(tc.name, 0)
+          let args = {}
+          try {
+            args = JSON.parse(tc.arguments || '{}')
+          } catch {}
+          output = await executeAgentTool(tc.name, args, {
+            bot,
+            threadObj,
+            threadKey,
+            groupIds,
+            hop,
+            run,
+            allowedNames,
+            loadedTools,
+          })
+          if (output && output.ok === false) {
+            const nextCount = priorFails + 1
+            vigieSigFails.set(sig, nextCount)
+            const streak = (vigieToolStreak.get(tc.name) || 0) + 1
+            vigieToolStreak.set(tc.name, streak)
+            if (nextCount >= 2 || streak >= 3) {
+              output = {
+                ...output,
+                vigie: 'Repeated failure detected. Do not retry the same call; change approach or report the blocker.',
+              }
+            }
+          } else {
+            vigieToolStreak.set(tc.name, 0)
+          }
         }
+        messages.push({
+          role: 'tool',
+          tool_call_id: tc.id,
+          content: JSON.stringify(output),
+        })
       }
-      messages.push({
-        role: 'tool',
-        tool_call_id: tc.id,
-        content: JSON.stringify(output),
-      })
     }
+    return finalReply
+  } finally {
+    clearDoodLiveState(bot.id)
   }
-  return finalReply
 }
 
 async function executeAgentTool(name, args, ctx) {
@@ -1509,7 +1810,12 @@ async function executeAgentTool(name, args, ctx) {
     }
     const pill = pushActivityLine(threadObj, threadKey, activity, formatToolDetail(name, args, null))
     updateLiveStatus(activity)
-    const res = await callNativeTool(name, args, bot.workspace || '')
+    const callArgs =
+      name === 'remember_fact' || name === 'recall_memory' ? { ...args, bot_id: bot.id } : args
+    const res = await callNativeTool(name, callArgs, bot.workspace || '')
+    if (name === 'remember_fact' || name === 'forget_memory') {
+      requestMemories(bot.id)
+    }
     if (pill) {
       pill.detail = formatToolDetail(name, args, res)
       if (res?.ok && res?.checkpointId) {
@@ -1538,22 +1844,49 @@ async function executeAgentTool(name, args, ctx) {
     peer.sleep = false
     const visitIds = [...new Set([bot.id, peer.id, ...groupIds])]
     startVisit(visitIds)
-    const note = t('doodAsked')
-      .replace('{from}', bot.name)
-      .replace('{to}', peer.name)
-      .replace('{q}', shortSpeech(question, 72))
-    pushActivityLine(threadObj, threadKey, note, `**${bot.name} -> ${peer.name}**\n\n${question}`)
+
+    const shareThread = groupIds.includes(peer.id)
+    const peerKey = shareThread ? threadKey : peer.id
+    const peerThread = shareThread ? threadObj : (state.threads[peer.id] ??= { id: newID(), lines: [] })
+
+    const handoffPill = {
+      activity: true,
+      kind: 'handoff',
+      targetBotId: peer.id,
+      text: t('messageSentTo'),
+      detail: `**${bot.name} -> ${peer.name}**\n\n${question}`,
+      at: Date.now(),
+    }
+    threadObj.lines.push(handoffPill)
+    if (!shareThread) {
+      peerThread.lines.push({
+        activity: true,
+        kind: 'solicited',
+        targetBotId: bot.id,
+        text: t('solicitedBy'),
+        detail: `**${bot.name} -> ${peer.name}**\n\n${question}`,
+        at: Date.now(),
+      })
+    }
+    save()
+    if (page === 'chat' && (threadId() === threadKey || threadId() === peerKey)) refreshInbox()
+
     updateLiveStatus(t('doodConsulting').replace('{from}', bot.name).replace('{to}', peer.name))
     const peerReply = await runDoodTurn({
       bot: peer,
-      threadObj,
-      threadKey,
+      threadObj: peerThread,
+      threadKey: peerKey,
       groupIds: visitIds,
       directQuestion: `[${bot.name}]: ${question}`,
       extraNote: `${bot.name} is consulting you directly. Answer ONLY ${bot.name}'s question concisely in your own role and personality. You may use read-only search/fetch/file/git tools if needed, but do not create duplicate missions or watchers.`,
+      liveMode: 'collab',
+      liveLabel: t('solicitedByShort').replace('{name}', bot.name),
       hop: hop + 1,
       run,
     })
+    handoffPill.detail = `**${bot.name} -> ${peer.name}**\n\n${question}\n\n---\n\n**${peer.name}**\n\n${peerReply || '(no reply)'}`
+    save()
+    if (page === 'chat' && (threadId() === threadKey || threadId() === peerKey)) refreshInbox()
     return { ok: true, from: peer.name, reply: peerReply || '(no reply)' }
   }
 
@@ -1629,6 +1962,35 @@ async function executeAgentTool(name, args, ctx) {
       `**${label}** (${kind})\n\n\`${target}\`${watcher.keyword ? `\n\nKeyword: \`${watcher.keyword}\`` : ''}`,
     )
     return { ok: true, id: watcher.id, name: label, kind, target, intervalMinutes }
+  }
+
+  if (name === 'update_watcher') {
+    const needle = String(args.name || '').trim().toLowerCase()
+    const w = (state.watchers || []).find(
+      (x) => x.id === args.name || x.name.toLowerCase() === needle || x.name.toLowerCase().includes(needle),
+    )
+    if (!w) return { ok: false, error: `Watcher "${args.name}" not found.` }
+    if (typeof args.active === 'boolean') w.active = args.active
+    if (Number.isFinite(Number(args.interval_minutes))) {
+      w.intervalMinutes = clamp(Number(args.interval_minutes), 0.5, 1440)
+    }
+    if (typeof args.keyword === 'string') w.keyword = args.keyword.trim()
+    save()
+    const noteKey = args.active === false ? 'watcherPausedNote' : 'watcherUpdatedNote'
+    pushActivityLine(threadObj, threadKey, t(noteKey).replace('{name}', w.name))
+    return { ok: true, id: w.id, name: w.name, active: w.active, intervalMinutes: w.intervalMinutes }
+  }
+
+  if (name === 'delete_watcher') {
+    const needle = String(args.name || '').trim().toLowerCase()
+    const w = (state.watchers || []).find(
+      (x) => x.id === args.name || x.name.toLowerCase() === needle || x.name.toLowerCase().includes(needle),
+    )
+    if (!w) return { ok: false, error: `Watcher "${args.name}" not found.` }
+    state.watchers = (state.watchers || []).filter((x) => x.id !== w.id)
+    save()
+    pushActivityLine(threadObj, threadKey, t('watcherDeletedNote').replace('{name}', w.name))
+    return { ok: true, deleted: w.name }
   }
 
   if (name === 'list_schedule') {

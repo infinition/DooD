@@ -1328,3 +1328,159 @@ details.activityPill.expandable .activityDetail {
     grid-template-columns: 1fr;
   }
 }
+.permSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #181a24;
+  border: 1px solid #ffffff16;
+}
+.permSwitch .permChip {
+  min-height: 22px !important;
+  padding: 0 8px !important;
+  font-size: 11px !important;
+  border-radius: 999px !important;
+  color: #9ba3bd !important;
+  background: transparent !important;
+}
+.permSwitch .permChip:hover {
+  color: #eef2ff !important;
+}
+.permSwitch .permChip.on.ask {
+  background: #2b2e3d !important;
+  color: #ffffff !important;
+}
+.permSwitch .permChip.on.auto {
+  background: #1f3326 !important;
+  color: #8ee5a4 !important;
+}
+.permSwitch .permChip.on.turbo {
+  background: #3a2915 !important;
+  color: #ffd382 !important;
+}
+.permRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.permHint {
+  font-size: 11px;
+  color: #98a0b8;
+}
+.timeDivider {
+  flex: none;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 11px;
+  color: #7e8291;
+  margin: 8px 0 2px;
+  letter-spacing: 0.2px;
+}
+details.activityPill.handoffLine {
+  background: transparent;
+  border-color: transparent;
+}
+details.activityPill.handoffLine[open] {
+  background: #171a26;
+  border-color: #ffffff18;
+}
+details.activityPill.handoffLine summary {
+  justify-content: center;
+  color: #9ea4b8;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+details.activityPill.handoffLine summary:hover {
+  background: #ffffff08;
+  border-radius: 999px;
+}
+.handoffLead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.handoffLead b {
+  color: #e4e8f7;
+  font-weight: 500;
+}
+.miniAvatar {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.miniAvatar .avatar {
+  width: 20px;
+  height: 20px;
+}
+.handoffJump {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}
+.personCopy small.livePreview {
+  color: #c7a6ff !important;
+  font-weight: 500;
+}
+.memAddBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.memAddBox textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 50px;
+  background: #171a26;
+  color: #eef1ff;
+  border: 1px solid #ffffff1a;
+  border-radius: 10px;
+  padding: 7px 9px;
+  font: inherit;
+  font-size: 12px;
+}
+.memAddOps {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.memItem .memHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.memBadge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ffffff10;
+  color: #aeb7d6;
+}
+.memBadge.shared {
+  background: #233320;
+  color: #c8f986;
+}
+.memStrength {
+  margin-left: auto;
+  font-size: 10px;
+  color: #8f96b0;
+  font-variant-numeric: tabular-nums;
+}
+.miniDel {
+  min-height: 20px !important;
+  width: 20px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+}
+.miniDel .icon {
+  width: 11px !important;
+  height: 11px !important;
+}

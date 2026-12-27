@@ -116,6 +116,31 @@ enum ToolRunner {
       guard !skillName.isEmpty else { return ["ok": false, "error": "Skill name is required"] }
       return SkillStore.load(slugOrName: skillName)
 
+    case "remember_fact":
+      let content = (args["content"] as? String ?? "").trimmingCharacters(
+        in: .whitespacesAndNewlines)
+      let category = (args["category"] as? String ?? "fact")
+      let shared = args["shared"] as? Bool ?? false
+      let botId = (args["bot_id"] as? String ?? "shared")
+      let supersede = args["supersede_id"] as? String
+      return MemoryStore.shared.remember(
+        scope: shared ? "shared" : botId, category: category, content: content,
+        supersedeId: supersede)
+
+    case "recall_memory":
+      let query = (args["query"] as? String ?? "")
+      let botId = (args["bot_id"] as? String ?? "shared")
+      let limit = max(1, min(15, args["limit"] as? Int ?? 6))
+      let reinforce = args["reinforce"] as? Bool ?? true
+      let rows = MemoryStore.shared.recall(
+        botId: botId, query: query, limit: limit, reinforce: reinforce)
+      return ["ok": true, "memories": rows]
+
+    case "forget_memory":
+      let id = (args["id"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !id.isEmpty else { return ["ok": false, "error": "Memory id is required"] }
+      return ["ok": MemoryStore.shared.forget(id: id), "id": id]
+
     case "open_mac":
       let target = (args["target"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       guard !target.isEmpty else { return ["ok": false, "error": "Target is required"] }

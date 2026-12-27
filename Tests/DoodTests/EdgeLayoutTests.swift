@@ -163,4 +163,43 @@ final class EdgeLayoutTests: XCTestCase {
     ])
     XCTAssertEqual(parsedModels, ["grok-4-fast", "claude-sonnet-4-6"])
   }
+
+  func testMemoryStoreFTS5HebbianAndSupersede() throws {
+    let tmp = FileManager.default.temporaryDirectory
+      .appendingPathComponent("dood-mem-\(UUID().uuidString).sqlite")
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let store = MemoryStore(path: tmp)
+
+    let r1 = store.remember(scope: "ooze", category: "preference", content: "User prefers SwiftPM without Xcode project files")
+    XCTAssertEqual(r1["ok"] as? Bool, true)
+    let id1 = try XCTUnwrap(r1["id"] as? String)
+
+    let r2 = store.remember(scope: "shared", category: "project", content: "Doodarium uses strict EN and FR locale parity")
+    XCTAssertEqual(r2["ok"] as? Bool, true)
+
+    let r3 = store.remember(scope: "brainy", category: "fact", content: "Brainy private architecture note")
+    XCTAssertEqual(r3["ok"] as? Bool, true)
+
+    // Ooze recalls its private + shared facts, never Brainy's private facts
+    let recalled = store.recall(botId: "ooze", query: "SwiftPM locale", limit: 5, reinforce: true)
+    let contents = recalled.compactMap { $0["content"] as? String }
+    XCTAssertTrue(contents.contains("User prefers SwiftPM without Xcode project files"))
+    XCTAssertTrue(contents.contains("Doodarium uses strict EN and FR locale parity"))
+    XCTAssertFalse(contents.contains("Brainy private architecture note"))
+
+    // Supersede replaces old fact in search results
+    let r4 = store.remember(
+      scope: "ooze", category: "preference",
+      content: "User prefers SwiftPM with zero warnings", supersedeId: id1)
+    XCTAssertEqual(r4["ok"] as? Bool, true)
+    let afterSupersede = store.list(botId: "ooze")
+    let afterContents = afterSupersede.compactMap { $0["content"] as? String }
+    XCTAssertFalse(afterContents.contains("User prefers SwiftPM without Xcode project files"))
+    XCTAssertTrue(afterContents.contains("User prefers SwiftPM with zero warnings"))
+
+    // Forget removes the fact
+    let id4 = try XCTUnwrap(r4["id"] as? String)
+    XCTAssertTrue(store.forget(id: id4))
+    XCTAssertFalse(store.list(botId: "ooze").compactMap { $0["id"] as? String }.contains(id4))
+  }
 }
