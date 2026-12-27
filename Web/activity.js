@@ -105,12 +105,23 @@ function cueActivity() {
     }
   }
 }
+function refreshNotice(previous) {
+  const id = $('.noticeHead')?.dataset.sender
+  const idx = state.bots.findIndex((b) => b.id === id)
+  if (idx < 0) return
+  const before = previous.bots.find((b) => b.id === id)
+  if (state.leftEdge !== previous.leftEdge || state.reduce !== previous.reduce ||
+      JSON.stringify(before) !== JSON.stringify(state.bots[idx])) showEyes(idx)
+}
 window.showEyes = (idx = state.job?.lead) => {
+  const bot = state.bots[idx]
+  if (!bot) return
   window.edgeLook = null
   clearLife()
-  const bot = state.bots[idx] || state.bots[state.job?.lead] || state.bots[state.selected]
-  if (!bot) return
   document.body.className =
     'noticeMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
   app.innerHTML = `<div class="noticeHead">${creature(bot)}</div><span class="dot"></span>`
+  const head = $('.noticeHead')
+  head.dataset.sender = bot.id
+  fitPortrait(head.querySelector('.toon'))
 }

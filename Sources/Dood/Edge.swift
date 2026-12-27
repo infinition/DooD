@@ -14,8 +14,13 @@ final class EdgeController {
   private var lastLook: TimeInterval = 0
   private var lastJob: Double?
   private var passive = false
-  private var pending = false
-  private var lead = 0
+  private var notices = EdgeNotices()
+  private var preview: String?
+  private var previewTask: DispatchWorkItem?
+  private var lead: Int? {
+    if let preview { return notices.roster.firstIndex(of: preview) }
+    return notices.index
+  }
   private var selected = 0
   private var displays = NSScreen.screens
   private var global: Any?
@@ -49,7 +54,11 @@ final class EdgeController {
     let nextEnabled = settings?["edge"] as? Bool ?? true
     let nextLeft = settings?["leftEdge"] as? Bool ?? false
     let oldCount = count
-    count = (settings?["bots"] as? [Any])?.count ?? 3
+    let oldLead = lead
+    let ids = (settings?["bots"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []
+    notices.update(ids)
+    count = ids.count
+    if let preview, !ids.contains(preview) { self.preview = nil }
     let rawSelected = settings?["selected"] as? Int ?? 0
     selected = max(0, min(rawSelected, max(0, count - 1)))
     if nextLeft != left {
@@ -57,29 +66,29 @@ final class EdgeController {
       if !menuBarOpen { dismiss(restore: false) }
     }
     let job = settings?["job"] as? [String: Any]
-    lead = job?["lead"] as? Int ?? 0
-    let finish = job?["finish"] as? Double
+    // Live operations signal their actual completion, never the estimated end time.
+    let finish = job?["live"] as? Bool == true ? nil : job?["finish"] as? Double
     if finish != lastJob || nextEnabled != enabled {
       lastJob = finish
       notificationTask?.cancel()
-      pending = false
-      if passive { dismiss(restore: false) }
-      if let finish, nextEnabled {
+      notices.cancelTimer()
+      if let finish, nextEnabled, let index = job?["lead"] as? Int, ids.indices.contains(index) {
         let delay = max(0, finish / 1000 - Date().timeIntervalSince1970)
+        let sender = ids[index]
         let task = DispatchWorkItem { [weak self] in
-          self?.pending = true
-          self?.restoreNotice()
+          guard let self, self.enabled, self.lastJob == finish else { return }
+          self.notices.add(sender: sender, thread: sender, timedJob: true)
+          self.refreshNotice()
         }
         notificationTask = task
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: task)
       }
-    } else if pending && !passive {
-      restoreNotice()
     }
     if enabled == nextEnabled {
-      if oldCount != count, let screen, panel?.isVisible == true, !drawer {
-        show(on: screen, expanded: false, notice: passive)
+      if oldCount != count, let screen, panel?.isVisible == true, !drawer, !passive {
+        show(on: screen, expanded: false)
       }
+      if oldLead != lead || oldCount != count || !passive { refreshNotice() }
       return
     }
     enabled = nextEnabled
@@ -99,7 +108,10 @@ final class EdgeController {
 
   private func stopEdgeMonitors() {
     notificationTask?.cancel()
-    pending = false
+    previewTask?.cancel()
+    preview = nil
+    notices.update([])
+
     if !menuBarOpen { dismiss(restore: false) }
     if let global { NSEvent.removeMonitor(global) }
     if let local { NSEvent.removeMonitor(local) }
@@ -117,15 +129,21 @@ final class EdgeController {
     clearPopoverMonitors()
     guard global == nil else { return }
     let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
-    if let g = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
-      self?.handleOutsideClick(event)
-    }) {
+    if let g = NSEvent.addGlobalMonitorForEvents(
+      matching: mask,
+      handler: { [weak self] event in
+        self?.handleOutsideClick(event)
+      })
+    {
       popoverMonitors.append(g)
     }
-    if let l = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
-      self?.handleOutsideClick(event)
-      return event
-    }) {
+    if let l = NSEvent.addLocalMonitorForEvents(
+      matching: mask,
+      handler: { [weak self] event in
+        self?.handleOutsideClick(event)
+        return event
+      })
+    {
       popoverMonitors.append(l)
     }
   }
@@ -140,7 +158,10 @@ final class EdgeController {
   func stop() {
     clearPopoverMonitors()
     notificationTask?.cancel()
-    pending = false
+    previewTask?.cancel()
+    preview = nil
+    notices.update([])
+
     dismiss(restore: false)
     if let global { NSEvent.removeMonitor(global) }
     if let local { NSEvent.removeMonitor(local) }
@@ -166,7 +187,7 @@ final class EdgeController {
   }
 
   func move(to p: NSPoint) {
-    guard enabled, !drawer else { return }
+    guard enabled, count > 0, !drawer else { return }
     cursor = p
     if let panel, panel.isVisible, !passive {
       let distance = left ? p.x - panel.frame.minX : panel.frame.maxX - p.x
@@ -199,7 +220,7 @@ final class EdgeController {
       suppressed = false
       return
     }
-    guard !suppressed else { return }
+    guard onNotice || !suppressed else { return }
     screen = display
     show(on: display, expanded: false)
   }
@@ -212,30 +233,65 @@ final class EdgeController {
   }
 
   func restoreNotice() {
-    guard enabled, pending, !NSApp.isHidden, panel?.isVisible != true,
+    guard enabled, lead != nil, !NSApp.isHidden, panel?.isVisible != true,
       let target = screen ?? NSScreen.main
     else { return }
     screen = target
     show(on: target, expanded: false, notice: true)
   }
 
-  func notify(botIndex: Int) {
-    guard enabled, botIndex >= 0, botIndex < count else { return }
-    lead = botIndex
-    pending = true
+  private func refreshNotice() {
+    if passive { dismiss(restore: false) }
     restoreNotice()
+  }
+
+  func notify(sender: String, thread: String) {
+    guard enabled else { return }
+    previewTask?.cancel()
+    preview = nil
+    notices.add(sender: sender, thread: thread)
+    refreshNotice()
+  }
+
+  func read(_ key: String) {
+    let previous = notices.current
+    notices.read(key)
+    if previous != notices.current { refreshNotice() }
+  }
+
+  func previewNotice() {
+    guard enabled, notices.roster.indices.contains(selected) else { return }
+    previewTask?.cancel()
+    preview = notices.roster[selected]
+    refreshNotice()
+    let task = DispatchWorkItem { [weak self] in
+      self?.preview = nil
+      self?.refreshNotice()
+    }
+    previewTask = task
+    DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: task)
+  }
+
+  private func showDrawer(_ selection: Int, menu: Bool) {
+    let key = notices.thread(for: selection) ?? ""
+    if selection >= 0 {
+      preview = nil
+      previewTask?.cancel()
+    }
+    view?.callAsyncJavaScript(
+      "window.showDrawer(index, fromMenu, key)",
+      arguments: ["index": selection, "fromMenu": menu, "key": key], in: nil, in: .page)
   }
 
   func ready() {
     viewReady = true
     if panel?.isVisible != true {
       view?.evaluateJavaScript("window.hideEdge()")
-    } else if passive {
+    } else if passive, let lead {
       view?.evaluateJavaScript("window.showEyes?.(\(lead))")
     } else if drawer, let pending = pendingDrawer {
       pendingDrawer = nil
-      view?.evaluateJavaScript(
-        "window.showDrawer(\(pending.selection),\(pending.fromMenuBar ? "true" : "false"))")
+      showDrawer(pending.selection, menu: pending.fromMenuBar)
       if pending.selection >= 0 { panel?.makeKey() }
     } else if !drawer {
       showRoster()
@@ -274,9 +330,11 @@ final class EdgeController {
     clearPopoverMonitors()
     let visible = display.visibleFrame
     let layout = EdgeLayout(visible: visible, count: count)
-    let width: CGFloat = notice ? 46 : expanded ? min(492, visible.width - 12) : 278
+    let lead = self.lead ?? 0
+    let width: CGFloat = notice ? 72 : expanded ? min(492, visible.width - 12) : 278
     let height: CGFloat =
-      notice ? 96 : expanded ? min(visible.height - 20, 664) : layout.stackHeight
+      notice
+      ? min(layout.rowHeight, 100) : expanded ? min(visible.height - 20, 664) : layout.stackHeight
     let y = (notice ? layout.center(of: lead) : visible.midY) - height / 2
     let outer = expanded ? visible : display.frame
     let x = left ? outer.minX : outer.maxX - width
@@ -288,7 +346,7 @@ final class EdgeController {
     panel.ignoresMouseEvents = notice
     panel.setFrame(frame, display: true)
     panel.orderFrontRegardless()
-    if !expanded {
+    if !expanded && viewReady {
       if notice { view?.evaluateJavaScript("window.showEyes?.(\(lead))") } else { showRoster() }
     }
     onVisibility()
@@ -316,7 +374,7 @@ final class EdgeController {
     let target = max(0, min(selected, max(0, count - 1)))
     if viewReady {
       pendingDrawer = nil
-      view?.evaluateJavaScript("window.showDrawer(\(target),true)")
+      showDrawer(target, menu: true)
     } else {
       pendingDrawer = (target, true)
     }
@@ -333,7 +391,7 @@ final class EdgeController {
     if selection >= 0 { panel?.makeKey() }
     if viewReady {
       pendingDrawer = nil
-      view?.evaluateJavaScript("window.showDrawer(\(selection),false)")
+      showDrawer(selection, menu: false)
     } else {
       pendingDrawer = (selection, false)
     }

@@ -340,7 +340,16 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     case "checkWatcher":
       monitor.checkNow(id: value)
     case "notifyEdge":
-      if let idx = Int(value) { edge.notify(botIndex: idx) }
+      guard let notice = try? JSONDecoder().decode([String:String].self, from: Data(value.utf8)),
+        let sender = notice["sender"], let thread = notice["thread"] else { return }
+      if notice["reading"] == "yes", message.webView?.window?.isKeyWindow == true { return }
+      edge.notify(sender: sender, thread: thread)
+    case "previewEdge":
+      edge.previewNotice()
+    case "readEdge":
+      if message.webView?.window?.isKeyWindow == true || (message.webView === edge.view && edge.drawer) {
+        edge.read(value)
+      }
     case "openURL":
       if let url = URL(string: value), ["http", "https", "mailto"].contains(url.scheme?.lowercased())
       {

@@ -143,6 +143,7 @@
   "sleeping": "This Dood is sleeping.",
   "edge": "Screen edge",
   "leftEdge": "Use left edge",
+  "previewEdge": "Test edge notification",
   "edgeHint": "Move to the middle of the edge and click a Dood to chat or assign a mission. The handle opens the Doodarium.",
   "studio": "Open in Dood",
   "simulate": "Simulate a task",

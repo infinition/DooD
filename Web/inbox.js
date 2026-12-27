@@ -69,7 +69,7 @@ function planNext() {
       const live = typeof isLiveAI === 'function' && isLiveAI()
       Object.assign(m, { start: now, share: now + 4600, finish: now + (live ? 90000 : 15600) })
       const [lead, peer = -1] = ids
-      state.job = { task: m.id, lead, peer, share: m.share, finish: m.finish }
+      state.job = { task: m.id, lead, peer, live, share: m.share, finish: m.finish }
       ids.forEach((i) => (state.bots[i].sleep = false))
       save()
       if (live && typeof runLiveMission === 'function') runLiveMission(m)

@@ -143,6 +143,7 @@
   "sleeping": "Ce Dood dort.",
   "edge": "Bord réactif",
   "leftEdge": "Basculer à gauche",
+  "previewEdge": "Tester la notification de bord",
   "edgeHint": "Frôle le milieu du bord puis clique sur un Dood pour écrire ou confier une mission. La poignée ouvre le Doodarium.",
   "studio": "Ouvrir dans Dood",
   "simulate": "Simuler une tâche",

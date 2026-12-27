@@ -284,6 +284,7 @@ function popup() {
   ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge'] : [])].map((k) => btn(k, t(k) + `<span class="switch ${state[k] ? 'on' : ''}"></span>`, k)).join('')}
   <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
   <div class="settingsDivider"></div>
+  ${bridge && state.edge ? btn('previewEdge', icon('play') + t('previewEdge'), 'previewEdge') : ''}
   <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p>
  </div>`
     html = `<div class="modalHead"><h3>${t('settings')}</h3>${ib('close', 'dismiss')}</div>
@@ -588,7 +589,13 @@ function render() {
     cueActivity()
   }
   showVisit()
+  reportReadThread()
 }
+function reportReadThread() {
+  if (bridge && page === 'chat' && !menu && $('main.inbox') && recipients.length)
+    post('readEdge', threadId())
+}
+window.addEventListener('focus', reportReadThread)
 function prepare(edit) {
   editorTab = 'appearance'
   partKey = 'eyes'
@@ -625,6 +632,7 @@ function action(key) {
   }
   if (page === 'chat' && inboxAction(k, v)) return
   if (rigAction(k, v)) return
+  if (k === 'previewEdge') return post('previewEdge')
   if (k === 'simulate') {
     simulation()
     return
@@ -1143,7 +1151,7 @@ window.syncStudio = (json) => {
   }
   planNext()
   if (isEdge) {
-    if (document.body.classList.contains('noticeMode')) showEyes()
+    if (document.body.classList.contains('noticeMode')) refreshNotice(previous)
     else if (document.body.classList.contains('peekMode')) showPeek()
     else if (document.body.classList.contains('drawerMode')) render()
   } else if (page !== 'forge' || previous.bots.length !== state.bots.length) {
@@ -1196,7 +1204,7 @@ window.showPeek = (firstX,firstY) => {
     pull.onpointerup = pull.onpointercancel = () => (pull.onpointermove = null)
   }
 }
-window.showDrawer = (selection, fromMenuBar = false) => {
+window.showDrawer = (selection, fromMenuBar = false, threadKey = '') => {
   window.edgeLook = null
   document.body.className = 'drawerMode' + (fromMenuBar ? ' fromMenuBar' : '')
   if (selection >= 0) {
@@ -1205,5 +1213,7 @@ window.showDrawer = (selection, fromMenuBar = false) => {
     save()
   }
   if (selection < 0) pageTo('home')
+  else if (threadKey && state.threads[threadKey])
+    openThread(JSON.stringify({ recipients: threadKey.split('_') }))
   else enterChat(selection)
 }

@@ -455,3 +455,29 @@ test('Escale compaction folds oversized history while preserving system, mission
   assert.equal(messages.at(-1).content, 'recent-6')
   assert(messages.some((m) => String(m.content).includes('Escale')))
 })
+
+test('one edge alert per completed group reply, tied to the last speaker and original thread', async () => {
+  const { ctx, state, posted } = sandbox(() => ({ token: 'Done', text: 'Done' }))
+  state.edge = true
+  const key = 'brainy_ooze'
+  state.threads[key] = { id: 'group', lines: [{ mine: true, text: 'Ready?', at: Date.now() }] }
+  await ctx.runLiveConversation({ kind: 'conversation', members: ['ooze', 'brainy'] }, key)
+  const notices = posted.filter((event) => event.action === 'notifyEdge')
+  assert.equal(notices.length, 1)
+  assert.deepEqual(JSON.parse(notices[0].value), { sender: 'brainy', thread: key, reading: 'no' })
+})
+
+test('background reply detection respects open threads, settings and disabled edge', () => {
+  const { ctx, state, posted } = sandbox()
+  state.edge = true
+  ctx.page = 'chat'
+  ctx.$ = () => ({})
+  ctx.notifyReply('ooze', 'ooze', true)
+  ctx.notifyReply('brainy', 'brainy', true)
+  ctx.menu = 'settings'
+  ctx.notifyReply('ooze', 'ooze', true)
+  state.edge = false
+  ctx.notifyReply('ooze', 'ooze')
+  const flags = posted.filter((ev) => ev.action === 'notifyEdge').map((ev) => JSON.parse(ev.value).reading)
+  assert.deepEqual(flags, ['yes', 'no', 'no'])
+})

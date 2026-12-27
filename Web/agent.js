@@ -2079,6 +2079,12 @@ async function executeAgentTool(name, args, ctx) {
   return { ok: false, error: `Unknown tool: ${name}` }
 }
 
+function notifyReply(sender, thread, backgroundOnly = false) {
+  if (!state.edge || !byID(sender)) return
+  const reading = backgroundOnly && page === 'chat' && !menu && threadId() === thread && $('main.inbox')
+  post('notifyEdge', JSON.stringify({ sender, thread, reading: reading ? 'yes' : 'no' }))
+}
+
 async function runLiveConversation(request, threadKey) {
   if (activeRun) stopActiveTurn()
   const run = { requestIds: new Set(), cancelled: false, status: '' }
@@ -2097,12 +2103,13 @@ async function runLiveConversation(request, threadKey) {
       if (page === 'chat' && threadId() === threadKey) refreshInbox()
       return
     }
+    let lastSpeaker
     for (const id of request.members) {
       if (run.cancelled) break
       const bot = byID(id)
       if (!bot) continue
       bot.sleep = false
-      await runDoodTurn({
+      const reply = await runDoodTurn({
         bot,
         threadObj,
         threadKey,
@@ -2110,11 +2117,13 @@ async function runLiveConversation(request, threadKey) {
         hop: 0,
         run,
       })
+      if (reply) lastSpeaker = id
     }
     const visited = new Set(request.members)
     if (state.social?.ids) for (const id of state.social.ids) visited.add(id)
     startVisit([...visited])
     save()
+    if (lastSpeaker && !run.cancelled) notifyReply(lastSpeaker, threadKey, true)
   } catch (err) {
     threadObj.lines.push({
       from: request.members[0],
@@ -2227,8 +2236,7 @@ async function runLiveMission(m) {
     if (state.job?.task === m.id) state.job.finish = m.finish
     startVisit(m.members)
     save()
-    const leadIdx = state.bots.indexOf(lead)
-    if (leadIdx >= 0) post('notifyEdge', String(leadIdx))
+    if (!m.cancelled && !run.cancelled) notifyReply(lead.id, key)
     if (page === 'chat' && threadId() === key) refreshInbox()
     else if (['home', 'pods', 'meet'].includes(page)) render()
   } catch (err) {
@@ -2238,7 +2246,9 @@ async function runLiveMission(m) {
       at: Date.now(),
     })
     m.finish = Date.now()
+    if (state.job?.task === m.id) state.job.finish = m.finish
     save()
+    if (!m.cancelled && !run.cancelled) notifyReply(lead.id, key)
   } finally {
     if (activeRun === run) activeRun = null
     updateLiveStatus('')
@@ -2289,8 +2299,7 @@ window.onWatcherFired = async (raw) => {
     })
     save()
   }
-  const idx = state.bots.indexOf(bot)
-  if (idx >= 0) post('notifyEdge', String(idx))
+  notifyReply(bot.id, key)
   if (page === 'chat' && threadId() === key) refreshInbox()
   else if (page === 'chat') render()
 }
