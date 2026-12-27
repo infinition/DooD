@@ -113,5 +113,4 @@ window.showEyes = (idx = state.job?.lead) => {
   document.body.className =
     'noticeMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
   app.innerHTML = `<div class="noticeHead">${creature(bot)}</div><span class="dot"></span>`
-  fitPortrait($('.noticeHead .toon'))
 }

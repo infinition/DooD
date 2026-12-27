@@ -274,9 +274,9 @@ final class EdgeController {
     clearPopoverMonitors()
     let visible = display.visibleFrame
     let layout = EdgeLayout(visible: visible, count: count)
-    let width: CGFloat = notice ? 48 : expanded ? min(492, visible.width - 12) : 278
+    let width: CGFloat = notice ? 46 : expanded ? min(492, visible.width - 12) : 278
     let height: CGFloat =
-      notice ? max(96, layout.rowHeight) : expanded ? min(visible.height - 20, 664) : layout.stackHeight
+      notice ? 96 : expanded ? min(visible.height - 20, 664) : layout.stackHeight
     let y = (notice ? layout.center(of: lead) : visible.midY) - height / 2
     let outer = expanded ? visible : display.frame
     let x = left ? outer.minX : outer.maxX - width
