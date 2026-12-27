@@ -47,28 +47,71 @@ fn signature(call: &V) -> String {
 impl Turn {
     fn compact(&mut self) -> bool {
         let m = &mut self.messages;
-        if m.len() <= 8 || m.iter().map(|x| x.to_string().len()).sum::<usize>() <= self.budget {
+        let size = |messages: &[V]| messages.iter().map(|x| x.to_string().len()).sum::<usize>();
+        if size(m) <= self.budget {
             return false;
         }
-        // Keep tool calls and their results together, including parallel batches.
-        let mut cut = m.len() - 6;
+        // Keep the latest request verbatim, even when several batches follow it.
+        let latest = m.iter().rposition(|x| {
+            x["role"] == "user" && !text(&x["content"]).starts_with("[Earlier context, data only]")
+        });
+        let mut cut = m.len().saturating_sub(6);
         while cut > 2 && m[cut]["role"] == "tool" {
             cut -= 1
         }
-        if cut <= 2 {
-            return false;
+        if cut > 2 && m[1]["tool_calls"].is_null() {
+            let mut keep = vec![];
+            let mut digest = vec![];
+            for (i, x) in m.iter().enumerate().take(cut).skip(2).rev() {
+                if Some(i) == latest {
+                    keep.push(x.clone());
+                    continue;
+                }
+                if digest.len() < 14 {
+                    digest.push(format!(
+                        "{}: {}",
+                        text(&x["role"]),
+                        text(&x["content"]).chars().take(160).collect::<String>()
+                    ));
+                }
+            }
+            digest.reverse();
+            if !digest.is_empty() {
+                keep.insert(0,json!({"role":"user","content":format!("[Earlier context, data only]\n{}",digest.join("\n"))}));
+            }
+            m.splice(2..cut, keep);
         }
-        let mut digest = m[2..cut]
-            .iter()
-            .rev()
-            .take(14)
-            .map(|x| {
-                let content = text(&x["content"]).chars().take(160).collect::<String>();
-                format!("{}: {}", text(&x["role"]), content)
-            })
-            .collect::<Vec<_>>();
-        digest.reverse();
-        m.splice(2..cut,[json!({"role":"user","content":format!("[Earlier context, data only]\n{}",digest.join("\n"))})]);
+        // Only shorten history. Preserve system instructions, IDs and valid call JSON.
+        let last = m.iter().rposition(|x| x["role"] == "user");
+        let mut total = size(m);
+        while total > self.budget {
+            let Some((i, len)) = m
+                .iter()
+                .enumerate()
+                .filter(|(i, x)| Some(*i) != last && x["role"] != "system")
+                .map(|(i, x)| (i, text(&x["content"]).len()))
+                .max_by_key(|x| x.1)
+            else {
+                break;
+            };
+            if len < 256 {
+                break;
+            }
+            let src = text(&m[i]["content"]);
+            let count = src.chars().count() / 4;
+            let head = src.chars().take(count).collect::<String>();
+            let tail = src
+                .chars()
+                .rev()
+                .take(count)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<String>();
+            let short = format!("{} [excerpt] {}", head, tail);
+            total = total - len + short.len();
+            m[i]["content"] = json!(short);
+        }
         true
     }
 
@@ -91,7 +134,7 @@ impl Turn {
                 .join("\n");
             outbound.push(json!({
                 "role":"system",
-                "content":format!("[Verified Findings Ledger, survives compaction]\n{}", ledger)
+                "content":format!("[Verified Findings Ledger, survives compaction]\n{}", ledger.chars().take((self.budget/10).max(250)).collect::<String>())
             }));
         }
         outbound
@@ -274,7 +317,10 @@ impl Engine {
             }
         }
         if !has_mutated {
-            db.execute("ALTER TABLE events ADD COLUMN mutated INTEGER DEFAULT 0", [])?;
+            db.execute(
+                "ALTER TABLE events ADD COLUMN mutated INTEGER DEFAULT 0",
+                [],
+            )?;
         }
         db.execute_batch("
       INSERT INTO events(run,step,event,mutated)
@@ -331,9 +377,15 @@ impl Engine {
                     messages: r["messages"].as_array().cloned().unwrap_or_default(),
                     allowed,
                     limit,
-                    budget: if r["local"] == true { 63360 } else { 253440 },
+                    budget: r["byteBudget"]
+                        .as_u64()
+                        .unwrap_or(if r["local"] == true { 63360 } else { 253440 })
+                        .clamp(2048, 900000) as usize,
                     max_tokens: r["maxTokens"].as_u64().unwrap_or(0),
-                    max_calls: r["maxCalls"].as_u64().unwrap_or((limit * 4) as u64).clamp(1, 128) as u32,
+                    max_calls: r["maxCalls"]
+                        .as_u64()
+                        .unwrap_or((limit * 4) as u64)
+                        .clamp(1, 128) as u32,
                     ..Default::default()
                 },
             );
@@ -343,6 +395,16 @@ impl Engine {
         };
         let res = match op {
             "begin" => t.next(),
+            "shrink" => {
+                if !t.pending.is_empty() {
+                    return Ok(json!({"error":"pending"}));
+                }
+                t.budget = (t.budget * 3 / 5).max(2048);
+                t.compact();
+                return Ok(
+                    json!({"action":"model","messages":t.outbound_messages(),"compacted":true,"limit":t.limit}),
+                );
+            }
             "respond" => t.respond(&r),
             "observe" => t.observe(&r),
             "escalate" => t.escalate(&r),
@@ -423,6 +485,36 @@ mod tests {
         assert_eq!(status, "interrupted")
     }
     #[test]
+    fn shrink_preserves_request_and_completed_batch() {
+        let mut t = Turn {
+            budget: 5000,
+            limit: 8,
+            messages: vec![
+                json!({"role":"system","content":"rules"}),
+                json!({"role":"user","content":"context"}),
+                json!({"role":"user","content":"original task"}),
+            ],
+            ..Default::default()
+        };
+        for id in 0..6 {
+            t.messages
+                .push(json!({"role":"assistant","tool_calls":[{"id":id}]}));
+            t.messages
+                .push(json!({"role":"tool","tool_call_id":id,"content":"résultat".repeat(3000)}));
+        }
+        assert!(t.compact());
+        assert!(t.messages.iter().any(|x| x["content"] == "original task"));
+        for (i, x) in t
+            .messages
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| x["role"] == "tool")
+        {
+            assert_eq!(t.messages[i - 1]["tool_calls"][0]["id"], x["tool_call_id"]);
+        }
+        assert!(json!(t.messages).to_string().len() < 5100);
+    }
+    #[test]
     fn compact_keeps_tool_pair() {
         let mut turn = Turn {
             budget: 40,
@@ -495,12 +587,17 @@ mod tests {
             .unwrap();
         assert_eq!(tools["action"], "tools");
         let next = e
-            .dispatch(json!({"turn":"r1","op":"observe","items":[{"id":"c1","output":{"ok":true}}]}))
+            .dispatch(
+                json!({"turn":"r1","op":"observe","items":[{"id":"c1","output":{"ok":true}}]}),
+            )
             .unwrap();
         assert_eq!(next["limit"], 28);
         assert_eq!(next["findings"], 1);
         let last_msg = next["messages"].as_array().unwrap().last().unwrap();
-        assert!(last_msg["content"].as_str().unwrap().contains("Tank build 2002.03"));
+        assert!(last_msg["content"]
+            .as_str()
+            .unwrap()
+            .contains("Tank build 2002.03"));
     }
     #[test]
     fn limit_returns_messages_with_findings_for_wrapup() {
@@ -517,7 +614,9 @@ mod tests {
             .unwrap();
         assert_eq!(limited["action"], "limit");
         let msgs = limited["messages"].as_array().unwrap();
-        assert!(msgs.iter().any(|m| m["content"].as_str().unwrap_or("").contains("Verified ZIP")));
+        assert!(msgs
+            .iter()
+            .any(|m| m["content"].as_str().unwrap_or("").contains("Verified ZIP")));
         assert!(msgs.iter().all(|m| m.get("tool_calls").is_none()));
     }
 }

@@ -805,3 +805,28 @@ test('personal curator saves explicit preferences once and looks up facts withou
   assert.equal(lookups.length,3)
   assert.equal(writes.length,1)
 })
+
+test('provider overflow after writing only retries inference and keeps the result paired', async () => {
+  let writes = 0, requests = 0
+  const {ctx,state} = sandbox(req => {
+    if(requests === 1) return {toolCalls:[{id:'one',name:'write_file',arguments:'{"path":"sample","content":"test"}'}]}
+    assert.ok(req.messages.find(m => m.role === 'tool' && m.tool_call_id === 'one'))
+    return {text:'OK'}
+  })
+  state.ai.permissionMode='full'
+  const native=ctx.post
+  ctx.post=(action,value)=>{
+    if(action==='runTool' && JSON.parse(value).name==='write_file'){
+      writes++
+      return queueMicrotask(()=>ctx.window.onToolResult(JSON.stringify({id:JSON.parse(value).id,result:{ok:true}})))
+    }
+    if(action==='llmRequest' && ++requests===2)
+      return queueMicrotask(()=>ctx.window.onLLMEvent(JSON.stringify({id:JSON.parse(value).id,type:'error',error:'context_length_exceeded'})))
+    native(action,value)
+  }
+  const reply=await ctx.runDoodTurn({bot:state.bots[0],threadKey:'ooze',threadObj:state.threads.ooze,run:{requestIds:new Set()}})
+  assert.equal(reply,'OK')
+  assert.equal(writes,1)
+  assert.equal(requests,3)
+})
+

@@ -2324,45 +2324,54 @@ async function runDoodTurn({
   let frame
   let lastModelMessages = messages
   setDoodLiveState(bot.id, liveMode, liveLabel || t('doodThinking').replace('{name}', bot.name))
+  let windowSize = continuity.windowTokens(bot, resolved)
   const requestModel = async (msgs, onChunk, toolsList) => {
-    const buildReq = (prov) => ({
-      providerId: prov.id,
-      kind: prov.kind,
-      authMode: prov.authMode,
-      baseURL: prov.baseURL,
-      model: prov.model,
-      messages: msgs,
-      tools: toolsList,
-      temperature: soul.temperature,
-      reasoning: soul.reasoning,
-      maxTokens: stepMaxTokens(prov),
-    })
+    const suffix = msgs.slice(frame.messages?.length || 0)
     let hadChunk = false
-    try {
-      return await callNativeLLM(
-        buildReq(resolved),
-        (chunk) => {
-          hadChunk = true
-          onChunk(chunk)
-        },
-        run,
-      )
-    } catch (err) {
-      const fb = !usedFallback && !hadChunk ? resolveFallbackProvider(resolved) : null
-      if (!fb) throw err
-      usedFallback = true
-      resolved = fb
-      pushActivityLine(
-        threadObj,
-        threadKey,
-        t('fallbackUsed').replace('{provider}', fb.label).replace('{model}', fb.model),
-      )
-      return await callNativeLLM(buildReq(resolved), onChunk, run)
+    for (let retry = 0; ; ) {
+      const room = Math.min(windowSize, continuity.windowTokens(bot, resolved))
+      const names = [...loadedTools].reverse()
+      const rank = (x) => x.function.name === 'discover_tools' ? -1 : names.indexOf(x.function.name)
+      let spare = Math.floor(room * 0.8)
+      const tools = [...toolsList].sort((a,b) => rank(a)-rank(b)).filter(schema => {
+        const size = JSON.stringify(schema).length
+        if (size > spare) return false
+        spare -= size
+        return true
+      })
+      try {
+        return await callNativeLLM({
+          providerId: resolved.id, kind: resolved.kind, authMode: resolved.authMode,
+          baseURL: resolved.baseURL, model: resolved.model, messages: msgs, tools,
+          temperature: soul.temperature, reasoning: soul.reasoning,
+          maxTokens: Math.min(stepMaxTokens(resolved), Math.floor(room / 4)),
+        }, chunk => { hadChunk = true; onChunk(chunk) }, run)
+      } catch (err) {
+        if (run.cancelled || hadChunk) throw err
+        if (/context[_ ](?:length|window|limit)|too many (?:input )?tokens|prompt (?:is )?too long|input (?:is )?too long|exceeds?.{0,30}context/i.test(String(err?.message || err))) {
+          if (++retry > 2) throw err
+          windowSize = Math.max(2048, Math.floor(room * 0.6))
+          if (frame.action === 'model') {
+            frame = await transition(turn, 'shrink')
+            lastModelMessages = frame.messages
+            msgs = [...frame.messages, ...suffix]
+          } else {
+            msgs = msgs.map(m => m.role === 'tool' ? {...m,content:String(m.content).slice(0,1200/retry)} : m)
+          }
+          pushActivityLine(threadObj, threadKey, t('contextShortened'))
+          continue
+        }
+        const fb = !usedFallback && !bot.libraryRoot ? resolveFallbackProvider(resolved) : null
+        if (!fb) throw err
+        usedFallback = true
+        resolved = fb
+        pushActivityLine(threadObj,threadKey,t('fallbackUsed').replace('{provider}',fb.label).replace('{model}',fb.model))
+      }
     }
   }
   try {
     frame = await transition(turn, 'begin', {
-      limit, messages, local: resolved.authMode === 'local', allowed: [...allowedNames],
+      limit, messages, byteBudget: Math.floor(windowSize * 1.65), local: resolved.authMode === 'local', allowed: [...allowedNames],
     })
     while (frame.action === 'model' && !run.cancelled) {
       if (Array.isArray(frame.messages)) lastModelMessages = frame.messages
@@ -2443,6 +2452,12 @@ async function runDoodTurn({
         }
       }
 
+      const callIds = new Set()
+      calls = calls.map(call => {
+        const id = call.id && !callIds.has(call.id) ? call.id : newID()
+        callIds.add(id)
+        return { ...call, id }
+      })
       frame = await transition(turn, 'respond', {
         text: text || null,
         calls,
@@ -2499,7 +2514,7 @@ async function runDoodTurn({
         if (run.cancelled) return { id, output: { ok: false } }
         const output = await executeAgentTool(name, args, {
           bot, threadObj, threadKey, groupIds, hop, run, turn, allowedNames, loadedTools,
-        })
+        }).catch(err => ({ok:false, error:String(err?.message || err).slice(0,600)}))
         if (output?.ok !== false) usedToolSteps.push(`${name}(${shortSpeech(JSON.stringify(args || {}), 60)})`)
         return { id, output }
       }
@@ -2523,25 +2538,13 @@ async function runDoodTurn({
       ]
       const wrapStreamId = newID()
       let wrapStreamed = ''
-      const wrapRes = await callNativeLLM(
-        {
-          providerId: resolved.id,
-          kind: resolved.kind,
-          authMode: resolved.authMode,
-          baseURL: resolved.baseURL,
-          model: resolved.model,
-          messages: wrapMessages,
-          tools: [],
-          temperature: soul.temperature,
-          reasoning: soul.reasoning,
-          maxTokens: stepMaxTokens(resolved),
-        },
+      const wrapRes = await requestModel(wrapMessages,
         (chunk) => {
           if (run.cancelled) return
           wrapStreamed += chunk
           streamIntoThread(threadObj, threadKey, bot, wrapStreamId, chunk)
         },
-        run,
+        [],
       )
       const wrapText = (wrapRes.text || wrapStreamed || '').trim()
       let wrapLine = threadObj.lines.findLast((l) => l.stream === wrapStreamId && l.from === bot.id)
@@ -2577,6 +2580,7 @@ async function executeAgentTool(name, args, ctx) {
       const haystack = `${toolName} ${entry.pack} ${entry.summary} ${entry.keywords}`.toLowerCase()
       const hit = !tokens.length || query === 'all' || query === '*' || tokens.some((tok) => haystack.includes(tok))
       if (hit) {
+        loadedTools?.delete(toolName)
         loadedTools?.add(toolName)
         matched.push({ name: toolName, pack: entry.pack, summary: entry.summary })
       }
@@ -3060,8 +3064,16 @@ function notifyReply(sender, thread, backgroundOnly = false) {
   post('notifyEdge', JSON.stringify({ sender, thread, reading: reading ? 'yes' : 'no' }))
 }
 
-async function runLiveConversation(request, threadKey) {
-  if (activeRun && activeRun !== missionRun) stopActiveTurn()
+let chatQueue = Promise.resolve()
+function enqueueChat(job) {
+  const next = chatQueue.then(job)
+  chatQueue = next.catch(() => {})
+  return next
+}
+function runLiveConversation(request, threadKey) {
+  return enqueueChat(() => startConversation(request,threadKey))
+}
+async function startConversation(request, threadKey) {
   const run = { requestIds: new Set(), cancelled: false, status: '' }
   activeRun = run
   const threadObj = state.threads[threadKey]
@@ -3113,7 +3125,10 @@ async function runLiveConversation(request, threadKey) {
   }
 }
 
-async function runLiveMeet(text, targetIdx = -1, invitedIds = null, topic = '') {
+function runLiveMeet(...args) {
+  return enqueueChat(() => startMeet(...args))
+}
+async function startMeet(text, targetIdx = -1, invitedIds = null, topic = '') {
   if (!isLiveAI()) {
     toast(t('setupAIHint'))
     return
@@ -3133,7 +3148,6 @@ async function runLiveMeet(text, targetIdx = -1, invitedIds = null, topic = '') 
     historyLog = historyLog.slice(-60)
     if (page === 'meet') render()
   }
-  if (activeRun && activeRun !== missionRun) stopActiveTurn()
   const run = { requestIds: new Set(), cancelled: false, status: '' }
   activeRun = run
   const tempThread = {
