@@ -759,5 +759,6 @@
   "checkingSystem": "{name} a vérifié les infos système",
   "evaluatingMath": "{name} a calculé {expr}",
   "enteringResearch": "{name} passe en recherche approfondie : {reason}",
-  "recordedFinding": "{name} a consigné un constat : {claim}"
+  "recordedFinding": "{name} a consigné un constat : {claim}",
+  "stepsCount": "{n} étapes"
 }

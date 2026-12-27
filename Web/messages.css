@@ -824,59 +824,79 @@ body:not(.messagesView) header .tools button:hover {
   display: flex;
   flex: none;
   flex-shrink: 0;
+  justify-content: flex-start;
+  margin: 4px 0 4px 44px;
+  max-width: min(calc(100% - 44px), 680px);
+}
+.activityPill.handoffStatic {
   justify-content: center;
-  margin: 6px 0;
+  margin: 6px auto;
+  max-width: 100%;
 }
 .activityPill > span {
   display: inline-block;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: #1d1d1d;
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: #1a1a1c;
   border: 1px solid #ffffff14;
   color: #b5b5b5;
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.4;
-  max-width: 92%;
-  text-align: center;
+  max-width: 100%;
+  text-align: left;
 }
 details.activityPill.expandable {
   display: block;
   flex: none;
   flex-shrink: 0;
-  width: fit-content;
-  max-width: min(94%, 640px);
-  margin: 6px auto;
-  border-radius: 14px;
-  background: #1a1a1a;
+  width: min(calc(100% - 44px), 680px);
+  max-width: min(calc(100% - 44px), 680px);
+  margin: 4px 0 4px 44px;
+  border-radius: 12px;
+  background: #18181a;
   border: 1px solid #ffffff16;
   overflow: hidden;
 }
-details.activityPill.expandable summary {
+details.activityPill.expandable.handoffLine {
+  width: fit-content;
+  max-width: min(94%, 640px);
+  margin: 6px auto;
+}
+details.activityPill.expandable > summary {
   list-style: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 5px 11px;
+  padding: 6px 12px;
   color: #bcbcbc;
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.4;
+  text-align: left;
 }
-details.activityPill.expandable summary::-webkit-details-marker {
+details.activityPill.expandable > summary > span:first-child {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+details.activityPill.expandable > summary::-webkit-details-marker {
   display: none;
 }
-details.activityPill.expandable summary:hover {
+details.activityPill.expandable > summary:hover {
   background: #ffffff0a;
   color: #f2f2f2;
 }
-details.activityPill.expandable summary .icon {
+details.activityPill.expandable > summary .icon {
   width: 13px;
   height: 13px;
   flex: none;
   transition: transform 0.16s ease;
 }
-details.activityPill.expandable[open] summary .icon {
+details.activityPill.expandable[open] > summary .icon {
   transform: rotate(180deg);
 }
 details.activityPill.expandable .activityDetail {
@@ -886,6 +906,153 @@ details.activityPill.expandable .activityDetail {
   font-size: 12px;
   color: #dcdcdc;
   text-align: left;
+}
+details.activityGroup {
+  display: block;
+  flex: none;
+  flex-shrink: 0;
+  width: min(calc(100% - 44px), 680px);
+  max-width: min(calc(100% - 44px), 680px);
+  margin: 4px 0 4px 44px;
+  border-radius: 13px;
+  background: #18181a;
+  border: 1px solid #ffffff16;
+  overflow: hidden;
+}
+details.activityGroup.live {
+  border-color: #bcfb6633;
+}
+details.activityGroup > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  color: #c8c8cc;
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+details.activityGroup > summary::-webkit-details-marker {
+  display: none;
+}
+details.activityGroup > summary:hover {
+  background: #ffffff08;
+  color: #f4f4f6;
+}
+details.activityGroup > summary .icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  transition: transform 0.16s ease;
+}
+details.activityGroup[open] > summary .icon {
+  transform: rotate(180deg);
+}
+.agLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.agDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: #6c6c75;
+}
+details.activityGroup.live .agDot {
+  background: #bcfb66;
+  box-shadow: 0 0 8px #bcfb6688;
+  animation: agPulse 1.4s ease-in-out infinite;
+}
+.agCount {
+  flex: none;
+  min-width: 66px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #ffffff0e;
+  color: #d8d8de;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.agTicker {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #b4b4bc;
+}
+.agTicker.tickerIn {
+  animation: agSlideIn 0.24s ease-out;
+}
+.activityGroupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 10px 12px;
+  border-top: 1px solid #ffffff10;
+  background: #131315;
+}
+.activityGroupBody details.activityPill.expandable {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  border-radius: 9px;
+  background: #1a1a1d;
+  border-color: #ffffff10;
+}
+.activityGroupBody .activityPill {
+  justify-content: flex-start;
+  margin: 0;
+  max-width: 100%;
+}
+.activityGroupBody .activityPill > span {
+  max-width: 100%;
+  text-align: left;
+  border-radius: 9px;
+}
+@media (max-width: 540px) {
+  .activityPill,
+  details.activityPill.expandable,
+  details.activityGroup {
+    margin-left: 37px;
+    width: calc(100% - 37px);
+    max-width: calc(100% - 37px);
+  }
+  .activityGroupBody .activityPill,
+  .activityGroupBody details.activityPill.expandable {
+    margin-left: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+}
+@keyframes agSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes agPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 .promptSnippet {
   margin-top: 4px;

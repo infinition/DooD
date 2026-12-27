@@ -315,6 +315,10 @@ function filterRows() {
   }
 }
 
+const openActivityGroups = new Set()
+const openActivitySteps = new Set()
+const lastGroupTicker = new Map()
+
 function refreshInbox() {
   if (!$('.scrollLog')) return
   const lines = state.threads[threadId()]?.lines || []
@@ -350,16 +354,71 @@ function refreshInbox() {
           return `<div class="approvalCard"><strong>${esc(msg)}</strong><div class="approvalOps">${btn('dismissInterrupted', t('close'), 'close')}${latest.safeToResume ? btn('resumeInterrupted', t('resume'), 'resume', 'primary') : ''}</div></div>`
         })()
       : ''
+  const isGroupableActivity = (l) => Boolean(l && l.activity && !l.kind)
+  const renderActivityItem = (line, stepKey) => {
+    const undoAction = line.checkpointId
+      ? line.undone
+        ? `<span class="undoDone">${t('reverted')}</span>`
+        : btn('undoCheckpoint:' + line.checkpointId, t('undoEdit'), 'undoEdit', 'undoPillBtn')
+      : ''
+    if (line.detail) {
+      const isOpen = stepKey && openActivitySteps.has(stepKey) ? ' open' : ''
+      const attr = stepKey ? ` data-step-key="${esc(stepKey)}"` : ''
+      return `<details class="activityPill expandable"${attr}${isOpen}><summary><span>${esc(line.text)}</span><span class="pillRight">${undoAction}${icon('down')}</span></summary><div class="activityDetail mdBody">${formatBody(line.detail)}</div></details>`
+    }
+    return `<div class="activityPill"><span>${esc(line.text)}</span>${undoAction}</div>`
+  }
+  const blocks = []
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx]
+    const prev = blocks[blocks.length - 1]
+    if (
+      isGroupableActivity(line) &&
+      prev?.group &&
+      (!line.at || !prev.lastAt || line.at - prev.lastAt <= 15 * 60 * 1000)
+    ) {
+      prev.items.push(line)
+      if (line.at) prev.lastAt = line.at
+    } else if (isGroupableActivity(line)) {
+      blocks.push({ group: true, items: [line], startIndex: idx, at: line.at || 0, lastAt: line.at || 0 })
+    } else {
+      blocks.push({ group: false, line, startIndex: idx, at: line.at || 0 })
+    }
+  }
+  const generatingNow = typeof isGenerating === 'function' && isGenerating()
   let prevAt = 0
   log.innerHTML =
     interruptedHTML +
-    (lines.length
-      ? lines
-          .map((line) => {
+    (blocks.length
+      ? blocks
+          .map((block, bIdx) => {
+            const stampAt = block.at
             const divider =
-              line.at && (!prevAt || line.at - prevAt > 15 * 60 * 1000)
-                ? `<div class="timeDivider">${esc(formatDayDivider(line.at))}</div>`
+              stampAt && (!prevAt || stampAt - prevAt > 15 * 60 * 1000)
+                ? `<div class="timeDivider">${esc(formatDayDivider(stampAt))}</div>`
                 : ''
+            if (block.group) {
+              if (block.lastAt) prevAt = block.lastAt
+              if (block.items.length === 1) {
+                const only = block.items[0]
+                return divider + renderActivityItem(only, `${threadId()}:s:${only.at || block.startIndex}`)
+              }
+              const groupKey = `${threadId()}:g:${block.items[0].at || block.startIndex}`
+              const latest = block.items[block.items.length - 1]
+              const isLive = generatingNow && bIdx === blocks.length - 1
+              const changed = lastGroupTicker.get(groupKey) !== latest.text
+              lastGroupTicker.set(groupKey, latest.text)
+              const latestUndo = block.items.findLast((it) => it.checkpointId && !it.undone)
+              const quickUndo = latestUndo
+                ? btn('undoCheckpoint:' + latestUndo.checkpointId, t('undoEdit'), 'undoEdit', 'undoPillBtn')
+                : ''
+              const inner = block.items
+                .map((it, j) => renderActivityItem(it, `${groupKey}:${j}`))
+                .join('')
+              const isOpen = openActivityGroups.has(groupKey) ? ' open' : ''
+              return `${divider}<details class="activityGroup${isLive ? ' live' : ''}" data-group-key="${esc(groupKey)}"${isOpen}><summary><span class="agLeft"><span class="agDot"></span><span class="agCount">${esc(t('stepsCount').replace('{n}', String(block.items.length)))}</span><span class="agTicker${changed && !state.reduce ? ' tickerIn' : ''}">${esc(latest.text)}</span></span><span class="pillRight">${quickUndo}${icon('down')}</span></summary><div class="activityGroupBody">${inner}</div></details>`
+            }
+            const line = block.line
             if (line.at) prevAt = line.at
             if (line.activity) {
               if (line.kind === 'todo' && Array.isArray(line.items)) {
@@ -392,15 +451,7 @@ function refreshInbox() {
                   : ''
                 return `${divider}<details class="activityPill expandable handoffLine"><summary><span class="handoffLead">${esc(line.text)} ${mini} ${targetName}</span>${icon('down')}</summary><div class="activityDetail mdBody">${formatBody(line.detail || '')}${jump}</div></details>`
               }
-              const undoAction = line.checkpointId
-                ? line.undone
-                  ? `<span class="undoDone">${t('reverted')}</span>`
-                  : btn('undoCheckpoint:' + line.checkpointId, t('undoEdit'), 'undoEdit', 'undoPillBtn')
-                : ''
-              if (line.detail) {
-                return `${divider}<details class="activityPill expandable"><summary><span>${esc(line.text)}</span><span class="pillRight">${undoAction}${icon('down')}</span></summary><div class="activityDetail mdBody">${formatBody(line.detail)}</div></details>`
-              }
-              return `${divider}<div class="activityPill"><span>${esc(line.text)}</span>${undoAction}</div>`
+              return divider + renderActivityItem(line, `${threadId()}:s:${line.at || block.startIndex}`)
             }
             const m = state.tasks.find((m) => m.id === line.task)
             const sender = byID(line.from)
@@ -417,6 +468,20 @@ function refreshInbox() {
           })
           .join('')
       : emptyHTML) + approvalHTML
+  for (const el of log.querySelectorAll('details.activityGroup[data-group-key]')) {
+    el.addEventListener('toggle', () => {
+      const k = el.dataset.groupKey
+      if (el.open) openActivityGroups.add(k)
+      else openActivityGroups.delete(k)
+    })
+  }
+  for (const el of log.querySelectorAll('details.activityPill[data-step-key]')) {
+    el.addEventListener('toggle', () => {
+      const k = el.dataset.stepKey
+      if (el.open) openActivitySteps.add(k)
+      else openActivitySteps.delete(k)
+    })
+  }
   for (const row of log.querySelectorAll('.answerRow')) {
     const remaining = 1450 - (Date.now() - Number(row.dataset.at))
     if (remaining > 0 && !state.reduce) {

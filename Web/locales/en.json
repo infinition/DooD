@@ -759,5 +759,6 @@
   "checkingSystem": "{name} checked system info",
   "evaluatingMath": "{name} computed {expr}",
   "enteringResearch": "{name} entered deep research: {reason}",
-  "recordedFinding": "{name} recorded finding: {claim}"
+  "recordedFinding": "{name} recorded finding: {claim}",
+  "stepsCount": "{n} steps"
 }
