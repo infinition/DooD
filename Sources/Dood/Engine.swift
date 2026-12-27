@@ -37,7 +37,7 @@ final class Engine {
     child = proc
     input = tx.fileHandleForWriting
     output = rx.fileHandleForReading
-    fcntl(tx.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+    _ = fcntl(tx.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
   }
 
   private func close() {
@@ -66,7 +66,8 @@ final class Engine {
         try input.write(contentsOf: data)
         var response = Data()
         while response.last != 10 {
-          guard let chunk = try output.read(upToCount: 65536), !chunk.isEmpty,
+          let chunk = output.availableData
+          guard !chunk.isEmpty,
             response.count < 32 * 1024 * 1024
           else { throw CocoaError(.fileReadUnknown) }
           response.append(chunk)
