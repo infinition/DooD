@@ -757,5 +757,7 @@
   "listingWindows": "{name} a listé les fenêtres actives",
   "sendingNotify": "{name} a envoyé une notification macOS",
   "checkingSystem": "{name} a vérifié les infos système",
-  "evaluatingMath": "{name} a calculé {expr}"
+  "evaluatingMath": "{name} a calculé {expr}",
+  "enteringResearch": "{name} passe en recherche approfondie : {reason}",
+  "recordedFinding": "{name} a consigné un constat : {claim}"
 }

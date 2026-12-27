@@ -377,7 +377,59 @@ enum ExtendedTools {
 
   // MARK: - Web Discover, Deep Research & Image Search
 
-  static func webDiscover(url: URL) async -> [String: Any] {
+  static func webDiscover(url: URL, mode: String = "auto", extFilter: String = "") async -> [String: Any] {
+    let cleanMode = ["auto", "links", "sitemap", "archive", "subdomains"].contains(mode) ? mode : "auto"
+    let exts = Set(
+      extFilter
+        .lowercased()
+        .split(separator: ",")
+        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
+        .filter { !$0.isEmpty })
+
+    func matchesExt(_ rawUrl: String) -> Bool {
+      if exts.isEmpty { return true }
+      guard let u = URL(string: rawUrl) else { return false }
+      return exts.contains(u.pathExtension.lowercased())
+    }
+
+    var baseRes: [String: Any] = ["ok": true, "url": url.absoluteString, "mode": cleanMode]
+    if !exts.isEmpty { baseRes["ext"] = Array(exts).sorted() }
+
+    if cleanMode == "links" || cleanMode == "auto" {
+      let pageRes = await discoverSinglePage(url: url)
+      for (k, v) in pageRes { baseRes[k] = v }
+      if !exts.isEmpty {
+        if let links = baseRes["links"] as? [[String: String]] {
+          baseRes["links"] = links.filter { matchesExt($0["url"] ?? "") }
+        }
+        if let dls = baseRes["downloads"] as? [[String: String]] {
+          baseRes["downloads"] = dls.filter { matchesExt($0["url"] ?? "") }
+        }
+      }
+      if cleanMode == "links" || baseRes["binary"] as? Bool == true { return baseRes }
+    }
+
+    let host = url.host ?? ""
+    if host.isEmpty { return baseRes }
+
+    await withTaskGroup(of: (String, Any).self) { group in
+      if cleanMode == "sitemap" || cleanMode == "auto" {
+        group.addTask { ("sitemapUrls", await discoverSitemap(baseURL: url, exts: exts)) }
+      }
+      if cleanMode == "archive" || cleanMode == "auto" {
+        group.addTask { ("archiveUrls", await discoverWayback(host: host, exts: exts)) }
+      }
+      if cleanMode == "subdomains" {
+        group.addTask { ("subdomains", await discoverSubdomains(host: host)) }
+      }
+      for await (k, v) in group {
+        baseRes[k] = v
+      }
+    }
+    return baseRes
+  }
+
+  private static func discoverSinglePage(url: URL) async -> [String: Any] {
     var req = URLRequest(url: url, timeoutInterval: 14)
     req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
     do {
@@ -418,6 +470,126 @@ enum ExtendedTools {
     } catch {
       return ["ok": false, "url": url.absoluteString, "error": error.localizedDescription]
     }
+  }
+
+  private static func discoverSitemap(baseURL: URL, exts: Set<String>) async -> [String] {
+    guard let scheme = baseURL.scheme, let host = baseURL.host else { return [] }
+    let origin = "\(scheme)://\(host)"
+    var sitemapTargets = ["\(origin)/sitemap.xml"]
+    var found = [String]()
+    var seen = Set<String>()
+
+    if let robotsURL = URL(string: "\(origin)/robots.txt") {
+      var req = URLRequest(url: robotsURL, timeoutInterval: 8)
+      req.setValue("Dood/0.2.0", forHTTPHeaderField: "User-Agent")
+      if let (data, resp) = try? await URLSession.shared.data(for: req),
+        let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+        let text = String(data: data.prefix(64_000), encoding: .utf8)
+      {
+        for line in text.components(separatedBy: .newlines) {
+          let trimmed = line.trimmingCharacters(in: .whitespaces)
+          if trimmed.lowercased().hasPrefix("sitemap:") {
+            let sm = String(trimmed.dropFirst(8)).trimmingCharacters(in: .whitespaces)
+            if sm.hasPrefix("http") && !sitemapTargets.contains(sm) { sitemapTargets.insert(sm, at: 0) }
+          } else if trimmed.lowercased().hasPrefix("disallow:") || trimmed.lowercased().hasPrefix("allow:") {
+            let path = trimmed.split(separator: ":", maxSplits: 1).last.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+            if path.hasPrefix("/") && path.count > 1 && !path.contains("*") {
+              let full = origin + path
+              if (exts.isEmpty || exts.contains(URL(string: full)?.pathExtension.lowercased() ?? "")),
+                seen.insert(full).inserted
+              {
+                found.append(full)
+              }
+            }
+          }
+        }
+      }
+    }
+
+    for smStr in sitemapTargets.prefix(2) {
+      guard let smURL = URL(string: smStr) else { continue }
+      var req = URLRequest(url: smURL, timeoutInterval: 8)
+      req.setValue("Dood/0.2.0", forHTTPHeaderField: "User-Agent")
+      guard let (data, resp) = try? await URLSession.shared.data(for: req),
+        let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+        let xml = String(data: data.prefix(250_000), encoding: .utf8),
+        let rx = try? NSRegularExpression(pattern: "<loc>\\s*([^<\\s]+)\\s*</loc>", options: [.caseInsensitive])
+      else { continue }
+      let ns = xml as NSString
+      for m in rx.matches(in: xml, range: NSRange(location: 0, length: ns.length)) {
+        if found.count >= 60 { break }
+        let u = ns.substring(with: m.range(at: 1))
+        if (exts.isEmpty || exts.contains(URL(string: u)?.pathExtension.lowercased() ?? "")),
+          seen.insert(u).inserted
+        {
+          found.append(u)
+        }
+      }
+    }
+    return Array(found.prefix(60))
+  }
+
+  private static func discoverWayback(host: String, exts: Set<String>) async -> [String] {
+    var comps = URLComponents(string: "https://web.archive.org/cdx/search/cdx")!
+    comps.queryItems = [
+      URLQueryItem(name: "url", value: "\(host)/*"),
+      URLQueryItem(name: "output", value: "json"),
+      URLQueryItem(name: "fl", value: "original,statuscode"),
+      URLQueryItem(name: "filter", value: "statuscode:200"),
+      URLQueryItem(name: "collapse", value: "urlkey"),
+      URLQueryItem(name: "limit", value: "80"),
+    ]
+    guard let cdxURL = comps.url else { return [] }
+    var req = URLRequest(url: cdxURL, timeoutInterval: 10)
+    req.setValue("Dood/0.2.0", forHTTPHeaderField: "User-Agent")
+    guard let (data, resp) = try? await URLSession.shared.data(for: req),
+      let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+      let rows = try? JSONSerialization.jsonObject(with: data) as? [[String]]
+    else { return [] }
+    var out = [String]()
+    var seen = Set<String>()
+    for row in rows.dropFirst() {
+      guard let orig = row.first, orig.hasPrefix("http") else { continue }
+      if !exts.isEmpty {
+        let ext = URL(string: orig)?.pathExtension.lowercased() ?? ""
+        if !exts.contains(ext) { continue }
+      }
+      if seen.insert(orig).inserted {
+        out.append(orig)
+        if out.count >= 50 { break }
+      }
+    }
+    return out
+  }
+
+  private static func discoverSubdomains(host: String) async -> [String] {
+    let parts = host.lowercased().split(separator: ".").map(String.init)
+    let apex = parts.count >= 2 ? parts.suffix(2).joined(separator: ".") : host.lowercased()
+    var comps = URLComponents(string: "https://crt.sh/")!
+    comps.queryItems = [
+      URLQueryItem(name: "q", value: "%.\(apex)"),
+      URLQueryItem(name: "output", value: "json"),
+    ]
+    guard let url = comps.url else { return [] }
+    var req = URLRequest(url: url, timeoutInterval: 10)
+    req.setValue("Dood/0.2.0", forHTTPHeaderField: "User-Agent")
+    guard let (data, resp) = try? await URLSession.shared.data(for: req),
+      let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+      let rows = try? JSONSerialization.jsonObject(with: data.prefix(500_000)) as? [[String: Any]]
+    else { return [] }
+    var seen = Set<String>()
+    for row in rows {
+      guard let names = row["name_value"] as? String else { continue }
+      for raw in names.components(separatedBy: .newlines) {
+        let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !clean.isEmpty && !clean.contains("*") && clean.hasSuffix(apex) {
+          seen.insert(clean)
+          if seen.count >= 40 { break }
+        }
+      }
+      if seen.count >= 40 { break }
+    }
+    return seen.sorted()
   }
 
   private static let downloadExts: Set<String> = [
@@ -529,9 +701,15 @@ enum ExtendedTools {
     ]
   }
 
-  static func webDeep(query: String, maxPages: Int = 3) async -> [String: Any] {
+  static func webDeep(
+    query: String,
+    maxPages: Int = 3,
+    allowedDomains: [String] = [],
+    blockedDomains: [String] = []
+  ) async -> [String: Any] {
     let cap = max(1, min(4, maxPages))
-    let search = await ToolRunner.webSearch(query: query, limit: cap + 2)
+    let search = await ToolRunner.webSearch(
+      query: query, limit: cap + 2, allowedDomains: allowedDomains, blockedDomains: blockedDomains)
     guard search["ok"] as? Bool == true,
       let results = search["results"] as? [[String: String]],
       !results.isEmpty
@@ -542,8 +720,8 @@ enum ExtendedTools {
       for item in targets {
         guard let urlStr = item["url"], let url = URL(string: urlStr) else { continue }
         group.addTask {
-          let fetched = await ToolRunner.webFetch(url: url, maxChars: 4200)
-          return [
+          let fetched = await ToolRunner.webFetch(url: url, maxChars: 4500)
+          var entry: [String: Any] = [
             "title": (fetched["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
               ?? (item["title"] ?? urlStr),
             "url": urlStr,
@@ -551,6 +729,11 @@ enum ExtendedTools {
             "content": (fetched["content"] as? String) ?? "",
             "ok": fetched["ok"] as? Bool ?? false,
           ]
+          if let via = fetched["via"] as? String { entry["via"] = via }
+          if let dls = fetched["downloads"] as? [[String: String]], !dls.isEmpty {
+            entry["downloads"] = Array(dls.prefix(10))
+          }
+          return entry
         }
       }
       var out = [[String: Any]]()

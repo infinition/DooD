@@ -25,7 +25,7 @@ scripts/build_app.sh --dmg --install
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-Current automated suite: **48 Node tests, 24 Swift tests, 4 Rust tests (76 total)**. Note that model calls in automated tests are mocked; live provider runs and macOS sleep/wake cycles should be verified directly with real credentials.
+Current automated suite: **48 Node tests, 24 Swift tests, 5 Rust tests (77 total)**. Note that model calls in automated tests are mocked; live provider runs and macOS sleep/wake cycles should be verified directly with real credentials.
 
 ## Français
 
@@ -51,4 +51,4 @@ scripts/build_app.sh --dmg --install
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-Suite automatisée vérifiée : **48 tests Node, 24 tests Swift, 4 tests Rust (76 au total)**. Les appels modèles des tests sont simulés ; les essais réels de fournisseurs et de sortie de veille prolongée restent à valider en conditions réelles.
+Suite automatisée vérifiée : **48 tests Node, 24 tests Swift, 5 tests Rust (77 au total)**. Les appels modèles des tests sont simulés ; les essais réels de fournisseurs et de sortie de veille prolongée restent à valider en conditions réelles.

@@ -10,6 +10,7 @@ use std::{
 struct Turn {
     messages: Vec<V>,
     pending: Vec<V>,
+    findings: Vec<V>,
     failures: HashMap<String, u32>,
     step: u32,
     limit: u32,
@@ -77,7 +78,50 @@ impl Turn {
         }
         self.step += 1;
         let compacted = self.compact();
-        json!({"action":"model","messages":self.messages,"compacted":compacted})
+        let mut outbound = self.messages.clone();
+        if !self.findings.is_empty() {
+            let ledger = self
+                .findings
+                .iter()
+                .enumerate()
+                .map(|(i, f)| {
+                    let src = text(&f["source"]);
+                    if src.is_empty() {
+                        format!("{}. {}", i + 1, text(&f["claim"]))
+                    } else {
+                        format!("{}. {} ({})", i + 1, text(&f["claim"]), src)
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            outbound.push(json!({
+                "role":"system",
+                "content":format!("[Verified Findings Ledger, survives compaction]\n{}", ledger)
+            }));
+        }
+        json!({"action":"model","messages":outbound,"compacted":compacted,"limit":self.limit,"findings":self.findings.len()})
+    }
+    fn escalate(&mut self, req: &V) -> V {
+        let wanted = req["limit"].as_u64().unwrap_or(28).clamp(1, 32) as u32;
+        if wanted > self.limit {
+            self.limit = wanted;
+            self.max_calls = self.max_calls.max(self.limit * 4);
+        }
+        json!({"action":"escalated","limit":self.limit,"maxCalls":self.max_calls})
+    }
+    fn record_finding(&mut self, req: &V) -> V {
+        let claim = text(&req["claim"]).trim();
+        if claim.is_empty() {
+            return json!({"error":"claim"});
+        }
+        if self.findings.len() < 40 {
+            self.findings.push(json!({
+                "claim": claim.chars().take(400).collect::<String>(),
+                "source": text(&req["source"]).trim().chars().take(300).collect::<String>(),
+                "confidence": text(&req["confidence"]).trim()
+            }));
+        }
+        json!({"action":"recorded","count":self.findings.len()})
     }
 
     fn respond(&mut self, req: &V) -> V {
@@ -295,10 +339,15 @@ impl Engine {
             "begin" => t.next(),
             "respond" => t.respond(&r),
             "observe" => t.observe(&r),
+            "escalate" => t.escalate(&r),
+            "finding" => t.record_finding(&r),
             "cancel" => json!({"action":"cancelled"}),
             _ => json!({"error":"protocol"}),
         };
         let event = res["action"].as_str().unwrap_or("failed");
+        if matches!(event, "escalated" | "recorded") {
+            return Ok(res);
+        }
         let step = t.step;
         let mutated = if t.mutated { 1 } else { 0 };
         let saved = self.db.execute(
@@ -418,5 +467,33 @@ mod tests {
         let dirty = runs.iter().find(|r| r["run"] == "dirty").unwrap();
         assert_eq!(clean["safeToResume"], true);
         assert_eq!(dirty["safeToResume"], false);
+    }
+    #[test]
+    fn escalate_and_findings_survive_compaction() {
+        let mut e = setup();
+        assert_eq!(
+            e.dispatch(json!({"turn":"r1","op":"begin","limit":4,"allowed":["web_search"]}))
+                .unwrap()["action"],
+            "model"
+        );
+        let esc = e
+            .dispatch(json!({"turn":"r1","op":"escalate","limit":28}))
+            .unwrap();
+        assert_eq!(esc["limit"], 28);
+        let rec = e
+            .dispatch(json!({"turn":"r1","op":"finding","claim":"Tank build 2002.03","source":"https://ds.lordtry.com/file/"}))
+            .unwrap();
+        assert_eq!(rec["count"], 1);
+        let tools = e
+            .dispatch(json!({"turn":"r1","op":"respond","calls":[{"id":"c1","name":"web_search","arguments":"{\"query\":\"ds\"}"}]}))
+            .unwrap();
+        assert_eq!(tools["action"], "tools");
+        let next = e
+            .dispatch(json!({"turn":"r1","op":"observe","items":[{"id":"c1","output":{"ok":true}}]}))
+            .unwrap();
+        assert_eq!(next["limit"], 28);
+        assert_eq!(next["findings"], 1);
+        let last_msg = next["messages"].as_array().unwrap().last().unwrap();
+        assert!(last_msg["content"].as_str().unwrap().contains("Tank build 2002.03"));
     }
 }

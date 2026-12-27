@@ -605,4 +605,22 @@ test('todo checklist, media_present guard, session_search scope and lazy extende
     { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loadedPdf },
   )
   assert.equal(goodMedia.ok, true)
+
+  assert.equal(loadedPdf.has('research_mode'), true)
+  assert.equal(loadedPdf.has('finding'), true)
+  const rMode = await ctx.executeAgentTool(
+    'research_mode',
+    { reason: 'Exhaustive source check' },
+    { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loadedPdf },
+  )
+  assert.equal(rMode.ok, true)
+  assert.equal(rMode.stepLimit, 30)
+
+  const fRes = await ctx.executeAgentTool(
+    'finding',
+    { claim: 'Verified 2002 build', source: 'https://ds.lordtry.com/file/' },
+    { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loadedPdf },
+  )
+  assert.equal(fRes.ok, true)
+  assert.equal(fRes.count, 1)
 })

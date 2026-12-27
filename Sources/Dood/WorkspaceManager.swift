@@ -42,14 +42,19 @@ enum SkillStore {
         """
         ---
         name: Web Research
-        description: Search in user language and English, inspect links/frames/downloads with web_discover and cite verified links.
+        description: Choose the right web tool (web_deep, web_search with domain filters, web_fetch with focus/probe/offset, web_discover multi-channel) and cite verified links.
         ---
         # Web Research (Dood)
 
-        1. Always query in both the user's language (e.g. French terms like "télécharger", "personnages", forums locaux) and English when searching niche or historical topics.
-        2. Use `web_search` for targeted discovery, `web_discover` to extract raw links, download buttons, `<frame>` targets and RSS feeds (never use shell `curl` when `web_discover` or `web_fetch` works), and `web_deep` for parallel multi-source reading.
-        3. Never conclude a resource does not exist solely because major English hubs (GitHub, Nexus, Archive.org) have no match; check regional forums and legacy fan sites.
+        1. Pick the right tool first:
+           - `web_deep` for a real question (searches and reads top 2-4 primary pages in parallel, with automatic JS-page fallback).
+           - `web_search` with `allowed_domains` (pin primary docs/forums) or `blocked_domains` (cut content farms).
+           - `web_fetch` with `offset` for long pages, `include_links: true` to crawl outward, or `focus` + `probe: true` to verify a single claim cheaply. Reads PDFs directly.
+           - `web_discover` with `mode: "auto"` (page + robots/sitemap + Wayback CDX), `"links"` (frames & downloads), `"archive"` (Wayback CDX), `"sitemap"`, `"subdomains"`, and `ext: "pdf,zip,dsparty"`.
+        2. Query in both the user's language (e.g. French player/forum terms) and English when searching niche or historical topics.
+        3. Never conclude a resource does not exist solely because major English hubs have no match; check regional forums, legacy framesets and Wayback CDX.
         4. Cross-check dates, numbers and claims across sources and cite clickable Markdown links `[title](https://...)`.
+        <!-- dood-skill:v2 -->
         """
       ),
       (
@@ -117,14 +122,32 @@ enum SkillStore {
         """
         ---
         name: Deep Research Synthesis
-        description: Combine web_deep, peer review via ask_dood and structured evidence-based synthesis.
+        description: Declare research_mode, record anti-compaction findings, run multi-angle web_deep/web_discover passes and write a cited synthesis.
         ---
         # Deep Research Synthesis (Dood)
 
-        1. Start with `web_deep` on the core question, then follow up with `web_discover` or `web_fetch` on primary documentation or papers.
-        2. Check `session_search` and `recall_memory` to connect with earlier findings.
-        3. When a second perspective helps, consult a teammate Dood with `ask_dood` using a focused question.
-        4. Present established facts separately from open uncertainties, with dated clickable links.
+        1. Declare `research_mode(reason)` BEFORE the first search so the step budget expands up to 30 and long-running pacing stays active.
+        2. Check free local knowledge first: `recall_memory` and `session_search` to avoid repeating earlier work.
+        3. Decompose the question into 3-5 independent angles (both user language and English), using `web_deep`, `web_search(allowed_domains/blocked_domains)` and `web_discover(mode: "auto"|"archive"|"sitemap", ext)`.
+        4. Record every verified fact with its URL using `finding(claim, source)` so evidence survives context compaction.
+        5. Verify key claims with `web_fetch(focus, probe: true)` or peer review via `ask_dood`, then synthesize separating established facts from open uncertainties with dated Markdown links.
+        <!-- dood-skill:v2 -->
+        """
+      ),
+      (
+        "watcher-design",
+        """
+        ---
+        name: Watcher Design
+        description: Create low-noise URL, file or reminder watchers with precise keywords and sensible intervals.
+        ---
+        # Watcher Design (Dood)
+
+        1. Inspect active routines with `list_schedule` before creating a new watcher to prevent duplicates.
+        2. Test the target URL first with `web_fetch` or `web_discover` (prefer RSS/Atom feeds or stable status endpoints over ad-heavy homepages).
+        3. Pick a concrete `keyword` and reasonable `interval_minutes` (typically 30-180 min for web pages, 5-15 min for urgent checks).
+        4. Update or pause noisy watchers with `update_watcher` instead of recreating them.
+        <!-- dood-skill:v2 -->
         """
       ),
       (
@@ -161,7 +184,19 @@ enum SkillStore {
     for (slug, body) in starters {
       let dir = root.appendingPathComponent(slug)
       let file = dir.appendingPathComponent("SKILL.md")
-      if !fm.fileExists(atPath: file.path) {
+      let existing = try? String(contentsOf: file, encoding: .utf8)
+      let shouldWrite: Bool
+      if existing == nil {
+        shouldWrite = true
+      } else if body.contains("<!-- dood-skill:v2 -->"),
+        let cur = existing, !cur.contains("<!-- dood-skill:v2 -->"),
+        cur.contains("# Web Research") || cur.contains("# Deep Research Synthesis")
+      {
+        shouldWrite = true
+      } else {
+        shouldWrite = false
+      }
+      if shouldWrite {
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         try? body.write(to: file, atomically: true, encoding: .utf8)
       }

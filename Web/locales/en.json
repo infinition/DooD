@@ -757,5 +757,7 @@
   "listingWindows": "{name} listed desktop windows",
   "sendingNotify": "{name} sent a desktop notification",
   "checkingSystem": "{name} checked system info",
-  "evaluatingMath": "{name} computed {expr}"
+  "evaluatingMath": "{name} computed {expr}",
+  "enteringResearch": "{name} entered deep research: {reason}",
+  "recordedFinding": "{name} recorded finding: {claim}"
 }

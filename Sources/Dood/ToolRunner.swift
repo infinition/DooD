@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import PDFKit
 
 enum ToolRunner {
   static func run(name: String, args: [String: Any], workspace: String? = nil) async -> [String: Any]
@@ -8,17 +9,28 @@ enum ToolRunner {
     case "web_search":
       let query = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       let limit = max(1, min(10, args["max_results"] as? Int ?? 5))
+      let allowed = args["allowed_domains"] as? [String] ?? []
+      let blocked = args["blocked_domains"] as? [String] ?? []
       guard !query.isEmpty else { return ["ok": false, "error": "Query is required"] }
-      return await webSearch(query: query, limit: limit)
+      if !allowed.isEmpty && !blocked.isEmpty {
+        return ["ok": false, "error": "Cannot specify both allowed_domains and blocked_domains"]
+      }
+      return await webSearch(query: query, limit: limit, allowedDomains: allowed, blockedDomains: blocked)
 
     case "web_fetch":
       let rawURL = (args["url"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-      let maxChars = max(500, min(12000, args["max_chars"] as? Int ?? 4500))
+      let maxChars = max(500, min(24000, args["max_chars"] as? Int ?? 6500))
+      let offset = max(0, args["offset"] as? Int ?? 0)
+      let includeLinks = args["include_links"] as? Bool ?? false
+      let focus = (args["focus"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let probe = args["probe"] as? Bool ?? false
       guard let url = URL(string: rawURL), ["http", "https"].contains(url.scheme?.lowercased())
       else {
         return ["ok": false, "error": "Valid http/https URL is required"]
       }
-      return await webFetch(url: url, maxChars: maxChars)
+      return await webFetch(
+        url: url, maxChars: maxChars, offset: offset, includeLinks: includeLinks, focus: focus,
+        probe: probe)
 
     case "list_files":
       let path = (args["path"] as? String ?? ".").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -230,13 +242,18 @@ enum ToolRunner {
       guard let raw = args["url"] as? String, let url = URL(string: raw),
         ["http", "https"].contains(url.scheme?.lowercased())
       else { return ["ok": false, "error": "Valid http/https URL is required"] }
-      return await ExtendedTools.webDiscover(url: url)
+      let mode = (args["mode"] as? String ?? "auto").lowercased()
+      let ext = args["ext"] as? String ?? ""
+      return await ExtendedTools.webDiscover(url: url, mode: mode, extFilter: ext)
 
     case "web_deep":
       let query = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       guard !query.isEmpty else { return ["ok": false, "error": "Query is required"] }
       let maxPages = args["max_pages"] as? Int ?? 3
-      return await ExtendedTools.webDeep(query: query, maxPages: maxPages)
+      let allowed = args["allowed_domains"] as? [String] ?? []
+      let blocked = args["blocked_domains"] as? [String] ?? []
+      return await ExtendedTools.webDeep(
+        query: query, maxPages: maxPages, allowedDomains: allowed, blockedDomains: blocked)
 
     case "image_search":
       let query = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -306,9 +323,48 @@ enum ToolRunner {
 
   // MARK: - Web Search (DuckDuckGo HTML)
 
-  static func webSearch(query: String, limit: Int) async -> [String: Any] {
+  static func normalizeDomain(_ raw: String) -> String {
+    var s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if let range = s.range(of: "://") { s = String(s[range.upperBound...]) }
+    if let slash = s.firstIndex(of: "/") { s = String(s[..<slash]) }
+    if s.hasPrefix("www.") { s = String(s.dropFirst(4)) }
+    return s
+  }
+
+  static func filterSearchResults(
+    _ results: [[String: String]],
+    allowedDomains: [String],
+    blockedDomains: [String],
+    limit: Int
+  ) -> [[String: String]] {
+    let allow = allowedDomains.map(normalizeDomain).filter { !$0.isEmpty }
+    let block = blockedDomains.map(normalizeDomain).filter { !$0.isEmpty }
+    guard !allow.isEmpty || !block.isEmpty else { return Array(results.prefix(limit)) }
+    return Array(
+      results.filter { item in
+        guard let host = URL(string: item["url"] ?? "")?.host.map(normalizeDomain), !host.isEmpty
+        else { return false }
+        if !allow.isEmpty {
+          return allow.contains { host == $0 || host.hasSuffix("." + $0) }
+        }
+        return !block.contains { host == $0 || host.hasSuffix("." + $0) }
+      }.prefix(limit))
+  }
+
+  static func webSearch(
+    query: String,
+    limit: Int,
+    allowedDomains: [String] = [],
+    blockedDomains: [String] = []
+  ) async -> [String: Any] {
+    let cleanAllow = allowedDomains.map(normalizeDomain).filter { !$0.isEmpty }
+    var effectiveQuery = query
+    if !cleanAllow.isEmpty && !query.lowercased().contains("site:") {
+      let clauses = cleanAllow.prefix(3).map { "site:\($0)" }.joined(separator: " OR ")
+      effectiveQuery = cleanAllow.count == 1 ? "\(query) \(clauses)" : "\(query) (\(clauses))"
+    }
     var comps = URLComponents(string: "https://html.duckduckgo.com/html/")!
-    comps.queryItems = [URLQueryItem(name: "q", value: query)]
+    comps.queryItems = [URLQueryItem(name: "q", value: effectiveQuery)]
     guard let url = comps.url else { return ["ok": false, "error": "Invalid search URL"] }
     var req = URLRequest(url: url)
     req.timeoutInterval = 15
@@ -320,8 +376,10 @@ enum ToolRunner {
       let (data, response) = try await URLSession.shared.data(for: req)
       let status = (response as? HTTPURLResponse)?.statusCode ?? 0
       let html = String(data: data, encoding: .utf8) ?? ""
-      let results = parseDuckDuckGoHTML(html, limit: limit)
-      if results.isEmpty {
+      let rawResults = parseDuckDuckGoHTML(html, limit: max(limit * 3, 15))
+      let results = filterSearchResults(
+        rawResults, allowedDomains: allowedDomains, blockedDomains: blockedDomains, limit: limit)
+      if results.isEmpty && cleanAllow.isEmpty {
         return await webSearchFallback(query: query, limit: limit, primaryStatus: status)
       }
       return ["ok": true, "query": query, "results": results]
@@ -420,7 +478,105 @@ enum ToolRunner {
 
   // MARK: - Web Fetch
 
-  static func webFetch(url: URL, maxChars: Int) async -> [String: Any] {
+  static func looksLikeJSShell(_ text: String, html: String) -> Bool {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.count >= 240 { return false }
+    let low = (trimmed + " " + html.prefix(4000)).lowercased()
+    return low.contains("enable javascript")
+      || low.contains("cloudflare")
+      || low.contains("just a moment")
+      || low.contains("__next_data__")
+      || (trimmed.count < 80 && low.contains("<script"))
+  }
+
+  private static func fetchViaJina(url: URL) async -> String? {
+    guard let jinaURL = URL(string: "https://r.jina.ai/" + url.absoluteString) else { return nil }
+    var req = URLRequest(url: jinaURL, timeoutInterval: 16)
+    req.setValue("Dood/0.2.0", forHTTPHeaderField: "User-Agent")
+    req.setValue("text/plain", forHTTPHeaderField: "Accept")
+    guard let (data, response) = try? await URLSession.shared.data(for: req),
+      let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+      let text = String(data: data.prefix(200_000), encoding: .utf8),
+      !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    else { return nil }
+    return text
+  }
+
+  static func presentFetchedText(
+    _ text: String,
+    url: String,
+    title: String,
+    status: Int,
+    maxChars: Int,
+    offset: Int,
+    focus: String,
+    probe: Bool,
+    via: String? = nil
+  ) -> [String: Any] {
+    let total = text.count
+    if probe && !focus.isEmpty {
+      let lowText = text.lowercased()
+      let terms = focus.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init).filter { $0.count >= 2 }
+      var matchRange: Range<String.Index>? = lowText.range(of: focus.lowercased())
+      if matchRange == nil, let firstTerm = terms.first {
+        matchRange = lowText.range(of: firstTerm)
+      }
+      if let r = matchRange {
+        let idx = text.distance(from: text.startIndex, to: r.lowerBound)
+        let start = text.index(text.startIndex, offsetBy: max(0, idx - 120))
+        let end = text.index(text.startIndex, offsetBy: min(total, idx + 220))
+        let quote = String(text[start..<end]).replacingOccurrences(of: "\n", with: " ")
+        var res: [String: Any] = [
+          "ok": true, "status": status, "url": url, "title": title,
+          "probe": true, "found": true, "quote": quote, "totalChars": total,
+        ]
+        if let via { res["via"] = via }
+        return res
+      }
+      var res: [String: Any] = [
+        "ok": true, "status": status, "url": url, "title": title,
+        "probe": true, "found": false, "totalChars": total,
+      ]
+      if let via { res["via"] = via }
+      return res
+    }
+
+    var effectiveOffset = min(max(0, offset), total)
+    if effectiveOffset == 0 && !focus.isEmpty && total > maxChars {
+      if let r = text.lowercased().range(of: focus.lowercased()) {
+        let pos = text.distance(from: text.startIndex, to: r.lowerBound)
+        effectiveOffset = max(0, pos - 400)
+      }
+    }
+    let startIdx = text.index(text.startIndex, offsetBy: effectiveOffset)
+    let endOffset = min(total, effectiveOffset + maxChars)
+    let endIdx = text.index(text.startIndex, offsetBy: endOffset)
+    let body = String(text[startIdx..<endIdx])
+    let hasMore = endOffset < total
+    var out: [String: Any] = [
+      "ok": status >= 200 && status < 400,
+      "status": status,
+      "url": url,
+      "title": title,
+      "totalChars": total,
+      "offset": effectiveOffset,
+      "hasMore": hasMore,
+      "truncated": hasMore,
+      "content": body,
+    ]
+    if hasMore { out["nextOffset"] = endOffset }
+    if let via { out["via"] = via }
+    return out
+  }
+
+  static func webFetch(
+    url: URL,
+    maxChars: Int,
+    offset: Int = 0,
+    includeLinks: Bool = false,
+    focus: String = "",
+    probe: Bool = false
+  ) async -> [String: Any] {
     var req = URLRequest(url: url)
     req.timeoutInterval = 18
     req.setValue(
@@ -431,39 +587,72 @@ enum ToolRunner {
       let http = response as? HTTPURLResponse
       let status = http?.statusCode ?? 0
       let mime = (http?.mimeType ?? "text/plain").lowercased()
+      let finalURL = http?.url ?? url
+
+      // Direct PDF support via native PDFKit
+      if mime.contains("pdf") || finalURL.pathExtension.lowercased() == "pdf",
+        let pdf = PDFDocument(data: data)
+      {
+        var pages = [String]()
+        for i in 0..<min(pdf.pageCount, 40) {
+          if let t = pdf.page(at: i)?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !t.isEmpty
+          {
+            pages.append("--- Page \(i + 1) ---\n\(t)")
+          }
+        }
+        var out = presentFetchedText(
+          pages.joined(separator: "\n\n"), url: finalURL.absoluteString,
+          title: finalURL.lastPathComponent, status: status, maxChars: maxChars, offset: offset,
+          focus: focus, probe: probe)
+        out["format"] = "pdf"
+        out["pages"] = pdf.pageCount
+        return out
+      }
+
       let prefix = data.prefix(400_000)
       let raw = String(data: prefix, encoding: .utf8)
         ?? String(data: prefix, encoding: .windowsCP1252)
         ?? String(data: prefix, encoding: .isoLatin1)
         ?? ""
-      let finalURL = http?.url ?? url
       let isHTML =
         mime.contains("html")
         || raw.localizedCaseInsensitiveContains("<html")
         || raw.localizedCaseInsensitiveContains("<frameset")
       let title = isHTML ? extractTitle(raw) : ""
-      let text = isHTML ? htmlToReadableText(raw) : raw
-      let truncated = text.count > maxChars
-      let body = truncateHeadTail(text, maxChars: maxChars)
-      var out: [String: Any] = [
-        "ok": status >= 200 && status < 400,
-        "status": status,
-        "url": finalURL.absoluteString,
-        "title": title,
-        "truncated": truncated,
-        "content": body,
-      ]
-      if isHTML {
-        let disc = ExtendedTools.parseDiscoveryHTML(raw, baseURL: finalURL)
-        if let frames = disc["frames"] as? [String], !frames.isEmpty {
-          out["frames"] = frames
-        }
+      var text = isHTML ? htmlToReadableText(raw) : raw
+      var via: String? = nil
+
+      // Automatic fallback via r.jina.ai on 403/429 or JS-only empty shell (unless it's a frameset with real frames)
+      let disc = isHTML ? ExtendedTools.parseDiscoveryHTML(raw, baseURL: finalURL) : nil
+      let hasFrames = !((disc?["frames"] as? [String]) ?? []).isEmpty
+      if (status == 403 || status == 429 || (isHTML && !hasFrames && looksLikeJSShell(text, html: raw))),
+        let jinaText = await fetchViaJina(url: finalURL)
+      {
+        text = jinaText
+        via = "r.jina.ai"
+      }
+
+      var out = presentFetchedText(
+        text, url: finalURL.absoluteString, title: title,
+        status: via != nil ? 200 : status, maxChars: maxChars, offset: offset,
+        focus: focus, probe: probe, via: via)
+      if let disc {
+        if let frames = disc["frames"] as? [String], !frames.isEmpty { out["frames"] = frames }
         if let downloads = disc["downloads"] as? [[String: String]], !downloads.isEmpty {
           out["downloads"] = Array(downloads.prefix(25))
+        }
+        if includeLinks, let links = disc["links"] as? [[String: String]], !links.isEmpty {
+          out["links"] = Array(links.prefix(40))
         }
       }
       return out
     } catch {
+      if let jinaText = await fetchViaJina(url: url) {
+        return presentFetchedText(
+          jinaText, url: url.absoluteString, title: "", status: 200, maxChars: maxChars,
+          offset: offset, focus: focus, probe: probe, via: "r.jina.ai")
+      }
       return ["ok": false, "error": error.localizedDescription]
     }
   }

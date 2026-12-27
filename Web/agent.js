@@ -466,19 +466,29 @@ const TOOL_CATALOG = {
   web_search: {
     pack: 'web',
     hot: true,
-    summary: 'Search the live web for facts, docs, news, or links.',
-    keywords: 'web search internet google duckduckgo docs news lookup',
+    summary: 'Search the live web with optional allowed_domains or blocked_domains filters.',
+    keywords: 'web search internet google duckduckgo docs news lookup domains',
     schema: {
       type: 'function',
       function: {
         name: 'web_search',
         description:
-          'Search the live web for current facts, documentation, news, products or links.',
+          'Search the live web for facts, docs, news or links. Supports optional allowed_domains OR blocked_domains (never both).',
         parameters: {
           type: 'object',
           properties: {
             query: { type: 'string', description: 'Search query string.' },
             max_results: { type: 'integer', description: 'Number of results (1-10, default 5).' },
+            allowed_domains: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Optional list of domains to restrict results to.',
+            },
+            blocked_domains: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Optional list of domains to exclude from results.',
+            },
           },
           required: ['query'],
         },
@@ -488,18 +498,26 @@ const TOOL_CATALOG = {
   web_fetch: {
     pack: 'web',
     hot: true,
-    summary: 'Fetch and extract readable text from an http/https URL.',
-    keywords: 'web fetch url page read article docs http',
+    summary: 'Fetch clean paginated text (or PDF) from a URL, with focus/probe verification and JS fallback.',
+    keywords: 'web fetch url page read article docs pdf pagination focus probe http',
     schema: {
       type: 'function',
       function: {
         name: 'web_fetch',
-        description: 'Fetch and extract readable text from a public http/https webpage URL.',
+        description:
+          'Fetch a webpage or PDF as clean text. Supports pagination (offset/max_chars), include_links, focus/probe quick claim verification, and automatic JS-page fallback.',
         parameters: {
           type: 'object',
           properties: {
             url: { type: 'string', description: 'Full http:// or https:// URL to fetch.' },
-            max_chars: { type: 'integer', description: 'Max characters to return (default 4500).' },
+            max_chars: { type: 'integer', description: 'Max characters to return (500-24000, default 6500).' },
+            offset: { type: 'integer', description: 'Character offset to read subsequent chunks.' },
+            include_links: { type: 'boolean', description: 'Include deduplicated page links for further crawling.' },
+            focus: { type: 'string', description: 'Optional keyword or claim to center the excerpt on.' },
+            probe: {
+              type: 'boolean',
+              description: 'Requires focus. Returns a compact verdict (found + short quote) instead of full text.',
+            },
           },
           required: ['url'],
         },
@@ -916,17 +934,27 @@ const TOOL_CATALOG = {
   web_discover: {
     pack: 'web',
     hot: true,
-    summary: 'Inspect a web page structure: title, headings, frames, download links and RSS/Atom feeds.',
-    keywords: 'web discover sitemap links headings frames download rss feed inspect url',
+    summary: 'Multi-channel site discovery: links, frames, downloads, robots/sitemap, Wayback CDX archive and subdomains.',
+    keywords: 'web discover sitemap wayback archive subdomains links frames download ext rss feed',
     schema: {
       type: 'function',
       function: {
         name: 'web_discover',
-        description: 'Fetch a URL and extract its title, headings, <frame>/<iframe> targets, download links, deduplicated links and RSS/Atom feeds.',
+        description:
+          'Discover pages and files on a site across channels: auto (page + sitemap + Wayback CDX), links (frames & downloads), sitemap (robots.txt + sitemap.xml), archive (Wayback CDX), or subdomains (crt.sh). Filter with ext (e.g. "pdf,zip,dsparty").',
         parameters: {
           type: 'object',
           properties: {
             url: { type: 'string', description: 'Full http:// or https:// URL to inspect.' },
+            mode: {
+              type: 'string',
+              enum: ['auto', 'links', 'sitemap', 'archive', 'subdomains'],
+              description: 'Discovery channel mode (default auto).',
+            },
+            ext: {
+              type: 'string',
+              description: 'Optional comma-separated extension filter, e.g. "pdf,zip,dsparty".',
+            },
           },
           required: ['url'],
         },
@@ -936,20 +964,67 @@ const TOOL_CATALOG = {
   web_deep: {
     pack: 'web',
     hot: false,
-    summary: 'Search the web and read the top 2-4 primary pages in parallel.',
-    keywords: 'web deep research synthesis sources compare multi search',
+    summary: 'Search the web and read the top 2-4 primary pages in parallel (with domain filters & JS fallback).',
+    keywords: 'web deep research synthesis sources compare multi search domains',
     schema: {
       type: 'function',
       function: {
         name: 'web_deep',
-        description: 'Run a web search and fetch readable content from the top matching pages in parallel.',
+        description:
+          'Run a web search and fetch readable content from the top matching pages in parallel (supports allowed_domains/blocked_domains).',
         parameters: {
           type: 'object',
           properties: {
             query: { type: 'string', description: 'Research query.' },
             max_pages: { type: 'integer', description: 'Number of top pages to fetch (1-4, default 3).' },
+            allowed_domains: { type: 'array', items: { type: 'string' }, description: 'Keep only these domains.' },
+            blocked_domains: { type: 'array', items: { type: 'string' }, description: 'Exclude these domains.' },
           },
           required: ['query'],
+        },
+      },
+    },
+  },
+  research_mode: {
+    pack: 'web',
+    hot: false,
+    summary: 'Escalate into long-running multi-pass research mode with expanded step budget.',
+    keywords: 'research mode deep long exhaustive investigation report synthesis',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'research_mode',
+        description:
+          'Declare a long-running deep research pass before spending steps. Raises the step budget up to 30 and activates multi-angle verification discipline.',
+        parameters: {
+          type: 'object',
+          properties: {
+            reason: { type: 'string', description: 'Short one-sentence research goal.' },
+          },
+          required: ['reason'],
+        },
+      },
+    },
+  },
+  finding: {
+    pack: 'web',
+    hot: false,
+    summary: 'Record a verified, sourced finding in the anti-compaction research ledger.',
+    keywords: 'finding evidence claim source ledger note synthesis research',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'finding',
+        description:
+          'Record a verified fact with its source URL in the turn ledger so it survives history compaction during long research.',
+        parameters: {
+          type: 'object',
+          properties: {
+            claim: { type: 'string', description: 'Concise verified fact or measurement.' },
+            source: { type: 'string', description: 'Source URL or file path.' },
+            confidence: { type: 'string', enum: ['high', 'medium', 'low'], description: 'Verification confidence.' },
+          },
+          required: ['claim'],
         },
       },
     },
@@ -1458,9 +1533,11 @@ function initialLoadedTools(bot, userText = '', allowAskDood = true, readOnly = 
   if (/\b(pdfs?|ocr|docx|xlsx|pptx|rtf|documents?|scans?|factures?|invoices?)\b/i.test(text)) {
     if (allowedSet.has('read_extract')) loaded.add('read_extract')
   }
-  if (/\b(deep|approfondi|compar|synth|sources?|benchmark|état de l'art|state of the art)\b/i.test(text)) {
+  if (/\b(deep|approfondi|pouss[ée]e?|exhausti|enqu[êe]te|rapport|compar|synth|sources?|benchmark|état de l'art|state of the art)\b/i.test(text)) {
     if (allowedSet.has('web_deep')) loaded.add('web_deep')
     if (allowedSet.has('web_discover')) loaded.add('web_discover')
+    if (allowedSet.has('research_mode')) loaded.add('research_mode')
+    if (allowedSet.has('finding')) loaded.add('finding')
   }
   if (/\b(images?|photos?|illustrations?|visuels?|pictures?|montre|affiche)\b/i.test(text)) {
     if (allowedSet.has('image_search')) loaded.add('image_search')
@@ -2066,8 +2143,13 @@ function summarizeToolActivity(bot, name, args) {
   if (name === 'list_windows') return t('listingWindows').replace('{name}', bot.name)
   if (name === 'mac_notify') return t('sendingNotify').replace('{name}', bot.name)
   if (name === 'system_info') return t('checkingSystem').replace('{name}', bot.name)
+  if (name === 'evaluatingMath') return `${bot.name}: ${name}`
   if (name === 'math_eval')
     return t('evaluatingMath').replace('{name}', bot.name).replace('{expr}', shortSpeech(args.expression || '', 40))
+  if (name === 'research_mode')
+    return t('enteringResearch').replace('{name}', bot.name).replace('{reason}', shortSpeech(args.reason || '', 56))
+  if (name === 'finding')
+    return t('recordedFinding').replace('{name}', bot.name).replace('{claim}', shortSpeech(args.claim || '', 64))
   return `${bot.name}: ${name}`
 }
 
@@ -2243,7 +2325,7 @@ async function runDoodTurn({
         }
         if (run.cancelled) return { id, output: { ok: false } }
         const output = await executeAgentTool(name, args, {
-          bot, threadObj, threadKey, groupIds, hop, run, allowedNames, loadedTools,
+          bot, threadObj, threadKey, groupIds, hop, run, turn, allowedNames, loadedTools,
         })
         if (output?.ok !== false) usedToolSteps.push(`${name}(${shortSpeech(JSON.stringify(args || {}), 60)})`)
         return { id, output }
@@ -2595,6 +2677,35 @@ async function executeAgentTool(name, args, ctx) {
     const out = { ok: true, query: args.query, matches: hits.slice(0, cap) }
     pushActivityLine(threadObj, threadKey, summarizeToolActivity(bot, name, args), formatToolDetail(name, args, out))
     return out
+  }
+
+  if (name === 'research_mode') {
+    const reason = String(args.reason || '').trim() || 'Deep research'
+    const escRes = ctx.turn ? await transition(ctx.turn, 'escalate', { limit: 30 }).catch(() => ({})) : { limit: 30 }
+    if (ctx.allowedNames?.has('web_deep')) ctx.loadedTools?.add('web_deep')
+    if (ctx.allowedNames?.has('finding')) ctx.loadedTools?.add('finding')
+    if (ctx.allowedNames?.has('session_search')) ctx.loadedTools?.add('session_search')
+    pushActivityLine(threadObj, threadKey, summarizeToolActivity(bot, name, { reason }))
+    return {
+      ok: true,
+      mode: 'deep_research',
+      stepLimit: escRes?.limit || 30,
+      protocol:
+        'Deep-research mode active. Check recall_memory/session_search first, search in both user language and English, inspect links/archives with web_discover, record verified facts with finding(claim, source), and cross-check before concluding.',
+    }
+  }
+
+  if (name === 'finding') {
+    const claim = String(args.claim || '').trim()
+    if (!claim) return { ok: false, error: 'claim is required' }
+    const source = String(args.source || '').trim()
+    const confidence = String(args.confidence || 'high')
+    const rec = ctx.turn
+      ? await transition(ctx.turn, 'finding', { claim, source, confidence }).catch(() => ({ count: 1 }))
+      : { count: 1 }
+    const detail = source ? `${claim}\n\nSource: ${source}` : claim
+    pushActivityLine(threadObj, threadKey, summarizeToolActivity(bot, name, { claim }), detail)
+    return { ok: true, count: rec?.count || 1, claim, source, confidence }
   }
 
   if (name === 'media_present') {

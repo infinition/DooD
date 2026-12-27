@@ -326,11 +326,37 @@ final class AccessTests: XCTestCase {
     XCTAssertEqual((disc["downloads"] as? [[String: String]])?.first?["text"], "TELECHARGER")
     XCTAssertEqual((disc["links"] as? [[String: String]])?.count, 2)
 
-    // 5. All 9 Dood-native starter skills are written cleanly with zero em dashes or LaRuche refs
+    // 5. Domain filtering, web_fetch pagination/probe and JS-shell detection
+    let sampleResults = [
+      ["title": "A", "url": "https://www.jeuxvideo.com/a", "snippet": ""],
+      ["title": "B", "url": "https://games-manuals.com/b", "snippet": ""],
+      ["title": "C", "url": "https://ds.lordtry.com/file/", "snippet": ""],
+    ]
+    let onlyJvc = ToolRunner.filterSearchResults(
+      sampleResults, allowedDomains: ["jeuxvideo.com"], blockedDomains: [], limit: 5)
+    XCTAssertEqual(onlyJvc.count, 1)
+    let noSpam = ToolRunner.filterSearchResults(
+      sampleResults, allowedDomains: [], blockedDomains: ["games-manuals.com"], limit: 5)
+    XCTAssertEqual(noSpam.count, 2)
+
+    let longText = String(repeating: "alpha ", count: 300) + "TargetMarker: build 2002.03 " + String(repeating: "omega ", count: 300)
+    let page1 = ToolRunner.presentFetchedText(
+      longText, url: "https://example.com", title: "Doc", status: 200, maxChars: 600, offset: 0,
+      focus: "", probe: false)
+    XCTAssertEqual(page1["hasMore"] as? Bool, true)
+    XCTAssertEqual(page1["nextOffset"] as? Int, 600)
+    let probeHit = ToolRunner.presentFetchedText(
+      longText, url: "https://example.com", title: "Doc", status: 200, maxChars: 600, offset: 0,
+      focus: "TargetMarker", probe: true)
+    XCTAssertEqual(probeHit["found"] as? Bool, true)
+    XCTAssertTrue((probeHit["quote"] as? String ?? "").contains("2002.03"))
+    XCTAssertTrue(ToolRunner.looksLikeJSShell("Just a moment...", html: "<script>cloudflare</script>"))
+
+    // 6. All 10 Dood-native starter skills are written cleanly with zero em dashes or LaRuche refs
     let skillDir = dir.appendingPathComponent("skills")
     SkillStore.ensureDefaults(root: skillDir)
     let folders = try fm.contentsOfDirectory(atPath: skillDir.path).sorted()
-    XCTAssertEqual(folders.count, 9)
+    XCTAssertEqual(folders.count, 10)
     for slug in folders {
       let body = try String(contentsOf: skillDir.appendingPathComponent(slug).appendingPathComponent("SKILL.md"), encoding: .utf8)
       XCTAssertFalse(body.contains("\u{2014}"), "Em dash found in \(slug)")
