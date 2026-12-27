@@ -12,11 +12,14 @@ for opt in "$@"; do
 done
 mkdir -p dist
 swift scripts/generate_icon.swift
+cargo build --release --locked --manifest-path engine/Cargo.toml
 swift build -c release
 app=dist/Dood.app
 rm -rf "$app"
 mkdir -p "$app/Contents/"{MacOS,Resources}
 cp "$(swift build -c release --show-bin-path)/Dood" "$app/Contents/MacOS/"
+cp engine/target/release/dood-engine "$app/Contents/MacOS/"
+codesign --force --sign - --identifier com.infinition.Dood.engine "$app/Contents/MacOS/dood-engine"
 iconutil -c icns dist/Dood.iconset -o "$app/Contents/Resources/Dood.icns"
 cp dist/menubar-icon.png dist/menubar-icon@2x.png "$app/Contents/Resources/"
 ditto Web "$app/Contents/Resources/Web"
@@ -29,8 +32,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>com.infinition.Dood</string>
 <key>CFBundleExecutable</key><string>Dood</string>
 <key>CFBundleIconFile</key><string>Dood.icns</string>
-<key>CFBundleVersion</key><string>3</string>
-<key>CFBundleShortVersionString</key><string>0.1.2</string>
+<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>fr</string>
 <key>CFBundleLocalizations</key><array><string>fr</string><string>en</string></array>

@@ -38,6 +38,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private var pet: PetPanel?
   private var mini: WKWebView?
   private var statusItem: NSStatusItem?
+  private let engine = Engine()
   private let llm = LLMClient()
   private lazy var monitor = WatcherMonitor { [weak self] payload in
     self?.dispatchWatcherEvent(payload)
@@ -97,6 +98,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
 
   func applicationWillTerminate(_ note: Notification) {
+    engine.stop()
     llm.cancelAll()
     monitor.stop()
     edge.stop()
@@ -315,6 +317,17 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
               self?.broadcastJS("window.onAITestResult?.(val)", arg: str)
             }
           }
+        }
+      }
+    case "engine":
+      guard let req = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String:Any],
+        let id = req["id"] as? String else { return }
+      let target = message.webView
+      engine.request(req) { response in
+        let payload:[String:Any] = ["id":id, "result":response]
+        guard let data=try? JSONSerialization.data(withJSONObject:payload), let str=String(data:data,encoding:.utf8) else {return}
+        DispatchQueue.main.async {
+          target?.callAsyncJavaScript("window.onToolResult?.(val)", arguments:["val":str], in:nil,in:.page)
         }
       }
     case "llmRequest":

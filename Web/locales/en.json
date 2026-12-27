@@ -453,7 +453,6 @@
   "runningGit": "{name} ran {cmd}",
   "loadingSkill": "{name} loaded skill {skill}",
   "discoveringTools": "{name} activated tools ({q})",
-  "vigieBlocked": "Vigie stopped a repeated failure on {tool}.",
   "undoEdit": "Undo",
   "reverted": "Reverted",
   "undoSuccess": "Reverted {path}.",
@@ -537,7 +536,6 @@
   "rememberedNote": "{name} remembered: {text}",
   "recalledNote": "{name} checked memory ({q})",
   "forgotNote": "{name} removed a memory.",
-  "escaleCompacted": "Earlier context compacted (Escale).",
   "watcherPausedNote": "Routine paused: {name}",
   "watcherUpdatedNote": "Routine updated: {name}",
   "watcherDeletedNote": "Routine deleted: {name}",
@@ -569,5 +567,10 @@
   "startCall": "Start call",
   "manageCall": "Invitees",
   "endCall": "Leave call",
-  "everyoneInCall": "Everyone in call"
+  "everyoneInCall": "Everyone in call",
+  "repeatBlocked": "Repeated attempt blocked for {tool}.",
+  "invalidTool": "Invalid or unauthorized call to {tool}.",
+  "contextShortened": "History condensed.",
+  "engineError": "The engine stopped. Check the last actions before continuing.",
+  "stepLimit": "Step limit reached. Review the results before continuing."
 }

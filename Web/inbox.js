@@ -118,11 +118,6 @@ function envelope(text, due) {
     created: Date.now(),
   }
 }
-const runtime = simulationAdapter({
-  translate: (key) => t(key),
-  botFor: byID,
-  enqueue: (request) => state.tasks.push(request),
-})
 function enterChat(i = state.selected) {
   recipients = [state.bots[i].id]
   agendaOpen = false
@@ -534,31 +529,6 @@ function deliver() {
   if (recipients.length > 1 && !document.querySelector('[data-action="reopen:' + threadId() + '"]')) render()
   else refreshInbox()
   runLiveConversation(request, key)
-  $('#quick').focus()
-  return
-  const accept = (event) => {
-    if (!collectReply(state.threads[key], request, event, t) || sending) return
-    save()
-    if (page === 'chat' && threadId() === key) refreshInbox()
-  }
-  try {
-    const pending = runtime.dispatch(request, accept)
-    pending?.catch(() => accept({ type: 'error' }))
-  } catch {
-    accept({ type: 'error' })
-  }
-  if(request.kind==='conversation')startVisit(request.members)
-  sending = false
-  drafts.delete(draftKey())
-  $('#quick').value = ''
-  $('#quick').style.height = 'auto'
-  if ($('#due')) $('#due').value = ''
-  save()
-  if (recipients.length > 1 && !document.querySelector('[data-action="reopen:' + threadId() + '"]')) render()
-  else refreshInbox()
-  for (const node of document.querySelectorAll('.portrait[data-id]'))
-    if (recipients.includes(node.dataset.id))
-      express(node, compose === 'conversation' ? 'laugh' : 'surprised')
   $('#quick').focus()
 }
 function inboxAction(k, v) {

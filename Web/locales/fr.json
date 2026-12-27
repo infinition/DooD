@@ -453,7 +453,6 @@
   "runningGit": "{name} a lancé {cmd}",
   "loadingSkill": "{name} a chargé la skill {skill}",
   "discoveringTools": "{name} a activé des outils ({q})",
-  "vigieBlocked": "Vigie a bloqué un échec répété sur {tool}.",
   "undoEdit": "Annuler",
   "reverted": "Restauré",
   "undoSuccess": "Fichier restauré : {path}.",
@@ -537,7 +536,6 @@
   "rememberedNote": "{name} a retenu : {text}",
   "recalledNote": "{name} a consulté sa mémoire ({q})",
   "forgotNote": "{name} a oublié un souvenir.",
-  "escaleCompacted": "Contexte ancien compacté (Escale).",
   "watcherPausedNote": "Routine désactivée : {name}",
   "watcherUpdatedNote": "Routine mise à jour : {name}",
   "watcherDeletedNote": "Routine supprimée : {name}",
@@ -569,5 +567,10 @@
   "startCall": "Lancer l’appel",
   "manageCall": "Invités",
   "endCall": "Quitter l’appel",
-  "everyoneInCall": "Tout le monde"
+  "everyoneInCall": "Tout le monde",
+  "repeatBlocked": "Nouvel essai bloqué pour {tool}.",
+  "invalidTool": "Appel non autorisé ou invalide pour {tool}.",
+  "contextShortened": "Historique condensé.",
+  "engineError": "Le moteur a été interrompu. Vérifie les dernières actions avant de reprendre.",
+  "stepLimit": "Limite atteinte. Vérifie les résultats avant de continuer."
 }

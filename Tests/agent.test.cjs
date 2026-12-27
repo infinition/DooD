@@ -4,8 +4,16 @@ const { runInNewContext } = require('node:vm')
 const { readFileSync } = require('node:fs')
 const { resolve } = require('node:path')
 
+const { spawn, execFileSync } = require('node:child_process')
+const enginePath = resolve(__dirname, '../engine/target/debug/dood-engine')
+execFileSync('cargo', ['build', '--locked', '--quiet'], { cwd: resolve(__dirname, '../engine') })
+const child = spawn(enginePath)
+const waiting = []
+require('node:readline').createInterface({ input: child.stdout }).on('line', line => waiting.shift()(JSON.parse(line)))
+test.after(() => child.stdin.end())
+let seqId = 0
 function sandbox(llmHandler) {
-  let seqId = 0
+
   const posted = []
   const state = {
     lang: 'en',
@@ -48,6 +56,11 @@ function sandbox(llmHandler) {
     clamp: (v, a, b) => Math.max(a, Math.min(v, b)),
     post: (action, value) => {
       posted.push({ action, value })
+      if (action === 'engine') {
+        const {id} = JSON.parse(value)
+        waiting.push(result => ctx.window.onToolResult(JSON.stringify({id,result})))
+        child.stdin.write(value + '\n')
+      }
       if (action === 'runTool') {
         const req = JSON.parse(value)
         if (req.name === 'recall_memory') {
@@ -68,6 +81,7 @@ function sandbox(llmHandler) {
       }
     },
   }
+  runInNewContext(readFileSync(resolve(__dirname, '../Web/runtime.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/agent.js'), 'utf8'), ctx)
   ctx.window.onKeyStatus(true)
   return { ctx, state, posted, visits }
@@ -296,7 +310,7 @@ test('tool packs filter tools and discover_tools lazily activates deferred schem
   assert.equal(seenToolLists[1].includes('git_diff'), true)
 })
 
-test('Vigie blocks repeated identical failing tool calls on the third attempt', async () => {
+test('Engine blocks repeated identical failing tool calls on the third attempt', async () => {
   let nativeCalls = 0
   let llmCalls = 0
   let blockedPayload = null
@@ -308,7 +322,7 @@ test('Vigie blocks repeated identical failing tool calls on the third attempt', 
       }
     }
     blockedPayload = JSON.parse(req.messages.at(-1).content)
-    return { text: 'Stopped after Vigie warning.' }
+    return { text: 'Stopped after retry warning.' }
   })
   const origPost = ctx.post
   ctx.post = (action, value) => {
@@ -329,7 +343,7 @@ test('Vigie blocks repeated identical failing tool calls on the third attempt', 
 
   assert.equal(nativeCalls, 2)
   assert.equal(blockedPayload?.blocked, true)
-  assert.match(blockedPayload?.error || '', /Vigie/)
+  assert.match(blockedPayload?.error || '', /repeatBlocked/)
 })
 
 test('edit_file checkpointId is attached to pill and marked reverted on onCheckpointUndone', async () => {
@@ -431,7 +445,7 @@ test('per-Dood provider routing and granular Soul fields are sent in LLM request
   assert.match(captured[1].messages[0].content, /Sharp skeptic/)
 })
 
-test('Escale compaction folds oversized history while preserving system, mission and recent turns', () => {
+test('Engine compaction folds oversized history while preserving system, mission and recent turns', async () => {
   const { ctx } = sandbox()
   const bigChunk = 'x'.repeat(25000)
   const messages = [
@@ -448,12 +462,14 @@ test('Escale compaction folds oversized history while preserving system, mission
     { role: 'user', content: 'recent-5' },
     { role: 'assistant', content: 'recent-6' },
   ]
-  const compacted = ctx.compactMessagesEscale(messages, { authMode: 'local' })
+  const id=ctx.newID()
+  const {compacted,messages:result} = await ctx.transition(id,'begin',{messages,local:true})
+  await ctx.transition(id,'cancel')
   assert.equal(compacted, true)
-  assert.equal(messages[0].content, 'SYSTEM_PROMPT')
-  assert.equal(messages[1].content, 'ORIGINAL_MISSION')
-  assert.equal(messages.at(-1).content, 'recent-6')
-  assert(messages.some((m) => String(m.content).includes('Escale')))
+  assert.equal(result[0].content, 'SYSTEM_PROMPT')
+  assert.equal(result[1].content, 'ORIGINAL_MISSION')
+  assert.equal(result.at(-1).content, 'recent-6')
+  assert(result.some((m) => String(m.content).includes('Earlier context')))
 })
 
 test('one edge alert per completed group reply, tied to the last speaker and original thread', async () => {

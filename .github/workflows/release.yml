@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - run: cargo test --locked --manifest-path engine/Cargo.toml
       - run: swift test
       - run: node --test Tests/*.test.cjs
       - run: scripts/build_app.sh --dmg

@@ -175,7 +175,6 @@ final class ProviderAuthManager: @unchecked Sendable {
     let home = FileManager.default.homeDirectoryForCurrentUser
     let candidates = [
       home.appendingPathComponent(".codex/auth.json"),
-      home.appendingPathComponent(".laruche/auth.json"),
     ]
     for url in candidates {
       guard let data = try? Data(contentsOf: url),
@@ -209,7 +208,6 @@ final class ProviderAuthManager: @unchecked Sendable {
     let home = FileManager.default.homeDirectoryForCurrentUser
     let candidates = [
       home.appendingPathComponent(".grok/auth.json"),
-      home.appendingPathComponent(".laruche/auth.json"),
     ]
     for url in candidates {
       guard let data = try? Data(contentsOf: url),

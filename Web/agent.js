@@ -1149,20 +1149,20 @@ function buildConversationMessages(bot, threadObj, groupIds, extraNote = '', loa
   return [{ role: 'system', content: buildSystemPrompt(bot, groupIds, extraNote, loadedTools) }, ...history]
 }
 
-function callNativeLLM(payload, onToken) {
+function callNativeLLM(payload, onToken, owner = activeRun) {
   return new Promise((resolve, reject) => {
     const reqId = newID()
-    if (activeRun) activeRun.requestIds.add(reqId)
+    owner?.requestIds.add(reqId)
     pendingLLM.set(reqId, {
       onToken,
       resolve: (res) => {
         pendingLLM.delete(reqId)
-        activeRun?.requestIds.delete(reqId)
+        owner?.requestIds.delete(reqId)
         resolve(res)
       },
       reject: (err) => {
         pendingLLM.delete(reqId)
-        activeRun?.requestIds.delete(reqId)
+        owner?.requestIds.delete(reqId)
         reject(err)
       },
     })
@@ -1278,55 +1278,6 @@ window.onModelsDiscovered = (raw) => {
     aiTestMessage = t('aiTestFail').replace('{error}', ev.error || 'No models found')
   }
   if (menu === 'settings' || page === 'forge' || page === 'chat') render()
-}
-
-function estimateMessagesTokens(messages) {
-  let chars = 0
-  for (const m of messages || []) {
-    chars += String(m.content || '').length
-    if (Array.isArray(m.tool_calls)) chars += JSON.stringify(m.tool_calls).length
-  }
-  return Math.ceil(chars / 3.8)
-}
-
-function compactMessagesEscale(messages, providerCfg) {
-  const budget = providerCfg?.authMode === 'local' ? 22000 : 88000
-  const threshold = Math.floor(budget * 0.72)
-  if (estimateMessagesTokens(messages) <= threshold || messages.length <= 8) return false
-
-  // Pass 1: trim bulky middle tool results keeping head & tail
-  for (let i = 2; i < messages.length - 6; i++) {
-    const m = messages[i]
-    if (m.role === 'tool' && typeof m.content === 'string' && m.content.length > 1400) {
-      m.content =
-        m.content.slice(0, 650) +
-        `\n... [Escale: ${m.content.length - 1050} chars compacted] ...\n` +
-        m.content.slice(-400)
-    }
-  }
-  if (estimateMessagesTokens(messages) <= threshold) return true
-
-  // Pass 2: fold oldest middle turns while keeping system[0], first user turn[1], and last 6 messages
-  const head = messages.slice(0, 2)
-  const tail = messages.slice(-6)
-  const middle = messages.slice(2, -6)
-  if (!middle.length) return false
-  const digest = middle
-    .map((m) => {
-      const text = String(m.content || '').replace(/\s+/g, ' ').trim()
-      if (!text) return ''
-      return `- [${m.role}]: ${text.slice(0, 140)}`
-    })
-    .filter(Boolean)
-    .slice(-14)
-    .join('\n')
-  messages.length = 0
-  messages.push(
-    ...head,
-    { role: 'user', content: `[Escale Context Summary of ${middle.length} earlier messages]\n${digest}` },
-    ...tail,
-  )
-  return true
 }
 
 function requestMemories(botId) {
@@ -1651,24 +1602,21 @@ async function runDoodTurn({
     messages.push({ role: 'user', content: directQuestion })
   }
 
-  const maxSteps =
-    currentPermissionMode() === 'full' ? 32 : hasPack(bot, 'dev') ? 24 : 10
-  const vigieSigFails = new Map()
-  const vigieToolStreak = new Map()
-  let finalReply = ''
-
+  const limit = currentPermissionMode() === 'full' ? 32 : hasPack(bot, 'dev') ? 24 : 10
+  const turn = newID()
+  const resolved = resolveProviderForBot(bot)
+  const soul = botSoul(bot)
+  let frame
   setDoodLiveState(bot.id, liveMode, liveLabel || t('doodThinking').replace('{name}', bot.name))
   try {
-    for (let step = 0; step < maxSteps; step++) {
-      if (run.cancelled) return finalReply
+    frame = await transition(turn, 'begin', {
+      limit, messages, local: resolved.authMode === 'local', allowed: [...allowedNames],
+    })
+    while (frame.action === 'model' && !run.cancelled) {
       updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
       const streamId = newID()
       let streamed = ''
-      const resolved = resolveProviderForBot(bot)
-      const soul = botSoul(bot)
-      if (compactMessagesEscale(messages, resolved)) {
-        pushActivityLine(threadObj, threadKey, t('escaleCompacted'))
-      }
+      if (frame.compacted) pushActivityLine(threadObj, threadKey, t('contextShortened'))
       const result = await callNativeLLM(
         {
           providerId: resolved.id,
@@ -1676,7 +1624,7 @@ async function runDoodTurn({
           authMode: resolved.authMode,
           baseURL: resolved.baseURL,
           model: resolved.model,
-          messages,
+          messages: frame.messages,
           tools: schemasForTools(loadedTools),
           temperature: soul.temperature,
           reasoning: soul.reasoning,
@@ -1686,115 +1634,49 @@ async function runDoodTurn({
           if (run.cancelled) return
           streamed += chunk
           streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
-        },
+        }, run,
       )
 
-      if (result.stopped || run.cancelled) return streamed || finalReply
+      if (result.stopped || run.cancelled) return streamed
 
       const text = (result.text || streamed || '').trim()
-      const toolCalls = result.toolCalls || []
-
-      let targetLine = threadObj.lines.findLast((l) => l.stream === streamId && l.from === bot.id)
-      if (!toolCalls.length) {
-        if (text && !targetLine) {
-          targetLine = { from: bot.id, text, at: Date.now() }
-          threadObj.lines.push(targetLine)
-        }
-        if (targetLine) {
-          if (result.usage) targetLine.usage = result.usage
-          if (result.durationMs) targetLine.durationMs = result.durationMs
-          if (result.model) targetLine.model = result.model
-        }
-        finalReply = text
+      frame = await transition(turn, 'respond', { text: text || null, calls: result.toolCalls || [] })
+      let line = threadObj.lines.findLast((l) => l.stream === streamId && l.from === bot.id)
+      if (frame.action === 'done' && text && !line) {
+        line = { from: bot.id, text, at: Date.now() }
+        threadObj.lines.push(line)
+      }
+      if (line) {
+        for (const key of ['usage', 'durationMs', 'model']) if (result[key]) line[key] = result[key]
+      }
+      if (frame.action === 'done') {
         save()
         if (page === 'chat' && threadId() === threadKey) refreshInbox()
-        return finalReply
+        return text
       }
-
-      if (targetLine) {
-        if (result.usage) targetLine.usage = result.usage
-        if (result.durationMs) targetLine.durationMs = result.durationMs
-        if (result.model) targetLine.model = result.model
-      }
-
-      messages.push({
-        role: 'assistant',
-        content: text || null,
-        tool_calls: toolCalls.map((tc) => ({
-          id: tc.id,
-          type: 'function',
-          function: { name: tc.name, arguments: tc.arguments },
-        })),
-      })
-
-      const runOneTool = async (tc) => {
-        if (run.cancelled) return { tc, output: { ok: false, error: 'Cancelled' } }
-        const sig = `${tc.name}:${tc.arguments || '{}'}`
-        const priorFails = vigieSigFails.get(sig) || 0
-        let output
-        if (priorFails >= 2) {
-          pushActivityLine(threadObj, threadKey, t('vigieBlocked').replace('{tool}', tc.name))
-          output = {
-            ok: false,
-            blocked: true,
-            error: '[Vigie] Repeated identical tool failure blocked. Change strategy, inspect the root cause, or explain the blocker to the user.',
-          }
-        } else {
-          let args = {}
-          try {
-            args = JSON.parse(tc.arguments || '{}')
-          } catch {}
-          output = await executeAgentTool(tc.name, args, {
-            bot,
-            threadObj,
-            threadKey,
-            groupIds,
-            hop,
-            run,
-            allowedNames,
-            loadedTools,
-          })
-          if (output && output.ok === false) {
-            const nextCount = priorFails + 1
-            vigieSigFails.set(sig, nextCount)
-            const streak = (vigieToolStreak.get(tc.name) || 0) + 1
-            vigieToolStreak.set(tc.name, streak)
-            if (nextCount >= 2 || streak >= 3) {
-              output = {
-                ...output,
-                vigie: 'Repeated failure detected. Do not retry the same call; change approach or report the blocker.',
-              }
-            }
-          } else {
-            vigieToolStreak.set(tc.name, 0)
-          }
+      if (frame.action !== 'tools') break
+      const perform = async ({ name, args, blocked, id }) => {
+        if (blocked) {
+          const error = t(blocked === 'repeated' ? 'repeatBlocked' : 'invalidTool').replace('{tool}', name)
+          pushActivityLine(threadObj, threadKey, error)
+          return { id, output: { ok: false, blocked: true, error } }
         }
-        return { tc, output }
-      }
-
-      const parallelBatch =
-        toolCalls.length > 1 &&
-        toolCalls.every((tc) => ['ask_dood', 'web_search', 'web_fetch', 'read_file', 'list_files', 'search_files'].includes(tc.name))
-      const results = parallelBatch
-        ? await Promise.all(toolCalls.map(runOneTool))
-        : await (async () => {
-            const seq = []
-            for (const tc of toolCalls) {
-              if (run.cancelled) break
-              seq.push(await runOneTool(tc))
-            }
-            return seq
-          })()
-      for (const { tc, output } of results) {
-        messages.push({
-          role: 'tool',
-          tool_call_id: tc.id,
-          content: JSON.stringify(output),
+        if (run.cancelled) return { id, output: { ok: false } }
+        const output = await executeAgentTool(name, args, {
+          bot, threadObj, threadKey, groupIds, hop, run, allowedNames, loadedTools,
         })
+        return { id, output }
       }
+      const items = []
+      if (frame.parallel) items.push(...await Promise.all(frame.tasks.map(perform)))
+      else for (const task of frame.tasks) items.push(await perform(task))
+      if (run.cancelled) break
+      frame = await transition(turn, 'observe', { items })
     }
-    return finalReply
+    if (frame.action === 'limit') throw new Error(t('stepLimit'))
+    return ''
   } finally {
+    if (frame && ['model', 'tools'].includes(frame.action)) await transition(turn, 'cancel').catch(() => {})
     clearDoodLiveState(bot.id)
   }
 }
