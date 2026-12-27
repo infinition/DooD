@@ -2,7 +2,8 @@ import AppKit
 import Foundation
 
 enum ToolRunner {
-  static func run(name: String, args: [String: Any]) async -> [String: Any] {
+  static func run(name: String, args: [String: Any], workspace: String? = nil) async -> [String: Any]
+  {
     switch name {
     case "web_search":
       let query = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -20,34 +21,100 @@ enum ToolRunner {
       return await webFetch(url: url, maxChars: maxChars)
 
     case "list_files":
-      let path = (args["path"] as? String ?? "~").trimmingCharacters(in: .whitespacesAndNewlines)
-      return listFiles(path: path.isEmpty ? "~" : path)
+      let path = (args["path"] as? String ?? ".").trimmingCharacters(in: .whitespacesAndNewlines)
+      return listFiles(path: resolvePath(path.isEmpty ? "." : path, workspace: workspace))
 
     case "read_file":
       let path = (args["path"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       let start = max(1, args["start_line"] as? Int ?? 1)
       let end = args["end_line"] as? Int
       guard !path.isEmpty else { return ["ok": false, "error": "Path is required"] }
-      return readFile(path: path, startLine: start, endLine: end)
+      return readFile(
+        path: resolvePath(path, workspace: workspace), startLine: start, endLine: end)
 
     case "search_files":
-      let path = (args["path"] as? String ?? "~").trimmingCharacters(in: .whitespacesAndNewlines)
+      let path = (args["path"] as? String ?? ".").trimmingCharacters(in: .whitespacesAndNewlines)
       let query = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       guard !query.isEmpty else { return ["ok": false, "error": "Query is required"] }
-      return searchFiles(root: path.isEmpty ? "~" : path, query: query)
+      return searchFiles(
+        root: resolvePath(path.isEmpty ? "." : path, workspace: workspace), query: query)
+
+    case "edit_file":
+      let path = (args["path"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let target = (args["old_text"] as? String) ?? (args["target"] as? String) ?? ""
+      let replacement = (args["new_text"] as? String) ?? (args["replacement"] as? String) ?? ""
+      let replaceAll = args["replace_all"] as? Bool ?? false
+      guard !path.isEmpty, !target.isEmpty else {
+        return ["ok": false, "error": "path and non-empty old_text are required"]
+      }
+      return editFile(
+        path: resolvePath(path, workspace: workspace), target: target, replacement: replacement,
+        replaceAll: replaceAll)
 
     case "write_file":
       let path = (args["path"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       let content = args["content"] as? String ?? ""
       guard !path.isEmpty else { return ["ok": false, "error": "Path is required"] }
-      return writeFile(path: path, content: content)
+      return writeFile(path: resolvePath(path, workspace: workspace), content: content)
 
     case "run_shell":
       let command = (args["command"] as? String ?? "").trimmingCharacters(
         in: .whitespacesAndNewlines)
-      let cwd = args["cwd"] as? String
+      let rawCwd = args["cwd"] as? String
+      let cwd =
+        (rawCwd?.isEmpty == false)
+        ? resolvePath(rawCwd!, workspace: workspace)
+        : (workspace?.isEmpty == false ? expand(workspace!) : nil)
       guard !command.isEmpty else { return ["ok": false, "error": "Command is required"] }
       return await runShell(command: command, cwd: cwd)
+
+    case "git_status":
+      let cwd = resolveGitCwd((args["cwd"] as? String) ?? (args["path"] as? String), workspace: workspace)
+      return await runGit(["status", "--short", "--branch"], cwd: cwd)
+
+    case "git_diff":
+      let cwd = resolveGitCwd((args["cwd"] as? String) ?? (args["path"] as? String), workspace: workspace)
+      var gitArgs = ["diff"]
+      if args["staged"] as? Bool == true { gitArgs.append("--staged") }
+      let diffFile = (args["file"] as? String) ?? (args["cwd"] != nil ? args["path"] as? String : nil)
+      if let file = diffFile, !file.isEmpty {
+        gitArgs.append("--")
+        gitArgs.append(file)
+      }
+      return await runGit(gitArgs, cwd: cwd)
+
+    case "git_log":
+      let cwd = resolveGitCwd((args["cwd"] as? String) ?? (args["path"] as? String), workspace: workspace)
+      let count = max(1, min(30, (args["limit"] as? Int) ?? (args["count"] as? Int) ?? 10))
+      return await runGit(["log", "--oneline", "-n", String(count)], cwd: cwd)
+
+    case "git_worktree":
+      let cwd = resolveGitCwd((args["cwd"] as? String) ?? (args["path"] as? String), workspace: workspace)
+      let action = (args["action"] as? String ?? "list").lowercased()
+      if action == "create" {
+        let branch = (args["branch"] as? String ?? "").trimmingCharacters(
+          in: .whitespacesAndNewlines)
+        let wtPath = ((args["target"] as? String) ?? (args["path"] as? String) ?? "").trimmingCharacters(
+          in: .whitespacesAndNewlines)
+        guard !branch.isEmpty, !wtPath.isEmpty else {
+          return ["ok": false, "error": "branch and target path are required to create a worktree"]
+        }
+        return await runGit(
+          ["worktree", "add", "-b", branch, resolvePath(wtPath, workspace: workspace)], cwd: cwd)
+      }
+      if action == "remove" {
+        let wtPath = ((args["target"] as? String) ?? (args["path"] as? String) ?? "").trimmingCharacters(
+          in: .whitespacesAndNewlines)
+        guard !wtPath.isEmpty else { return ["ok": false, "error": "target path is required"] }
+        return await runGit(["worktree", "remove", resolvePath(wtPath, workspace: workspace)], cwd: cwd)
+      }
+      return await runGit(["worktree", "list"], cwd: cwd)
+
+    case "load_skill":
+      let skillName = (args["name"] as? String ?? "").trimmingCharacters(
+        in: .whitespacesAndNewlines)
+      guard !skillName.isEmpty else { return ["ok": false, "error": "Skill name is required"] }
+      return SkillStore.load(slugOrName: skillName)
 
     case "open_mac":
       let target = (args["target"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -57,6 +124,34 @@ enum ToolRunner {
     default:
       return ["ok": false, "error": "Unknown native tool: \(name)"]
     }
+  }
+
+  static func truncateHeadTail(_ text: String, maxChars: Int) -> String {
+    guard text.count > maxChars, maxChars > 80 else { return text }
+    let headLen = Int(Double(maxChars) * 0.65)
+    let tailLen = maxChars - headLen - 40
+    let omitted = text.count - headLen - max(0, tailLen)
+    let head = String(text.prefix(headLen))
+    let tail = tailLen > 0 ? String(text.suffix(tailLen)) : ""
+    return "\(head)\n\n... [\(omitted) chars omitted] ...\n\n\(tail)"
+  }
+
+  static func resolvePath(_ path: String, workspace: String?) -> String {
+    if path.hasPrefix("/") || path.hasPrefix("~") {
+      return expand(path)
+    }
+    if let workspace, !workspace.isEmpty {
+      let base = expand(workspace)
+      if path.isEmpty || path == "." { return base }
+      return (base as NSString).appendingPathComponent(path)
+    }
+    return (path.isEmpty || path == ".") ? NSHomeDirectory() : expand(path)
+  }
+
+  private static func resolveGitCwd(_ raw: String?, workspace: String?) -> String {
+    if let raw, !raw.isEmpty { return resolvePath(raw, workspace: workspace) }
+    if let workspace, !workspace.isEmpty { return expand(workspace) }
+    return NSHomeDirectory()
   }
 
   // MARK: - Web Search (DuckDuckGo HTML)
@@ -193,7 +288,7 @@ enum ToolRunner {
       let title = isHTML ? extractTitle(raw) : ""
       let text = isHTML ? htmlToReadableText(raw) : raw
       let truncated = text.count > maxChars
-      let body = truncated ? String(text.prefix(maxChars)) + "\n...[truncated]" : text
+      let body = truncateHeadTail(text, maxChars: maxChars)
       return [
         "ok": status >= 200 && status < 400,
         "status": status,
@@ -375,16 +470,99 @@ enum ToolRunner {
     return ["ok": true, "root": full, "query": query, "hits": hits]
   }
 
+  private static func editFile(
+    path: String, target: String, replacement: String, replaceAll: Bool
+  ) -> [String: Any] {
+    let full = expand(path)
+    guard FileManager.default.fileExists(atPath: full) else {
+      return ["ok": false, "error": "File not found: \(full)"]
+    }
+    do {
+      let current = try String(contentsOfFile: full, encoding: .utf8)
+      guard current.contains(target) else {
+        return [
+          "ok": false,
+          "error": "Target snippet not found in \(full). Read the file first and copy exact text.",
+        ]
+      }
+      let occurrences = current.components(separatedBy: target).count - 1
+      if occurrences > 1 && !replaceAll {
+        return [
+          "ok": false,
+          "error":
+            "Target matched \(occurrences) times in \(full). Provide more surrounding context or set replace_all: true.",
+        ]
+      }
+      let checkpointId = CheckpointStore.shared.recordBeforeWrite(path: full)
+      let updated: String
+      if replaceAll {
+        updated = current.replacingOccurrences(of: target, with: replacement)
+      } else if let range = current.range(of: target) {
+        updated = current.replacingCharacters(in: range, with: replacement)
+      } else {
+        updated = current
+      }
+      try updated.write(toFile: full, atomically: true, encoding: .utf8)
+      let removedLines = target.components(separatedBy: .newlines).count * (replaceAll ? occurrences : 1)
+      let addedLines = replacement.components(separatedBy: .newlines).count * (replaceAll ? occurrences : 1)
+      return [
+        "ok": true,
+        "path": full,
+        "replacements": replaceAll ? occurrences : 1,
+        "addedLines": addedLines,
+        "removedLines": removedLines,
+        "checkpointId": checkpointId,
+      ]
+    } catch {
+      return ["ok": false, "error": error.localizedDescription]
+    }
+  }
+
   private static func writeFile(path: String, content: String) -> [String: Any] {
     let full = expand(path)
     let url = URL(fileURLWithPath: full)
+    let checkpointId = CheckpointStore.shared.recordBeforeWrite(path: full)
     do {
       try FileManager.default.createDirectory(
         at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       try content.write(to: url, atomically: true, encoding: .utf8)
-      return ["ok": true, "path": full, "bytes": content.utf8.count]
+      return ["ok": true, "path": full, "bytes": content.utf8.count, "checkpointId": checkpointId]
     } catch {
       return ["ok": false, "error": error.localizedDescription]
+    }
+  }
+
+  private static func runGit(_ arguments: [String], cwd: String) async -> [String: Any] {
+    await withCheckedContinuation { continuation in
+      DispatchQueue.global(qos: .userInitiated).async {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        proc.arguments = arguments
+        if FileManager.default.fileExists(atPath: cwd) {
+          proc.currentDirectoryURL = URL(fileURLWithPath: cwd)
+        }
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        proc.standardOutput = outPipe
+        proc.standardError = errPipe
+        do {
+          try proc.run()
+          let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
+          let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+          proc.waitUntilExit()
+          let stdout = truncateHeadTail(String(data: outData, encoding: .utf8) ?? "", maxChars: 7500)
+          let stderr = truncateHeadTail(String(data: errData, encoding: .utf8) ?? "", maxChars: 2500)
+          continuation.resume(returning: [
+            "ok": proc.terminationStatus == 0,
+            "cwd": cwd,
+            "exitCode": Int(proc.terminationStatus),
+            "stdout": stdout,
+            "stderr": stderr,
+          ])
+        } catch {
+          continuation.resume(returning: ["ok": false, "error": error.localizedDescription])
+        }
+      }
     }
   }
 
@@ -422,14 +600,16 @@ enum ToolRunner {
           let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
           proc.waitUntilExit()
           timer.cancel()
-          let stdout = String(data: outData.prefix(24_000), encoding: .utf8) ?? ""
-          let stderr = String(data: errData.prefix(8_000), encoding: .utf8) ?? ""
+          let stdout = truncateHeadTail(
+            String(data: outData.prefix(48_000), encoding: .utf8) ?? "", maxChars: 8000)
+          let stderr = truncateHeadTail(
+            String(data: errData.prefix(16_000), encoding: .utf8) ?? "", maxChars: 3000)
           continuation.resume(returning: [
             "ok": !timedOut && proc.terminationStatus == 0,
             "exitCode": Int(proc.terminationStatus),
             "timedOut": timedOut,
-            "stdout": String(stdout.prefix(10_000)),
-            "stderr": String(stderr.prefix(4_000)),
+            "stdout": stdout,
+            "stderr": stderr,
           ])
         } catch {
           timer.cancel()

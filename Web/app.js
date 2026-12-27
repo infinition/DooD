@@ -98,6 +98,7 @@ window.boot = (args) => {
   locales = args.locales
   isPet = args.pet
   if (typeof hasApiKey !== 'undefined') hasApiKey = !!args.hasKey
+  if (typeof installedSkills !== 'undefined' && Array.isArray(args.skills)) installedSkills = args.skills
   try {
     state = JSON.parse(args.state)
   } catch {}
@@ -291,6 +292,7 @@ function forge() {
   <label>${t('doodRole')}<input maxlength="40" id="doodRole" value="${esc(draft.role || '')}" placeholder="${esc(defaultRole(draft))}"></label>
   <label class="promptField"><span>${t('doodPrompt')}</span><textarea id="doodPrompt" rows="3" maxlength="1600" placeholder="${esc(t('doodPromptHint'))}">${esc(draft.prompt || '')}</textarea></label>
   <label>${t('modelOverride')}<input maxlength="64" id="doodModel" value="${esc(draft.model || '')}" placeholder="${esc(state.ai?.model || 'deepseek-v4-flash')}"></label>
+  ${capabilityControls(draft, 'draft')}
  </div>
  `
  }
@@ -527,6 +529,67 @@ function action(key) {
     if (typeof resolveToolApproval === 'function') resolveToolApproval(v, k === 'approveTool')
     return
   }
+  if (k === 'undoCheckpoint') {
+    if (bridge && arg) post('undoCheckpoint', arg)
+    return
+  }
+  if (k === 'pickWorkspace') {
+    if (!bridge) return
+    workspaceTarget = arg
+    const targetBot = arg === 'draft' ? draft : byID(arg)
+    post('pickWorkspace', targetBot?.workspace || '')
+    return
+  }
+  if (k === 'clearWorkspace') {
+    const targetBot = arg === 'draft' ? draft : byID(arg)
+    if (targetBot) {
+      delete targetBot.workspace
+      if (arg !== 'draft') save()
+      if (page === 'chat') refreshInbox()
+      else render()
+    }
+    return
+  }
+  if (k === 'togglePack') {
+    const idx = arg.lastIndexOf(':')
+    const target = idx >= 0 ? arg.slice(0, idx) : ''
+    const pack = idx >= 0 ? arg.slice(idx + 1) : ''
+    const targetBot = target === 'draft' ? draft : byID(target)
+    if (targetBot && PACK_ORDER.includes(pack)) {
+      const next = new Set(botPacks(targetBot))
+      if (next.has(pack)) next.delete(pack)
+      else next.add(pack)
+      targetBot.packs = PACK_ORDER.filter((p) => next.has(p))
+      if (target !== 'draft') save()
+      if (page === 'chat') refreshInbox()
+      else render()
+    }
+    return
+  }
+  if (k === 'toggleSkill') {
+    const idx = arg.lastIndexOf(':')
+    const target = idx >= 0 ? arg.slice(0, idx) : ''
+    const slug = idx >= 0 ? arg.slice(idx + 1) : ''
+    const targetBot = target === 'draft' ? draft : byID(target)
+    if (targetBot && slug) {
+      const disabled = new Set(Array.isArray(targetBot.disabledSkills) ? targetBot.disabledSkills : [])
+      if (disabled.has(slug)) disabled.delete(slug)
+      else disabled.add(slug)
+      targetBot.disabledSkills = [...disabled]
+      if (target !== 'draft') save()
+      if (page === 'chat') refreshInbox()
+      else render()
+    }
+    return
+  }
+  if (k === 'openSkillsFolder') {
+    if (bridge) post('openSkillsFolder')
+    return
+  }
+  if (k === 'refreshSkills') {
+    if (bridge) post('refreshSkills')
+    return
+  }
   if (k === 'saveApiKey') {
     const raw = $('#aiKey')?.value?.trim() || ''
     if (!raw) {
@@ -686,7 +749,10 @@ app.onclick = (e) => {
     return
   }
   const el = e.target.closest('[data-action]')
-  if (el) action(el.dataset.action)
+  if (el) {
+    if (el.closest('summary')) e.preventDefault()
+    action(el.dataset.action)
+  }
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('.petActions')) {

@@ -147,3 +147,110 @@ test('mutating computer tools wait for explicit user approval unless autoApprove
   assert.equal(nativeRan, false)
   assert(state.threads.ooze.lines.some((l) => l.text === 'Understood, I did not run it.'))
 })
+
+test('tool packs filter tools and discover_tools lazily activates deferred schemas', async () => {
+  const seenToolLists = []
+  let calls = 0
+  const { ctx, state } = sandbox((req) => {
+    calls++
+    seenToolLists.push((req.tools || []).map((x) => x.function.name))
+    if (calls === 1) {
+      return {
+        toolCalls: [{ id: 'd1', name: 'discover_tools', arguments: JSON.stringify({ query: 'git' }) }],
+      }
+    }
+    return { text: 'Git tools ready.' }
+  })
+  state.bots[0].packs = ['dev']
+  state.threads.ooze.lines = [{ mine: true, text: 'Inspect the repo', at: Date.now() }]
+
+  await ctx.runLiveConversation({ id: 'r3', kind: 'conversation', members: ['ooze'], created: Date.now() }, 'ooze')
+
+  assert.equal(calls, 2)
+  assert.equal(seenToolLists[0].includes('web_search'), false)
+  assert.equal(seenToolLists[0].includes('git_status'), false)
+  assert.equal(seenToolLists[0].includes('discover_tools'), true)
+  assert.equal(seenToolLists[1].includes('git_status'), true)
+  assert.equal(seenToolLists[1].includes('git_diff'), true)
+})
+
+test('Vigie blocks repeated identical failing tool calls on the third attempt', async () => {
+  let nativeCalls = 0
+  let llmCalls = 0
+  let blockedPayload = null
+  const { ctx, state } = sandbox((req) => {
+    llmCalls++
+    if (llmCalls <= 3) {
+      return {
+        toolCalls: [{ id: 'f' + llmCalls, name: 'read_file', arguments: JSON.stringify({ path: 'missing.txt' }) }],
+      }
+    }
+    blockedPayload = JSON.parse(req.messages.at(-1).content)
+    return { text: 'Stopped after Vigie warning.' }
+  })
+  const origPost = ctx.post
+  ctx.post = (action, value) => {
+    if (action === 'runTool') {
+      nativeCalls++
+      const ev = JSON.parse(value)
+      queueMicrotask(() =>
+        ctx.window.onToolResult(JSON.stringify({ id: ev.id, result: { ok: false, error: 'File not found' } })),
+      )
+      return
+    }
+    return origPost(action, value)
+  }
+  state.threads.ooze.lines = [{ mine: true, text: 'Read missing.txt', at: Date.now() }]
+
+  await ctx.runLiveConversation({ id: 'r4', kind: 'conversation', members: ['ooze'], created: Date.now() }, 'ooze')
+
+  assert.equal(nativeCalls, 2)
+  assert.equal(blockedPayload?.blocked, true)
+  assert.match(blockedPayload?.error || '', /Vigie/)
+})
+
+test('edit_file checkpointId is attached to pill and marked reverted on onCheckpointUndone', async () => {
+  let calls = 0
+  const { ctx, state } = sandbox((req) => {
+    calls++
+    if (calls === 1) {
+      return {
+        toolCalls: [
+          {
+            id: 'e1',
+            name: 'edit_file',
+            arguments: JSON.stringify({ path: 'a.txt', old_text: 'foo', new_text: 'bar' }),
+          },
+        ],
+      }
+    }
+    return { text: 'Updated a.txt.' }
+  })
+  state.ai.autoApprove = true
+  state.bots[0].workspace = '/tmp/demo'
+  let receivedWorkspace = ''
+  const origPost = ctx.post
+  ctx.post = (action, value) => {
+    if (action === 'runTool') {
+      const ev = JSON.parse(value)
+      receivedWorkspace = ev.workspace
+      queueMicrotask(() =>
+        ctx.window.onToolResult(
+          JSON.stringify({ id: ev.id, result: { ok: true, path: '/tmp/demo/a.txt', checkpointId: 'cp-42', replacements: 1 } }),
+        ),
+      )
+      return
+    }
+    return origPost(action, value)
+  }
+  state.threads.ooze.lines = [{ mine: true, text: 'Edit a.txt', at: Date.now() }]
+
+  await ctx.runLiveConversation({ id: 'r5', kind: 'conversation', members: ['ooze'], created: Date.now() }, 'ooze')
+
+  assert.equal(receivedWorkspace, '/tmp/demo')
+  const pill = state.threads.ooze.lines.find((l) => l.checkpointId === 'cp-42')
+  assert.ok(pill)
+  assert.equal(pill.undone, undefined)
+  ctx.window.onCheckpointUndone(JSON.stringify({ ok: true, id: 'cp-42', path: '/tmp/demo/a.txt' }))
+  assert.equal(pill.undone, true)
+})

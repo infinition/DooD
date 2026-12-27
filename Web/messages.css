@@ -1105,3 +1105,107 @@ details.activityPill.expandable .activityDetail {
 .meeting .answerRow .lineHead {
   margin-bottom: 3px;
 }
+.pillRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.undoPillBtn {
+  min-height: 22px !important;
+  padding: 0 8px !important;
+  font-size: 10px !important;
+  border-radius: 999px !important;
+  background: #ffbe5c22 !important;
+  color: #ffd382 !important;
+  border: 1px solid #ffbe5c44 !important;
+}
+.undoPillBtn:hover {
+  background: #ffbe5c38 !important;
+  color: #fff3d6 !important;
+}
+.undoDone {
+  font-size: 10px;
+  color: #8ee5a4;
+  padding: 0 6px;
+}
+.capCard {
+  padding: 10px 11px !important;
+}
+.capBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.capRow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.capHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.capLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9ba3bd;
+}
+.capOps,
+.capMiniOps,
+.chipGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.wsPath {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #d6ddfa;
+  background: #101320;
+  border: 1px solid #ffffff16;
+  padding: 3px 7px;
+  border-radius: 7px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chipBtn {
+  min-height: 24px !important;
+  padding: 0 8px !important;
+  font-size: 11px !important;
+  border-radius: 7px !important;
+  background: #ffffff10 !important;
+  color: #dce2f7 !important;
+  border: 1px solid #ffffff16 !important;
+}
+.chipBtn:hover {
+  background: #ffffff1f !important;
+}
+.chipBtn.danger {
+  color: #ff9a9a !important;
+  display: inline-flex !important;
+  margin-top: 0 !important;
+}
+.chipToggle {
+  min-height: 26px !important;
+  padding: 0 9px !important;
+  font-size: 11px !important;
+  border-radius: 999px !important;
+  background: #171a26 !important;
+  color: #99a2bc !important;
+  border: 1px solid #ffffff1a !important;
+}
+.chipToggle.on {
+  background: #233320 !important;
+  color: #c8f986 !important;
+  border-color: #bcfb665c !important;
+}
+.capEmpty {
+  font-size: 11px;
+  color: #8f96b0;
+}

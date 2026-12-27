@@ -129,6 +129,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) { view.reload() }
 
   func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+    let skillsList: [[String: String]] =
+      capture == nil
+      ? SkillStore.list().map { ["slug": $0.slug, "name": $0.name, "description": $0.description] }
+      : []
     view.callAsyncJavaScript(
       "window.boot(args)",
       arguments: [
@@ -137,6 +141,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           "lang": capture == nil ? locale : "fr",
           "reduced": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
           "hasKey": capture == nil && KeychainStore.hasKey(),
+          "skills": skillsList,
         ] as [String: Any]
       ], in: nil, in: .page
     ) { [weak self] result in
@@ -278,8 +283,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let name = req["name"] as? String
       {
         let args = req["args"] as? [String: Any] ?? [:]
+        let workspace = req["workspace"] as? String
         Task {
-          let result = await ToolRunner.run(name: name, args: args)
+          let result = await ToolRunner.run(name: name, args: args, workspace: workspace)
           let payload: [String: Any] = ["id": callId, "result": result]
           if let json = try? JSONSerialization.data(withJSONObject: payload),
             let str = String(data: json, encoding: .utf8)
@@ -291,6 +297,36 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           }
         }
       }
+    case "pickWorkspace":
+      let targetView = message.webView
+      let initial = value
+      Task { @MainActor in
+        let chosen = WorkspacePicker.chooseDirectory(initial: initial)
+        if let chosen {
+          targetView?.callAsyncJavaScript(
+            "window.onWorkspacePicked?.(val)", arguments: ["val": chosen], in: nil, in: .page)
+        }
+      }
+    case "undoCheckpoint":
+      let targetView = message.webView
+      let result = CheckpointStore.shared.undo(id: value)
+      if let json = try? JSONSerialization.data(withJSONObject: result),
+        let str = String(data: json, encoding: .utf8)
+      {
+        targetView?.callAsyncJavaScript(
+          "window.onCheckpointUndone?.(val)", arguments: ["val": str], in: nil, in: .page)
+      }
+    case "refreshSkills":
+      let list = SkillStore.list().map {
+        ["slug": $0.slug, "name": $0.name, "description": $0.description]
+      }
+      if let json = try? JSONSerialization.data(withJSONObject: list),
+        let str = String(data: json, encoding: .utf8)
+      {
+        broadcastJS("window.onSkillsLoaded?.(val)", arg: str)
+      }
+    case "openSkillsFolder":
+      SkillStore.openFolder()
     default: break
     }
   }

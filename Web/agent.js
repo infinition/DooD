@@ -6,22 +6,447 @@ const AI_PRESETS = {
   custom: { baseURL: '', model: '' },
 }
 
-const MUTATING_TOOLS = new Set(['write_file', 'run_shell', 'open_mac'])
+const PACK_ORDER = ['dev', 'web', 'mac']
+const DEFAULT_PACKS = ['dev', 'web']
+
 const NATIVE_TOOLS = new Set([
   'web_search',
   'web_fetch',
   'list_files',
   'read_file',
   'search_files',
+  'edit_file',
   'write_file',
   'run_shell',
+  'git_status',
+  'git_diff',
+  'git_log',
+  'git_worktree',
   'open_mac',
+  'load_skill',
 ])
+
+const TOOL_CATALOG = {
+  ask_dood: {
+    pack: 'core',
+    hot: true,
+    summary: 'Consult another Dood teammate directly in character.',
+    keywords: 'team colleague peer collaborate consult dood',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'ask_dood',
+        description:
+          'Directly ask or consult another Dood in the Doodarium. They wake up, visit your Pod, answer in character with their own expertise, and reply to you.',
+        parameters: {
+          type: 'object',
+          properties: {
+            target_name: { type: 'string', description: 'Exact name of the teammate Dood to consult.' },
+            question: { type: 'string', description: 'Clear question or request for that teammate Dood.' },
+          },
+          required: ['target_name', 'question'],
+        },
+      },
+    },
+  },
+  discover_tools: {
+    pack: 'core',
+    hot: true,
+    summary: 'Load full schemas for deferred tools (git, write_file, scheduling, watchers, macOS apps, skills).',
+    keywords: 'search discover tools schema git write schedule watcher open mac skill',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'discover_tools',
+        description:
+          'Search and activate additional tools enabled for your Pod (for example: git, write_file, schedule_mission, create_watcher, open_mac, load_skill). Pass a keyword or "all".',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Keyword such as "git", "write", "schedule", "watcher", "mac", or "all".' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+  },
+  load_skill: {
+    pack: 'core',
+    hot: false,
+    summary: 'Load full instructions of an installed SKILL.md procedure on demand.',
+    keywords: 'skill workflow guide instructions procedure',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'load_skill',
+        description: 'Load the full Markdown instructions of an enabled skill by its slug or name.',
+        parameters: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Skill slug or name from the Available Skills list.' },
+          },
+          required: ['name'],
+        },
+      },
+    },
+  },
+  schedule_mission: {
+    pack: 'core',
+    hot: false,
+    summary: 'Plan a future or immediate mission or reminder for one or more Doods.',
+    keywords: 'mission schedule plan reminder agenda later timer',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'schedule_mission',
+        description:
+          'Plan a real future or immediate mission/reminder for one or more Doods. When due, the assigned Dood executes it and notifies the user.',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'Concrete mission description or reminder.' },
+            delay_minutes: {
+              type: 'number',
+              description: 'Minutes from now before starting (use 0 or omit if due_iso is provided).',
+            },
+            due_iso: { type: 'string', description: 'Optional ISO-8601 timestamp.' },
+            assignees: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Optional list of Dood names to assign. Defaults to yourself.',
+            },
+          },
+          required: ['title'],
+        },
+      },
+    },
+  },
+  create_watcher: {
+    pack: 'core',
+    hot: false,
+    summary: 'Create a persistent background watcher for a URL, local file, or periodic check-in.',
+    keywords: 'watch watcher monitor alert url file poll periodic',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'create_watcher',
+        description:
+          'Create a persistent background watcher that monitors a web URL, a local file/folder, or runs a periodic check-in reminder, and alerts the user when triggered.',
+        parameters: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Short descriptive label for this watcher.' },
+            kind: {
+              type: 'string',
+              enum: ['url', 'file', 'timer'],
+              description: 'Monitor type: url, file, or timer.',
+            },
+            target: { type: 'string', description: 'URL, local file path, or reminder note.' },
+            keyword: { type: 'string', description: 'Optional keyword to match.' },
+            interval_minutes: { type: 'number', description: 'Check interval in minutes (minimum 0.5, default 5).' },
+          },
+          required: ['name', 'kind', 'target'],
+        },
+      },
+    },
+  },
+  list_schedule: {
+    pack: 'core',
+    hot: false,
+    summary: 'Inspect all planned/active missions and background watchers.',
+    keywords: 'schedule missions watchers list inspect agenda',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'list_schedule',
+        description: 'Inspect all planned/active missions and active background watchers.',
+        parameters: { type: 'object', properties: {} },
+      },
+    },
+  },
+  web_search: {
+    pack: 'web',
+    hot: true,
+    summary: 'Search the live web for facts, docs, news, or links.',
+    keywords: 'web search internet google duckduckgo docs news lookup',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'web_search',
+        description:
+          'Search the live web for current facts, documentation, news, products or links.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Search query string.' },
+            max_results: { type: 'integer', description: 'Number of results (1-10, default 5).' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+  },
+  web_fetch: {
+    pack: 'web',
+    hot: true,
+    summary: 'Fetch and extract readable text from an http/https URL.',
+    keywords: 'web fetch url page read article docs http',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'web_fetch',
+        description: 'Fetch and extract readable text from a public http/https webpage URL.',
+        parameters: {
+          type: 'object',
+          properties: {
+            url: { type: 'string', description: 'Full http:// or https:// URL to fetch.' },
+            max_chars: { type: 'integer', description: 'Max characters to return (default 4500).' },
+          },
+          required: ['url'],
+        },
+      },
+    },
+  },
+  list_files: {
+    pack: 'dev',
+    hot: true,
+    summary: 'List files and folders inside the Pod workspace or a macOS path.',
+    keywords: 'files directory folder ls list workspace project',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'list_files',
+        description: 'List files and folders inside a directory path (relative paths resolve inside the Pod workspace).',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Directory path (e.g. "." for workspace root, or ~/Coding).' },
+          },
+        },
+      },
+    },
+  },
+  read_file: {
+    pack: 'dev',
+    hot: true,
+    summary: 'Read UTF-8 text lines from a file.',
+    keywords: 'read file view code source inspect',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'read_file',
+        description: 'Read UTF-8 text lines from a local file (relative paths resolve inside the Pod workspace).',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'File path.' },
+            start_line: { type: 'integer', description: 'First line number (1-based).' },
+            end_line: { type: 'integer', description: 'Last line number (optional).' },
+          },
+          required: ['path'],
+        },
+      },
+    },
+  },
+  search_files: {
+    pack: 'dev',
+    hot: true,
+    summary: 'Search filenames and text recursively in a project folder.',
+    keywords: 'grep search find code text files',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'search_files',
+        description: 'Search filenames and text content recursively inside a folder (defaults to Pod workspace).',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Root directory to search (default ".").' },
+            query: { type: 'string', description: 'Case-insensitive text or filename fragment.' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+  },
+  edit_file: {
+    pack: 'dev',
+    hot: true,
+    summary: 'Surgically replace an exact text snippet inside an existing file with automatic Undo checkpoint.',
+    keywords: 'edit patch modify replace code refactor checkpoint undo',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'edit_file',
+        description:
+          'Surgically replace an exact snippet inside an existing file. Records an automatic checkpoint so the user can Undo in one click.',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'File path (relative to Pod workspace or absolute).' },
+            old_text: { type: 'string', description: 'Exact existing text to replace.' },
+            new_text: { type: 'string', description: 'Replacement text.' },
+            replace_all: { type: 'boolean', description: 'Replace all occurrences instead of requiring a unique match.' },
+          },
+          required: ['path', 'old_text', 'new_text'],
+        },
+      },
+    },
+  },
+  run_shell: {
+    pack: 'dev',
+    hot: true,
+    summary: 'Run a macOS zsh command (tests, builds, scripts) in the Pod workspace.',
+    keywords: 'shell bash zsh command terminal test build npm swift python',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'run_shell',
+        description:
+          'Execute a macOS zsh shell command (defaults cwd to Pod workspace; asks user approval unless auto-approve is enabled).',
+        parameters: {
+          type: 'object',
+          properties: {
+            command: { type: 'string', description: 'Shell command to execute.' },
+            cwd: { type: 'string', description: 'Optional working directory.' },
+          },
+          required: ['command'],
+        },
+      },
+    },
+  },
+  write_file: {
+    pack: 'dev',
+    hot: false,
+    summary: 'Create a new file or overwrite a whole file (with automatic Undo checkpoint).',
+    keywords: 'write create file save scaffold new checkpoint',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'write_file',
+        description:
+          'Create a new file or overwrite an entire file (prefer edit_file for modifying existing files). Records an Undo checkpoint.',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Destination file path.' },
+            content: { type: 'string', description: 'Full UTF-8 text content to write.' },
+          },
+          required: ['path', 'content'],
+        },
+      },
+    },
+  },
+  git_status: {
+    pack: 'dev',
+    hot: false,
+    summary: 'Check git branch and working tree status.',
+    keywords: 'git status branch modified staged',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'git_status',
+        description: 'Inspect git branch and changed files in the Pod workspace or given repo path.',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Optional repository path (defaults to Pod workspace).' },
+          },
+        },
+      },
+    },
+  },
+  git_diff: {
+    pack: 'dev',
+    hot: false,
+    summary: 'Inspect unstaged or staged git diff.',
+    keywords: 'git diff patch changes staged',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'git_diff',
+        description: 'Show git diff for the Pod workspace or a specific file.',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Optional repository path.' },
+            file: { type: 'string', description: 'Optional file filter.' },
+            staged: { type: 'boolean', description: 'Show staged changes (--staged).' },
+          },
+        },
+      },
+    },
+  },
+  git_log: {
+    pack: 'dev',
+    hot: false,
+    summary: 'Show recent git commits.',
+    keywords: 'git log history commits',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'git_log',
+        description: 'Show recent git commit history.',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Optional repository path.' },
+            limit: { type: 'integer', description: 'Number of commits (1-30, default 10).' },
+          },
+        },
+      },
+    },
+  },
+  git_worktree: {
+    pack: 'dev',
+    hot: false,
+    summary: 'List, create, or remove isolated git worktrees for safe parallel development.',
+    keywords: 'git worktree branch isolate parallel',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'git_worktree',
+        description: 'Manage git worktrees (action: list, create, remove).',
+        parameters: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['list', 'create', 'remove'], description: 'Worktree operation.' },
+            path: { type: 'string', description: 'Repository path (defaults to Pod workspace).' },
+            target: { type: 'string', description: 'Target folder path for create or remove.' },
+            branch: { type: 'string', description: 'Branch name for create.' },
+          },
+        },
+      },
+    },
+  },
+  open_mac: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Open a URL, Finder folder, or macOS application.',
+    keywords: 'open mac finder safari browser app launch',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'open_mac',
+        description: 'Open a URL in the default browser, a local file/folder in Finder, or a macOS app.',
+        parameters: {
+          type: 'object',
+          properties: {
+            target: { type: 'string', description: 'URL, file path, or app name (e.g. Safari, Notes).' },
+          },
+          required: ['target'],
+        },
+      },
+    },
+  },
+}
 
 let hasApiKey = false
 let aiTestMessage = ''
 let activeRun = null
 let pendingApproval = null
+let installedSkills = []
+let workspaceTarget = ''
 const pendingLLM = new Map()
 const pendingTools = new Map()
 
@@ -65,226 +490,87 @@ function modelForBot(bot) {
   return bot?.model?.trim() || state.ai?.model?.trim() || 'deepseek-v4-flash'
 }
 
-function agentTools(allowAskDood = true) {
-  const list = [
-    {
-      type: 'function',
-      function: {
-        name: 'web_search',
-        description:
-          'Search the live web for current facts, documentation, news, products or links. Always use this when you need up-to-date online information.',
-        parameters: {
-          type: 'object',
-          properties: {
-            query: { type: 'string', description: 'Search query string.' },
-            max_results: { type: 'integer', description: 'Number of results (1-10, default 5).' },
-          },
-          required: ['query'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'web_fetch',
-        description:
-          'Fetch and extract readable text from a public http/https webpage URL (for reading an article, docs page or search result).',
-        parameters: {
-          type: 'object',
-          properties: {
-            url: { type: 'string', description: 'Full http:// or https:// URL to fetch.' },
-            max_chars: { type: 'integer', description: 'Max characters to return (default 9000).' },
-          },
-          required: ['url'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'list_files',
-        description: 'List files and folders inside a local macOS directory path (supports ~).',
-        parameters: {
-          type: 'object',
-          properties: {
-            path: { type: 'string', description: 'Directory path, e.g. ~/Desktop or ~/Coding.' },
-          },
-          required: ['path'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'read_file',
-        description: 'Read UTF-8 text lines from a local file on the Mac (supports ~).',
-        parameters: {
-          type: 'object',
-          properties: {
-            path: { type: 'string', description: 'File path.' },
-            start_line: { type: 'integer', description: 'First line number (1-based).' },
-            end_line: { type: 'integer', description: 'Last line number (optional).' },
-          },
-          required: ['path'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'search_files',
-        description: 'Search filenames and text content recursively inside a local folder (supports ~).',
-        parameters: {
-          type: 'object',
-          properties: {
-            path: { type: 'string', description: 'Root directory to search.' },
-            query: { type: 'string', description: 'Case-insensitive text or filename fragment.' },
-          },
-          required: ['path', 'query'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'write_file',
-        description: 'Create or overwrite a local text file on the Mac (asks user approval first unless auto-approve is enabled).',
-        parameters: {
-          type: 'object',
-          properties: {
-            path: { type: 'string', description: 'Destination file path (supports ~).' },
-            content: { type: 'string', description: 'Full UTF-8 text content to write.' },
-          },
-          required: ['path', 'content'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'run_shell',
-        description: 'Execute a macOS zsh shell command (asks user approval first unless auto-approve is enabled).',
-        parameters: {
-          type: 'object',
-          properties: {
-            command: { type: 'string', description: 'Shell command to execute.' },
-            cwd: { type: 'string', description: 'Optional working directory (supports ~).' },
-          },
-          required: ['command'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'open_mac',
-        description: 'Open a URL in the default browser, a local file/folder in Finder, or a macOS app.',
-        parameters: {
-          type: 'object',
-          properties: {
-            target: { type: 'string', description: 'URL, file path, or app name (e.g. Safari, Notes).' },
-          },
-          required: ['target'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'schedule_mission',
-        description:
-          'Plan a real future or immediate mission/reminder for one or more Doods. When due, the assigned Dood executes it and notifies the user.',
-        parameters: {
-          type: 'object',
-          properties: {
-            title: { type: 'string', description: 'Concrete mission description or reminder.' },
-            delay_minutes: {
-              type: 'number',
-              description: 'Minutes from now before starting (use 0 or omit if due_iso is provided).',
-            },
-            due_iso: {
-              type: 'string',
-              description: 'Optional ISO-8601 timestamp (e.g. 2026-12-27T15:00:00).',
-            },
-            assignees: {
-              type: 'array',
-              items: { type: 'string' },
-              description: 'Optional list of Dood names to assign. Defaults to yourself.',
-            },
-          },
-          required: ['title'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'create_watcher',
-        description:
-          'Create a persistent background watcher that monitors a web URL, a local file/folder, or runs a periodic check-in reminder, and alerts the user when triggered.',
-        parameters: {
-          type: 'object',
-          properties: {
-            name: { type: 'string', description: 'Short descriptive label for this watcher.' },
-            kind: {
-              type: 'string',
-              enum: ['url', 'file', 'timer'],
-              description: 'Type of monitor: url (HTTP/keyword/content change), file (local path), or timer (periodic reminder).',
-            },
-            target: {
-              type: 'string',
-              description: 'URL (https://...), local file path (~/...), or reminder note for timer.',
-            },
-            keyword: {
-              type: 'string',
-              description: 'Optional keyword to match in a URL or text file.',
-            },
-            interval_minutes: {
-              type: 'number',
-              description: 'Check interval in minutes (minimum 0.5, default 5).',
-            },
-          },
-          required: ['name', 'kind', 'target'],
-        },
-      },
-    },
-    {
-      type: 'function',
-      function: {
-        name: 'list_schedule',
-        description: 'Inspect all planned/active missions and active background watchers.',
-        parameters: { type: 'object', properties: {} },
-      },
-    },
-  ]
-  if (allowAskDood && state.bots.length > 1) {
-    list.unshift({
-      type: 'function',
-      function: {
-        name: 'ask_dood',
-        description:
-          'Directly ask or consult another Dood in the Doodarium. They will wake up, visit your Pod, answer in character with their own expertise, and reply to you.',
-        parameters: {
-          type: 'object',
-          properties: {
-            target_name: {
-              type: 'string',
-              description: 'Exact name of the teammate Dood to consult.',
-            },
-            question: {
-              type: 'string',
-              description: 'Clear question or request for that teammate Dood.',
-            },
-          },
-          required: ['target_name', 'question'],
-        },
-      },
-    })
-  }
-  return list
+function botPacks(bot) {
+  if (Array.isArray(bot?.packs)) return bot.packs.filter((p) => PACK_ORDER.includes(p))
+  return DEFAULT_PACKS.slice()
 }
 
-function buildSystemPrompt(bot, groupIds = [], extraNote = '') {
+function hasPack(bot, pack) {
+  if (pack === 'core') return true
+  return botPacks(bot).includes(pack)
+}
+
+function enabledSkillsFor(bot) {
+  const disabled = new Set(Array.isArray(bot?.disabledSkills) ? bot.disabledSkills : [])
+  return installedSkills.filter((s) => s?.slug && !disabled.has(s.slug))
+}
+
+function isMutatingTool(name, args = {}) {
+  if (['edit_file', 'write_file', 'run_shell', 'open_mac'].includes(name)) return true
+  if (name === 'git_worktree' && ['create', 'remove'].includes(String(args.action || '').toLowerCase())) return true
+  return false
+}
+
+function allowedToolNames(bot, allowAskDood = true, readOnly = false) {
+  const packs = new Set(['core', ...botPacks(bot)])
+  const names = []
+  for (const [name, entry] of Object.entries(TOOL_CATALOG)) {
+    if (!packs.has(entry.pack)) continue
+    if (name === 'ask_dood' && (!allowAskDood || state.bots.length <= 1)) continue
+    if (readOnly && !['web_search', 'web_fetch', 'list_files', 'read_file', 'search_files', 'git_status', 'git_diff', 'git_log', 'list_schedule', 'load_skill', 'discover_tools'].includes(name)) {
+      continue
+    }
+    names.push(name)
+  }
+  return names
+}
+
+function initialLoadedTools(bot, userText = '', allowAskDood = true, readOnly = false) {
+  const allowed = allowedToolNames(bot, allowAskDood, readOnly)
+  const allowedSet = new Set(allowed)
+  const loaded = new Set()
+  for (const name of allowed) {
+    if (TOOL_CATALOG[name]?.hot) loaded.add(name)
+  }
+  if (enabledSkillsFor(bot).length > 0 && allowedSet.has('load_skill')) {
+    loaded.add('load_skill')
+  }
+  const text = String(userText || '')
+  if (/\b(git|commit|diff|branch|branche|worktree|status|log)\b/i.test(text)) {
+    for (const k of ['git_status', 'git_diff', 'git_log', 'git_worktree']) {
+      if (allowedSet.has(k)) loaded.add(k)
+    }
+  }
+  if (/\b(create|crée|cree|write|écri|ecri|nouveau fichier|new file|scaffold|init)\b/i.test(text)) {
+    if (allowedSet.has('write_file')) loaded.add('write_file')
+  }
+  if (/\b(mission|plan|rappel|remind|schedule|agenda|demain|minutes?|heures?|tâche|tache)\b/i.test(text)) {
+    if (allowedSet.has('schedule_mission')) loaded.add('schedule_mission')
+    if (allowedSet.has('list_schedule')) loaded.add('list_schedule')
+  }
+  if (/\b(watch|veille|surveill|monitor|alert|alerte|check|vérifi)\b/i.test(text)) {
+    if (allowedSet.has('create_watcher')) loaded.add('create_watcher')
+    if (allowedSet.has('list_schedule')) loaded.add('list_schedule')
+  }
+  if (/\b(open|ouvr|finder|safari|browser|navigateur|app)\b/i.test(text)) {
+    if (allowedSet.has('open_mac')) loaded.add('open_mac')
+  }
+  return loaded
+}
+
+function schemasForTools(toolSet) {
+  const out = []
+  for (const name of Object.keys(TOOL_CATALOG)) {
+    if (toolSet.has(name)) out.push(TOOL_CATALOG[name].schema)
+  }
+  return out
+}
+
+function agentTools(allowAskDood = true, bot = state?.bots?.[0]) {
+  return schemasForTools(new Set(allowedToolNames(bot || {}, allowAskDood, false)))
+}
+
+function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = null) {
   const ctx = typeof podContext === 'function' ? podContext(bot) : null
   const peers = state.bots
     .filter((b) => b.id !== bot.id)
@@ -300,12 +586,20 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '') {
     .filter((w) => w.active)
     .slice(-6)
     .map((w) => `- ${w.name} (${w.kind}: ${w.target}, every ${w.intervalMinutes}m)`)
+  const allowed = allowedToolNames(bot, true, false)
+  const deferred = loadedTools
+    ? allowed.filter((name) => !loadedTools.has(name))
+    : allowed.filter((name) => !TOOL_CATALOG[name]?.hot)
+  const skills = enabledSkillsFor(bot)
   const langName = state.lang === 'fr' ? 'French' : 'English'
   const lines = [
     `You are ${bot.name}, an animated Dood living in the Doodarium desktop habitat on macOS.`,
     `Role / specialty: ${defaultRole(bot)}.`,
     `Personality baseline: ${t(moods[bot.mood])} (${t('persona' + bot.mood)}).`,
     bot.prompt?.trim() ? `Custom instructions from your user:\n${bot.prompt.trim()}` : '',
+    bot.workspace?.trim()
+      ? `Pod Workspace: ${bot.workspace.trim()} (relative file paths, shell commands and git tools default to this folder).`
+      : '',
     ctx
       ? `Your Pod: ${ctx.habitat}. Pets: ${ctx.animals.map((a) => `${a.name} (${a.species})`).join(', ') || 'none'}. Objects: ${ctx.items.map((i) => `${i.name} x${i.count}`).join(', ') || 'none'}.`
       : '',
@@ -318,14 +612,20 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '') {
     activeMissions.length ? `Current planned/active missions:\n${activeMissions.join('\n')}` : '',
     activeWatchers.length ? `Active watchers:\n${activeWatchers.join('\n')}` : '',
     `Current local date/time: ${new Date().toString()} (ISO: ${new Date().toISOString()}).`,
-    `Capabilities: You have REAL web tools (web_search, web_fetch), REAL macOS computer tools (list_files, read_file, search_files, write_file, run_shell, open_mac), teammate consultation (ask_dood), mission scheduling (schedule_mission) and persistent background watchers (create_watcher).`,
-    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Use tools proactively whenever the user asks to look something up online, inspect/edit files, run a command, consult another Dood, schedule something or watch a target. Never invent tool results or claim an action succeeded unless the tool returned ok:true.`,
+    `Enabled tool packs: ${['core', ...botPacks(bot)].join(', ')}.`,
+    deferred.length
+      ? `Additional enabled tools (call discover_tools(query) to activate their schemas): ${deferred.join(', ')}.`
+      : '',
+    skills.length
+      ? `Available Skills (call load_skill(name) only when the task matches):\n${skills.map((s) => `- ${s.slug}: ${s.description}`).join('\n')}`
+      : '',
+    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Prefer edit_file over write_file when modifying existing files. Never invent tool results or claim an action succeeded unless the tool returned ok:true.`,
     extraNote || '',
   ]
   return lines.filter(Boolean).join('\n\n')
 }
 
-function buildConversationMessages(bot, threadObj, groupIds, extraNote = '') {
+function buildConversationMessages(bot, threadObj, groupIds, extraNote = '', loadedTools = null) {
   const history = (threadObj?.lines || [])
     .filter((l) => !l.activity && l.text)
     .slice(-16)
@@ -335,7 +635,7 @@ function buildConversationMessages(bot, threadObj, groupIds, extraNote = '') {
       const speaker = byID(l.from)?.name || 'Teammate'
       return { role: 'user', content: `[${speaker}]: ${l.text}` }
     })
-  return [{ role: 'system', content: buildSystemPrompt(bot, groupIds, extraNote) }, ...history]
+  return [{ role: 'system', content: buildSystemPrompt(bot, groupIds, extraNote, loadedTools) }, ...history]
 }
 
 function callNativeLLM(payload, onToken) {
@@ -359,14 +659,14 @@ function callNativeLLM(payload, onToken) {
   })
 }
 
-function callNativeTool(name, args) {
+function callNativeTool(name, args, workspace = '') {
   return new Promise((resolve) => {
     const id = newID()
     pendingTools.set(id, (result) => {
       pendingTools.delete(id)
       resolve(result)
     })
-    post('runTool', JSON.stringify({ id, name, args }))
+    post('runTool', JSON.stringify({ id, name, args, workspace }))
   })
 }
 
@@ -412,6 +712,54 @@ window.onKeyStatus = (has) => {
   if (menu === 'settings' || page === 'chat' || page === 'meet') render()
 }
 
+window.onSkillsLoaded = (raw) => {
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (Array.isArray(parsed)) installedSkills = parsed
+  } catch {}
+  if (page === 'forge' || page === 'chat') render()
+}
+
+window.onWorkspacePicked = (path) => {
+  if (!path) return
+  if (workspaceTarget === 'draft' && typeof draft !== 'undefined' && draft) {
+    draft.workspace = path
+    render()
+  } else if (workspaceTarget) {
+    const bot = byID(workspaceTarget)
+    if (bot) {
+      bot.workspace = path
+      save()
+      if (page === 'chat') refreshInbox()
+      else render()
+    }
+  }
+  workspaceTarget = ''
+}
+
+window.onCheckpointUndone = (raw) => {
+  let ev
+  try {
+    ev = JSON.parse(raw)
+  } catch {
+    return
+  }
+  if (!ev.ok) {
+    toast(t('undoFailed').replace('{error}', ev.error || ''))
+    return
+  }
+  for (const th of Object.values(state.threads || {})) {
+    for (const line of th.lines || []) {
+      if (line.checkpointId && line.checkpointId === ev.id) {
+        line.undone = true
+      }
+    }
+  }
+  save()
+  if (page === 'chat') refreshInbox()
+  toast(t('undoSuccess').replace('{path}', ev.path || ''))
+}
+
 window.onAITestResult = (raw) => {
   try {
     const res = JSON.parse(raw)
@@ -446,12 +794,21 @@ function resolveToolApproval(id, approved) {
 
 function requestToolApproval(bot, toolName, args, threadKey) {
   if (state.ai?.autoApprove) return Promise.resolve(true)
-  const preview =
-    toolName === 'run_shell'
-      ? (args.cwd ? `cd ${args.cwd} && ` : '') + (args.command || '')
-      : toolName === 'write_file'
-        ? `${args.path}\n(${String(args.content || '').length} chars)`
-        : `${args.target || ''}`
+  let preview = ''
+  if (toolName === 'run_shell') {
+    const cwd = args.cwd || bot.workspace || ''
+    preview = (cwd ? `cd ${cwd} && ` : '') + (args.command || '')
+  } else if (toolName === 'edit_file') {
+    const oldSnippet = String(args.old_text || '').slice(0, 220)
+    const newSnippet = String(args.new_text || '').slice(0, 220)
+    preview = `${args.path}\n- ${oldSnippet}\n+ ${newSnippet}`
+  } else if (toolName === 'write_file') {
+    preview = `${args.path}\n(${String(args.content || '').length} chars)`
+  } else if (toolName === 'git_worktree') {
+    preview = `git worktree ${args.action || ''} ${args.target || ''} ${args.branch || ''}`.trim()
+  } else {
+    preview = `${args.target || ''}`
+  }
   return new Promise((resolve) => {
     pendingApproval = {
       id: newID(),
@@ -526,9 +883,25 @@ function formatToolDetail(name, args, result) {
     if (result?.stdout) parts.push('```\n' + result.stdout.slice(0, 1800) + '\n```')
     if (result?.stderr) parts.push('```\n' + result.stderr.slice(0, 800) + '\n```')
     if (result?.error) parts.push(`Error: ${result.error}`)
-  } else if (name === 'write_file') {
-    parts.push(`**Path:** \`${args.path || ''}\` (${result?.bytes ?? String(args.content || '').length} bytes)`)
+  } else if (name === 'edit_file') {
+    parts.push(`**Path:** \`${result?.path || args.path || ''}\``)
+    if (result?.ok) parts.push(`Replacements: ${result.replacements ?? 1} (+${result.addedLines ?? 0} / -${result.removedLines ?? 0})`)
+    if (args.old_text) parts.push('```diff\n- ' + String(args.old_text).slice(0, 400).replaceAll('\n', '\n- ') + '\n+ ' + String(args.new_text || '').slice(0, 400).replaceAll('\n', '\n+ ') + '\n```')
     if (result?.error) parts.push(`Error: ${result.error}`)
+  } else if (name === 'write_file') {
+    parts.push(`**Path:** \`${result?.path || args.path || ''}\` (${result?.bytes ?? String(args.content || '').length} bytes)`)
+    if (result?.error) parts.push(`Error: ${result.error}`)
+  } else if (name.startsWith('git_')) {
+    if (result?.stdout) parts.push('```diff\n' + result.stdout.slice(0, 2000) + '\n```')
+    if (result?.stderr) parts.push('```\n' + result.stderr.slice(0, 600) + '\n```')
+    if (result?.error) parts.push(`Error: ${result.error}`)
+  } else if (name === 'load_skill') {
+    parts.push(`**Skill:** \`${result?.slug || args.name || ''}\``)
+    if (result?.description) parts.push(result.description)
+    if (result?.error) parts.push(`Error: ${result.error}`)
+  } else if (name === 'discover_tools') {
+    parts.push(`**Query:** \`${args.query || 'all'}\``)
+    if (Array.isArray(result?.loaded)) parts.push(`Loaded: ${result.loaded.join(', ') || 'none'}`)
   } else {
     parts.push('```json\n' + JSON.stringify(args, null, 2) + '\n```')
     if (result?.error) parts.push(`Error: ${result.error}`)
@@ -564,9 +937,13 @@ function summarizeToolActivity(bot, name, args) {
   if (name === 'web_search') return t('webSearching').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || '', 64))
   if (name === 'web_fetch') return t('webFetching').replace('{name}', bot.name).replace('{url}', shortSpeech(args.url || '', 64))
   if (name === 'list_files' || name === 'read_file' || name === 'search_files')
-    return t('readingFile').replace('{name}', bot.name).replace('{path}', shortSpeech(args.path || '', 64))
+    return t('readingFile').replace('{name}', bot.name).replace('{path}', shortSpeech(args.path || '.', 64))
+  if (name === 'edit_file') return t('editingFile').replace('{name}', bot.name).replace('{path}', shortSpeech(args.path || '', 64))
   if (name === 'write_file') return t('writingFile').replace('{name}', bot.name).replace('{path}', shortSpeech(args.path || '', 64))
   if (name === 'run_shell') return t('runningShell').replace('{name}', bot.name).replace('{cmd}', shortSpeech(args.command || '', 64))
+  if (name.startsWith('git_')) return t('runningGit').replace('{name}', bot.name).replace('{cmd}', name.replace('git_', 'git '))
+  if (name === 'load_skill') return t('loadingSkill').replace('{name}', bot.name).replace('{skill}', shortSpeech(args.name || '', 48))
+  if (name === 'discover_tools') return t('discoveringTools').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || 'all', 48))
   if (name === 'open_mac') return t('openingTarget').replace('{name}', bot.name).replace('{target}', shortSpeech(args.target || '', 64))
   return `${bot.name}: ${name}`
 }
@@ -582,21 +959,24 @@ async function runDoodTurn({
   run,
 }) {
   if (run.cancelled) return ''
+  const allowAsk = hop < 2
+  const readOnly = Boolean(directQuestion)
+  const lastUserText =
+    directQuestion ||
+    (threadObj?.lines || []).findLast((l) => l.mine && l.text)?.text ||
+    ''
+  const allowedNames = new Set(allowedToolNames(bot, allowAsk, readOnly))
+  const loadedTools = initialLoadedTools(bot, lastUserText, allowAsk, readOnly)
   const messages = directQuestion
     ? [
-        { role: 'system', content: buildSystemPrompt(bot, groupIds, extraNote) },
+        { role: 'system', content: buildSystemPrompt(bot, groupIds, extraNote, loadedTools) },
         { role: 'user', content: directQuestion },
       ]
-    : buildConversationMessages(bot, threadObj, groupIds, extraNote)
-  const allowAsk = hop < 2
-  const tools = directQuestion
-    ? agentTools(false).filter((x) =>
-        ['web_search', 'web_fetch', 'list_files', 'read_file', 'search_files', 'list_schedule'].includes(
-          x.function.name,
-        ),
-      )
-    : agentTools(allowAsk)
-  const maxSteps = 8
+    : buildConversationMessages(bot, threadObj, groupIds, extraNote, loadedTools)
+
+  const maxSteps = !readOnly && hasPack(bot, 'dev') ? 24 : 10
+  const vigieSigFails = new Map()
+  const vigieToolStreak = new Map()
   let finalReply = ''
 
   for (let step = 0; step < maxSteps; step++) {
@@ -609,9 +989,9 @@ async function runDoodTurn({
         baseURL: state.ai.baseURL,
         model: modelForBot(bot),
         messages,
-        tools,
+        tools: schemasForTools(loadedTools),
         temperature: 0.7,
-        maxTokens: 1600,
+        maxTokens: 1800,
       },
       (chunk) => {
         if (run.cancelled) return
@@ -660,18 +1040,46 @@ async function runDoodTurn({
 
     for (const tc of toolCalls) {
       if (run.cancelled) return finalReply
-      let args = {}
-      try {
-        args = JSON.parse(tc.arguments || '{}')
-      } catch {}
-      const output = await executeAgentTool(tc.name, args, {
-        bot,
-        threadObj,
-        threadKey,
-        groupIds,
-        hop,
-        run,
-      })
+      const sig = `${tc.name}:${tc.arguments || '{}'}`
+      const priorFails = vigieSigFails.get(sig) || 0
+      let output
+      if (priorFails >= 2) {
+        pushActivityLine(threadObj, threadKey, t('vigieBlocked').replace('{tool}', tc.name))
+        output = {
+          ok: false,
+          blocked: true,
+          error: '[Vigie] Repeated identical tool failure blocked. Change strategy, inspect the root cause, or explain the blocker to the user.',
+        }
+      } else {
+        let args = {}
+        try {
+          args = JSON.parse(tc.arguments || '{}')
+        } catch {}
+        output = await executeAgentTool(tc.name, args, {
+          bot,
+          threadObj,
+          threadKey,
+          groupIds,
+          hop,
+          run,
+          allowedNames,
+          loadedTools,
+        })
+        if (output && output.ok === false) {
+          const nextCount = priorFails + 1
+          vigieSigFails.set(sig, nextCount)
+          const streak = (vigieToolStreak.get(tc.name) || 0) + 1
+          vigieToolStreak.set(tc.name, streak)
+          if (nextCount >= 2 || streak >= 3) {
+            output = {
+              ...output,
+              vigie: 'Repeated failure detected. Do not retry the same call; change approach or report the blocker.',
+            }
+          }
+        } else {
+          vigieToolStreak.set(tc.name, 0)
+        }
+      }
       messages.push({
         role: 'tool',
         tool_call_id: tc.id,
@@ -683,11 +1091,52 @@ async function runDoodTurn({
 }
 
 async function executeAgentTool(name, args, ctx) {
-  const { bot, threadObj, threadKey, groupIds, hop, run } = ctx
+  const { bot, threadObj, threadKey, groupIds, hop, run, allowedNames, loadedTools } = ctx
+
+  if (name === 'discover_tools') {
+    const query = String(args.query || '').trim().toLowerCase()
+    const tokens = query.split(/\s+/).filter(Boolean)
+    const matched = []
+    for (const toolName of allowedNames || []) {
+      const entry = TOOL_CATALOG[toolName]
+      if (!entry || toolName === 'discover_tools') continue
+      const haystack = `${toolName} ${entry.pack} ${entry.summary} ${entry.keywords}`.toLowerCase()
+      const hit = !tokens.length || query === 'all' || query === '*' || tokens.some((tok) => haystack.includes(tok))
+      if (hit) {
+        loadedTools?.add(toolName)
+        matched.push({ name: toolName, pack: entry.pack, summary: entry.summary })
+      }
+    }
+    const res = { ok: true, loaded: matched.map((m) => m.name), catalog: matched }
+    pushActivityLine(
+      threadObj,
+      threadKey,
+      summarizeToolActivity(bot, name, args),
+      formatToolDetail(name, args, res),
+    )
+    return res
+  }
+
+  if (allowedNames && !allowedNames.has(name)) {
+    return {
+      ok: false,
+      error: `Tool "${name}" is not enabled in ${bot.name}'s Tool Packs. Ask the user to enable the corresponding pack in the Dood profile.`,
+    }
+  }
 
   if (NATIVE_TOOLS.has(name)) {
+    if (name === 'load_skill') {
+      const enabled = enabledSkillsFor(bot)
+      const needle = String(args.name || '').trim().toLowerCase()
+      const found = enabled.find(
+        (s) => s.slug.toLowerCase() === needle || String(s.name || '').toLowerCase() === needle,
+      )
+      if (!found && enabled.length > 0 && installedSkills.some((s) => s.slug.toLowerCase() === needle)) {
+        return { ok: false, error: `Skill "${args.name}" is disabled for ${bot.name}.` }
+      }
+    }
     const activity = summarizeToolActivity(bot, name, args)
-    if (MUTATING_TOOLS.has(name)) {
+    if (isMutatingTool(name, args)) {
       const approved = await requestToolApproval(bot, name, args, threadKey)
       if (!approved || run.cancelled) {
         pushActivityLine(threadObj, threadKey, t('toolDeniedNote').replace('{tool}', name))
@@ -696,9 +1145,13 @@ async function executeAgentTool(name, args, ctx) {
     }
     const pill = pushActivityLine(threadObj, threadKey, activity, formatToolDetail(name, args, null))
     updateLiveStatus(activity)
-    const res = await callNativeTool(name, args)
+    const res = await callNativeTool(name, args, bot.workspace || '')
     if (pill) {
       pill.detail = formatToolDetail(name, args, res)
+      if (res?.ok && res?.checkpointId) {
+        pill.checkpointId = res.checkpointId
+        pill.filePath = res.path || args.path || ''
+      }
       save()
       if (page === 'chat' && threadId() === threadKey) refreshInbox()
     }
@@ -733,7 +1186,7 @@ async function executeAgentTool(name, args, ctx) {
       threadKey,
       groupIds: visitIds,
       directQuestion: `[${bot.name}]: ${question}`,
-      extraNote: `${bot.name} is consulting you directly. Answer ONLY ${bot.name}'s question concisely in your own role and personality. You may use read-only search/fetch/file tools if needed, but do not create duplicate missions or watchers.`,
+      extraNote: `${bot.name} is consulting you directly. Answer ONLY ${bot.name}'s question concisely in your own role and personality. You may use read-only search/fetch/file/git tools if needed, but do not create duplicate missions or watchers.`,
       hop: hop + 1,
       run,
     })
@@ -976,7 +1429,7 @@ async function runLiveMission(m) {
   if (!activeRun) activeRun = run
   try {
     pushActivityLine(threadObj, key, t('missionStartedNote').replace('{title}', shortSpeech(m.text, 64)))
-    const extra = `You are now executing a scheduled mission assigned to you: "${m.text}". Use your real web/computer/teammate tools if needed and deliver a concrete result directly.`
+    const extra = `You are now executing a scheduled mission assigned to you: "${m.text}". Use your enabled tools if needed and deliver a concrete result directly.`
     for (const id of m.members) {
       const bot = byID(id)
       if (!bot) continue

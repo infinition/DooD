@@ -72,4 +72,60 @@ final class EdgeLayoutTests: XCTestCase {
     )
     XCTAssertEqual(text, "Hello\nWorld & Dood")
   }
+
+  func testWorkspaceResolutionTruncationEditAndUndo() async throws {
+    let dir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("dood-test-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    XCTAssertEqual(
+      ToolRunner.resolvePath("src/app.js", workspace: dir.path),
+      dir.appendingPathComponent("src/app.js").path)
+    XCTAssertEqual(ToolRunner.resolvePath("", workspace: dir.path), dir.path)
+
+    let longText = String(repeating: "A", count: 300) + String(repeating: "B", count: 300)
+    let truncated = ToolRunner.truncateHeadTail(longText, maxChars: 200)
+    XCTAssertTrue(truncated.contains("omitted"))
+    XCTAssertTrue(truncated.hasPrefix("AAA"))
+    XCTAssertTrue(truncated.hasSuffix("BBB"))
+
+    let fileURL = dir.appendingPathComponent("hello.txt")
+    try "line one\nalpha beta\nline three\n".write(to: fileURL, atomically: true, encoding: .utf8)
+
+    let editRes = await ToolRunner.run(
+      name: "edit_file",
+      args: [
+        "path": "hello.txt",
+        "old_text": "alpha beta",
+        "new_text": "gamma delta",
+      ],
+      workspace: dir.path)
+    XCTAssertEqual(editRes["ok"] as? Bool, true)
+    let checkpointId = try XCTUnwrap(editRes["checkpointId"] as? String)
+    XCTAssertEqual(
+      try String(contentsOf: fileURL, encoding: .utf8),
+      "line one\ngamma delta\nline three\n")
+
+    let undoRes = CheckpointStore.shared.undo(id: checkpointId)
+    XCTAssertEqual(undoRes["ok"] as? Bool, true)
+    XCTAssertEqual(
+      try String(contentsOf: fileURL, encoding: .utf8),
+      "line one\nalpha beta\nline three\n")
+  }
+
+  func testSkillFrontmatterParser() {
+    let md = """
+      ---
+      name: Swift Lint
+      description: Verify Swift builds and tests cleanly
+      ---
+
+      # Steps
+      Run swift test.
+      """
+    let parsed = SkillStore.parseFrontmatter(md, fallbackSlug: "swift-lint")
+    XCTAssertEqual(parsed.name, "Swift Lint")
+    XCTAssertEqual(parsed.description, "Verify Swift builds and tests cleanly")
+  }
 }

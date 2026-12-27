@@ -177,6 +177,49 @@ function inbox() {
  <section class="agenda"></section>
  </main>`
 }
+function capabilityControls(bot, targetKey) {
+  const packs = typeof botPacks === 'function' ? botPacks(bot) : ['dev', 'web']
+  const disabledSkills = new Set(Array.isArray(bot?.disabledSkills) ? bot.disabledSkills : [])
+  const skills = typeof installedSkills !== 'undefined' && Array.isArray(installedSkills) ? installedSkills : []
+  const ws = bot?.workspace?.trim() || ''
+  const wsShort = ws ? ws.replace(/^\/Users\/[^/]+/, '~') : t('noWorkspace')
+  return `<div class="capBlock">
+   <div class="capRow">
+    <span class="capLabel">${t('workspace')}</span>
+    <div class="capOps">
+     <code class="wsPath" title="${esc(ws)}">${esc(wsShort)}</code>
+     ${bridge ? btn('pickWorkspace:' + targetKey, t('chooseFolder'), 'chooseFolder', 'chipBtn') : ''}
+     ${ws ? btn('clearWorkspace:' + targetKey, t('clearKey'), 'clearKey', 'chipBtn danger') : ''}
+    </div>
+   </div>
+   <div class="capRow">
+    <span class="capLabel">${t('toolPacks')}</span>
+    <div class="chipGroup">${(typeof PACK_ORDER !== 'undefined' ? PACK_ORDER : ['dev', 'web', 'mac'])
+      .map((p) => btn('togglePack:' + targetKey + ':' + p, t('pack_' + p), 'pack_' + p, 'chipToggle ' + (packs.includes(p) ? 'on' : '')))
+      .join('')}</div>
+   </div>
+   <div class="capRow">
+    <div class="capHead">
+     <span class="capLabel">${t('skills')}</span>
+     ${bridge ? `<div class="capMiniOps">${btn('refreshSkills', t('refreshSkills'), 'refreshSkills', 'chipBtn')}${btn('openSkillsFolder', t('openSkills'), 'openSkills', 'chipBtn')}</div>` : ''}
+    </div>
+    ${
+      skills.length
+        ? `<div class="chipGroup">${skills
+            .map((s) =>
+              btn(
+                'toggleSkill:' + targetKey + ':' + s.slug,
+                esc(s.name || s.slug),
+                'skills',
+                'chipToggle ' + (!disabledSkills.has(s.slug) ? 'on' : ''),
+              ),
+            )
+            .join('')}</div>`
+        : `<small class="capEmpty">${t('noSkills')}</small>`
+    }
+   </div>
+  </div>`
+}
 function profile(tasks, watchersHTML = '') {
   const bots = recipients.map(byID)
   const contexts = bots.map(podContext)
@@ -198,11 +241,15 @@ function profile(tasks, watchersHTML = '') {
       return `<article class="about">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p>${promptNote}</article>`
     })
     .join('')
+  const singleCaps =
+    detailView === 'activity' && bots.length === 1
+      ? `<h4>${t('podStudio')}</h4><article class="capCard">${capabilityControls(bots[0], bots[0].id)}</article>`
+      : ''
   return `<div class="detailTop">${ib('erase', 'clearThread') + ib('close', 'plan')}</div>
  <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
  <h3>${esc(compactName(recipients))}</h3>
  <div class="detailTabs">${['activity', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
- <h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}
+ <h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}${singleCaps}
  ${detailView === 'activity' ? `<h4>${t('scheduleBrief')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
 }
@@ -234,10 +281,15 @@ function refreshInbox() {
       ? lines
           .map((line) => {
             if (line.activity) {
+              const undoAction = line.checkpointId
+                ? line.undone
+                  ? `<span class="undoDone">${t('reverted')}</span>`
+                  : btn('undoCheckpoint:' + line.checkpointId, t('undoEdit'), 'undoEdit', 'undoPillBtn')
+                : ''
               if (line.detail) {
-                return `<details class="activityPill expandable"><summary><span>${esc(line.text)}</span>${icon('down')}</summary><div class="activityDetail mdBody">${formatBody(line.detail)}</div></details>`
+                return `<details class="activityPill expandable"><summary><span>${esc(line.text)}</span><span class="pillRight">${undoAction}${icon('down')}</span></summary><div class="activityDetail mdBody">${formatBody(line.detail)}</div></details>`
               }
-              return `<div class="activityPill"><span>${esc(line.text)}</span></div>`
+              return `<div class="activityPill"><span>${esc(line.text)}</span>${undoAction}</div>`
             }
             const m = state.tasks.find((m) => m.id === line.task)
             const sender = byID(line.from)
