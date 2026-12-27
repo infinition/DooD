@@ -947,12 +947,16 @@ enum ToolRunner {
     let resolvedWS = URL(fileURLWithPath: workspace).resolvingSymlinksInPath().standardizedFileURL.path
     let home = URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath().standardizedFileURL.path
     let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath().standardizedFileURL.path
+    let h = escapeSeatbelt(home)
+    let w = escapeSeatbelt(resolvedWS)
     var rules = [
       "(version 1)",
       "(allow default)",
       "(deny file-write*)",
-      "(allow file-write* (subpath \"\(escapeSeatbelt(resolvedWS))\") (subpath \"\(escapeSeatbelt(tmp))\") (subpath \"/tmp\") (subpath \"/private/tmp\") (subpath \"/var/folders\") (subpath \"/private/var/folders\") (literal \"/dev/null\") (literal \"/dev/tty\"))",
-      "(deny file-read* (subpath \"\(escapeSeatbelt(home))/.ssh\") (subpath \"\(escapeSeatbelt(home))/.aws\") (subpath \"\(escapeSeatbelt(home))/Library/Keychains\"))",
+      "(allow file-write* (subpath \"\(w)\") (subpath \"\(escapeSeatbelt(tmp))\") (subpath \"/tmp\") (subpath \"/private/tmp\") (subpath \"/var/folders\") (subpath \"/private/var/folders\") (literal \"/dev/null\") (literal \"/dev/tty\"))",
+      "(deny file-read-data (subpath \"\(h)/Desktop\") (subpath \"\(h)/Documents\") (subpath \"\(h)/Downloads\") (subpath \"\(h)/Pictures\") (subpath \"\(h)/Movies\") (subpath \"\(h)/Music\") (subpath \"\(h)/Library/Application Support/Doodarium\"))",
+      "(deny file-read* (subpath \"\(h)/.ssh\") (subpath \"\(h)/.aws\") (subpath \"\(h)/Library/Keychains\"))",
+      "(allow file-read-data (subpath \"\(w)\"))",
     ]
     if !allowNetwork {
       rules.append("(deny network*)")

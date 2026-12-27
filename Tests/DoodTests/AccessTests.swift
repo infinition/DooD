@@ -253,6 +253,18 @@ final class AccessTests: XCTestCase {
     XCTAssertEqual(outside["ok"] as? Bool, false)
     XCTAssertFalse(fm.fileExists(atPath: probe.path))
 
+    // Reading user Desktop or Doodarium app data outside workspace is blocked by Seatbelt sandbox
+    let desktopPeek = await ToolRunner.run(
+      name: "run_shell",
+      args: ["command": "ls '\(NSHomeDirectory())/Desktop'"],
+      workspace: dir.path)
+    XCTAssertEqual(desktopPeek["ok"] as? Bool, false)
+    let appDataPeek = await ToolRunner.run(
+      name: "run_shell",
+      args: ["command": "ls '\(NSHomeDirectory())/Library/Application Support/Doodarium'"],
+      workspace: dir.path)
+    XCTAssertEqual(appDataPeek["ok"] as? Bool, false)
+
     // Timeout terminates process and children promptly
     let slow = await ToolRunner.run(
       name: "run_shell",
