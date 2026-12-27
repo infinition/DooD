@@ -38,6 +38,10 @@ Doods wander with 2.5D floor-contact depth sorting, investigate objects, gather 
 4. In **Pods**, drag the scene to pause camera tracking. The target resumes it. Zoom with the wheel or pinch. Adopt cats (including true solid black), dogs, space slugs, astro-lizards, floating mini-medusas and hovering mini-bots, with directional movement and species animations. Furnish Pods with movable CRT TVs, floor rugs, fridges, stoves, exercise mats and punching bags. Characters, pets and props sort dynamically by floor contact as they move, and real tool runs trigger matching Pod reactions. Each Pod holds up to 48 items.
 5. The **Forge** has eight starter Doods including two humanoids. Style pickers and sliders cycle through both built-in parts and your custom vector creations. Click any picker row or open **Parts** to browse the unified visual library (All, Built-in, Custom) with category filters, scale/rotation sliders with live readouts, and direct editing. Up to eight Doods can be active. Command-D toggles a floating desktop Dood.
 
+### Long conversations
+
+You can keep writing in the same thread. Dood starts each standard reply with up to 16 recent messages and can recall saved facts. If an earlier decision matters, mention a distinctive term and ask the Dood to search your past conversations. See [how context works](docs/runtime.md#long-conversations).
+
 ### Incubator and vector studio
 
 **Forge → Vector studio** edits the silhouette. In **Parts**, pick any slot (body, eyes, mouth, accessory, back, limbs or extras) and create or edit a piece. Draw freehand or drag to create shapes. Hold Shift with the ellipse or rectangle tool for a circle or square. Select a handle and enter its X and Y coordinates. Use the arrow keys to nudge the shape. Zoom in and drag the background to pan.
@@ -83,6 +87,10 @@ Les Doods explorent le décor avec un tri de profondeur 2.5D au contact du sol, 
 4. Dans **Pods**, glisse le fond pour suspendre le suivi, utilise la cible pour le reprendre. La molette et le pincement règlent le zoom. Adopte chats (dont noir uni), chiens, limaces astrales, astro-lézards, mini-méduses flottantes et mini-robots à propulseur, avec orientation selon le trajet et animations par espèce. Aménage les Pods avec téléviseur CRT, tapis au sol, réfrigérateur, cuisinière, tapis de sport et sac de frappe. Les personnages, animaux et objets passent devant ou derrière selon leur point de contact au sol, et les outils réels des agents déclenchent des réactions dans le décor. Chaque pod accepte 48 éléments.
 5. La **Forge** propose huit Doods de départ dont deux humanoïdes. Les curseurs et sélecteurs de Style parcourent à la fois les pièces de base et tes créations perso. Clique sur une ligne ou ouvre **Pièces** pour parcourir la bibliothèque visuelle unifiée (Tout, De base, Perso) avec filtres par catégorie, curseurs de taille/rotation avec valeurs en direct et édition directe. La limite est de huit Doods actifs. Command-D affiche un Dood flottant sur le bureau.
 
+### Conversations longues
+
+Tu peux continuer dans le même fil. Chaque réponse ordinaire part des 16 derniers messages au maximum et peut inclure des souvenirs enregistrés. Pour retrouver une décision ancienne, indique un terme précis et demande au Dood de chercher dans vos échanges. Voir [comment le contexte est construit](docs/runtime.md#continuité-des-conversations).
+
 ### Incubateur et atelier vectoriel
 
 **Forge → Atelier vectoriel** ouvre la silhouette. Dans **Pièces**, sélectionne un emplacement (corps, yeux, bouche, accessoire, dos, membres ou extras) puis crée ou modifie une pièce. Dessine au crayon ou utilise les formes. Maintiens Maj pour obtenir un cercle ou un carré. Clique sur un point pour modifier ses coordonnées X et Y. Les flèches déplacent la forme. Après un zoom, glisse le fond pour déplacer la vue.
@@ -112,7 +120,7 @@ AppKit gère les fenêtres, l’icône de barre des menus, le bord réactif, la 
 | Module | Rôle |
 | --- | --- |
 | `engine/src/main.rs` et `Sources/Dood/Engine.swift` | Moteur Rust embarqué, budgets, compaction et journal SQLite |
-| `Sources/Dood/MemoryStore.swift` et `MCPClient.swift` | Mémoire locale hybride (FTS5 + sémantique), contradictions, MCP stdio |
+| `Sources/Dood/MemoryStore.swift` et `MCPClient.swift` | Mémoire locale hybride (FTS5 et trigrammes), contradictions, MCP stdio |
 | `Sources/Dood/ToolAccess.swift`, `ToolRunner.swift`, `Checkpoints.swift` | Permissions natives, worktrees Git contrôlés et annulation persistante |
 | `Web/creatures.js`, `Web/rig.js` et `Web/catalog.js` | Silhouettes, pièces, queues orientées, bibliothèque visuelle et curseurs |
 | `Web/incubator.js`, `Web/vector.js` et `Web/exchange.js` | Cuve animée, éditeur vectoriel par calques et import/export `.dood` |

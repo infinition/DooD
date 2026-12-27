@@ -47,8 +47,14 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Limiter un souvenir de projet au Dood et au dossier actif. Tester le rappel et la suppression hors de cette portée.
 - [x] Indiquer la source et la date d’un souvenir, permettre sa correction en place et préparer les portées relationnelles (`relationScope`).
 - [x] Discussion temporaire sans historique dans Dood, sans rappel ni outils. Afficher les conditions de conservation du fournisseur.
-- [x] Recherche sémantique locale (vecteurs n-grammes + FTS5), consolidation au lancement, résolution automatique des contradictions, décroissance contrôlée des souvenirs et renforcement des faits utilisés. Tests unitaires de pertinence, contradiction, consolidation et séparation.
+- [x] Recherche locale hybride (FTS5 et similarité de mots et de trigrammes), consolidation au lancement, résolution automatique des contradictions, décroissance contrôlée des souvenirs et renforcement des faits utilisés. Tests unitaires de pertinence, contradiction, consolidation et séparation.
 - [x] Partage ponctuel d’un souvenir entre deux Doods avec accord de l’utilisateur.
+
+### Conversations longues
+
+- [x] Conserver les fils et rechercher à la demande dans les conversations du Dood avec `session_search`. Voir le [test sur 100 messages](docs/reprise.md#reprendre-le-chantier-des-conversations-longues).
+- [ ] Évaluer un résumé progressif par fil qui survive au redémarrage et au changement de modèle. Conserver les références des décisions, corrections et questions ouvertes. Adapter la place réservée aux messages récents à la fenêtre du modèle.
+- [ ] Tester « continue » après 100 puis 1 000 messages, une correction tardive et une relance. Vérifier l’oubli des contenus supprimés, la séparation entre fils privés et groupes et l’exclusion du mode temporaire. Mesurer la latence et le coût du rappel.
 
 ## P4. Développement
 
