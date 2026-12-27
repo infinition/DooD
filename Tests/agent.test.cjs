@@ -624,3 +624,30 @@ test('todo checklist, media_present guard, session_search scope and lazy extende
   assert.equal(fRes.ok, true)
   assert.equal(fRes.count, 1)
 })
+
+test('hitting step limit triggers a final tool-less wrap-up synthesis instead of discarding work', async () => {
+  const seen = []
+  const { ctx, state } = sandbox((req) => {
+    seen.push(req)
+    if (seen.length === 1) {
+      return {
+        text: 'Searching one more source...',
+        toolCalls: [{ id: 'tc_lim', name: 'web_search', arguments: JSON.stringify({ query: 'extra' }) }],
+      }
+    }
+    return { text: 'Final verified synthesis with sources.' }
+  })
+  state.threads.ooze = { id: 't_lim', lines: [{ mine: true, text: 'Find archives', at: Date.now() }] }
+  const out = await ctx.runDoodTurn({
+    bot: state.bots[0],
+    threadObj: state.threads.ooze,
+    threadKey: 'ooze',
+    maxSteps: 1,
+    run: { id: 'r_lim', requestIds: new Set(), cancelled: false },
+  })
+  assert.equal(seen.length, 2)
+  assert.deepEqual(seen[1].tools, [])
+  assert.equal(seen[1].messages.at(-1).role, 'user')
+  assert.match(seen[1].messages.at(-1).content, /Step or budget limit reached/)
+  assert.equal(out, 'Final verified synthesis with sources.')
+})

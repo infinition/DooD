@@ -72,12 +72,7 @@ impl Turn {
         true
     }
 
-    fn next(&mut self) -> V {
-        if self.step >= self.limit {
-            return json!({"action":"limit"});
-        }
-        self.step += 1;
-        let compacted = self.compact();
+    fn outbound_messages(&self) -> Vec<V> {
         let mut outbound = self.messages.clone();
         if !self.findings.is_empty() {
             let ledger = self
@@ -99,7 +94,16 @@ impl Turn {
                 "content":format!("[Verified Findings Ledger, survives compaction]\n{}", ledger)
             }));
         }
-        json!({"action":"model","messages":outbound,"compacted":compacted,"limit":self.limit,"findings":self.findings.len()})
+        outbound
+    }
+
+    fn next(&mut self) -> V {
+        if self.step >= self.limit {
+            return json!({"action":"limit","messages":self.outbound_messages()});
+        }
+        self.step += 1;
+        let compacted = self.compact();
+        json!({"action":"model","messages":self.outbound_messages(),"compacted":compacted,"limit":self.limit,"findings":self.findings.len()})
     }
     fn escalate(&mut self, req: &V) -> V {
         let wanted = req["limit"].as_u64().unwrap_or(28).clamp(1, 32) as u32;
@@ -138,7 +142,8 @@ impl Turn {
                 "action":"budget",
                 "usedTokens":self.used_tokens,
                 "maxTokens":self.max_tokens,
-                "usedCalls":self.used_calls
+                "usedCalls":self.used_calls,
+                "messages":self.outbound_messages()
             });
         }
         let calls = req["calls"].as_array().cloned().unwrap_or_default();
@@ -146,7 +151,7 @@ impl Turn {
             return json!({"action":"done","usedTokens":self.used_tokens,"usedCalls":self.used_calls});
         }
         if calls.len() > 32 || self.step >= self.limit {
-            return json!({"action":"limit"});
+            return json!({"action":"limit","messages":self.outbound_messages()});
         }
         self.used_calls = self.used_calls.saturating_add(calls.len() as u32);
         if self.max_calls > 0 && self.used_calls > self.max_calls {
@@ -154,7 +159,8 @@ impl Turn {
                 "action":"budget",
                 "usedTokens":self.used_tokens,
                 "maxTokens":self.max_tokens,
-                "usedCalls":self.used_calls
+                "usedCalls":self.used_calls,
+                "messages":self.outbound_messages()
             });
         }
         let mut ids = HashSet::new();
@@ -495,5 +501,23 @@ mod tests {
         assert_eq!(next["findings"], 1);
         let last_msg = next["messages"].as_array().unwrap().last().unwrap();
         assert!(last_msg["content"].as_str().unwrap().contains("Tank build 2002.03"));
+    }
+    #[test]
+    fn limit_returns_messages_with_findings_for_wrapup() {
+        let mut e = setup();
+        assert_eq!(
+            e.dispatch(json!({"turn":"lim1","op":"begin","limit":1,"allowed":["web_search"],"messages":[{"role":"user","content":"find files"}]}))
+                .unwrap()["action"],
+            "model"
+        );
+        e.dispatch(json!({"turn":"lim1","op":"finding","claim":"Verified ZIP","source":"https://example.org/a.zip"}))
+            .unwrap();
+        let limited = e
+            .dispatch(json!({"turn":"lim1","op":"respond","calls":[{"id":"c1","name":"web_search","arguments":"{\"query\":\"more\"}"}]}))
+            .unwrap();
+        assert_eq!(limited["action"], "limit");
+        let msgs = limited["messages"].as_array().unwrap();
+        assert!(msgs.iter().any(|m| m["content"].as_str().unwrap_or("").contains("Verified ZIP")));
+        assert!(msgs.iter().all(|m| m.get("tool_calls").is_none()));
     }
 }

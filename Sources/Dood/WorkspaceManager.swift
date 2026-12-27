@@ -53,7 +53,8 @@ enum SkillStore {
            - `web_discover` with `mode: "auto"` (page + robots/sitemap + Wayback CDX), `"links"` (frames & downloads), `"archive"` (Wayback CDX), `"sitemap"`, `"subdomains"`, and `ext: "pdf,zip,dsparty"`.
         2. Query in both the user's language (e.g. French player/forum terms) and English when searching niche or historical topics.
         3. Never conclude a resource does not exist solely because major English hubs have no match; check regional forums, legacy framesets and Wayback CDX.
-        4. Cross-check dates, numbers and claims across sources and cite clickable Markdown links `[title](https://...)`.
+        4. If a site requires login, CAPTCHA or a download countdown/wait-gate, stop immediately and provide the direct page URL to the user instead of sleeping or automating the gate.
+        5. Cross-check dates, numbers and claims across sources and cite clickable Markdown links `[title](https://...)`.
         <!-- dood-skill:v2 -->
         """
       ),

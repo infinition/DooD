@@ -1637,7 +1637,7 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
     skills.length
       ? `Available Skills (call load_skill(name) only when the task matches):\n${skills.map((s) => `- ${s.slug}: ${s.description}`).join('\n')}`
       : '',
-    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Prefer edit_file over write_file when modifying existing files. Never invent tool results or claim an action succeeded unless the tool returned ok:true.${hasPack(bot, 'web') ? ' For web research: whenever the user writes in a non-English language, systematically run parallel queries in BOTH English AND the user’s language (using natural local terms, forums and fan sites), including on follow-up searches; use web_discover to inspect links, download buttons, frames and Wayback archives; never conclude a resource does not exist from major English hubs alone.' : ''}`,
+    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Prefer edit_file over write_file when modifying existing files. Never invent tool results or claim an action succeeded unless the tool returned ok:true.${hasPack(bot, 'web') ? ' For web research: whenever the user writes in a non-English language, systematically run parallel queries in BOTH English AND the user’s language (using natural local terms, forums and fan sites), including on follow-up searches; use web_discover to inspect links, download buttons, frames and Wayback archives; never conclude a resource does not exist from major English hubs alone; if a site enforces login, CAPTCHA or a download countdown/wait-gate, stop immediately and give the user the direct page URL instead of sleeping or automating the gate.' : ''}`,
     extraNote || '',
   ]
   return lines.filter(Boolean).join('\n\n')
@@ -2180,6 +2180,7 @@ async function runDoodTurn({
   liveMode = 'working',
   liveLabel = '',
   hop = 0,
+  maxSteps = 0,
   run,
 }) {
   if (run.cancelled) return ''
@@ -2213,19 +2214,21 @@ async function runDoodTurn({
     messages.push({ role: 'user', content: directQuestion })
   }
 
-  const limit = currentPermissionMode() === 'full' ? 32 : hasPack(bot, 'dev') ? 24 : 10
+  const limit = maxSteps > 0 ? maxSteps : currentPermissionMode() === 'full' ? 32 : hasPack(bot, 'dev') ? 24 : 10
   const turn = newID()
   let resolved = resolveProviderForBot(bot)
   let usedFallback = false
   const usedToolSteps = []
   const soul = botSoul(bot)
   let frame
+  let lastModelMessages = messages
   setDoodLiveState(bot.id, liveMode, liveLabel || t('doodThinking').replace('{name}', bot.name))
   try {
     frame = await transition(turn, 'begin', {
       limit, messages, local: resolved.authMode === 'local', allowed: [...allowedNames],
     })
     while (frame.action === 'model' && !run.cancelled) {
+      if (Array.isArray(frame.messages)) lastModelMessages = frame.messages
       updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
       const streamId = newID()
       let streamed = ''
@@ -2352,8 +2355,53 @@ async function runDoodTurn({
       if (run.cancelled) break
       frame = await transition(turn, 'observe', { items })
     }
-    if (frame.action === 'limit') throw new Error(t('stepLimit'))
-    if (frame.action === 'budget') throw new Error(t('budgetReached'))
+    if ((frame.action === 'limit' || frame.action === 'budget') && !run.cancelled) {
+      const note = t(frame.action === 'budget' ? 'budgetReached' : 'stepLimit')
+      pushActivityLine(threadObj, threadKey, note)
+      updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
+      const wrapMessages = [
+        ...(Array.isArray(frame.messages) && frame.messages.length ? frame.messages : lastModelMessages),
+        {
+          role: 'user',
+          content:
+            '[System notice] Step or budget limit reached. Do not call any more tools. Deliver a clear, structured final synthesis of everything verified so far, citing sources and noting any remaining blockers.',
+        },
+      ]
+      const wrapStreamId = newID()
+      let wrapStreamed = ''
+      const wrapRes = await callNativeLLM(
+        {
+          providerId: resolved.id,
+          kind: resolved.kind,
+          authMode: resolved.authMode,
+          baseURL: resolved.baseURL,
+          model: resolved.model,
+          messages: wrapMessages,
+          tools: [],
+          temperature: soul.temperature,
+          reasoning: soul.reasoning,
+          maxTokens: resolved.authMode === 'local' ? 4096 : 8192,
+        },
+        (chunk) => {
+          if (run.cancelled) return
+          wrapStreamed += chunk
+          streamIntoThread(threadObj, threadKey, bot, wrapStreamId, chunk)
+        },
+        run,
+      )
+      const wrapText = (wrapRes.text || wrapStreamed || '').trim()
+      let wrapLine = threadObj.lines.findLast((l) => l.stream === wrapStreamId && l.from === bot.id)
+      if (wrapText && !wrapLine) {
+        wrapLine = { from: bot.id, text: wrapText, at: Date.now() }
+        threadObj.lines.push(wrapLine)
+      }
+      if (wrapLine) {
+        for (const key of ['usage', 'durationMs', 'model']) if (wrapRes[key]) wrapLine[key] = wrapRes[key]
+      }
+      save()
+      if (page === 'chat' && threadId() === threadKey) refreshInbox()
+      return wrapText
+    }
     return ''
   } finally {
     if (frame && ['model', 'tools'].includes(frame.action)) await transition(turn, 'cancel').catch(() => {})
