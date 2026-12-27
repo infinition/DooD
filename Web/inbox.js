@@ -234,6 +234,9 @@ function refreshInbox() {
       ? lines
           .map((line) => {
             if (line.activity) {
+              if (line.detail) {
+                return `<details class="activityPill expandable"><summary><span>${esc(line.text)}</span>${icon('down')}</summary><div class="activityDetail mdBody">${formatBody(line.detail)}</div></details>`
+              }
               return `<div class="activityPill"><span>${esc(line.text)}</span></div>`
             }
             const m = state.tasks.find((m) => m.id === line.task)

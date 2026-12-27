@@ -496,11 +496,44 @@ function resolveAssignees(names, fallbackBot) {
   return found.length ? [...new Set(found)] : [fallbackBot.id]
 }
 
-function pushActivityLine(threadObj, key, text) {
-  if (!threadObj) return
-  threadObj.lines.push({ activity: true, text, at: Date.now() })
+function pushActivityLine(threadObj, key, text, detail = '') {
+  if (!threadObj) return null
+  const entry = { activity: true, text, ...(detail ? { detail } : {}), at: Date.now() }
+  threadObj.lines.push(entry)
   save()
   if (page === 'chat' && threadId() === key) refreshInbox()
+  return entry
+}
+
+function formatToolDetail(name, args, result) {
+  const parts = []
+  if (name === 'web_search') {
+    parts.push(`**Query:** \`${args.query || ''}\``)
+    if (Array.isArray(result?.results) && result.results.length) {
+      parts.push(
+        result.results
+          .map((r) => `- [${r.title || r.url}](${r.url})${r.snippet ? ' : ' + r.snippet : ''}`)
+          .join('\n'),
+      )
+    } else if (result?.error) parts.push(`Error: ${result.error}`)
+  } else if (name === 'web_fetch') {
+    parts.push(`**URL:** ${args.url || ''}`)
+    if (result?.title) parts.push(`**Title:** ${result.title}`)
+    if (result?.status) parts.push(`HTTP ${result.status}`)
+    if (result?.error) parts.push(`Error: ${result.error}`)
+  } else if (name === 'run_shell') {
+    parts.push('```sh\n' + ((args.cwd ? `cd ${args.cwd} && ` : '') + (args.command || '')) + '\n```')
+    if (result?.stdout) parts.push('```\n' + result.stdout.slice(0, 1800) + '\n```')
+    if (result?.stderr) parts.push('```\n' + result.stderr.slice(0, 800) + '\n```')
+    if (result?.error) parts.push(`Error: ${result.error}`)
+  } else if (name === 'write_file') {
+    parts.push(`**Path:** \`${args.path || ''}\` (${result?.bytes ?? String(args.content || '').length} bytes)`)
+    if (result?.error) parts.push(`Error: ${result.error}`)
+  } else {
+    parts.push('```json\n' + JSON.stringify(args, null, 2) + '\n```')
+    if (result?.error) parts.push(`Error: ${result.error}`)
+  }
+  return parts.join('\n\n')
 }
 
 function renderMessageHTML(text) {
@@ -661,9 +694,15 @@ async function executeAgentTool(name, args, ctx) {
         return { ok: false, error: 'User denied permission for this action.' }
       }
     }
-    pushActivityLine(threadObj, threadKey, activity)
+    const pill = pushActivityLine(threadObj, threadKey, activity, formatToolDetail(name, args, null))
     updateLiveStatus(activity)
-    return await callNativeTool(name, args)
+    const res = await callNativeTool(name, args)
+    if (pill) {
+      pill.detail = formatToolDetail(name, args, res)
+      save()
+      if (page === 'chat' && threadId() === threadKey) refreshInbox()
+    }
+    return res
   }
 
   if (name === 'ask_dood') {
@@ -686,7 +725,7 @@ async function executeAgentTool(name, args, ctx) {
       .replace('{from}', bot.name)
       .replace('{to}', peer.name)
       .replace('{q}', shortSpeech(question, 72))
-    pushActivityLine(threadObj, threadKey, note)
+    pushActivityLine(threadObj, threadKey, note, `**${bot.name} -> ${peer.name}**\n\n${question}`)
     updateLiveStatus(t('doodConsulting').replace('{from}', bot.name).replace('{to}', peer.name))
     const peerReply = await runDoodTurn({
       bot: peer,
@@ -731,6 +770,7 @@ async function executeAgentTool(name, args, ctx) {
       t('missionPlannedNote')
         .replace('{title}', shortSpeech(title, 60))
         .replace('{when}', stamp(due)),
+      `**${title}**\n\n${stamp(due)} · ${members.map((id) => byID(id)?.name).filter(Boolean).join(', ')}`,
     )
     return {
       ok: true,
@@ -769,6 +809,7 @@ async function executeAgentTool(name, args, ctx) {
       t('watcherCreatedNote')
         .replace('{name}', label)
         .replace('{interval}', intervalMinutes.toLocaleString(state.lang)),
+      `**${label}** (${kind})\n\n\`${target}\`${watcher.keyword ? `\n\nKeyword: \`${watcher.keyword}\`` : ''}`,
     )
     return { ok: true, id: watcher.id, name: label, kind, target, intervalMinutes }
   }

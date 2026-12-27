@@ -813,7 +813,7 @@ body:not(.messagesView) header .tools button:hover {
   justify-content: center;
   margin: 6px 0;
 }
-.activityPill span {
+.activityPill > span {
   display: inline-block;
   padding: 4px 11px;
   border-radius: 999px;
@@ -824,6 +824,52 @@ body:not(.messagesView) header .tools button:hover {
   line-height: 1.4;
   max-width: 92%;
   text-align: center;
+}
+details.activityPill.expandable {
+  display: block;
+  width: fit-content;
+  max-width: min(94%, 640px);
+  margin: 6px auto;
+  border-radius: 14px;
+  background: #1a1d2c;
+  border: 1px solid #ffffff1c;
+  overflow: hidden;
+}
+details.activityPill.expandable summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 11px;
+  color: #bcc7e6;
+  font-size: 11px;
+  line-height: 1.4;
+}
+details.activityPill.expandable summary::-webkit-details-marker {
+  display: none;
+}
+details.activityPill.expandable summary:hover {
+  background: #ffffff0a;
+  color: #eef2ff;
+}
+details.activityPill.expandable summary .icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  transition: transform 0.16s ease;
+}
+details.activityPill.expandable[open] summary .icon {
+  transform: rotate(180deg);
+}
+details.activityPill.expandable .activityDetail {
+  padding: 9px 12px 10px;
+  border-top: 1px solid #ffffff14;
+  background: #121420;
+  font-size: 12px;
+  color: #d8ddf0;
+  text-align: left;
 }
 .promptSnippet {
   margin-top: 4px;

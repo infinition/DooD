@@ -112,6 +112,8 @@ test('ReAct loop executes ask_dood, schedule_mission and create_watcher end-to-e
     ['brainy', 'Yes, 42 checks out.'],
     ['ooze', 'Brainy confirmed, mission and watcher ready.'],
   ])
+  const askPill = state.threads.ooze.lines.find((l) => l.activity && l.detail?.includes('Is 42 safe?'))
+  assert.ok(askPill)
 })
 
 test('mutating computer tools wait for explicit user approval unless autoApprove is enabled', async () => {
