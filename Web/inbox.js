@@ -131,7 +131,8 @@ function enterChat(i = state.selected) {
   pageTo('chat')
 }
 let detailView = 'activity',
-  searchText = ''
+  searchText = '',
+  showArchived = false
 function compactName(ids) {
   return ids
     .map((id) => byID(id)?.name)
@@ -139,40 +140,51 @@ function compactName(ids) {
     .join(', ')
 }
 function botRow(ids, action, idx) {
-  const selected = ids.slice().sort().join('_') === threadId()
+  const key = ids.slice().sort().join('_')
+  const selected = key === threadId()
+  const archived = !!state.threads[key]?.archived
   const names = compactName(ids)
   const avatars = ids
     .slice(0, 2)
     .map((id) => thumbnail(byID(id)))
     .join('')
+  const rowOps = `<span class="rowHoverOps">${btn('archiveThread:' + key, icon('archive'), archived ? 'unarchiveThread' : 'archiveThread', 'rowMiniBtn')}${btn('deleteThread:' + key, icon('erase'), 'deleteThread', 'rowMiniBtn danger')}</span>`
   const toggle =
     idx == null
       ? ''
       : btn('recipient:' + idx, icon(recipients.includes(ids[0]) ? 'save' : 'add'), 'addToChat', 'include')
   return `<div class="personRow ${selected ? 'chosen' : ''}">
- ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}</span><span class="personCopy">${esc(names)}<small data-preview="${ids.slice().sort().join('_')}"></small></span>`, 'openChat', 'person')}
- ${toggle}</div>`
+ ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}</span><span class="personCopy">${esc(names)}<small data-preview="${key}"></small></span>`, 'openChat', 'person')}
+ ${rowOps}${toggle}</div>`
 }
 function inbox() {
   recipients = recipients.filter(byID)
   if (!recipients.length) recipients = [current().id]
   const names = compactName(recipients)
   const groupKeys = Object.keys(state.threads).filter((k) => k.includes('_') && k.split('_').every(byID))
-  const people =
-    state.bots.map((bot, i) => botRow([bot.id], 'solo:' + i, i)).join('') +
-    groupKeys.map((k) => botRow(k.split('_'), 'reopen:' + k)).join('')
+  const allRows = [
+    ...state.bots.map((bot, i) => ({ key: bot.id, ids: [bot.id], action: 'solo:' + i, idx: i })),
+    ...groupKeys.map((k) => ({ key: k, ids: k.split('_'), action: 'reopen:' + k, idx: null })),
+  ]
+  const archivedCount = allRows.filter((r) => state.threads[r.key]?.archived).length
+  if (!archivedCount && showArchived) showArchived = false
+  const visibleRows = allRows.filter((r) => Boolean(state.threads[r.key]?.archived) === showArchived)
+  const people = visibleRows.length
+    ? visibleRows.map((r) => botRow(r.ids, r.action, r.idx)).join('')
+    : `<small class="emptyListNote">${t(showArchived ? 'noArchivedChats' : 'noActiveChats')}</small>`
   const primaryBot = byID(recipients[0])
   const resolvedEngine = typeof resolveProviderForBot === 'function' && primaryBot ? resolveProviderForBot(primaryBot) : null
   const hint = compose === 'mission' ? t('promptMission') : t('chatHint').replace('{name}', names)
   const permMode = typeof currentPermissionMode === 'function' ? currentPermissionMode() : 'auto'
-  const permHTML = `<div class="permSwitch" role="group" aria-label="${esc(t('permMode'))}">${['ask', 'auto', 'turbo']
-    .map((m) => btn('setPermMode:' + m, t('perm_' + m), 'permTip_' + m, 'permChip ' + m + (permMode === m ? ' on' : '')))
-    .join('')}</div>`
+  const permHTML = `<select id="permSelect" class="permSelect ${permMode}" title="${esc(t('permTip_' + permMode))}" aria-label="${esc(t('permMode'))}">${['ask', 'auto', 'full']
+    .map((m) => `<option value="${m}" ${permMode === m ? 'selected' : ''}>${esc(t('perm_' + m))}</option>`)
+    .join('')}</select>`
   return `<main class="inbox ${agendaOpen ? 'details' : ''}">
- <section class="people"><div class="peopleTitle">${t('botList')}${ib('add')}</div>
+ <section class="people"><div class="peopleTitle">${t('botList')}${btn('newChat', icon('add'), 'newConversation', 'square')}</div>
  <label class="findChat">${icon('search')}<input type="search" id="searchBot" placeholder="${t('findChat')}" value="${esc(searchText)}"></label>
+ ${archivedCount ? `<div class="archiveBar">${btn('toggleArchived', icon('archive') + `<span>${t(showArchived ? 'backToActive' : 'archivedChats')} (${archivedCount})</span>`, 'archivedChats', 'archiveToggle ' + (showArchived ? 'active' : ''))}</div>` : ''}
  <div class="peopleStrip">${people}</div>
- ${btn('team', icon('group') + '<span>' + t('group') + '</span>', 'group', 'teamButton')}</section>
+ <div class="sidebarFoot">${btn('team', icon('group') + '<span>' + t('group') + '</span>', 'group', 'teamButton')}${btn('settings', icon('settings'), 'settings', 'square sidebarSettings')}</div></section>
  <section class="thread">
  <div class="threadHead">${btn('plan', thumbnail(primaryBot) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
@@ -297,7 +309,8 @@ function profile(tasks, watchersHTML = '') {
           return `<h4>${t('memory')}</h4><div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps">${btn('toggleMemShared', t(typeof memorySharedToggle !== 'undefined' && memorySharedToggle ? 'memShared' : 'memPrivate'), 'memScope', 'chipToggle ' + (typeof memorySharedToggle !== 'undefined' && memorySharedToggle ? 'on' : ''))}${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}`
         })()
       : ''
-  return `<div class="detailTop">${ib('erase', 'clearThread') + ib('close', 'plan')}</div>
+  const isArchived = !!state.threads[threadId()]?.archived
+  return `<div class="detailTop"><div class="detailLeftOps">${btn('archiveThread:' + threadId(), icon('archive'), isArchived ? 'unarchiveThread' : 'archiveThread', 'square')}${ib('erase', 'clearThread')}</div>${ib('close', 'plan')}</div>
  <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
  <h3>${esc(compactName(recipients))}</h3>
  <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
@@ -322,7 +335,7 @@ function refreshInbox() {
   const formatBody = (txt) => (typeof renderMarkdown === 'function' ? renderMarkdown(txt) : `<p>${esc(txt)}</p>`)
   const approvalHTML =
     typeof pendingApproval !== 'undefined' && pendingApproval && pendingApproval.threadKey === threadId()
-      ? `<div class="approvalCard"><strong>${esc(t('approvalPrompt').replace('{name}', pendingApproval.botName).replace('{tool}', pendingApproval.tool))}</strong><pre>${esc(pendingApproval.preview)}</pre><div class="approvalOps">${btn('denyTool:' + pendingApproval.id, t('deny'), 'deny', 'danger')}${currentPermissionMode() === 'ask' ? btn('approveAuto:' + pendingApproval.id, t('approveAndAuto'), 'approveAndAuto') : btn('approveTurbo:' + pendingApproval.id, t('approveAndTurbo'), 'approveAndTurbo')}${btn('approveTool:' + pendingApproval.id, t('approve'), 'approve', 'primary')}</div></div>`
+      ? `<div class="approvalCard"><strong>${esc(t('approvalPrompt').replace('{name}', pendingApproval.botName).replace('{tool}', pendingApproval.tool))}</strong><pre>${esc(pendingApproval.preview)}</pre><div class="approvalOps">${btn('denyTool:' + pendingApproval.id, t('deny'), 'deny', 'danger')}${currentPermissionMode() === 'ask' ? btn('approveAuto:' + pendingApproval.id, t('approveAndAuto'), 'approveAndAuto') : btn('approveFull:' + pendingApproval.id, t('approveAndFull'), 'approveAndFull')}${btn('approveTool:' + pendingApproval.id, t('approve'), 'approve', 'primary')}</div></div>`
       : ''
   const emptyHTML =
     typeof isLiveAI === 'function' && !isLiveAI()
@@ -351,10 +364,13 @@ function refreshInbox() {
                 : ''
             if (line.at) prevAt = line.at
             if (line.activity) {
-              if ((line.kind === 'handoff' || line.kind === 'solicited') && line.targetBotId) {
+              if ((line.kind === 'handoff' || line.kind === 'solicited' || line.kind === 'replySent') && line.targetBotId) {
                 const target = byID(line.targetBotId)
                 const mini = target ? `<span class="miniAvatar">${thumbnail(target)}</span>` : ''
                 const targetName = target ? `<b>${esc(target.name)}</b>` : ''
+                if (!line.detail) {
+                  return `${divider}<div class="activityPill handoffStatic"><button type="button" class="handoffJumpInline" data-action="openBotThread:${target?.id || ''}"><span class="handoffLead">${esc(line.text)} ${mini} ${targetName}</span></button></div>`
+                }
                 const jump = target
                   ? `<div class="handoffJump">${btn('openBotThread:' + target.id, t('openBotThread').replace('{name}', target.name), 'openChat', 'chipBtn')}</div>`
                   : ''
@@ -374,7 +390,8 @@ function refreshInbox() {
             const sender = byID(line.from)
             const streamAttr = line.stream ? ` data-stream="${esc(line.stream)}"` : ''
             const who = line.mine ? t('me') : sender?.name || t('brand')
-            const bubble = `<div class="line ${line.mine ? 'mine' : ''}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small>${formatMeta(line)}</div><div class="mdBody">${formatBody(line.text)}</div>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
+            const peerCls = line.peerIncoming ? ' peerIncoming' : ''
+            const bubble = `<div class="line ${line.mine ? 'mine' : ''}${peerCls}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small>${formatMeta(line)}</div><div class="mdBody">${formatBody(line.text)}</div>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
             return (
               divider +
               (sender && !line.mine
@@ -447,6 +464,15 @@ function wireInbox() {
   $('#searchBot').oninput = (e) => {
     searchText = e.target.value
     filterRows()
+  }
+  if ($('#permSelect')) {
+    $('#permSelect').onchange = (e) => {
+      if (typeof setPermissionMode === 'function') {
+        setPermissionMode(e.target.value)
+        save()
+        render()
+      }
+    }
   }
   wirePortraits()
   const field = $('#quick'),

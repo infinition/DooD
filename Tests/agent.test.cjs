@@ -117,8 +117,17 @@ test('ReAct loop executes ask_dood, schedule_mission and create_watcher end-to-e
   assert(visits.some((v) => v.includes('ooze') && v.includes('brainy')))
   const oozeSpoken = Array.from(state.threads.ooze.lines.filter((l) => l.from), (l) => [l.from, l.text])
   assert.deepEqual(oozeSpoken, [['ooze', 'Brainy confirmed, mission and watcher ready.']])
-  const brainySpoken = Array.from(state.threads.brainy.lines.filter((l) => l.from), (l) => [l.from, l.text])
+  const brainySpoken = Array.from(
+    state.threads.brainy.lines.filter((l) => l.from === 'brainy'),
+    (l) => [l.from, l.text],
+  )
   assert.deepEqual(brainySpoken, [['brainy', 'Yes, 42 checks out.']])
+  const incomingPeerMsg = state.threads.brainy.lines.find((l) => l.peerIncoming && l.from === 'ooze')
+  assert.equal(incomingPeerMsg?.text, 'Is 42 safe?')
+  const replySentPill = state.threads.brainy.lines.find(
+    (l) => l.activity && l.kind === 'replySent' && l.targetBotId === 'ooze',
+  )
+  assert.ok(replySentPill)
   const askPill = state.threads.ooze.lines.find(
     (l) => l.activity && l.kind === 'handoff' && l.targetBotId === 'brainy' && l.detail?.includes('Is 42 safe?'),
   )
@@ -130,8 +139,8 @@ test('ReAct loop executes ask_dood, schedule_mission and create_watcher end-to-e
   assert.ok(solicitedPill)
 })
 
-test('permission modes (ask, auto, turbo) enforce workspace and safety boundaries cleanly', async () => {
-  const { ctx, state } = sandbox()
+test('permission modes (ask, auto, full) enforce workspace and safety boundaries cleanly', async () => {
+  const { ctx } = sandbox()
   const bot = { id: 'glitch', name: 'Glitch', workspace: '/Users/demo/project' }
 
   // Ask mode: asks for all mutating tools
@@ -148,11 +157,81 @@ test('permission modes (ask, auto, turbo) enforce workspace and safety boundarie
   assert.equal(ctx.shouldRequireApproval(bot, 'run_shell', { command: 'rm -rf build' }), true)
   assert.equal(ctx.shouldRequireApproval(bot, 'open_mac', { target: 'Safari' }), true)
 
-  // Turbo mode: auto-runs normal & risky dev commands, still guards catastrophic system wipes
-  ctx.setPermissionMode('turbo')
+  // Full Auto mode (also migrates legacy 'turbo'): auto-runs normal & risky dev commands, guards catastrophic wipes
+  ctx.setPermissionMode('full')
   assert.equal(ctx.shouldRequireApproval(bot, 'run_shell', { command: 'rm -rf build' }), false)
   assert.equal(ctx.shouldRequireApproval(bot, 'edit_file', { path: '/tmp/out.txt' }), false)
   assert.equal(ctx.shouldRequireApproval(bot, 'run_shell', { command: 'rm -rf /' }), true)
+})
+
+test('delegated Dood keeps own thread continuity and dev tools, and multiple ask_dood run in parallel', async () => {
+  let brainyMessagesSeen = null
+  let maxConcurrent = 0
+  let inFlight = 0
+  const { ctx, state } = sandbox()
+  state.bots.push({
+    id: 'glitch',
+    name: 'Glitch',
+    mood: 2,
+    room: 2,
+    sleep: false,
+    items: [],
+    role: 'Coder',
+    packs: ['dev', 'web'],
+  })
+  state.threads.brainy = {
+    id: 't-brainy',
+    lines: [{ mine: true, text: 'Previous context: project uses SwiftPM', at: Date.now() - 60000 }],
+  }
+  const origPost = ctx.post
+  let turn = 0
+  ctx.post = (action, value) => {
+    if (action === 'llmRequest') {
+      const req = JSON.parse(value)
+      turn++
+      if (turn === 1) {
+        queueMicrotask(() =>
+          ctx.window.onLLMEvent(
+            JSON.stringify({
+              id: req.id,
+              type: 'done',
+              text: '',
+              toolCalls: [
+                { id: 'p1', name: 'ask_dood', arguments: JSON.stringify({ target_name: 'Brainy', question: 'Check SwiftPM' }) },
+                { id: 'p2', name: 'ask_dood', arguments: JSON.stringify({ target_name: 'Glitch', question: 'Check tests' }) },
+              ],
+            }),
+          ),
+        )
+        return
+      }
+      if (req.messages[0].content.includes('You are Brainy')) {
+        brainyMessagesSeen = req.messages
+        // Delegated Dood retains its own dev tools like edit_file
+        assert.ok((req.tools || []).some((x) => x.function.name === 'edit_file'))
+      }
+      if (turn === 2 || turn === 3) {
+        inFlight++
+        maxConcurrent = Math.max(maxConcurrent, inFlight)
+        setTimeout(() => {
+          inFlight--
+          ctx.window.onLLMEvent(JSON.stringify({ id: req.id, type: 'done', text: 'Done from peer.', toolCalls: [] }))
+        }, 15)
+        return
+      }
+      queueMicrotask(() =>
+        ctx.window.onLLMEvent(JSON.stringify({ id: req.id, type: 'done', text: 'All peers replied.', toolCalls: [] })),
+      )
+      return
+    }
+    return origPost(action, value)
+  }
+
+  await ctx.runLiveConversation({ id: 'r-par', kind: 'conversation', members: ['ooze'], created: Date.now() }, 'ooze')
+
+  assert.equal(maxConcurrent, 2)
+  assert.ok(brainyMessagesSeen.some((m) => String(m.content).includes('Previous context: project uses SwiftPM')))
+  assert.ok(brainyMessagesSeen.some((m) => String(m.content).includes('Check SwiftPM')))
 })
 
 test('mutating computer tools wait for explicit user approval in ask mode', async () => {

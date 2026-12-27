@@ -529,7 +529,7 @@
   gap: 6px;
   padding: 8px 10px;
   border-radius: 14px;
-  background: #131524;
+  background: #181818;
   border: 1px solid var(--line);
 }
 .pickerTop {
@@ -557,7 +557,7 @@
   height: 34px;
   flex: none;
   border-radius: 9px;
-  background: #1f2238;
+  background: #222222;
   border: 1px solid #ffffff14;
   display: grid;
   place-items: center;
@@ -578,7 +578,7 @@
 .pickerMeta strong {
   font-size: 12px;
   font-weight: 700;
-  color: #f3f4ff;
+  color: #f0f0f0;
 }
 .pickerMeta small {
   display: flex;
@@ -600,7 +600,7 @@
   width: 28px;
   min-height: 28px;
   border-radius: 8px;
-  background: #25283d;
+  background: #262626;
 }
 .pickerCount {
   min-width: 34px;
@@ -638,7 +638,7 @@
   gap: 8px;
   padding: 10px;
   border-radius: 14px;
-  background: #131524;
+  background: #181818;
   border: 1px solid var(--line);
 }
 .rigBox .toolRow {
@@ -686,7 +686,7 @@
   padding: 0 10px;
   font-size: 12px;
   border-radius: 999px;
-  background: #141728;
+  background: #1a1a1a;
   color: var(--muted);
 }
 .partChips .chip.active {
@@ -712,15 +712,15 @@
   display: flex;
   flex-direction: column;
   border-radius: 13px;
-  background: #111424;
+  background: #171717;
   border: 1px solid var(--line);
   transition:
     border-color 0.16s,
     background 0.16s;
 }
 .partCard:hover {
-  border-color: #ffffff38;
-  background: #181c30;
+  border-color: #ffffff34;
+  background: #222222;
 }
 .partCard.equipped {
   border-color: var(--accent);
@@ -782,7 +782,7 @@
   min-height: 24px;
   padding: 0;
   border-radius: 7px;
-  background: #0d1020e0;
+  background: #181818e6;
   border: 1px solid #ffffff24;
 }
 .miniBtn .icon {
@@ -820,7 +820,8 @@
   width: 100%;
   min-height: 34px;
   font-size: 12px;
-  background: #121422;
+  background: #141414;
+  border: 1px solid #ffffff16;
 }
 .aiActions {
   display: flex;
@@ -837,10 +838,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
+  padding: 11px;
   border-radius: 14px;
-  background: #131524;
-  border: 1px solid var(--line);
+  background: #191919;
+  border: 1px solid #ffffff14;
 }
 .brainBox .promptField {
   flex-direction: column;
@@ -850,12 +851,12 @@
 .brainBox textarea {
   width: 100%;
   resize: vertical;
-  min-height: 64px;
+  min-height: 54px;
   font: inherit;
   font-size: 12px;
   color: inherit;
-  background: #121320;
-  border: 1px solid var(--line);
+  background: #131313;
+  border: 1px solid #ffffff16;
   border-radius: 10px;
   padding: 8px 10px;
   line-height: 1.45;

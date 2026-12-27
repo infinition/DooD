@@ -759,20 +759,27 @@ function clearDoodLiveState(botId) {
   if (typeof refreshPortraits === 'function') refreshPortraits()
 }
 
-const PERMISSION_MODES = ['ask', 'auto', 'turbo']
+const PERMISSION_MODES = ['ask', 'auto', 'full']
+const approvalQueue = []
+
+function normalizePermMode(m) {
+  if (m === 'turbo') return 'full'
+  return PERMISSION_MODES.includes(m) ? m : ''
+}
 
 function currentPermissionMode() {
-  const m = state?.ai?.permissionMode
-  if (PERMISSION_MODES.includes(m)) return m
-  if (state?.ai?.autoApprove) return 'turbo'
+  const m = normalizePermMode(state?.ai?.permissionMode)
+  if (m) return m
+  if (state?.ai?.autoApprove) return 'full'
   return 'auto'
 }
 
 function setPermissionMode(mode) {
-  if (!PERMISSION_MODES.includes(mode)) return
+  const norm = normalizePermMode(mode)
+  if (!norm) return
   const ai = ensureAIConfig()
-  ai.permissionMode = mode
-  ai.autoApprove = mode === 'turbo'
+  ai.permissionMode = norm
+  ai.autoApprove = norm === 'full'
 }
 
 function isCatastrophicCommand(cmd = '') {
@@ -812,7 +819,7 @@ function shouldRequireApproval(bot, toolName, args = {}) {
   if (!isMutatingTool(toolName, args)) return false
   const mode = currentPermissionMode()
   if (mode === 'ask') return true
-  if (mode === 'turbo') {
+  if (mode === 'full') {
     return toolName === 'run_shell' && isCatastrophicCommand(args.command)
   }
   // mode === 'auto'
@@ -1005,13 +1012,13 @@ function isMutatingTool(name, args = {}) {
   return false
 }
 
-function allowedToolNames(bot, allowAskDood = true, readOnly = false) {
+function allowedToolNames(bot, allowAskDood = true, delegated = false) {
   const packs = new Set(['core', ...botPacks(bot)])
   const names = []
   for (const [name, entry] of Object.entries(TOOL_CATALOG)) {
     if (!packs.has(entry.pack)) continue
     if (name === 'ask_dood' && (!allowAskDood || state.bots.length <= 1)) continue
-    if (readOnly && !['web_search', 'web_fetch', 'list_files', 'read_file', 'search_files', 'git_status', 'git_diff', 'git_log', 'list_schedule', 'load_skill', 'discover_tools'].includes(name)) {
+    if (delegated && ['schedule_mission', 'create_watcher', 'update_watcher', 'delete_watcher'].includes(name)) {
       continue
     }
     names.push(name)
@@ -1411,12 +1418,21 @@ function updateLiveStatus(text) {
 
 function resolveToolApproval(id, approved, nextMode = '') {
   if (!pendingApproval || pendingApproval.id !== id) return
-  if (approved && nextMode && PERMISSION_MODES.includes(nextMode)) {
-    setPermissionMode(nextMode)
+  const norm = normalizePermMode(nextMode)
+  if (approved && norm) {
+    setPermissionMode(norm)
     save()
   }
   const fn = pendingApproval.resolve
   pendingApproval = null
+  if (approvalQueue.length) {
+    pendingApproval = approvalQueue.shift()
+    if (pendingApproval && !shouldRequireApproval(pendingApproval.bot, pendingApproval.tool, pendingApproval.args)) {
+      const autoFn = pendingApproval.resolve
+      pendingApproval = null
+      autoFn(true)
+    }
+  }
   if (page === 'chat') refreshInbox()
   fn(approved)
 }
@@ -1439,16 +1455,23 @@ function requestToolApproval(bot, toolName, args, threadKey) {
     preview = `${args.target || ''}`
   }
   return new Promise((resolve) => {
-    pendingApproval = {
+    const item = {
       id: newID(),
       threadKey,
+      bot,
       botName: bot.name,
       tool: toolName,
+      args,
       preview,
       resolve,
     }
-    updateLiveStatus(t('waitingApproval').replace('{name}', bot.name))
-    if (page === 'chat') refreshInbox()
+    if (!pendingApproval) {
+      pendingApproval = item
+      updateLiveStatus(t('waitingApproval').replace('{name}', bot.name))
+      if (page === 'chat') refreshInbox()
+    } else {
+      approvalQueue.push(item)
+    }
   })
 }
 
@@ -1457,6 +1480,10 @@ function stopActiveTurn() {
     const fn = pendingApproval.resolve
     pendingApproval = null
     fn(false)
+  }
+  while (approvalQueue.length) {
+    const item = approvalQueue.shift()
+    item?.resolve?.(false)
   }
   if (!activeRun) return
   activeRun.cancelled = true
@@ -1587,6 +1614,7 @@ async function runDoodTurn({
   groupIds,
   extraNote = '',
   directQuestion = '',
+  delegated = false,
   liveMode = 'working',
   liveLabel = '',
   hop = 0,
@@ -1594,13 +1622,13 @@ async function runDoodTurn({
 }) {
   if (run.cancelled) return ''
   const allowAsk = hop < 2
-  const readOnly = Boolean(directQuestion)
+  const isDelegated = Boolean(delegated || directQuestion)
   const lastUserText =
     directQuestion ||
-    (threadObj?.lines || []).findLast((l) => l.mine && l.text)?.text ||
+    (threadObj?.lines || []).findLast((l) => (l.mine || l.peerIncoming) && l.text)?.text ||
     ''
-  const allowedNames = new Set(allowedToolNames(bot, allowAsk, readOnly))
-  const loadedTools = initialLoadedTools(bot, lastUserText, allowAsk, readOnly)
+  const allowedNames = new Set(allowedToolNames(bot, allowAsk, isDelegated))
+  const loadedTools = initialLoadedTools(bot, lastUserText, allowAsk, isDelegated)
   let memoryNote = ''
   if (bridge && lastUserText && typeof callNativeTool === 'function') {
     try {
@@ -1618,14 +1646,13 @@ async function runDoodTurn({
     } catch {}
   }
   const combinedExtra = [memoryNote, extraNote].filter(Boolean).join('\n\n')
-  const messages = directQuestion
-    ? [
-        { role: 'system', content: buildSystemPrompt(bot, groupIds, combinedExtra, loadedTools) },
-        { role: 'user', content: directQuestion },
-      ]
-    : buildConversationMessages(bot, threadObj, groupIds, combinedExtra, loadedTools)
+  const messages = buildConversationMessages(bot, threadObj, groupIds, combinedExtra, loadedTools)
+  if (directQuestion && !messages.some((m, i) => i > 0 && String(m.content || '').includes(directQuestion))) {
+    messages.push({ role: 'user', content: directQuestion })
+  }
 
-  const maxSteps = !readOnly && currentPermissionMode() === 'turbo' ? 32 : !readOnly && hasPack(bot, 'dev') ? 24 : 10
+  const maxSteps =
+    currentPermissionMode() === 'full' ? 32 : hasPack(bot, 'dev') ? 24 : 10
   const vigieSigFails = new Map()
   const vigieToolStreak = new Map()
   let finalReply = ''
@@ -1700,8 +1727,8 @@ async function runDoodTurn({
         })),
       })
 
-      for (const tc of toolCalls) {
-        if (run.cancelled) return finalReply
+      const runOneTool = async (tc) => {
+        if (run.cancelled) return { tc, output: { ok: false, error: 'Cancelled' } }
         const sig = `${tc.name}:${tc.arguments || '{}'}`
         const priorFails = vigieSigFails.get(sig) || 0
         let output
@@ -1742,6 +1769,23 @@ async function runDoodTurn({
             vigieToolStreak.set(tc.name, 0)
           }
         }
+        return { tc, output }
+      }
+
+      const parallelBatch =
+        toolCalls.length > 1 &&
+        toolCalls.every((tc) => ['ask_dood', 'web_search', 'web_fetch', 'read_file', 'list_files', 'search_files'].includes(tc.name))
+      const results = parallelBatch
+        ? await Promise.all(toolCalls.map(runOneTool))
+        : await (async () => {
+            const seq = []
+            for (const tc of toolCalls) {
+              if (run.cancelled) break
+              seq.push(await runOneTool(tc))
+            }
+            return seq
+          })()
+      for (const { tc, output } of results) {
         messages.push({
           role: 'tool',
           tool_call_id: tc.id,
@@ -1848,6 +1892,7 @@ async function executeAgentTool(name, args, ctx) {
     const shareThread = groupIds.includes(peer.id)
     const peerKey = shareThread ? threadKey : peer.id
     const peerThread = shareThread ? threadObj : (state.threads[peer.id] ??= { id: newID(), lines: [] })
+    if (peerThread.archived) peerThread.archived = false
 
     const handoffPill = {
       activity: true,
@@ -1864,7 +1909,12 @@ async function executeAgentTool(name, args, ctx) {
         kind: 'solicited',
         targetBotId: bot.id,
         text: t('solicitedBy'),
-        detail: `**${bot.name} -> ${peer.name}**\n\n${question}`,
+        at: Date.now(),
+      })
+      peerThread.lines.push({
+        from: bot.id,
+        peerIncoming: true,
+        text: question,
         at: Date.now(),
       })
     }
@@ -1877,13 +1927,23 @@ async function executeAgentTool(name, args, ctx) {
       threadObj: peerThread,
       threadKey: peerKey,
       groupIds: visitIds,
-      directQuestion: `[${bot.name}]: ${question}`,
-      extraNote: `${bot.name} is consulting you directly. Answer ONLY ${bot.name}'s question concisely in your own role and personality. You may use read-only search/fetch/file/git tools if needed, but do not create duplicate missions or watchers.`,
+      delegated: true,
+      directQuestion: shareThread ? `[${bot.name}]: ${question}` : '',
+      extraNote: `${bot.name} just sent you a message in your thread. Answer ${bot.name}'s request directly in your own role and personality using your enabled tools and workspace if needed. Do not create duplicate schedules or watchers.`,
       liveMode: 'collab',
       liveLabel: t('solicitedByShort').replace('{name}', bot.name),
       hop: hop + 1,
       run,
     })
+    if (!shareThread) {
+      peerThread.lines.push({
+        activity: true,
+        kind: 'replySent',
+        targetBotId: bot.id,
+        text: t('replySentTo'),
+        at: Date.now(),
+      })
+    }
     handoffPill.detail = `**${bot.name} -> ${peer.name}**\n\n${question}\n\n---\n\n**${peer.name}**\n\n${peerReply || '(no reply)'}`
     save()
     if (page === 'chat' && (threadId() === threadKey || threadId() === peerKey)) refreshInbox()
@@ -2069,15 +2129,17 @@ async function runLiveConversation(request, threadKey) {
   }
 }
 
-async function runLiveMeet(text, targetIdx = -1) {
+async function runLiveMeet(text, targetIdx = -1, invitedIds = null, topic = '') {
   if (!isLiveAI()) {
     toast(t('setupAIHint'))
     return
   }
-  const speakers =
-    targetIdx >= 0
-      ? [state.bots[targetIdx]].filter((b) => b && !b.sleep)
+  const pool =
+    Array.isArray(invitedIds) && invitedIds.length
+      ? invitedIds.map(byID).filter((b) => b && !b.sleep)
       : state.bots.filter((b) => !b.sleep)
+  const speakers =
+    targetIdx >= 0 ? [state.bots[targetIdx]].filter((b) => b && !b.sleep) : pool
   if (!speakers.length) {
     toast(t(targetIdx >= 0 ? 'sleeping' : 'quiet'))
     return
@@ -2101,8 +2163,7 @@ async function runLiveMeet(text, targetIdx = -1) {
   try {
     for (const bot of speakers) {
       if (run.cancelled) break
-      const tileIdx = state.bots.indexOf(bot)
-      const tile = document.querySelectorAll('.tile')[tileIdx]
+      const tile = document.querySelector(`.tile[data-bot-id="${bot.id}"]`)
       tile?.classList.add('talk')
       const reply = await runDoodTurn({
         bot,
@@ -2110,7 +2171,7 @@ async function runLiveMeet(text, targetIdx = -1) {
         threadKey: '__meet__',
         groupIds: speakers.map((b) => b.id),
         extraNote:
-          'You are live on DoodMeet video call. Answer concisely in 1-4 sentences (with Markdown/links if using web search).',
+          `You are live on a DoodMeet video call${topic ? ` about "${topic}"` : ''}. Answer concisely in 1-4 sentences (with Markdown/links if using web search).`,
         hop: 0,
         run,
       })
@@ -2129,7 +2190,7 @@ async function runLiveMeet(text, targetIdx = -1) {
         historyLog = historyLog.slice(-60)
         if (page === 'meet') {
           render()
-          const updatedTile = document.querySelectorAll('.tile')[tileIdx]
+          const updatedTile = document.querySelector(`.tile[data-bot-id="${bot.id}"]`)
           express(updatedTile, 'laugh')
           updatedTile?.classList.add('happy', 'talk')
           if (!state.reduce && updatedTile) sparkle(updatedTile, 'star')

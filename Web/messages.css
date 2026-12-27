@@ -819,9 +819,9 @@ body:not(.messagesView) header .tools button:hover {
   display: inline-block;
   padding: 4px 11px;
   border-radius: 999px;
-  background: #1d2030;
-  border: 1px solid #ffffff1a;
-  color: #b7c2e2;
+  background: #1d1d1d;
+  border: 1px solid #ffffff14;
+  color: #b5b5b5;
   font-size: 11px;
   line-height: 1.4;
   max-width: 92%;
@@ -835,8 +835,8 @@ details.activityPill.expandable {
   max-width: min(94%, 640px);
   margin: 6px auto;
   border-radius: 14px;
-  background: #1a1d2c;
-  border: 1px solid #ffffff1c;
+  background: #1a1a1a;
+  border: 1px solid #ffffff16;
   overflow: hidden;
 }
 details.activityPill.expandable summary {
@@ -847,7 +847,7 @@ details.activityPill.expandable summary {
   justify-content: space-between;
   gap: 8px;
   padding: 5px 11px;
-  color: #bcc7e6;
+  color: #bcbcbc;
   font-size: 11px;
   line-height: 1.4;
 }
@@ -856,7 +856,7 @@ details.activityPill.expandable summary::-webkit-details-marker {
 }
 details.activityPill.expandable summary:hover {
   background: #ffffff0a;
-  color: #eef2ff;
+  color: #f2f2f2;
 }
 details.activityPill.expandable summary .icon {
   width: 13px;
@@ -869,10 +869,10 @@ details.activityPill.expandable[open] summary .icon {
 }
 details.activityPill.expandable .activityDetail {
   padding: 9px 12px 10px;
-  border-top: 1px solid #ffffff14;
-  background: #121420;
+  border-top: 1px solid #ffffff12;
+  background: #141414;
   font-size: 12px;
-  color: #d8ddf0;
+  color: #dcdcdc;
   text-align: left;
 }
 .promptSnippet {
@@ -940,8 +940,8 @@ details.activityPill.expandable .activityDetail {
 .mdBody code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  background: #0d101b;
-  border: 1px solid #ffffff16;
+  background: #141414;
+  border: 1px solid #ffffff14;
   padding: 1px 5px;
   border-radius: 5px;
   color: #c8f986;
@@ -950,18 +950,18 @@ details.activityPill.expandable .activityDetail {
   margin: 8px 0;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #ffffff18;
-  background: #0b0d17;
+  border: 1px solid #ffffff16;
+  background: #121212;
 }
 .codeHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 4px 8px;
-  background: #141726;
+  background: #1b1b1b;
   border-bottom: 1px solid #ffffff12;
   font-size: 11px;
-  color: #9ba3bd;
+  color: #a0a0a0;
 }
 .codeHead .copyCode {
   min-height: 22px;
@@ -1058,16 +1058,17 @@ details.activityPill.expandable .activityDetail {
   margin: 0;
   padding: 7px 9px;
   border-radius: 8px;
-  background: #0f111a;
+  background: #141414;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
-  color: #e9ecf9;
+  color: #e8e8e8;
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .approvalOps {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   justify-content: flex-end;
 }
@@ -1086,8 +1087,8 @@ details.activityPill.expandable .activityDetail {
   margin: 10px auto;
   max-width: 420px;
   border-radius: 14px;
-  background: #1a1d2b;
-  border: 1px solid #ffffff1a;
+  background: #1b1b1b;
+  border: 1px solid #ffffff16;
   text-align: center;
 }
 .setupNotice p {
@@ -1164,9 +1165,9 @@ details.activityPill.expandable .activityDetail {
 .wsPath {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
-  color: #d6ddfa;
-  background: #101320;
-  border: 1px solid #ffffff16;
+  color: #dcdcdc;
+  background: #141414;
+  border: 1px solid #ffffff14;
   padding: 3px 7px;
   border-radius: 7px;
   max-width: 100%;
@@ -1179,12 +1180,12 @@ details.activityPill.expandable .activityDetail {
   padding: 0 8px !important;
   font-size: 11px !important;
   border-radius: 7px !important;
-  background: #ffffff10 !important;
-  color: #dce2f7 !important;
-  border: 1px solid #ffffff16 !important;
+  background: #252525 !important;
+  color: #e2e2e2 !important;
+  border: 1px solid #ffffff14 !important;
 }
 .chipBtn:hover {
-  background: #ffffff1f !important;
+  background: #303030 !important;
 }
 .chipBtn.danger {
   color: #ff9a9a !important;
@@ -1196,18 +1197,18 @@ details.activityPill.expandable .activityDetail {
   padding: 0 9px !important;
   font-size: 11px !important;
   border-radius: 999px !important;
-  background: #171a26 !important;
-  color: #99a2bc !important;
-  border: 1px solid #ffffff1a !important;
+  background: #1a1a1a !important;
+  color: #a0a0a0 !important;
+  border: 1px solid #ffffff16 !important;
 }
 .chipToggle.on {
-  background: #233320 !important;
+  background: #243322 !important;
   color: #c8f986 !important;
   border-color: #bcfb665c !important;
 }
 .capEmpty {
   font-size: 11px;
-  color: #8f96b0;
+  color: #8f8f8f;
 }
 .engineRow {
   display: flex;
@@ -1223,7 +1224,7 @@ details.activityPill.expandable .activityDetail {
   gap: 3px;
   font-size: 11px;
   font-weight: 600;
-  color: #9ba3bd;
+  color: #a0a0a0;
 }
 .engineRow select,
 .engineRow input {
@@ -1232,31 +1233,31 @@ details.activityPill.expandable .activityDetail {
   font-size: 12px;
   padding: 4px 8px;
   border-radius: 8px;
-  background: #121422;
-  color: #eef1ff;
-  border: 1px solid #ffffff1a;
+  background: #141414;
+  color: #ededed;
+  border: 1px solid #ffffff16;
 }
 .oauthBox {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border-radius: 10px;
-  background: #131624;
-  border: 1px solid #ffffff16;
+  background: #141414;
+  border: 1px solid #ffffff14;
 }
 .oauthHead {
   display: flex;
   align-items: center;
   gap: 7px;
   font-size: 12px;
-  color: #dce2f7;
+  color: #e0e0e0;
 }
 .statusDot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #6c738d;
+  background: #6c6c6c;
   flex: none;
 }
 .statusDot.on {
@@ -1269,7 +1270,7 @@ details.activityPill.expandable .activityDetail {
   gap: 6px;
   padding: 8px;
   border-radius: 8px;
-  background: #0d101b;
+  background: #101010;
   border: 1px solid #bcfb6644;
   text-align: center;
 }
@@ -1285,7 +1286,7 @@ details.activityPill.expandable .activityDetail {
 .localNote,
 .defaultTag {
   font-size: 11px;
-  color: #9bb8ff;
+  color: #a8c7fa;
 }
 .soulPresets {
   display: flex;
@@ -1319,46 +1320,33 @@ details.activityPill.expandable .activityDetail {
   font-size: 12px;
   padding: 4px 8px;
   border-radius: 8px;
-  background: #121422;
-  color: #eef1ff;
-  border: 1px solid #ffffff1a;
+  background: #141414;
+  color: #ededed;
+  border: 1px solid #ffffff16;
 }
 @media (max-width: 560px) {
   .soulParams {
     grid-template-columns: 1fr;
   }
 }
-.permSwitch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
+.permSelect {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 500;
   border-radius: 999px;
-  background: #181a24;
-  border: 1px solid #ffffff16;
+  background: #1e1e1e;
+  color: #d4d4d4;
+  border: 1px solid #ffffff1a;
+  cursor: pointer;
 }
-.permSwitch .permChip {
-  min-height: 22px !important;
-  padding: 0 8px !important;
-  font-size: 11px !important;
-  border-radius: 999px !important;
-  color: #9ba3bd !important;
-  background: transparent !important;
+.permSelect.auto {
+  color: #8ee5a4;
+  border-color: #74dc9a40;
 }
-.permSwitch .permChip:hover {
-  color: #eef2ff !important;
-}
-.permSwitch .permChip.on.ask {
-  background: #2b2e3d !important;
-  color: #ffffff !important;
-}
-.permSwitch .permChip.on.auto {
-  background: #1f3326 !important;
-  color: #8ee5a4 !important;
-}
-.permSwitch .permChip.on.turbo {
-  background: #3a2915 !important;
-  color: #ffd382 !important;
+.permSelect.full {
+  color: #ffd382;
+  border-color: #ffbe5c48;
 }
 .permRow {
   display: flex;
@@ -1368,16 +1356,19 @@ details.activityPill.expandable .activityDetail {
   font-size: 12px;
   margin-top: 2px;
 }
-.permHint {
-  font-size: 11px;
-  color: #98a0b8;
+.permHint,
+.permExplain {
+  font-size: 12px;
+  color: #a0a0a0;
+  line-height: 1.45;
+  margin: 4px 0;
 }
 .timeDivider {
   flex: none;
   flex-shrink: 0;
   text-align: center;
   font-size: 11px;
-  color: #7e8291;
+  color: #7a7a7a;
   margin: 8px 0 2px;
   letter-spacing: 0.2px;
 }
@@ -1386,12 +1377,12 @@ details.activityPill.handoffLine {
   border-color: transparent;
 }
 details.activityPill.handoffLine[open] {
-  background: #171a26;
-  border-color: #ffffff18;
+  background: #1a1a1a;
+  border-color: #ffffff16;
 }
 details.activityPill.handoffLine summary {
   justify-content: center;
-  color: #9ea4b8;
+  color: #a0a0a0;
   font-size: 12px;
   padding: 4px 10px;
 }
@@ -1399,13 +1390,28 @@ details.activityPill.handoffLine summary:hover {
   background: #ffffff08;
   border-radius: 999px;
 }
+.handoffStatic {
+  margin: 4px 0;
+}
+.handoffJumpInline {
+  background: transparent !important;
+  padding: 3px 10px !important;
+  min-height: 24px !important;
+  border-radius: 999px !important;
+  color: #9e9e9e !important;
+  font-size: 12px !important;
+}
+.handoffJumpInline:hover {
+  background: #ffffff0a !important;
+  color: #ededed !important;
+}
 .handoffLead {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 .handoffLead b {
-  color: #e4e8f7;
+  color: #e8e8e8;
   font-weight: 500;
 }
 .miniAvatar {
@@ -1423,6 +1429,10 @@ details.activityPill.handoffLine summary:hover {
   display: flex;
   justify-content: flex-end;
 }
+.line.peerIncoming {
+  background: #191919;
+  border-color: #ffffff14;
+}
 .personCopy small.livePreview {
   color: #c7a6ff !important;
   font-weight: 500;
@@ -1437,9 +1447,9 @@ details.activityPill.handoffLine summary:hover {
   width: 100%;
   resize: vertical;
   min-height: 50px;
-  background: #171a26;
-  color: #eef1ff;
-  border: 1px solid #ffffff1a;
+  background: #161616;
+  color: #ededed;
+  border: 1px solid #ffffff16;
   border-radius: 10px;
   padding: 7px 9px;
   font: inherit;
@@ -1462,16 +1472,16 @@ details.activityPill.handoffLine summary:hover {
   padding: 1px 6px;
   border-radius: 999px;
   background: #ffffff10;
-  color: #aeb7d6;
+  color: #b4b4b4;
 }
 .memBadge.shared {
-  background: #233320;
+  background: #243322;
   color: #c8f986;
 }
 .memStrength {
   margin-left: auto;
   font-size: 10px;
-  color: #8f96b0;
+  color: #8c8c8c;
   font-variant-numeric: tabular-nums;
 }
 .miniDel {
@@ -1483,4 +1493,340 @@ details.activityPill.handoffLine summary:hover {
 .miniDel .icon {
   width: 11px !important;
   height: 11px !important;
+}
+/* Tabbed Settings, New Conversation modal, Archive/Delete rows and DoodMeet Lobby */
+.modalHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.modalHead h3 {
+  margin: 0 !important;
+  font-size: 16px;
+  font-weight: 600;
+}
+.modalHead .square {
+  width: 28px !important;
+  min-height: 28px !important;
+  margin-top: 0 !important;
+  padding: 0 !important;
+  justify-content: center !important;
+  background: #252525;
+}
+.modalSub {
+  font-size: 12px;
+  color: #9e9e9e;
+  margin: 0 0 10px;
+}
+.settingsTabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #121212;
+  border: 1px solid #ffffff12;
+  margin-bottom: 12px;
+}
+.settingsTabs button {
+  flex: 1;
+  margin-top: 0 !important;
+  justify-content: center !important;
+  min-height: 30px;
+  font-size: 12px !important;
+  border-radius: 9px;
+  color: #9e9e9e;
+  background: transparent;
+}
+.settingsTabs button.active {
+  background: #262626;
+  color: #fafafa;
+}
+.settingsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settingsBody select {
+  background: #141414;
+  color: #ededed;
+  border: 1px solid #ffffff18;
+  border-radius: 8px;
+  padding: 4px 8px;
+  min-height: 32px;
+}
+.settingsDivider {
+  height: 1px;
+  background: #ffffff14;
+  margin: 8px 0;
+}
+.pickerList {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 46vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 12px;
+}
+.pickDoodRow {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px;
+  padding: 8px 10px !important;
+  margin-top: 0 !important;
+  border-radius: 12px;
+  background: #1f1f1f;
+  border: 1px solid #ffffff12 !important;
+  text-align: left;
+}
+.pickDoodRow.on {
+  background: #243022;
+  border-color: #bcfb665c !important;
+}
+.pickDoodRow .avatar {
+  width: 34px;
+  height: 34px;
+}
+.pickDoodMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.pickDoodMeta strong {
+  font-size: 13px;
+  color: #f0f0f0;
+}
+.pickDoodMeta small {
+  font-size: 11px;
+  color: #9a9a9a;
+}
+.pickCheck {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #ffffff24;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #c8f986;
+  flex: none;
+}
+.pickDoodRow.on .pickCheck,
+.meetInviteCard.on .pickCheck {
+  background: #233320;
+  border-color: #bcfb6677;
+}
+.modalFoot {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+.modalFoot button {
+  margin-top: 0 !important;
+  justify-content: center !important;
+  min-height: 36px;
+  font-size: 13px !important;
+  border-radius: 10px;
+}
+.sidebarFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.sidebarFoot .teamButton {
+  flex: 1;
+}
+.sidebarSettings {
+  background: #1c1c1c !important;
+  border: 1px solid var(--line) !important;
+  flex: none;
+}
+.archiveBar {
+  margin-bottom: 6px;
+}
+.archiveToggle {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #171717 !important;
+  color: #a6a6a6 !important;
+}
+.archiveToggle.active {
+  background: #262626 !important;
+  color: #f4f4f4 !important;
+}
+.rowHoverOps {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.personRow:hover .rowHoverOps,
+.personRow:focus-within .rowHoverOps {
+  display: inline-flex;
+}
+.rowMiniBtn {
+  width: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  justify-content: center;
+  color: #8f8f8f !important;
+}
+.rowMiniBtn:hover {
+  background: #2c2c2c !important;
+  color: #f0f0f0 !important;
+}
+.rowMiniBtn.danger:hover {
+  color: #ff9a9a !important;
+}
+.rowMiniBtn .icon {
+  width: 13px !important;
+  height: 13px !important;
+}
+.detailLeftOps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.emptyListNote {
+  display: block;
+  text-align: center;
+  padding: 16px 8px;
+  color: #808080;
+}
+.meetLobbyWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.meetLobby {
+  width: min(640px, 100%);
+  background: #171717;
+  border: 1px solid #ffffff16;
+  border-radius: 20px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.meetLobbyHead h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.meetLobbyHead p {
+  margin: 0;
+  font-size: 13px;
+  color: #9e9e9e;
+}
+.meetTopicField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: #a8a8a8;
+}
+.meetTopicField input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #121212;
+  color: #f0f0f0;
+  border: 1px solid #ffffff18;
+  font-size: 13px;
+}
+.meetPickTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.meetGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+.meetInviteCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #1e1e1e;
+  border: 1px solid #ffffff14;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.meetInviteCard:hover {
+  background: #252525;
+}
+.meetInviteCard.on {
+  background: #222e20;
+  border-color: #bcfb6666;
+}
+.meetInviteCard .avatar {
+  width: 40px;
+  height: 40px;
+}
+.meetInviteInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.meetInviteInfo strong {
+  font-size: 13px;
+  color: #f2f2f2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meetInviteInfo small {
+  font-size: 11px;
+  color: #9c9c9c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meetModelTag {
+  color: #84c599 !important;
+}
+.meetLobbyFoot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+.startCallBtn {
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+}
+.meetHeadOps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .sidebarSettings,
+  .archiveBar,
+  .rowHoverOps {
+    display: none;
+  }
 }

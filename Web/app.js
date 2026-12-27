@@ -51,6 +51,7 @@ const icons = {
   random: 'M3 6h3c6 0 6 12 12 12h3m-3 -3 3 3 -3 3M3 18h3q2 0 4 -3M14 9q2 -3 4 -3h3m-3 -3 3 3 -3 3',
   send: 'M3 3l18 9 -18 9 3 -9ZM6 12h11',
   room: 'M12 22q8 -9 8 -13a8 8 0 0 0 -16 0q0 4 8 13M9 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+  archive: 'M3 5h18v4H3ZM5 9v11h14V9M10 13h4',
 }
 const icon = (k) =>
   `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`
@@ -68,7 +69,12 @@ let state,
   detached = false,
   toastTimer,
   historyLog = [],
-  audience = -1
+  audience = -1,
+  settingsTab = 'general',
+  newChatPick = [],
+  meetActive = false,
+  meetInvited = [],
+  meetTopic = ''
 const t = (k) => locales[state.lang][k] ?? k
 const current = () => state.bots[state.selected]
 const bridge = window.webkit?.messageHandlers?.studio
@@ -214,6 +220,7 @@ function popup() {
     const pendingOAuth = oauthFlow && oauthFlow.provider === oauthKey ? oauthFlow : null
     const providerList = typeof PROVIDER_ORDER !== 'undefined' ? PROVIDER_ORDER : ['deepseek', 'openai', 'ollama', 'custom']
     const modelOptions = (pcfg.models || []).map((m) => `<option value="${esc(m)}"></option>`).join('')
+    const permMode = typeof currentPermissionMode === 'function' ? currentPermissionMode() : 'auto'
     const authBlock = oauthKey
       ? `<div class="oauthBox">
    <div class="oauthHead">
@@ -241,37 +248,62 @@ function popup() {
         ? `<small class="localNote">${t('localNoKeyHint')}</small>`
         : `<label class="stackField">${t('apiKey')}<input id="aiKey" type="password" autocomplete="off" placeholder="${esc(ready ? t('keySaved') : t('keyPlaceholder'))}"></label>
   <div class="aiActions">${btn('saveApiKey', t('saveKey'), 'saveKey', 'primary')}${ready ? btn('clearApiKey', t('clearKey'), 'clearKey', 'danger') : ''}</div>`
-    html = `<h3>${t('settings')}</h3>
- ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge'] : [])].map((k) => btn(k, t(k) + `<span class="switch ${state[k] ? 'on' : ''}"></span>`, k)).join('')}
- <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
- ${
-   bridge
-     ? `<div class="aiSection">
- <div class="overline">${t('aiModels')}</div>
- ${btn('toggleAI', t('liveAI') + `<span class="switch ${ai.enabled ? 'on' : ''}"></span>`, 'liveAI')}
- <label>${t('provider')}<select id="aiPreset">${providerList
-   .map((k) => {
-     const c = getProviderConfig(k)
-     const dot = isProviderReady(c) ? '● ' : '○ '
-     const defMark = k === (ai.defaultProvider || ai.preset) ? ' ★' : ''
-     return `<option value="${k}" ${activePid === k ? 'selected' : ''}>${dot}${esc(t('preset_' + k))}${defMark}</option>`
-   })
-   .join('')}</select></label>
- ${!isDefault ? btn('setDefaultProvider:' + activePid, t('setDefaultProvider'), 'setDefaultProvider', 'chipBtn') : `<small class="defaultTag">${t('defaultProviderBadge')}</small>`}
- ${pcfg.authMode !== 'oauth-codex' ? `<label class="stackField">${t('apiUrl')}<input id="aiUrl" value="${esc(pcfg.baseURL || '')}" placeholder="https://api.deepseek.com"></label>` : ''}
- <label class="stackField">${t('modelId')}<input id="aiModel" list="aiModelList" value="${esc(pcfg.model || '')}" placeholder="deepseek-v4-flash"></label>
- <datalist id="aiModelList">${modelOptions}</datalist>
- ${authBlock}
- <div class="aiActions">${btn('discoverModels', t('loadModels'), 'loadModels')}${btn('testApi', t('testAI'), 'testAI')}</div>
- <div class="permRow"><span>${t('permMode')}</span><div class="permSwitch">${['ask', 'auto', 'turbo']
-   .map((m) => btn('setPermMode:' + m, t('perm_' + m), 'permTip_' + m, 'permChip ' + m + (currentPermissionMode() === m ? ' on' : '')))
-   .join('')}</div></div>
- <small class="permHint">${t('permTip_' + currentPermissionMode())}</small>
- <small id="aiTestStatus" role="status">${esc(aiTestMessage || (ready ? t('providerReady') : t('setupAIHint')))}</small>
+    const tabs = bridge ? ['general', 'ai', 'autonomy'] : ['general']
+    const curTab = tabs.includes(settingsTab) ? settingsTab : 'general'
+    const tabBody =
+      curTab === 'ai'
+        ? `<div class="settingsBody">
+  ${btn('toggleAI', t('liveAI') + `<span class="switch ${ai.enabled ? 'on' : ''}"></span>`, 'liveAI')}
+  <label>${t('provider')}<select id="aiPreset">${providerList
+    .map((k) => {
+      const c = getProviderConfig(k)
+      const dot = isProviderReady(c) ? '● ' : '○ '
+      const defMark = k === (ai.defaultProvider || ai.preset) ? ' ★' : ''
+      return `<option value="${k}" ${activePid === k ? 'selected' : ''}>${dot}${esc(t('preset_' + k))}${defMark}</option>`
+    })
+    .join('')}</select></label>
+  ${!isDefault ? btn('setDefaultProvider:' + activePid, t('setDefaultProvider'), 'setDefaultProvider', 'chipBtn') : `<small class="defaultTag">${t('defaultProviderBadge')}</small>`}
+  ${pcfg.authMode !== 'oauth-codex' ? `<label class="stackField">${t('apiUrl')}<input id="aiUrl" value="${esc(pcfg.baseURL || '')}" placeholder="https://api.deepseek.com"></label>` : ''}
+  <label class="stackField">${t('modelId')}<input id="aiModel" list="aiModelList" value="${esc(pcfg.model || '')}" placeholder="deepseek-v4-flash"></label>
+  <datalist id="aiModelList">${modelOptions}</datalist>
+  ${authBlock}
+  <div class="aiActions">${btn('discoverModels', t('loadModels'), 'loadModels')}${btn('testApi', t('testAI'), 'testAI')}</div>
+  <small id="aiTestStatus" role="status">${esc(aiTestMessage || (ready ? t('providerReady') : t('setupAIHint')))}</small>
  </div>`
-     : ''
- }
- <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p><small>${t(isLiveAI() ? 'liveMode' : 'openAISettings')}</small>`
+        : curTab === 'autonomy'
+          ? `<div class="settingsBody">
+  <label>${t('permMode')}<select id="settingsPermMode">${['ask', 'auto', 'full']
+    .map((m) => `<option value="${m}" ${permMode === m ? 'selected' : ''}>${esc(t('perm_' + m))}</option>`)
+    .join('')}</select></label>
+  <p class="permExplain">${esc(t('permTip_' + permMode))}</p>
+  <div class="settingsDivider"></div>
+  <div class="permRow"><span>${t('skills')} (${(installedSkills || []).length})</span><div class="capMiniOps">${btn('refreshSkills', t('refreshSkills'), 'refreshSkills', 'chipBtn')}${btn('openSkillsFolder', t('openSkills'), 'openSkills', 'chipBtn')}</div></div>
+  <small class="permHint">${t('skillsHint')}</small>
+ </div>`
+          : `<div class="settingsBody">
+  ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge'] : [])].map((k) => btn(k, t(k) + `<span class="switch ${state[k] ? 'on' : ''}"></span>`, k)).join('')}
+  <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
+  <div class="settingsDivider"></div>
+  <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p>
+ </div>`
+    html = `<div class="modalHead"><h3>${t('settings')}</h3>${ib('close', 'dismiss')}</div>
+ <div class="settingsTabs">${tabs.map((tb) => btn('settingsTab:' + tb, t('settingsTab_' + tb), 'settingsTab_' + tb, curTab === tb ? 'active' : '')).join('')}</div>
+ ${tabBody}`
+  }
+  if (menu === 'newChat') {
+    const picked = new Set(newChatPick.filter(byID))
+    html = `<div class="modalHead"><h3>${t('newConversation')}</h3>${ib('close', 'dismiss')}</div>
+ <p class="modalSub">${t('newChatHint')}</p>
+ <div class="pickerList">${state.bots
+   .map((b) => {
+     const on = picked.has(b.id)
+     return `<button type="button" class="pickDoodRow ${on ? 'on' : ''}" data-action="toggleNewChat:${b.id}">${thumbnail(b)}<span class="pickDoodMeta"><strong>${esc(b.name)}</strong><small>${esc(defaultRole(b))}</small></span><span class="pickCheck">${on ? icon('save') : ''}</span></button>`
+   })
+   .join('')}</div>
+ <div class="modalFoot">
+  ${btn('add', icon('add') + t('createNewDood'), 'createNewDood')}
+  ${btn('startNewChat', t('startConversation') + (picked.size ? ` (${picked.size})` : ''), 'startConversation', 'primary')}
+ </div>`
   }
   if (menu === 'help')
     html = `<h3>${t('help')}</h3><p>${t('instructions')}</p>${page === 'pods' ? '<p>' + t('podHint') + '</p>' : ''}`
@@ -404,12 +436,37 @@ function wireForge() {
   })
 }
 function meet() {
+  meetInvited = meetInvited.filter(byID)
+  if (!meetActive) {
+    const picked = new Set(meetInvited)
+    return `<main class="meetLobbyWrap"><section class="meetLobby">
+  <div class="meetLobbyHead"><h2>${t('meetLobbyTitle')}</h2><p>${t('meetLobbyHint')}</p></div>
+  <label class="meetTopicField"><span>${t('meetTopicLabel')}</span><input id="meetTopicInput" maxlength="90" value="${esc(meetTopic)}" placeholder="${esc(t('meetTopicHint'))}"></label>
+  <div class="meetPickTop"><span class="capLabel">${t('meetInvitees')} (${picked.size}/${state.bots.length})</span><div class="capMiniOps">${btn('meetSelectAll', t('selectAll'), 'selectAll', 'chipBtn')}${btn('meetSelectNone', t('clearKey'), 'clearKey', 'chipBtn')}</div></div>
+  <div class="meetGrid">${state.bots
+    .map((b) => {
+      const on = picked.has(b.id)
+      const eng = typeof resolveProviderForBot === 'function' ? resolveProviderForBot(b) : null
+      return `<button type="button" class="meetInviteCard ${on ? 'on' : ''}" data-action="toggleMeetInvite:${b.id}">${thumbnail(b)}<div class="meetInviteInfo"><strong>${esc(b.name)}</strong><small>${esc(defaultRole(b))}</small><small class="meetModelTag">${esc(eng ? eng.model : '')}</small></div><span class="pickCheck">${on ? icon('save') : ''}</span></button>`
+    })
+    .join('')}</div>
+  <div class="meetLobbyFoot">
+   ${btn('startMeet', icon('meet') + t('startCall') + (picked.size ? ` (${picked.size})` : ''), 'startCall', 'primary startCallBtn')}
+  </div>
+ </section></main>`
+  }
   const formatTime = (ts) => (typeof formatMessageTime === 'function' ? formatMessageTime(ts) : '')
   const formatMeta = (l) => (typeof formatMessageMeta === 'function' ? formatMessageMeta(l) : '')
   const formatBody = (txt) => (typeof renderMarkdown === 'function' ? renderMarkdown(txt) : `<p>${esc(txt)}</p>`)
-  const headText = isLiveAI() ? `${t('liveMeet')} · ${state.ai.model}` : t('openAISettings')
-  return `<main class="meeting"><section class="cards">${state.bots.map((b, i) => btn('react:' + i, miniRoom(b, i) + `<b>${esc(b.name)}</b>`, 'respond', 'tile')).join('')}</section>
- <section class="chat"><div class="chatHead"><span>${esc(headText)}</span>${ib('erase', 'clear')}</div>
+  const invitedBots = meetInvited.map(byID).filter(Boolean)
+  const headText = meetTopic.trim() ? meetTopic.trim() : `${t('liveMeet')} (${invitedBots.length})`
+  return `<main class="meeting"><section class="cards">${invitedBots
+    .map((b) => {
+      const idx = state.bots.indexOf(b)
+      return `<button type="button" class="tile" data-action="react:${idx}" data-bot-id="${b.id}" title="${esc(t('respond'))}" aria-label="${esc(b.name)}">${miniRoom(b, idx)}<b>${esc(b.name)}</b></button>`
+    })
+    .join('')}</section>
+ <section class="chat"><div class="chatHead"><span>${esc(headText)}</span><div class="meetHeadOps">${btn('editMeet', icon('group') + t('manageCall'), 'manageCall', 'chipBtn')}${ib('erase', 'clear')}${btn('endMeet', t('endCall'), 'endCall', 'chipBtn danger')}</div></div>
  <div id="messages">${
    historyLog.length
      ? historyLog
@@ -422,7 +479,12 @@ function meet() {
        ? `<div class="setupNotice"><p>${t('setupAIHint')}</p>${btn('settings', t('openAISettings'), 'openAISettings', 'primary')}</div>`
        : ''
  }</div>
- <form><select id="audience">${[t('group'), ...state.bots.map((b) => b.name)].map((s, i) => `<option value="${i - 1}" ${audience === i - 1 ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+ <form><select id="audience"><option value="-1" ${audience === -1 ? 'selected' : ''}>${esc(t('everyoneInCall'))}</option>${invitedBots
+   .map((b) => {
+     const idx = state.bots.indexOf(b)
+     return `<option value="${idx}" ${audience === idx ? 'selected' : ''}>${esc(b.name)}</option>`
+   })
+   .join('')}</select>
  <div><input id="msg" maxlength="1000" placeholder="${t('message')}">${btn('send', icon('send'), 'send', 'primary')}</div></form></section></main>`
 }
 function respond(i) {
@@ -434,12 +496,13 @@ function respond(i) {
   if (!isLiveAI()) {
     toast(t('setupAIHint'))
     if (bridge) {
+      settingsTab = 'ai'
       menu = 'settings'
       render()
     }
     return
   }
-  runLiveMeet(t('meetCheckIn'), i)
+  runLiveMeet(t('meetCheckIn'), i, meetInvited, meetTopic)
 }
 function submit() {
   const s = $('#msg').value.trim()
@@ -447,13 +510,14 @@ function submit() {
   if (!isLiveAI()) {
     toast(t('setupAIHint'))
     if (bridge) {
+      settingsTab = 'ai'
       menu = 'settings'
       render()
     }
     return
   }
   $('#msg').value = ''
-  runLiveMeet(s, audience)
+  runLiveMeet(s, audience, meetInvited, meetTopic)
 }
 function render() {
   clearLife()
@@ -491,19 +555,31 @@ function render() {
       updateProviderConfig(pid, { model: e.target.value.trim() })
       save()
     }
+  if ($('#settingsPermMode'))
+    $('#settingsPermMode').onchange = (e) => {
+      setPermissionMode(e.target.value)
+      save()
+      render()
+    }
   post('lang', state.lang)
   if (page === 'chat') wireInbox()
   else if (page === 'forge') wireForge()
   else if (page === 'meet') {
-    cueActivity()
-    refreshPortraits()
-    wirePortraits($('.meeting'))
-    observeReplies()
-    $('#messages').scrollTop = $('#messages').scrollHeight
-    $('#audience').onchange = (e) => (audience = +e.target.value)
-    $('form').onsubmit = (e) => {
-      e.preventDefault()
-      submit()
+    if ($('#meetTopicInput')) $('#meetTopicInput').oninput = (e) => (meetTopic = e.target.value)
+    if (meetActive) {
+      cueActivity()
+      refreshPortraits()
+      wirePortraits($('.meeting'))
+      observeReplies()
+      if ($('#messages')) $('#messages').scrollTop = $('#messages').scrollHeight
+      if ($('#audience')) $('#audience').onchange = (e) => (audience = +e.target.value)
+      if ($('form'))
+        $('form').onsubmit = (e) => {
+          e.preventDefault()
+          submit()
+        }
+    } else {
+      refreshPortraits()
     }
   } else {
     controls()
@@ -628,6 +704,112 @@ function action(key) {
     if (bridge && id && botId) post('deleteMemory', JSON.stringify({ botId, id }))
     return
   }
+  if (k === 'settingsTab') {
+    settingsTab = v || 'general'
+    render()
+    return
+  }
+  if (k === 'newChat') {
+    newChatPick = []
+    menu = 'newChat'
+    render()
+    return
+  }
+  if (k === 'toggleNewChat') {
+    if (newChatPick.includes(v)) newChatPick = newChatPick.filter((id) => id !== v)
+    else newChatPick.push(v)
+    render()
+    return
+  }
+  if (k === 'startNewChat') {
+    const valid = newChatPick.filter(byID)
+    if (!valid.length) {
+      toast(t('pickOneDood'))
+      return
+    }
+    recipients = valid.slice()
+    const key = threadId()
+    const th = (state.threads[key] ??= { id: newID(), lines: [] })
+    th.archived = false
+    if (recipients.length === 1) state.selected = state.bots.indexOf(byID(recipients[0]))
+    menu = ''
+    showArchived = false
+    save()
+    render()
+    return
+  }
+  if (k === 'archiveThread') {
+    const key = arg || threadId()
+    const th = (state.threads[key] ??= { id: newID(), lines: [] })
+    th.archived = !th.archived
+    save()
+    toast(t(th.archived ? 'threadArchived' : 'threadRestored'))
+    render()
+    return
+  }
+  if (k === 'deleteThread') {
+    const key = arg || threadId()
+    if (state.social?.key === key) delete state.social
+    delete state.threads[key]
+    if (threadId() === key && key.includes('_')) {
+      recipients = [state.bots[0].id]
+    }
+    save()
+    toast(t('threadDeleted'))
+    render()
+    return
+  }
+  if (k === 'toggleArchived') {
+    showArchived = !showArchived
+    render()
+    return
+  }
+  if (k === 'toggleMeetInvite') {
+    if (meetInvited.includes(v)) meetInvited = meetInvited.filter((id) => id !== v)
+    else meetInvited.push(v)
+    render()
+    return
+  }
+  if (k === 'meetSelectAll') {
+    meetInvited = state.bots.map((b) => b.id)
+    render()
+    return
+  }
+  if (k === 'meetSelectNone') {
+    meetInvited = []
+    render()
+    return
+  }
+  if (k === 'startMeet') {
+    const valid = meetInvited.filter(byID)
+    if (!valid.length) {
+      toast(t('pickOneDood'))
+      return
+    }
+    meetInvited = valid
+    for (const id of meetInvited) {
+      const b = byID(id)
+      if (b) b.sleep = false
+    }
+    audience = -1
+    meetActive = true
+    save()
+    render()
+    return
+  }
+  if (k === 'editMeet') {
+    meetActive = false
+    render()
+    return
+  }
+  if (k === 'endMeet') {
+    if (typeof stopActiveTurn === 'function') stopActiveTurn()
+    meetActive = false
+    historyLog = []
+    meetTopic = ''
+    render()
+    return
+  }
   if (k === 'setPermMode') {
     if (typeof setPermissionMode === 'function') {
       setPermissionMode(v)
@@ -636,9 +818,9 @@ function action(key) {
     }
     return
   }
-  if (k === 'approveTool' || k === 'denyTool' || k === 'approveAuto' || k === 'approveTurbo') {
+  if (k === 'approveTool' || k === 'denyTool' || k === 'approveAuto' || k === 'approveFull' || k === 'approveTurbo') {
     if (typeof resolveToolApproval === 'function') {
-      const nextMode = k === 'approveAuto' ? 'auto' : k === 'approveTurbo' ? 'turbo' : ''
+      const nextMode = k === 'approveAuto' ? 'auto' : k === 'approveFull' || k === 'approveTurbo' ? 'full' : ''
       resolveToolApproval(v, k !== 'denyTool', nextMode)
       if (nextMode) render()
     }

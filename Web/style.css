@@ -3,17 +3,17 @@
 }
 :root {
   color-scheme: dark;
-  --base: #10111b;
-  --panel: #1b1d2b;
-  --line: #ffffff16;
-  --muted: #a6abc4;
+  --base: #111111;
+  --panel: #1d1d1d;
+  --line: #ffffff15;
+  --muted: #9f9f9f;
   --accent: #bcfb66;
   --gap: clamp(10px, 1.6vw, 24px);
 }
 body {
   margin: 0;
   background: var(--base);
-  color: #f6f7ff;
+  color: #f2f2f2;
   font:
     14px -apple-system,
     BlinkMacSystemFont,
@@ -334,15 +334,25 @@ small {
   top: 74px;
   right: var(--gap);
   z-index: 301;
-  background: #202333;
-  box-shadow: 0 10px 60px #0607119e;
-  border: 1px solid #ffffff26;
+  background: #181818;
+  box-shadow: 0 12px 56px #000000b8;
+  border: 1px solid #ffffff1c;
   border-radius: 18px;
-  padding: 14px;
-  width: min(310px, 92vw);
-  max-height: 70vh;
+  padding: 16px;
+  width: min(320px, 92vw);
+  max-height: 76vh;
   overscroll-behavior: contain;
   overflow: auto;
+}
+.popup.settings,
+.popup.newChat {
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  width: min(500px, 94vw);
+  max-height: 84vh;
+  padding: 18px;
 }
 .popup.room,
 .popup.help {
