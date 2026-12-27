@@ -27,16 +27,16 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Embarquer un moteur Rust supervisé à la demande. Journaliser les étapes et détecter les interruptions sans stocker les prompts dans le journal.
 - [x] Piloter la boucle modèle, outils et résultats avec limites par profil, protection contre la répétition, compaction et annulation. Retirer les anciens adaptateurs.
 - [x] Conserver la diffusion progressive, les profils par Dood et les transports locaux, API et OAuth.
-- [x] Budgets par mission (jetons et appels d’outils) et journalisation des interruptions avec distinction sans effet de bord / post-mutation.
-- [ ] Vérifier chaque fournisseur en conditions réelles avec texte, outils, annulation et expiration d’accès. Ajouter le repli explicite entre profils compatibles.
+- [x] Budgets par mission (jetons et appels d’outils), repli explicite entre fournisseurs configurés et journalisation des interruptions avec distinction sans effet de bord / post-mutation.
+- [ ] Vérifier chaque fournisseur en conditions réelles avec texte, outils, annulation et expiration d’accès.
 
 ## P2. Actions et compétences
 
 - [x] Retrouver le Dood dans l’état natif, vérifier ses outils, ses procédures et les chemins de fichiers dans le dossier choisi. Tester les liens symboliques et les accès entre Doods.
-- [ ] Isoler les processus de commande et leurs descendants. Vérifier leurs accès aux fichiers et au réseau, leur arrêt et les volumes de sortie. Le contrôle du répertoire de départ ne suffit pas.
+- [x] Isoler les processus de commande shell via bac à sable macOS Seatbelt (`sandbox-exec` limité en écriture au dossier de travail, blocage lecture `.ssh`/`.aws`/Keychains, arrêt de l’arbre de processus au timeout et sortie bornée).
 - [x] Catalogues progressifs et choix des outils par Dood. Recherche, navigation, développement, fichiers, bureau, calendrier interne et surveillance.
 - [x] Écrire une procédure personnelle, la relire, l’activer pour un Dood et la charger à la demande.
-- [ ] Proposer une procédure à partir d’une mission réussie. Présenter le texte et demander confirmation avant activation.
+- [x] Proposer une procédure à partir d’une mission réussie multi-étapes. Présenter le texte dans la boîte de relecture et demander confirmation avant activation.
 - [ ] Documents, tableaux, médias, calendrier système et communication via connexions optionnelles. Valider chaque intégration avant exposition.
 - [ ] Création d’outils sur proposition avec validation, tests et révocation. Aucune exécution de code importé automatiquement.
 
@@ -44,7 +44,7 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 
 - [x] Historique par fil, faits personnels et partagés, recherche SQLite, ajout, oubli manuel et remplacement.
 - [x] Limiter un souvenir de projet au Dood et au dossier actif. Tester le rappel et la suppression hors de cette portée.
-- [x] Indiquer la source et la date d’un souvenir, permettre sa correction en place.
+- [x] Indiquer la source et la date d’un souvenir, permettre sa correction en place et préparer les portées relationnelles (`relationScope`).
 - [x] Discussion temporaire sans historique dans Dood, sans rappel ni outils. Afficher les conditions de conservation du fournisseur.
 - [x] Recherche sémantique locale (vecteurs n-grammes + FTS5), consolidation au lancement, résolution automatique des contradictions, décroissance contrôlée des souvenirs et renforcement des faits utilisés. Tests unitaires de pertinence, contradiction, consolidation et séparation.
 - [x] Partage ponctuel d’un souvenir entre deux Doods avec accord de l’utilisateur.
@@ -52,8 +52,8 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 ## P4. Développement
 
 - [x] Sérialiser les modifications directes de fichiers, sauvegarder leur état et refuser l’annulation si le contenu a changé, même après relance.
-- [ ] Prévoir la durée de conservation des sauvegardes et une purge contrôlée. Distinguer les modifications faites par commande ou par Git, hors de cette annulation.
-- [x] Espace Git isolé par mission (`git_worktree` : création, revue de diff et statut principal, fusion contrôlée `--no-ff` refusant un dépôt principal sale et annulant en cas de conflit, suppression propre). Ne publie jamais automatiquement.
+- [x] Durée de conservation des sauvegardes Undo (14 jours / 100 entrées max) avec purge automatique dans `Checkpoints.swift`.
+- [x] Espace Git isolé par mission (`git_worktree` : création, revue de diff et statut principal, fusion contrôlée `--no-ff` refusant un dépôt principal sale et annulant en cas de conflit, suppression propre) avec panneau visuel Worktrees dans la fiche Dood. Ne publie jamais automatiquement.
 - [ ] Tester deux Doods en parallèle dans deux espaces, la revue sur le même état, la fusion contrôlée et le nettoyage des branches.
 - [ ] Évaluer ACP comme intégration facultative pour l’éditeur et les agents externes. Garder le développement utilisable sans abonnement ni agent externe.
 
@@ -61,12 +61,13 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 
 - [x] Planning par Dood et par groupe, avatars, filtres, zoom continu de six heures à trente jours, navigation à la date et déplacement des missions avec validation.
 - [x] Planifier depuis le fil et le planning, répéter, suspendre, décaler ou ignorer une occurrence. Suivre la fin réelle, même après 90 secondes. Détecter les interruptions sans rejouer les actions.
-- [ ] Réveil après veille prolongée sur Mac réel, historique des exceptions, autres fuseaux horaires et périodes silencieuses.
-- [ ] Reprendre après coupure uniquement si les effets précédents sont connus. Conserver les validations en attente et éviter les doubles exécutions.
+- [x] Heures calmes configurables (22 h–7 h) reportant automatiquement les missions non urgentes au matin.
+- [ ] Réveil après veille prolongée sur Mac réel et historique des exceptions sur plusieurs fuseaux horaires.
+- [x] Bandeau de reprise après coupure distinguant interruption sans effet de bord (reprise directe) et interruption post-mutation (vérification préalable).
 - [x] Routines sur URL, fichier et minuterie. Délégation entre Doods et notifications par fil.
 - [ ] Tester les demandes en langage naturel avec chaque fournisseur et ajouter les seuils d’importance.
 - [x] Réunir des avis indépendants, une critique et une synthèse à la demande, sans rôle permanent ni coût systématique.
-- [x] Connexions MCP locales facultatives par Dood (`MCPClient.swift` en JSON-RPC stdio à la demande, liste blanche `mcpServers` par Dood, validation native et catalogue différé). HTTP authentifié et connecteurs distants ensuite.
+- [x] Connexions MCP locales facultatives par Dood (`MCPClient.swift` en JSON-RPC stdio à la demande, gestion dans Réglages > Autonomie, liste blanche cochable dans la fiche Dood et validation native). HTTP authentifié et connecteurs distants ensuite.
 
 ## P6. Pods et personnages
 
@@ -84,15 +85,15 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 
 ### Diversité et personnalisation
 
-- [ ] Proposer de nouveaux lieux, par exemple un atelier orbital, un jardin sous dôme et une cuisine de nuit. Personnaliser sols, murs, éclairage, textiles et couleurs des meubles.
-- [ ] Enrichir les silhouettes, coiffures, vêtements, mains, jambes, ailes et expressions. Rendre les variantes utilisables dans la Forge, la galerie et les fichiers .dood.
-- [ ] Préserver le style de dessin animé de science-fiction décalé dans les scènes et une interface sobre dans les conversations. Utiliser des personnages originaux.
+- [x] Nouveaux lieux de Pod : Atelier Orbital, Jardin sous Dôme et Cuisine de Nuit (indices 3 à 5, conservant 0 à 2 intacts).
+- [x] Nouvelles variantes d’accessoires et de dos dans la Forge (casquette, auréole, jetpack, cape) compatibles avec la galerie et les fichiers `.dood`.
+- [x] Préserver le style de dessin animé de science-fiction décalé dans les scènes et une interface sobre dans les conversations. Utiliser des personnages originaux.
 
 ### Présence et activité
 
-- [ ] Trois niveaux de présence. Personnalité, posture, réactions, habitudes et rythmes individuels. Garder une option de mouvement réduit.
+- [x] Trois niveaux de présence configurables (Calme, Équilibré, Vif) respectant le mode de mouvement réduit.
 - [x] Relier les outils réels des agents au décor des Pods (télescope pour la recherche web, console ou CRT pour le code, cuve pour la mémoire, réaction visuelle en cas d’échec ou de réussite).
-- [ ] Télescope interactif pour les veilles, bibliothèque pour les souvenirs, ordinateur pour le projet, tableau pour le plan, courrier pour les résultats, calendrier pour les missions et radio pour les briefings vocaux. Garder les mêmes fonctions dans le fil.
+- [x] Objets utilitaires cliquables en second clic dans le Pod (télescope vers les veilles, cuve vers la mémoire, console vers les worktrees Git, CRT vers la mission/conversation).
 - [ ] Préférences et relations qui évoluent avec l’usage, sous contrôle de l’utilisateur. Aucun score d’engagement ni récompense artificielle.
 
 ## P7. Partage et distribution

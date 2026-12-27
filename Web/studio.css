@@ -668,6 +668,72 @@
 }
 
 .miniRoom .model,.miniRoom .guestSlot{z-index:2711}
+.mcpList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mcpRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #1b1b1f;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.mcpAdd {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.mcpAdd input {
+  min-width: 0;
+  font-size: 12px;
+}
+.wtBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.wtRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #1b1b1f;
+  border: 1px solid var(--line);
+}
+.wtOps,
+.wtForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wtPre {
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 8px;
+  background: #111116;
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+.wtWarn {
+  color: #f7b267;
+  font-size: 12px;
+  margin: 0;
+}
+.memMeta {
+  display: block;
+  margin-top: 4px;
+  opacity: 0.65;
+  font-size: 11px;
+}
 
 /* Unified visual pickers and parts library */
 .pickerRow {

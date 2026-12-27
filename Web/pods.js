@@ -97,6 +97,7 @@ function extras(n, on, config) {
  <path d="M31 44 Q76 119 130 44 Q86 183 31 44Z" fill="${on ? '#64eeae' : '#ffb960'}"/><path d="M40 66Q80 136 120 66" fill="none" stroke="#fff4b7"/>`
 }
 function wing(n, right) {
+  n = n === 3 || n === 5 ? 0 : n === 4 ? 1 : n
   let seed = right ? 573 : 141
   const rand = (m) => ((seed = (seed * 16807) % 2147483647) / 2147483647) * m
   const lights = seq(120, () => point(rand(898), rand(335), rand(2.2) + 0.4, '#c7feff'))

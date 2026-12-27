@@ -65,8 +65,12 @@ enum ToolRunner {
         (rawCwd?.isEmpty == false)
         ? resolvePath(rawCwd!, workspace: workspace)
         : (workspace?.isEmpty == false ? expand(workspace!) : nil)
+      let timeout = max(1, min(120, args["timeout"] as? Int ?? 30))
+      let allowNetwork = args["allow_network"] as? Bool ?? true
       guard !command.isEmpty else { return ["ok": false, "error": "Command is required"] }
-      return await runShell(command: command, cwd: cwd)
+      return await runShell(
+        command: command, cwd: cwd, workspace: workspace, timeoutSeconds: timeout,
+        allowNetwork: allowNetwork)
 
     case "git_status":
       let cwd = resolveGitCwd((args["cwd"] as? String) ?? (args["path"] as? String), workspace: workspace)
@@ -674,13 +678,90 @@ enum ToolRunner {
     }
   }
 
-  private static func runShell(command: String, cwd: String?) async -> [String: Any] {
+  private static func escapeSeatbelt(_ path: String) -> String {
+    path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+  }
+
+  private static func buildSandboxProfile(workspace: String, allowNetwork: Bool) -> String {
+    let resolvedWS = URL(fileURLWithPath: workspace).resolvingSymlinksInPath().standardizedFileURL.path
+    let home = URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath().standardizedFileURL.path
+    let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath().standardizedFileURL.path
+    var rules = [
+      "(version 1)",
+      "(allow default)",
+      "(deny file-write*)",
+      "(allow file-write* (subpath \"\(escapeSeatbelt(resolvedWS))\") (subpath \"\(escapeSeatbelt(tmp))\") (subpath \"/tmp\") (subpath \"/private/tmp\") (subpath \"/var/folders\") (subpath \"/private/var/folders\") (literal \"/dev/null\") (literal \"/dev/tty\"))",
+      "(deny file-read* (subpath \"\(escapeSeatbelt(home))/.ssh\") (subpath \"\(escapeSeatbelt(home))/.aws\") (subpath \"\(escapeSeatbelt(home))/Library/Keychains\"))",
+    ]
+    if !allowNetwork {
+      rules.append("(deny network*)")
+    }
+    return rules.joined(separator: "\n")
+  }
+
+  private static func terminateTree(pid: Int32) {
+    guard pid > 0 else { return }
+    let killer = Process()
+    killer.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+    killer.arguments = ["-TERM", "-P", String(pid)]
+    killer.standardOutput = FileHandle.nullDevice
+    killer.standardError = FileHandle.nullDevice
+    try? killer.run()
+    killer.waitUntilExit()
+    _ = Darwin.kill(pid, SIGTERM)
+    usleep(80_000)
+    let hard = Process()
+    hard.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+    hard.arguments = ["-KILL", "-P", String(pid)]
+    hard.standardOutput = FileHandle.nullDevice
+    hard.standardError = FileHandle.nullDevice
+    try? hard.run()
+    hard.waitUntilExit()
+    _ = Darwin.kill(pid, SIGKILL)
+  }
+
+  private static func readBounded(_ handle: FileHandle, maxBytes: Int) -> Data {
+    var collected = Data()
+    while true {
+      let chunk = handle.availableData
+      if chunk.isEmpty { break }
+      if collected.count < maxBytes {
+        let remain = maxBytes - collected.count
+        collected.append(chunk.prefix(remain))
+      }
+    }
+    return collected
+  }
+
+  private static func runShell(
+    command: String,
+    cwd: String?,
+    workspace: String? = nil,
+    timeoutSeconds: Int = 30,
+    allowNetwork: Bool = true
+  ) async -> [String: Any] {
     await withCheckedContinuation { continuation in
       DispatchQueue.global(qos: .userInitiated).async {
         let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        proc.arguments = ["-f", "-c", command]
-        proc.environment = ["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": NSHomeDirectory(), "LANG":"en_US.UTF-8", "TMPDIR": NSTemporaryDirectory()]
+        let sandboxPath = "/usr/bin/sandbox-exec"
+        let useSandbox =
+          workspace != nil && FileManager.default.isExecutableFile(atPath: sandboxPath)
+        if useSandbox, let ws = workspace {
+          proc.executableURL = URL(fileURLWithPath: sandboxPath)
+          proc.arguments = [
+            "-p", buildSandboxProfile(workspace: ws, allowNetwork: allowNetwork),
+            "/bin/zsh", "-f", "-c", command,
+          ]
+        } else {
+          proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
+          proc.arguments = ["-f", "-c", command]
+        }
+        proc.environment = [
+          "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+          "HOME": NSHomeDirectory(),
+          "LANG": "en_US.UTF-8",
+          "TMPDIR": NSTemporaryDirectory(),
+        ]
         if let cwd, !cwd.isEmpty {
           let dir = expand(cwd)
           if FileManager.default.fileExists(atPath: dir) {
@@ -694,21 +775,33 @@ enum ToolRunner {
 
         var timedOut = false
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
-        timer.schedule(deadline: .now() + 30)
+        timer.schedule(deadline: .now() + .seconds(timeoutSeconds))
         timer.setEventHandler {
           if proc.isRunning {
             timedOut = true
-            proc.terminate()
+            terminateTree(pid: proc.processIdentifier)
           }
         }
         timer.resume()
 
         do {
           try proc.run()
-          let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
-          let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+          let group = DispatchGroup()
+          var outData = Data()
+          var errData = Data()
+          group.enter()
+          DispatchQueue.global(qos: .userInitiated).async {
+            outData = readBounded(outPipe.fileHandleForReading, maxBytes: 262_144)
+            group.leave()
+          }
+          group.enter()
+          DispatchQueue.global(qos: .userInitiated).async {
+            errData = readBounded(errPipe.fileHandleForReading, maxBytes: 65_536)
+            group.leave()
+          }
           proc.waitUntilExit()
           timer.cancel()
+          group.wait()
           let stdout = truncateHeadTail(
             String(data: outData.prefix(48_000), encoding: .utf8) ?? "", maxChars: 8000)
           let stderr = truncateHeadTail(
@@ -717,6 +810,7 @@ enum ToolRunner {
             "ok": !timedOut && proc.terminationStatus == 0,
             "exitCode": Int(proc.terminationStatus),
             "timedOut": timedOut,
+            "sandboxed": useSandbox,
             "stdout": stdout,
             "stderr": stderr,
           ])

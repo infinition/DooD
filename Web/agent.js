@@ -791,6 +791,9 @@ let aiTestMessage = ''
 let activeRun = null
 let pendingApproval = null
 let installedSkills = []
+let mcpServersList = []
+let interruptedRuns = []
+let mcpTestStatus = ''
 let workspaceTarget = ''
 const pendingLLM = new Map()
 const pendingTools = new Map()
@@ -1345,6 +1348,64 @@ window.onModelsDiscovered = (raw) => {
   if (menu === 'settings' || page === 'forge' || page === 'chat') render()
 }
 
+window.onMCPLoaded = (jsonStr) => {
+  try {
+    const parsed = JSON.parse(jsonStr)
+    if (Array.isArray(parsed)) {
+      mcpServersList = parsed
+      if (menu === 'settings' || page === 'chat' || page === 'forge') render()
+    }
+  } catch {}
+}
+
+window.onMCPTested = (jsonStr) => {
+  try {
+    const res = JSON.parse(jsonStr)
+    if (res.ok) {
+      const n = Array.isArray(res.tools) ? res.tools.length : 0
+      mcpTestStatus = t('mcpTestOk').replace('{server}', res.server || '').replace('{n}', String(n))
+    } else {
+      mcpTestStatus = t('aiTestFail').replace('{error}', res.error || 'MCP error')
+    }
+    toast(mcpTestStatus)
+    if (menu === 'settings') render()
+  } catch {}
+}
+
+window.onWorktreeResult = (jsonStr) => {
+  try {
+    const payload = JSON.parse(jsonStr)
+    if (typeof renderWorktreeSheet === 'function') {
+      renderWorktreeSheet(payload.botId, payload.action, payload.result || {})
+    }
+  } catch {}
+}
+
+window.onInterruptedLoaded = (jsonStr) => {
+  try {
+    const res = JSON.parse(jsonStr)
+    interruptedRuns = Array.isArray(res?.runs) ? res.runs : []
+    if (page === 'chat') refreshInbox()
+  } catch {}
+}
+
+function resolveFallbackProvider(primaryResolved) {
+  const ai = ensureAIConfig()
+  const fbId = String(ai.fallbackProvider || '').trim()
+  if (!fbId || fbId === primaryResolved.id) return null
+  const cfg = getProviderConfig(fbId)
+  if (!isProviderReady(cfg)) return null
+  return {
+    id: fbId,
+    label: t('preset_' + fbId),
+    kind: cfg.kind,
+    authMode: cfg.authMode,
+    baseURL: cfg.baseURL,
+    model: cfg.model,
+    models: cfg.models || [],
+  }
+}
+
 function requestMemories(botId) {
   if (!bridge || !botId) return
   post('listMemories', botId)
@@ -1681,7 +1742,9 @@ async function runDoodTurn({
 
   const limit = currentPermissionMode() === 'full' ? 32 : hasPack(bot, 'dev') ? 24 : 10
   const turn = newID()
-  const resolved = resolveProviderForBot(bot)
+  let resolved = resolveProviderForBot(bot)
+  let usedFallback = false
+  const usedToolSteps = []
   const soul = botSoul(bot)
   let frame
   setDoodLiveState(bot.id, liveMode, liveLabel || t('doodThinking').replace('{name}', bot.name))
@@ -1694,25 +1757,59 @@ async function runDoodTurn({
       const streamId = newID()
       let streamed = ''
       if (frame.compacted) pushActivityLine(threadObj, threadKey, t('contextShortened'))
-      const result = await callNativeLLM(
-        {
-          providerId: resolved.id,
-          kind: resolved.kind,
-          authMode: resolved.authMode,
-          baseURL: resolved.baseURL,
-          model: resolved.model,
-          messages: frame.messages,
-          tools: schemasForTools(loadedTools),
-          temperature: soul.temperature,
-          reasoning: soul.reasoning,
-          maxTokens: 2048,
-        },
-        (chunk) => {
-          if (run.cancelled) return
-          streamed += chunk
-          streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
-        }, run,
-      )
+      let result
+      try {
+        result = await callNativeLLM(
+          {
+            providerId: resolved.id,
+            kind: resolved.kind,
+            authMode: resolved.authMode,
+            baseURL: resolved.baseURL,
+            model: resolved.model,
+            messages: frame.messages,
+            tools: schemasForTools(loadedTools),
+            temperature: soul.temperature,
+            reasoning: soul.reasoning,
+            maxTokens: 2048,
+          },
+          (chunk) => {
+            if (run.cancelled) return
+            streamed += chunk
+            streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
+          },
+          run,
+        )
+      } catch (err) {
+        const fb = !usedFallback && !streamed ? resolveFallbackProvider(resolved) : null
+        if (!fb) throw err
+        usedFallback = true
+        resolved = fb
+        pushActivityLine(
+          threadObj,
+          threadKey,
+          t('fallbackUsed').replace('{provider}', fb.label).replace('{model}', fb.model),
+        )
+        result = await callNativeLLM(
+          {
+            providerId: resolved.id,
+            kind: resolved.kind,
+            authMode: resolved.authMode,
+            baseURL: resolved.baseURL,
+            model: resolved.model,
+            messages: frame.messages,
+            tools: schemasForTools(loadedTools),
+            temperature: soul.temperature,
+            reasoning: soul.reasoning,
+            maxTokens: 2048,
+          },
+          (chunk) => {
+            if (run.cancelled) return
+            streamed += chunk
+            streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
+          },
+          run,
+        )
+      }
 
       if (result.stopped || run.cancelled) return streamed
 
@@ -1731,6 +1828,19 @@ async function runDoodTurn({
         for (const key of ['usage', 'durationMs', 'model']) if (result[key]) line[key] = result[key]
       }
       if (frame.action === 'done') {
+        if (usedToolSteps.length >= 3 && !isDelegated && threadKey !== '__meet__') {
+          const title = shortSpeech(lastUserText || bot.name, 42).replace(/…$/, '')
+          const steps = usedToolSteps.map((s, idx) => `${idx + 1}. ${s}`).join('\n')
+          threadObj.lines.push({
+            activity: true,
+            kind: 'suggestProcedure',
+            botId: bot.id,
+            procTitle: title,
+            procSteps: steps,
+            text: t('suggestProcText'),
+            at: Date.now(),
+          })
+        }
         save()
         if (page === 'chat' && threadId() === threadKey) refreshInbox()
         return text
@@ -1746,6 +1856,7 @@ async function runDoodTurn({
         const output = await executeAgentTool(name, args, {
           bot, threadObj, threadKey, groupIds, hop, run, allowedNames, loadedTools,
         })
+        if (output?.ok !== false) usedToolSteps.push(`${name}(${shortSpeech(JSON.stringify(args || {}), 60)})`)
         return { id, output }
       }
       const items = []

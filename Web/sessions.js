@@ -148,14 +148,14 @@ function openSession() {
   input.focus()
 }
 
-function newProcedure(id) {
+function newProcedure(id, initialTitle = '', initialSteps = '') {
   const bot = byID(id)
   if (!bot) return
   const dialog = openSheet(
     t('skillNew'),
     `<small>${esc(t('skillHint').replace('{name}', bot.name))}</small>
-    <form class="stack"><input maxlength="64" required aria-label="${t('skillTitle')}" placeholder="${t('skillTitle')}">
-    <textarea maxlength="12000" required rows="10" aria-label="${t('skillSteps')}" placeholder="${t('skillSteps')}"></textarea>
+    <form class="stack"><input maxlength="64" required aria-label="${t('skillTitle')}" placeholder="${t('skillTitle')}" value="${esc(initialTitle)}">
+    <textarea maxlength="12000" required rows="10" aria-label="${t('skillSteps')}" placeholder="${t('skillSteps')}">${esc(initialSteps)}</textarea>
     <button class="chipBtn" type="submit">${t('skillActivate')}</button></form>`,
   )
   dialog.querySelector('form').onsubmit = (e) => {
@@ -198,4 +198,102 @@ function shareFact(id, factId) {
     )
     dialog.close()
   }
+}
+function editMemorySheet(botId, factId) {
+  const fact = memoriesByBot.get(botId)?.find((m) => m.id === factId)
+  if (!fact) return
+  const dialog = openSheet(
+    t('editMemory'),
+    `<form class="stack"><textarea maxlength="500" rows="4" required>${esc(fact.content)}</textarea>
+    <button type="submit" class="chipBtn">${t('save')}</button></form>`,
+  )
+  dialog.querySelector('form').onsubmit = (e) => {
+    e.preventDefault()
+    const content = dialog.querySelector('textarea').value.trim()
+    if (!content) return
+    post('updateMemory', JSON.stringify({ id: factId, botId, content }))
+    dialog.close()
+  }
+}
+let activeWorktreeDialog = null
+function openWorktreeSheet(botId) {
+  const bot = byID(botId)
+  if (!bot || !bot.workspace) return
+  const dialog = openSheet(
+    t('worktreesTitle') + ' · ' + bot.name,
+    `<small>${esc(t('worktreesHint'))}</small>
+    <div class="wtBody"><small>${t('loadingModels')}</small></div>
+    <form class="wtForm">
+      <input name="branch" maxlength="64" placeholder="${esc(t('wtBranchPlaceholder'))}">
+      <input name="target" maxlength="64" placeholder="${esc(t('wtTargetPlaceholder'))}">
+      <button type="submit" class="chipBtn">${t('wtCreate')}</button>
+    </form>`,
+  )
+  activeWorktreeDialog = { dialog, botId }
+  dialog.addEventListener('close', () => {
+    if (activeWorktreeDialog?.dialog === dialog) activeWorktreeDialog = null
+  })
+  dialog.querySelector('.wtForm').onsubmit = (e) => {
+    e.preventDefault()
+    const branch = e.target.branch.value.trim()
+    const target = e.target.target.value.trim()
+    if (!branch || !target) return
+    post('worktreeOp', JSON.stringify({ botId, args: { action: 'create', branch, target } }))
+    e.target.reset()
+  }
+  post('worktreeOp', JSON.stringify({ botId, args: { action: 'list' } }))
+}
+function renderWorktreeSheet(botId, actionName, result) {
+  if (!activeWorktreeDialog || activeWorktreeDialog.botId !== botId) return
+  const body = activeWorktreeDialog.dialog.querySelector('.wtBody')
+  if (!body) return
+  if (actionName === 'review') {
+    const dirtyWarn = result.mainDirty ? `<p class="wtWarn">${esc(t('wtMainDirty'))}</p>` : ''
+    body.innerHTML = `${dirtyWarn}<pre class="wtPre">${esc([result.status, result.diffStat, result.commits].filter(Boolean).join('\n\n') || t('wtClean'))}</pre>
+      <button type="button" class="chipBtn" data-wt-back="1">${t('backToActive')}</button>`
+    body.querySelector('[data-wt-back]').onclick = () =>
+      post('worktreeOp', JSON.stringify({ botId, args: { action: 'list' } }))
+    return
+  }
+  if (actionName !== 'list') {
+    toast(result.ok ? t('wtActionOk') : result.error || t('failed'))
+    post('worktreeOp', JSON.stringify({ botId, args: { action: 'list' } }))
+    return
+  }
+  const lines = String(result.stdout || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+  if (!lines.length) {
+    body.innerHTML = `<small>${esc(t('wtEmpty'))}</small>`
+    return
+  }
+  body.innerHTML = lines
+    .map((line, idx) => {
+      const m = line.match(/^(\S+)\s+[0-9a-f]+\s+\[([^\]]+)\]/)
+      const fullPath = m ? m[1] : line.split(/\s+/)[0]
+      const branch = m ? m[2] : ''
+      const ws = byID(botId)?.workspace || ''
+      const rel = ws && fullPath.startsWith(ws + '/') ? fullPath.slice(ws.length + 1) : ''
+      const ops =
+        idx > 0 && rel && branch
+          ? `<div class="wtOps">
+              <button type="button" class="chipBtn" data-wt-act="review" data-wt-target="${esc(rel)}">${t('wtReview')}</button>
+              <button type="button" class="chipBtn" data-wt-act="merge" data-wt-branch="${esc(branch)}">${t('wtMerge')}</button>
+              <button type="button" class="chipBtn danger" data-wt-act="remove" data-wt-target="${esc(rel)}" data-wt-branch="${esc(branch)}">${t('delete')}</button>
+            </div>`
+          : ''
+      return `<div class="wtRow"><code>${esc(branch || fullPath)}</code><small>${esc(rel || fullPath)}</small>${ops}</div>`
+    })
+    .join('')
+  body.querySelectorAll('[data-wt-act]').forEach((b) => {
+    b.onclick = () => {
+      const act = b.dataset.wtAct
+      const args = { action: act }
+      if (b.dataset.wtTarget) args.target = b.dataset.wtTarget
+      if (b.dataset.wtBranch) args.branch = b.dataset.wtBranch
+      if (act === 'remove') args.delete_branch = true
+      post('worktreeOp', JSON.stringify({ botId, args }))
+    }
+  })
 }

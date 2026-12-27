@@ -14,6 +14,11 @@ final class MemoryStore: @unchecked Sendable {
       + Data(SHA256.hash(data: Data((botId + "\0" + path).utf8))).base64EncodedString()
   }
 
+  static func relationScope(_ a: String, _ b: String) -> String {
+    let pair = [a, b].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.sorted()
+    return "relation:\(pair[0]):\(pair[1])"
+  }
+
   private let lock = NSLock()
   private var db: OpaquePointer?
   private let dbURL: URL

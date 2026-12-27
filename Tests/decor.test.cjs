@@ -180,3 +180,36 @@ test('furnitureArt renders CRT, rug, fridge, stove, mat and punching bag cleanly
   assert.match(ctx.prop(25, false), /#6fdba4/)
   assert.match(ctx.prop(26, false), /class="punchBag"/)
 })
+
+test('new pod worlds 3..5 and presence levels work cleanly without shifting 0..2', () => {
+  const ctx = loadDecorContext()
+  const worlds = [...vm.runInContext('worlds', ctx)]
+  assert.deepEqual(worlds, ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen'])
+  for (let i = 0; i < worlds.length; i++) {
+    assert.match(ctx.landscape(i), /<svg class="scenery"/)
+  }
+  ctx.state.presence = 'calm'
+  assert.ok(ctx.presenceFactor() > 1)
+  ctx.state.presence = 'lively'
+  assert.ok(ctx.presenceFactor() < 1)
+  ctx.state.presence = 'balanced'
+  assert.equal(ctx.presenceFactor(), 1)
+})
+
+test('new Forge hats and backs preserve existing indices', () => {
+  const vmCtx = vm.createContext({
+    state: { lang: 'en' },
+    locales: { en: {} },
+    rigPart: (_b, _s, a) => a,
+    inkColor: (x, d) => x || d,
+  })
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../Web/creatures.js'), 'utf8'), vmCtx)
+  const hats = [...vm.runInContext('hats', vmCtx)]
+  const backs = [...vm.runInContext('backs', vmCtx)]
+  assert.deepEqual(hats.slice(7), ['visorCap', 'halo'])
+  assert.deepEqual(backs.slice(4), ['jetpack', 'cape'])
+  assert.match(vmCtx.hatArtwork(7, '#a1f944'), /<path/)
+  assert.match(vmCtx.hatArtwork(8, '#a1f944'), /<ellipse/)
+  assert.match(vmCtx.wingArtwork(4, '#a1f944'), /<rect/)
+  assert.match(vmCtx.wingArtwork(5, '#a1f944'), /<path/)
+})

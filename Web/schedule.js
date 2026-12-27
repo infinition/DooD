@@ -4,6 +4,17 @@ const repeatsFor = (m) => (repeats.includes(m.repeat) ? m.repeat : 'once')
 const minute = 60000,
   hour = 60 * minute,
   day = 24 * hour
+function inQuietHours(ts = Date.now()) {
+  if (!state?.quietHours) return false
+  const h = new Date(ts).getHours()
+  return h >= 22 || h < 7
+}
+function nextAfterQuietHours(ts = Date.now()) {
+  const d = new Date(ts)
+  if (d.getHours() >= 22) d.setDate(d.getDate() + 1)
+  d.setHours(7, 0, 0, 0)
+  return d.getTime()
+}
 function nextDate(m, at = m.due) {
   const d = new Date(at)
   const rule = repeatsFor(m)
@@ -141,6 +152,11 @@ function planNext() {
     scheduleAlarm = null
     if (!state.tasks.includes(m) || m.cancelled || m.start || m.paused || m.due > Date.now())
       return planNext()
+    if (inQuietHours(Date.now())) {
+      m.due = nextAfterQuietHours(Date.now())
+      save()
+      return planNext()
+    }
     const ids = m.members.map((id) => state.bots.indexOf(byID(id)))
     if (ids.includes(-1)) {
       m.cancelled = true

@@ -200,6 +200,7 @@ function capabilityControls(bot, targetKey) {
     <div class="capOps">
      <code class="wsPath" title="${esc(ws)}">${esc(wsShort)}</code>
      ${bridge ? btn('pickWorkspace:' + targetKey, t('chooseFolder'), 'chooseFolder', 'chipBtn') : ''}
+     ${bridge && ws && targetKey !== 'draft' ? btn('openWorktrees:' + targetKey, t('worktreesBtn'), 'worktreesBtn', 'chipBtn') : ''}
      ${ws ? btn('clearWorkspace:' + targetKey, t('clearKey'), 'clearKey', 'chipBtn danger') : ''}
     </div>
    </div>
@@ -230,6 +231,20 @@ function capabilityControls(bot, targetKey) {
         : `<small class="capEmpty">${t('noSkills')}</small>`
     }
    </div>
+   ${
+     typeof mcpServersList !== 'undefined' && mcpServersList.filter((s) => s.enabled).length
+       ? `<div class="capRow">
+          <span class="capLabel">${t('mcpServers')}</span>
+          <div class="chipGroup">${mcpServersList
+            .filter((s) => s.enabled)
+            .map((s) => {
+              const on = Array.isArray(bot?.mcpServers) && bot.mcpServers.includes(s.id)
+              return btn('toggleBotMCP:' + targetKey + ':' + s.id, esc(s.name || s.id), 'mcpServers', 'chipToggle ' + (on ? 'on' : ''))
+            })
+            .join('')}</div>
+         </div>`
+       : ''
+   }
   </div>`
 }
 function profile(tasks, watchersHTML = '') {
@@ -270,8 +285,13 @@ function profile(tasks, watchersHTML = '') {
           const itemsHTML = rows.length
             ? rows
                 .map(
-                  (m) =>
-                    `<article class="memItem"><div class="memHead"><span class="memBadge ${m.scope === 'shared' ? 'shared' : ''}">${t(m.scope === 'shared' ? 'memShared' : m.scope.startsWith('project:')?'memProject':'memPrivate')} · ${esc(m.category)}</span><span class="memStrength">×${Number(m.strength || 1).toFixed(1)}</span>${bridge&&m.scope!=='shared'&&state.bots.length>1?btn('shareFact:'+b.id+':'+m.id,icon('group'),'shareFact','miniDel'):''}${btn('deleteMemory:' + b.id + ':' + m.id, icon('close'), 'delete', 'miniDel')}</div><p>${esc(m.content)}</p></article>`,
+                  (m) => {
+                    const src = m.source === 'user' ? t('memSrcUser') : t('memSrcAgent')
+                    const when = m.updatedAt
+                      ? new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short' }).format(new Date(m.updatedAt))
+                      : ''
+                    return `<article class="memItem"><div class="memHead"><span class="memBadge ${m.scope === 'shared' ? 'shared' : ''}">${t(m.scope === 'shared' ? 'memShared' : m.scope.startsWith('project:') ? 'memProject' : 'memPrivate')} · ${esc(m.category)}</span><span class="memStrength">×${Number(m.strength || 1).toFixed(1)}</span>${bridge ? btn('editMemory:' + b.id + ':' + m.id, icon('change'), 'editMemory', 'miniDel') : ''}${bridge && m.scope !== 'shared' && state.bots.length > 1 ? btn('shareFact:' + b.id + ':' + m.id, icon('group'), 'shareFact', 'miniDel') : ''}${btn('deleteMemory:' + b.id + ':' + m.id, icon('close'), 'delete', 'miniDel')}</div><p>${esc(m.content)}</p><small class="memMeta">${esc([src, when].filter(Boolean).join(' · '))}</small></article>`
+                  },
                 )
                 .join('')
             : `<small class="capEmpty">${t('noMemories')}</small>`
@@ -322,8 +342,17 @@ function refreshInbox() {
     const dayStr = new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short' }).format(d)
     return `${dayStr} ${time}`
   }
+  const interruptedHTML =
+    typeof interruptedRuns !== 'undefined' && interruptedRuns.length
+      ? (() => {
+          const latest = interruptedRuns[0]
+          const msg = t(latest.safeToResume ? 'interruptedSafe' : 'interruptedCheck')
+          return `<div class="approvalCard"><strong>${esc(msg)}</strong><div class="approvalOps">${btn('dismissInterrupted', t('close'), 'close')}${latest.safeToResume ? btn('resumeInterrupted', t('resume'), 'resume', 'primary') : ''}</div></div>`
+        })()
+      : ''
   let prevAt = 0
   log.innerHTML =
+    interruptedHTML +
     (lines.length
       ? lines
           .map((line) => {
@@ -333,6 +362,9 @@ function refreshInbox() {
                 : ''
             if (line.at) prevAt = line.at
             if (line.activity) {
+              if (line.kind === 'suggestProcedure' && line.botId) {
+                return `${divider}<div class="activityPill"><span>${esc(line.text)}</span>${btn('saveSuggestedProc:' + encodeURIComponent(line.botId) + ':' + encodeURIComponent(line.procTitle || '') + ':' + encodeURIComponent(line.procSteps || ''), t('saveAsProc'), 'saveAsProc', 'chipBtn')}</div>`
+              }
               if ((line.kind === 'handoff' || line.kind === 'solicited' || line.kind === 'replySent') && line.targetBotId) {
                 const target = byID(line.targetBotId)
                 const mini = target ? `<span class="miniAvatar">${thumbnail(target)}</span>` : ''

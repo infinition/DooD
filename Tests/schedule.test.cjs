@@ -103,3 +103,15 @@ test('native alarm ignores old deadlines and waits for a profile', () => {
   s.window.onScheduleWake(s.due)
   assert.equal(s.calls, 1)
 })
+test('quiet hours defer late-night timestamps to 07:00 next morning', () => {
+  const s = studio()
+  s.state.quietHours = true
+  const late = new Date(2026, 5, 10, 23, 30, 0).getTime()
+  const afternoon = new Date(2026, 5, 10, 14, 0, 0).getTime()
+  assert.equal(s.inQuietHours(late), true)
+  assert.equal(s.inQuietHours(afternoon), false)
+  const deferred = new Date(s.nextAfterQuietHours(late))
+  assert.equal(deferred.getDate(), 11)
+  assert.equal(deferred.getHours(), 7)
+  assert.equal(deferred.getMinutes(), 0)
+})

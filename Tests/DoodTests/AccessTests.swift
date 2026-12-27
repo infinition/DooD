@@ -227,4 +227,54 @@ final class AccessTests: XCTestCase {
     XCTAssertEqual(called["ok"] as? Bool, true)
     XCTAssertEqual(called["output"] as? String, "pong:hello")
   }
+
+  func testSandboxedShellBlocksOutsideWriteAndKillsTimeout() async throws {
+    let fm = FileManager.default
+    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: dir) }
+
+    // Write inside workspace succeeds
+    let inside = await ToolRunner.run(
+      name: "run_shell",
+      args: ["command": "echo ok > inside.txt && cat inside.txt"],
+      workspace: dir.path)
+    XCTAssertEqual(inside["ok"] as? Bool, true)
+    XCTAssertEqual(inside["sandboxed"] as? Bool, true)
+    XCTAssertTrue((inside["stdout"] as? String ?? "").contains("ok"))
+
+    // Write outside workspace (in home dir) is blocked by Seatbelt sandbox
+    let probe = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".dood_sandbox_probe_\(UUID().uuidString)")
+    defer { try? fm.removeItem(at: probe) }
+    let outside = await ToolRunner.run(
+      name: "run_shell",
+      args: ["command": "touch '\(probe.path)'"],
+      workspace: dir.path)
+    XCTAssertEqual(outside["ok"] as? Bool, false)
+    XCTAssertFalse(fm.fileExists(atPath: probe.path))
+
+    // Timeout terminates process and children promptly
+    let slow = await ToolRunner.run(
+      name: "run_shell",
+      args: ["command": "sleep 10", "timeout": 1],
+      workspace: dir.path)
+    XCTAssertEqual(slow["ok"] as? Bool, false)
+    XCTAssertEqual(slow["timedOut"] as? Bool, true)
+  }
+
+  func testCheckpointPruningAndRelationScope() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = CheckpointStore(root: dir)
+    let f = dir.appendingPathComponent("a.txt")
+    for i in 0..<5 {
+      _ = try store.commit(url: f, replacement: Data("v\(i)".utf8))
+    }
+    let removed = store.prune(maxAgeDays: 14, maxCount: 2)
+    XCTAssertEqual(removed, 3)
+
+    // Relation scope is deterministic and order-independent
+    XCTAssertEqual(MemoryStore.relationScope("ooze", "brainy"), MemoryStore.relationScope("brainy", "ooze"))
+    XCTAssertTrue(MemoryStore.relationScope("ooze", "brainy").hasPrefix("relation:"))
+  }
 }

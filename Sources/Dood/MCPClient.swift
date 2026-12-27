@@ -23,11 +23,15 @@ final class MCPClient: @unchecked Sendable {
     }
   }
 
-  func configuredServers() -> [MCPServerConfig] {
+  func allServers() -> [MCPServerConfig] {
     guard let data = try? Data(contentsOf: configURL),
       let servers = try? JSONDecoder().decode([MCPServerConfig].self, from: data)
     else { return [] }
-    return servers.filter { $0.enabled && !$0.id.isEmpty && !$0.command.isEmpty }
+    return servers.filter { !$0.id.isEmpty && !$0.command.isEmpty }
+  }
+
+  func configuredServers() -> [MCPServerConfig] {
+    allServers().filter { $0.enabled }
   }
 
   func server(id: String) -> MCPServerConfig? {

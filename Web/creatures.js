@@ -24,10 +24,10 @@ forms.push(
   'M50 72Q44 29 94 29Q147 24 152 67L142 105Q137 127 104 127Q68 129 59 101Z',
   'M52 68Q49 22 107 29Q146 24 151 71Q152 103 131 115L108 131Q54 118 52 68Z',
 )
-const hats = ['sprout', 'wizard', 'phones', 'screws', 'horns', 'crown', 'bare']
+const hats = ['sprout', 'wizard', 'phones', 'screws', 'horns', 'crown', 'bare', 'visorCap', 'halo']
 const eyeTypes = ['goggle', 'bored', 'visor', 'cyclops', 'triple', 'squint']
 const mouths = ['fang', 'smirk', 'teeth', 'wow', 'grin']
-const backs = ['plain', 'bat', 'fins', 'orbit']
+const backs = ['plain', 'bat', 'fins', 'orbit', 'jetpack', 'cape']
 const moods = ['curious', 'grumpy', 'speedy', 'dreamy']
 const starters = [
   [0, 0, 0, 0, 0, 0, 0],
@@ -56,8 +56,10 @@ function wingArtwork(index, c) {
     '<path fill="#9253bb" d="M56 110 Q26 56 5 72 Q16 89 5 124 Q31 111 40 144Z"/><path d="M47 125 Q32 91 18 89" fill="none"/>',
     `<path fill="${c}" d="M46 96 Q-10 34 20 106 Q-8 92 39 139Z"/>`,
     '<ellipse cx="100" cy="111" rx="97" ry="25" transform="rotate(-25 100 111)" fill="none" stroke="#ffe879" stroke-width="4"/><circle cx="18" cy="153" r="10" fill="#ff9564"/>',
+    '<rect x="26" y="92" width="22" height="52" rx="10" fill="#8a96b3"/><path d="M31 144l6 18 6-18Z" fill="#64f9ff" stroke="none"/>',
+    '<path fill="#d44e78" d="M52 104 Q16 126 12 178 Q58 170 100 176 Q142 170 188 178 Q184 126 148 104Z"/>',
   ][index]
-  return index === 3 || !raw ? raw : pairArt(() => raw)
+  return index === 3 || index === 5 || !raw ? raw : pairArt(() => raw)
 }
 function hatArtwork(index, c) {
   return [
@@ -75,6 +77,8 @@ function hatArtwork(index, c) {
     pairArt(() => '<path d="M45 73 Q21 63 34 23 Q41 48 69 55Z" fill="#ffce69"/>'),
     '<path d="M75 55L63 19 86 31 98 7 110 31 135 17 125 55Z" fill="#ffcf44"/><circle cx="99" cy="39" r="6" fill="#e84f85"/>',
     '',
+    '<path fill="#3b7ae8" d="M50 56 Q100 18 150 56 Z"/><path fill="#274ea8" d="M46 56 Q105 44 166 59 Q114 70 46 56Z"/>',
+    '<ellipse cx="100" cy="24" rx="44" ry="11" fill="none" stroke="#ffe57a" stroke-width="7"/>',
   ][index]
 }
 function eyeDot(x, y, r, iris, ink) {

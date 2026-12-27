@@ -96,6 +96,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       setupStatusItem()
       DispatchQueue.global(qos: .utility).async {
         _ = MemoryStore.shared.consolidate()
+        _ = CheckpointStore.shared.prune()
       }
     }
     present()
@@ -526,6 +527,93 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           let str = String(data: json, encoding: .utf8)
         {
           broadcastJS("window.onMemoriesLoaded?.(val)", arg: str)
+        }
+      }
+    case "updateMemory":
+      if let data = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let id = obj["id"] as? String,
+        let botId = obj["botId"] as? String,
+        let content = obj["content"] as? String
+      {
+        _ = MemoryStore.shared.update(
+          id: id, content: content, scope: botId, project: projectScope(botId), includeShared: true)
+        let rows = MemoryStore.shared.list(botId: botId, project: projectScope(botId))
+        let payload: [String: Any] = ["botId": botId, "memories": rows]
+        if let json = try? JSONSerialization.data(withJSONObject: payload),
+          let str = String(data: json, encoding: .utf8)
+        {
+          broadcastJS("window.onMemoriesLoaded?.(val)", arg: str)
+        }
+      }
+    case "listMCP":
+      let servers = MCPClient.shared.allServers()
+      if let data = try? JSONEncoder().encode(servers), let str = String(data: data, encoding: .utf8) {
+        message.webView?.callAsyncJavaScript(
+          "window.onMCPLoaded?.(val)", arguments: ["val": str], in: nil, in: .page)
+      }
+    case "saveMCP":
+      if let data = value.data(using: .utf8),
+        let servers = try? JSONDecoder().decode([MCPServerConfig].self, from: data)
+      {
+        try? MCPClient.shared.saveServers(servers)
+        if let out = try? JSONEncoder().encode(MCPClient.shared.allServers()),
+          let str = String(data: out, encoding: .utf8)
+        {
+          broadcastJS("window.onMCPLoaded?.(val)", arg: str)
+        }
+      }
+    case "testMCP":
+      let targetView = message.webView
+      let serverId = value.trimmingCharacters(in: .whitespacesAndNewlines)
+      Task {
+        let res = await MCPClient.shared.listTools(serverId: serverId)
+        if let data = try? JSONSerialization.data(withJSONObject: res),
+          let str = String(data: data, encoding: .utf8)
+        {
+          await MainActor.run {
+            targetView?.callAsyncJavaScript(
+              "window.onMCPTested?.(val)", arguments: ["val": str], in: nil, in: .page)
+          }
+        }
+      }
+    case "worktreeOp":
+      let targetView = message.webView
+      if let data = value.data(using: .utf8),
+        let req = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let botId = req["botId"] as? String,
+        let bot = storedBot(botId)
+      {
+        let opArgs = req["args"] as? [String: Any] ?? ["action": "list"]
+        let access = ToolAccess(name: "git_worktree", args: opArgs, bot: bot)
+        Task {
+          let res: [String: Any]
+          if let access {
+            res = await ToolRunner.run(name: "git_worktree", args: access.args, workspace: access.workspace)
+          } else {
+            res = ["ok": false, "error": "toolScopeDenied"]
+          }
+          let payload: [String: Any] = ["botId": botId, "action": opArgs["action"] ?? "list", "result": res]
+          if let out = try? JSONSerialization.data(withJSONObject: payload),
+            let str = String(data: out, encoding: .utf8)
+          {
+            await MainActor.run {
+              targetView?.callAsyncJavaScript(
+                "window.onWorktreeResult?.(val)", arguments: ["val": str], in: nil, in: .page)
+            }
+          }
+        }
+      }
+    case "listInterrupted":
+      let targetView = message.webView
+      engine.request(["op": "interrupted"]) { res in
+        if let out = try? JSONSerialization.data(withJSONObject: res),
+          let str = String(data: out, encoding: .utf8)
+        {
+          DispatchQueue.main.async {
+            targetView?.callAsyncJavaScript(
+              "window.onInterruptedLoaded?.(val)", arguments: ["val": str], in: nil, in: .page)
+          }
         }
       }
     default: break

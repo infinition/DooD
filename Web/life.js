@@ -49,12 +49,16 @@ function setVisible(flag) {
     }
   }
 }
+function presenceFactor() {
+  return state?.presence === 'calm' ? 1.65 : state?.presence === 'lively' ? 0.55 : 1
+}
 function schedule(a, delay) {
   clearTimeout(a.timer)
   if (!visible || !state.auto || a.social || a.busy || a.bot.sleep || !actors.includes(a) || a === drag?.actor) return
-  const ms =
-    delay ??
-    (a.nap ? 15000 + Math.random() * 18000 : [4300, 8900, 3300, 7400][a.bot.mood] + Math.random() * 5700)
+  const base = a.nap
+    ? 15000 + Math.random() * 18000
+    : [4300, 8900, 3300, 7400][a.bot.mood] + Math.random() * 5700
+  const ms = delay ?? Math.round(base * presenceFactor())
   a.timer = setTimeout(() => routine(a), ms)
 }
 function updateSleep(a) {
@@ -263,7 +267,7 @@ function reactToAgentTool(botId, toolName, ok = true) {
         ? [0, CRT, 1]
         : [1, CRT, 9]
   const target = preferred
-    .map((k) => props.find((p) => p.kind === k && !p.drag))
+    .map((k) => staged.find((p) => p.kind === k && !p.drag))
     .find(Boolean)
   if (target) {
     walk(actor, clamp(target.x + (actor.x < target.x ? -0.055 : 0.055), 0.07, 0.93), clamp(target.y + 0.02, 0.62, 0.94))
@@ -288,7 +292,7 @@ function reactToAgentTool(botId, toolName, ok = true) {
       { duration: ok ? 420 : 340, easing: 'ease-out' },
     )
   }
-  if (ok) sparks(actor.el, 3)
+  if (ok && typeof sparkle === 'function') sparkle(actor.el, 'star')
 }
 function environmentFX(obj) {
   const stage = $('#stage')
@@ -532,6 +536,27 @@ function activate(obj) {
     if (typeof openScreenThread === 'function') openScreenThread(obj.owner || current())
     else enterChat(state.selected)
     return
+  }
+  if (page === 'pods' && obj.on && [0, 1, 13].includes(obj.kind)) {
+    const owner = obj.owner || current()
+    const idx = state.bots.indexOf(owner)
+    if (obj.kind === 0 && typeof enterChat === 'function') {
+      detailView = 'memory'
+      agendaOpen = true
+      if (typeof requestMemories === 'function') requestMemories(owner.id)
+      enterChat(idx >= 0 ? idx : state.selected)
+      return
+    }
+    if (obj.kind === 13 && typeof enterChat === 'function') {
+      detailView = 'activity'
+      agendaOpen = true
+      enterChat(idx >= 0 ? idx : state.selected)
+      return
+    }
+    if (obj.kind === 1 && owner.workspace && bridge && typeof openWorktreeSheet === 'function') {
+      openWorktreeSheet(owner.id)
+      return
+    }
   }
   if (obj.kind !== BAG && obj.kind !== MAT && obj.kind !== FRIDGE) {
     toggleProp(obj)

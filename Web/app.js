@@ -145,6 +145,8 @@ window.boot = (args) => {
   state.edge ??= true
   state.leftEdge ??= false
   state.eyesOnly ??= false
+  state.quietHours ??= false
+  state.presence ??= 'balanced'
   isEdge = args.edgeView
   if (isEdge) {
     hideEdge()
@@ -160,7 +162,11 @@ window.boot = (args) => {
     if (typeof syncWatchersNative === 'function') syncWatchersNative()
   }
   document.body.classList.toggle('native', !!bridge)
-  if (bridge) page = 'chat'
+  if (bridge) {
+    page = 'chat'
+    post('listMCP')
+    post('listInterrupted')
+  }
   render()
 }
 window.syncPet = (json) => {
@@ -270,6 +276,10 @@ function popup() {
   <label class="stackField">${t('modelId')}<input id="aiModel" list="aiModelList" value="${esc(pcfg.model || '')}" placeholder="deepseek-v4-flash"></label>
   <datalist id="aiModelList">${modelOptions}</datalist>
   ${authBlock}
+  <label>${t('fallbackProvider')}<select id="aiFallback"><option value="">${esc(t('bare'))}</option>${providerList
+    .filter((k) => k !== (ai.defaultProvider || ai.preset))
+    .map((k) => `<option value="${k}" ${ai.fallbackProvider === k ? 'selected' : ''}>${esc(t('preset_' + k))}</option>`)
+    .join('')}</select></label>
   <div class="aiActions">${btn('discoverModels', t('loadModels'), 'loadModels')}${btn('testApi', t('testAI'), 'testAI')}</div>
   <small id="aiTestStatus" role="status">${esc(aiTestMessage || (ready ? t('providerReady') : t('setupAIHint')))}</small>
  </div>`
@@ -282,10 +292,27 @@ function popup() {
   <div class="settingsDivider"></div>
   <div class="permRow"><span>${t('skills')} (${(installedSkills || []).length})</span><div class="capMiniOps">${btn('refreshSkills', t('refreshSkills'), 'refreshSkills', 'chipBtn')}${btn('openSkillsFolder', t('openSkills'), 'openSkills', 'chipBtn')}</div></div>
   <small class="permHint">${t('skillsHint')}</small>
+  <div class="settingsDivider"></div>
+  <div class="permRow"><span>${t('mcpServers')} (${(mcpServersList || []).length})</span></div>
+  <small class="permHint">${t('mcpHint')}</small>
+  <div class="mcpList">${(mcpServersList || [])
+    .map(
+      (s) =>
+        `<div class="mcpRow"><span><strong>${esc(s.name || s.id)}</strong> <small>${esc(s.command)}</small></span><div class="capMiniOps">${btn('testMCP:' + s.id, t('testAI'), 'testAI', 'chipBtn')}${btn('toggleMCP:' + s.id, s.enabled ? t('pause') : t('resume'), 'pause', 'chipBtn')}${btn('deleteMCP:' + s.id, icon('close'), 'delete', 'miniDel')}</div></div>`,
+    )
+    .join('')}</div>
+  <div class="mcpAdd">
+   <input id="mcpName" maxlength="32" placeholder="${esc(t('mcpNamePlaceholder'))}">
+   <input id="mcpCmd" maxlength="120" placeholder="${esc(t('mcpCmdPlaceholder'))}">
+   <input id="mcpArgs" maxlength="200" placeholder="${esc(t('mcpArgsPlaceholder'))}">
+   ${btn('addMCP', t('new'), 'new', 'chipBtn')}
+  </div>
+  ${mcpTestStatus ? `<small role="status">${esc(mcpTestStatus)}</small>` : ''}
  </div>`
           : `<div class="settingsBody">
-  ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly'] : [])].map((k) =>
+  ${['auto', 'reduce', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly'] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
+  <label>${t('presenceLevel')}<select id="presenceLevel">${['calm', 'balanced', 'lively'].map((k) => `<option value="${k}" ${(state.presence || 'balanced') === k ? 'selected' : ''}>${esc(t('presence_' + k))}</option>`).join('')}</select></label>
   <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
   <div class="settingsDivider"></div>
   ${bridge && state.edge ? btn('previewEdge', icon('follow') + t('previewEdge'), 'previewEdge') : ''}
@@ -540,6 +567,18 @@ function render() {
       save()
       render()
     }
+  if ($('#presenceLevel'))
+    $('#presenceLevel').onchange = (e) => {
+      state.presence = e.target.value
+      save()
+      render()
+    }
+  if ($('#aiFallback'))
+    $('#aiFallback').onchange = (e) => {
+      const ai = ensureAIConfig()
+      ai.fallbackProvider = e.target.value
+      save()
+    }
   if ($('#aiPreset'))
     $('#aiPreset').onchange = (e) => {
       settingsProviderId = e.target.value
@@ -684,7 +723,7 @@ function action(key) {
     else state.common = i
     menu = ''
   }
-  if (['auto', 'night', 'reduce', 'edge', 'leftEdge', 'eyesOnly'].includes(k)) state[k] = !state[k]
+  if (['auto', 'night', 'reduce', 'quietHours', 'edge', 'leftEdge', 'eyesOnly'].includes(k)) state[k] = !state[k]
   if (k === 'toggleAI') {
     state.ai.enabled = !state.ai.enabled
     aiTestMessage = ''
@@ -900,6 +939,92 @@ function action(key) {
   }
   if (k === 'refreshSkills') {
     if (bridge) post('refreshSkills')
+    return
+  }
+  if (k === 'addMCP') {
+    const name = $('#mcpName')?.value?.trim() || ''
+    const command = $('#mcpCmd')?.value?.trim() || ''
+    const argsRaw = $('#mcpArgs')?.value?.trim() || ''
+    if (!name || !command) return toast(t('mcpRequired'))
+    const id = name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'mcp-' + Date.now()
+    const next = [
+      ...(mcpServersList || []).filter((s) => s.id !== id),
+      { id, name, command, args: argsRaw ? argsRaw.split(/\s+/) : [], enabled: true },
+    ]
+    mcpServersList = next
+    post('saveMCP', JSON.stringify(next))
+    render()
+    return
+  }
+  if (k === 'toggleMCP') {
+    const next = (mcpServersList || []).map((s) => (s.id === v ? { ...s, enabled: !s.enabled } : s))
+    mcpServersList = next
+    post('saveMCP', JSON.stringify(next))
+    render()
+    return
+  }
+  if (k === 'deleteMCP') {
+    const next = (mcpServersList || []).filter((s) => s.id !== v)
+    mcpServersList = next
+    post('saveMCP', JSON.stringify(next))
+    render()
+    return
+  }
+  if (k === 'testMCP') {
+    mcpTestStatus = t('testingAI')
+    post('testMCP', v)
+    render()
+    return
+  }
+  if (k === 'toggleBotMCP') {
+    const idx = arg.lastIndexOf(':')
+    const target = idx >= 0 ? arg.slice(0, idx) : ''
+    const srv = idx >= 0 ? arg.slice(idx + 1) : ''
+    const targetBot = target === 'draft' ? draft : byID(target)
+    if (targetBot && srv) {
+      const set = new Set(targetBot.mcpServers || [])
+      if (set.has(srv)) set.delete(srv)
+      else set.add(srv)
+      targetBot.mcpServers = [...set]
+      if (target !== 'draft') save()
+      if (page === 'chat') refreshInbox()
+      else render()
+    }
+    return
+  }
+  if (k === 'editMemory') {
+    const idx = arg.indexOf(':')
+    if (idx > 0 && typeof editMemorySheet === 'function') editMemorySheet(arg.slice(0, idx), arg.slice(idx + 1))
+    return
+  }
+  if (k === 'openWorktrees') {
+    if (typeof openWorktreeSheet === 'function') openWorktreeSheet(arg)
+    return
+  }
+  if (k === 'saveSuggestedProc') {
+    const parts = arg.split(':')
+    if (parts.length >= 3 && typeof newProcedure === 'function') {
+      newProcedure(
+        decodeURIComponent(parts[0]),
+        decodeURIComponent(parts[1]),
+        decodeURIComponent(parts.slice(2).join(':')),
+      )
+    }
+    return
+  }
+  if (k === 'dismissInterrupted') {
+    interruptedRuns = []
+    if (page === 'chat') refreshInbox()
+    return
+  }
+  if (k === 'resumeInterrupted') {
+    interruptedRuns = []
+    const lastUser = (state.threads[threadId()]?.lines || []).findLast((l) => l.mine && l.text)
+    if (lastUser && typeof runLiveConversation === 'function') {
+      runLiveConversation({ kind: 'conversation', members: recipients.slice(), text: lastUser.text }, threadId())
+    } else if (page === 'chat') {
+      refreshInbox()
+    }
     return
   }
   if (k === 'saveApiKey') {
