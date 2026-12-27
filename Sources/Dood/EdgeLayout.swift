@@ -1,0 +1,35 @@
+import Foundation
+
+struct EdgeLayout {
+  let visible: CGRect
+  let count: Int
+
+  var stackHeight: CGFloat { min(visible.height - 20, CGFloat(count) * 102 + 58) }
+  var rowHeight: CGFloat { (stackHeight - 58) / CGFloat(max(count, 1)) }
+  var top: CGFloat { visible.midY + stackHeight / 2 }
+  func center(of index: Int) -> CGFloat {
+    top - (CGFloat(index) + 0.5) * rowHeight
+  }
+  func triggers(at y: CGFloat) -> Bool {
+    // Limit activation to the middle of the display, including the pull handle.
+    abs(y - visible.midY) <= min(stackHeight / 2, visible.height * 0.36)
+  }
+}
+
+struct MenuBarLayout {
+  let visible: CGRect
+  let anchor: CGRect
+
+  func panelFrame() -> CGRect {
+    let margin: CGFloat = 8
+    let width = min(492, max(320, visible.width - margin * 2))
+    let height = min(640, max(380, visible.height - margin * 2))
+    let minX = visible.minX + margin
+    let maxX = max(minX, visible.maxX - width - margin)
+    let x = min(max(anchor.midX - width / 2, minX), maxX)
+    let top = min(anchor.minY, visible.maxY) - 6
+    let y = max(visible.minY + margin, top - height)
+    return CGRect(
+      x: x.rounded(), y: y.rounded(), width: width.rounded(), height: height.rounded())
+  }
+}

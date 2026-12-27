@@ -1,0 +1,34 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - run: swift test
+      - run: node --test Tests/*.test.cjs
+      - run: scripts/build_app.sh --dmg
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --verify-tag --title "Dood $TAG" \
+            dist/Dood.dmg dist/Dood.zip dist/checksums-sha256.txt \
+            --notes 'Copy `Dood.app` from the DMG to `/Applications`. This open-source build uses an ad-hoc signature and is not notarised. After verifying the source and SHA-256 checksum, if macOS quarantine blocks launch, run `xattr -cr /Applications/Dood.app`.'

@@ -1,0 +1,650 @@
+'use strict'
+const $ = (s) => document.querySelector(s)
+const app = $('#app')
+const icons = {
+  selectShape: 'M4 3l16 10-7 1-4 7Z',
+  free: 'M3 21l5-1L21 7l-4-4L4 16ZM14 6l4 4',
+  stick: 'M4 20L20 4',
+  curve: 'M3 19Q6 -4 21 9M3 17h3v3H3ZM18 7h3v3h-3Z',
+  triangle: 'M12 3L22 20H2Z',
+  oval: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
+  boxShape: 'M4 4h16v16H4Z',
+  undo: 'M10 5L4 11l6 6M4 11h10q6 0 6 8',
+  redo: 'M14 5l6 6-6 6M20 11H10q-6 0-6 8',
+  duplicateShape: 'M8 8h13v13H8ZM4 15H3V3h12v1',
+  mirrorShape: 'M12 2V22M8 5L2 17H8ZM16 5l6 12H16Z',
+  moveUp: 'M12 20V4m-7 7 7-7 7 7',
+  moveDown: 'M12 4v16m-7-7 7 7 7-7',
+  deleteShape: 'M3 6H21M6 6l1 15h10l1-15M10 3h4',
+
+  up: 'M12 20V4m-7 7 7-7 7 7',
+  search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+  info: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 11v6m0-10v.5',
+  group: 'M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a7 5 0 0 1 14 0v2M17 5a4 4 0 0 1 0 7m2 3q3 1 3 6',
+  follow: 'M3 12Q12 -3 21 12Q12 27 3 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+  chat: 'M3 4H21V17H10L5 21V17H3ZM7 9h10m-10 4h6',
+  plan: 'M3 5H21V21H3ZM3 10H21M8 3v5m8-5v5M8 14h2m4 0h2m-8 3h2',
+  minus: 'M5 12h14',
+  fit: 'M9 4H4v5M15 4h5v5M4 15v5h5m6 0h5v-5',
+  focus: 'M12 2v4m0 12v4M2 12h4m12 0h4M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M11 12h2',
+  context: 'M3 5q4 -2 9 1q5 -3 9 -1v15q-4 -2 -9 0q-4 -2 -9 0ZM12 6v14',
+  home: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M3 15q6 -6 18 0M12 12V8Q9 3 6 6q0 4 6 3M12 10q2 -6 6 -4q-1 5 -6 4',
+  pods: 'M3 10l9 -7 9 7v10H3ZM9 20v-7h6v7',
+  forge: 'M8 3h8m-6 0v7l-6 9q-1 2 2 2h12q3 0 2 -2l-6 -9V3M7 15h10',
+  meet: 'M3 6h12v12H3ZM15 10l6 -3v10l-6 -3',
+  settings: 'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4',
+  float: 'M13 4h7v7m0 -7L9 15M9 5H4v15h15v-5',
+  night: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12',
+  day: 'M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0 -10M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1 -1M18 6l1 -1',
+  pet: 'M12 21L3 12C-2 5 7 0 12 7C17 0 26 5 21 12Z',
+  play: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 3q-8 9 0 18M3 12q9 -6 18 0',
+  sleep: 'M3 10h10L3 21h10M15 3h6l-6 7h6',
+  wake: 'M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0 -10M12 2v2m0 16v2M2 12h2m16 0h2',
+  help: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1',
+  add: 'M12 5v14M5 12h14',
+  down: 'M6 9l6 6 6 -6',
+  right: 'M9 5l7 7 -7 7',
+  left: 'M15 5l-7 7 7 7',
+  close: 'M6 6l12 12M6 18L18 6',
+  erase: 'M3 6h18M9 3h6M6 6l1 15h10l1 -15M10 10v7m4 -7v7',
+  save: 'M4 12l5 5L20 6',
+  random: 'M3 6h3c6 0 6 12 12 12h3m-3 -3 3 3 -3 3M3 18h3q2 0 4 -3M14 9q2 -3 4 -3h3m-3 -3 3 3 -3 3',
+  send: 'M3 3l18 9 -18 9 3 -9ZM6 12h11',
+  room: 'M12 22q8 -9 8 -13a8 8 0 0 0 -16 0q0 4 8 13M9 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+}
+const icon = (k) =>
+  `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`
+const esc = (s) =>
+  String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+let state,
+  locales,
+  isPet = false,
+  isEdge = false,
+  page = 'home',
+  menu = '',
+  erase = false,
+  draft,
+  editing,
+  detached = false,
+  toastTimer,
+  historyLog = [],
+  audience = -1
+const t = (k) => locales[state.lang][k] ?? k
+const current = () => state.bots[state.selected]
+const bridge = window.webkit?.messageHandlers?.studio
+const post = (action, value = '') => bridge?.postMessage({ action, value })
+const btn = (action, content, title = '', cls = '') =>
+  `<button type="button" class="${cls}" data-action="${action}" title="${esc(t(title))}" aria-label="${esc(t(title))}">${content}</button>`
+const ib = (k, action = k, cls = '') => btn(action, icon(k), k, 'square ' + cls)
+const save = () => {
+  planNext()
+  const json = JSON.stringify(state)
+  if (bridge) post('save', json)
+  else localStorage.setItem('studio', json)
+}
+function toast(text) {
+  $('#toast').textContent = text
+  $('#toast').classList.add('show')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 3700)
+}
+window.saveError = () => toast(t('failed'))
+window.setDetached = (val) => {
+  detached = val
+  $('[data-action="float"]')?.classList.toggle('active', val)
+}
+window.boot = (args) => {
+  locales = args.locales
+  isPet = args.pet
+  try {
+    state = JSON.parse(args.state)
+  } catch {}
+  const firstRun = !state
+  state ??= {
+    bots: [0, 1, 2].map((i) => starter(i, args.lang)),
+    lang: args.lang,
+    selected: 0,
+    world: 0,
+    night: false,
+    auto: true,
+    reduce: args.reduced,
+  }
+  if (firstRun) {
+    state.bots.forEach((bot, i) => {
+      const pet = 15 + i
+      bot.items = [
+        {
+          kind: pet,
+          name: t('animal' + pet),
+          coat: [0, 4, 6][i],
+          pattern: [2, 1, 0][i],
+          collar: [3, 1, 2][i],
+          x: 0.414,
+          y: 0.88,
+          on: false,
+        },
+        { kind: [13, 12, 9][i], x: 0.591, y: 0.88, on: false },
+        { kind: [6, 14, 7][i], x: 0.176, y: 0.86, on: false },
+        { kind: [12, 8, 13][i], x: 0.827, y: 0.87, on: false },
+      ]
+    })
+  }
+  migrate()
+  state.edge ??= true
+  state.leftEdge ??= false
+  isEdge = args.edgeView
+  if (isEdge) {
+    hideEdge()
+    return
+  }
+  if (isPet) {
+    window.syncPet(JSON.stringify(state))
+    return
+  }
+  if (state.version === 2 && (!args.state || !args.state.includes('"version":2'))) save()
+  else planNext()
+  document.body.classList.toggle('native', !!bridge)
+  if (bridge) page = 'chat'
+  render()
+}
+window.syncPet = (json) => {
+  const incoming = JSON.parse(json)
+  const signature = (s) => JSON.stringify([s.bots[s.selected], s.auto, s.night, s.reduce])
+  if (actors.length && signature(state) === signature(incoming)) return
+  clearLife()
+  state = incoming
+  document.body.className = 'petMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused')
+  app.innerHTML = '<div id="stage"></div>'
+  addActor($('#stage'), current(), 0.5, 1)
+}
+window.reactPet = () => {
+  const a = actors[0]
+  if (a) {
+    a.bot.sleep = false
+    touch(a)
+  }
+}
+if (!bridge)
+  Promise.all(['fr', 'en'].map((l) => fetch('locales/' + l + '.json').then((r) => r.json()))).then(
+    ([fr, en]) =>
+      window.boot({
+        locales: { fr, en },
+        lang: navigator.language.startsWith('fr') ? 'fr' : 'en',
+        state: localStorage.studio,
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      }),
+  )
+function header() {
+  if (isEdge)
+    return `<header><nav>${['chat', 'home', 'pods'].map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav><div class="tools">${btn('studio', icon('float'), 'studio', 'square')}${ib('close', 'hideEdge')}</div></header>`
+  const pages = ['home', 'pods', 'forge', 'chat', 'meet']
+  return `<header><div class="brand"><img src="icon.png" alt="">${t('brand')}</div>
+ <nav>${pages.map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
+ <div class="tools">${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
+}
+function popup() {
+  if (!menu) return ''
+  let html = ''
+  if (menu === 'room')
+    html = (page === 'home' ? venues : worlds)
+      .map((k, i) =>
+        btn(
+          'room:' + i,
+          icon('room') + t(k),
+          k,
+          (page === 'home' ? state.common : current().room) === i ? 'active' : '',
+        ),
+      )
+      .join('')
+  if (menu === 'settings')
+    html = `<h3>${t('settings')}</h3>
+ ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge'] : [])].map((k) => btn(k, t(k) + `<span class="switch ${state[k] ? 'on' : ''}"></span>`, k)).join('')}
+ <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
+ <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p><small>${t('local')}</small>`
+  if (menu === 'help')
+    html = `<h3>${t('help')}</h3><p>${t('instructions')}</p>${page === 'pods' ? '<p>' + t('podHint') + '</p>' : ''}`
+  if (menu === 'clearThread')
+    html = `<h3>${t('clearChat')}</h3>${btn('confirmClear', t('delete'), 'delete', 'danger') + btn('dismiss', t('cancel'), 'cancel')}`
+  if (menu === 'confirm')
+    html = `<h3>${t('confirm')}</h3>${btn('remove', t('delete'), 'delete', 'danger') + btn('dismiss', t('cancel'), 'cancel')}`
+  return `<div class="shade" data-action="dismiss"></div><aside class="popup ${menu}">${html}</aside>`
+}
+function scene() {
+  const pod = page === 'pods',
+    room = pod ? current().room : state.common
+  return `<main class="habitat"><section class="frame panorama ${pod ? 'privateRoom' : 'publicRoom'} ${state.night ? 'night' : ''}">
+ <div id="stage">${pod ? landscape(room) + wing(room, false) + wing(room, true) + monitor(current()) : commonRoom(room)}</div>${podTools(pod)}
+ ${pod ? '' : btn('simulate', t(phase()), 'simulate', 'glass jobControl')}
+ <div class="hud">${btn('rooms', icon('room') + t((pod ? worlds : venues)[room]) + icon('down'), 'room', 'glass')}<div>${ib(state.night ? 'day' : 'night', 'night', 'glass')}${ib('help', 'help', 'glass')}</div></div>
+ </section>${pod ? `<section class="furniture">${furnitureBar()}</section>` : ''}
+ <footer></footer></main>`
+}
+function controls() {
+  const foot = $('footer')
+  if (!foot) return
+  let n = state.bots.length
+  foot.innerHTML = `<div class="roster">${state.bots.map((b, i) => btn('select:' + i, creature(b) + `<span>${esc(b.name)}<small>${t(b.sleep ? 'sleep' : moods[b.mood])}</small></span>`, '', 'member ' + (i === state.selected ? 'selected' : ''))).join('')}${ib('add')}</div>
+ <div class="actions">${btn('quick', icon('chat'), 'openChat', 'square')}${['pet', 'play', current().sleep || actors.some((a) => a.bot === current() && a.nap) ? 'wake' : 'sleep'].map((k) => btn(k, icon(k) + '<span>' + t(k) + '</span>', k)).join('')}</div>`
+  $('.roster').setAttribute(
+    'aria-label',
+    t(new Intl.PluralRules(state.lang).select(n) === 'one' ? 'countOne' : 'countOther').replace(
+      '{n}',
+      new Intl.NumberFormat(state.lang).format(n),
+    ),
+  )
+  document.querySelectorAll('.member').forEach((el, i) => {
+    el.setAttribute('aria-label', state.bots[i].name)
+    el.style.setProperty('--tone', colors[state.bots[i].color])
+  })
+  $('.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+const fields = {
+  form: forms.map((_, i) => 'shape' + i),
+  eyes: eyeTypes,
+  mouth: mouths,
+  hat: hats,
+  back: backs,
+  mood: moods,
+}
+function forge() {
+  return `<main class="workbench"><section class="preview">
+ <div class="presets">${seq(starters.length, (i) => btn('preset:' + i, creature(starter(i)), '', 'sample'))}</div>
+ ${chamber(draft)}
+ ${expressionBar()}<div class="previewActions">${btn('hatch', icon('wake'), 'testHatch', 'square') + btn('random', icon('random') + t('random'), 'random') + btn('draw', t('draw'), 'draw')}</div></section>
+ <section class="editor"><div class="seg forgeTabs">${['appearance', 'rig', 'gallery'].map((k) => btn('tool:' + k, t(k), k, k === editorTab ? 'active' : '')).join('')}</div>
+ ${
+   editorTab === 'gallery'
+     ? vault()
+     : editorTab === 'rig'
+       ? rigOptions()
+       : `<div class="seg">${btn('edit', t('change'), 'change', editing ? 'active' : '') + btn('create', t('add'), 'add', !editing ? 'active' : '')}</div>
+ <label>${t('name')}<input maxlength="18" id="name" value="${esc(draft.name)}"></label>
+ <div class="colors">${seq(colors.length, (i) => btn('color:' + i, draft.color === i ? icon('save') : '', 'color', 'swatch'))}</div>
+ ${Object.keys(fields)
+   .map((field) => styleFieldRow(field, draft))
+   .join('')}
+ `
+ }
+ <div class="bottom">${editing && state.bots.length > 1 ? ib('erase', 'delete', 'danger') : ''}${btn('save', icon('save') + t(editing ? 'save' : 'new'), 'save', 'primary')}</div></section></main>`
+}
+function wireForge() {
+  bindRig()
+  if ($('#name')) $('#name').oninput = (e) => (draft.name = e.target.value)
+  document.querySelectorAll('.swatch').forEach((v, i) => {
+    v.style.background = colors[i]
+    v.setAttribute('aria-label', t('color') + ' ' + (i + 1))
+  })
+  document.querySelectorAll('.sample').forEach((v, i) => v.setAttribute('aria-label', t('starter' + i)))
+  document.querySelectorAll('.pickerSlider').forEach((slider) => {
+    slider.oninput = (e) => {
+      const field = slider.dataset.slider
+      const idx = +e.target.value
+      setFieldIndex(draft, field, idx)
+      const bounce = $('.preview .model .bounce')
+      if (bounce) bounce.innerHTML = creature(draft)
+      const row = slider.closest('.pickerRow')
+      const slot = fieldToSlot[field]
+      const entries = catalogEntries(slot, draft)
+      const active = entries[clamp(idx, 0, entries.length - 1)]
+      if (row && active) {
+        row.querySelector('.pickerThumb').innerHTML = active.preview()
+        row.querySelector('.pickerMeta small').innerHTML =
+          esc(active.label) + (active.source === 'custom' ? ` <em class="tagCustom">${t('custom')}</em>` : '')
+        row.querySelector('.pickerCount').textContent =
+          `${(idx + 1).toLocaleString(state.lang)}/${entries.length.toLocaleString(state.lang)}`
+      }
+    }
+  })
+}
+function meet() {
+  return `<main class="meeting"><section class="cards">${state.bots.map((b, i) => btn('react:' + i, miniRoom(b, i) + `<b>${esc(b.name)}</b>`, 'respond', 'tile')).join('')}</section>
+ <section class="chat"><div class="chatHead"><span>${t('demo')}</span>${ib('erase', 'clear')}</div>
+ <div id="messages">${historyLog.map(([name, msg, id]) => `<div class="answerRow">${byID(id) ? thumbnail(byID(id)) : ''}<p><b>${esc(name || t('me'))}</b>${esc(msg)}</p></div>`).join('')}</div>
+ <form><select id="audience">${[t('group'), ...state.bots.map((b) => b.name)].map((s, i) => `<option value="${i - 1}" ${audience === i - 1 ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+ <div><input id="msg" maxlength="400" placeholder="${t('message')}">${btn('send', icon('send'), 'send', 'primary')}</div></form></section></main>`
+}
+function respond(i) {
+  const bot = state.bots[i]
+  if (bot.sleep) {
+    toast(t('sleeping'))
+    return
+  }
+  historyLog.push([bot.name, t('reply' + bot.mood), bot.id])
+  historyLog = historyLog.slice(-60)
+  render()
+  const tile = document.querySelectorAll('.tile')[i]
+  express(tile, 'laugh')
+  tile.classList.add('happy', 'talk')
+  if (!state.reduce) sparkle(tile, 'star')
+  setTimeout(() => tile.classList.remove('talk', 'happy'), 1700)
+  $('#msg').focus()
+}
+function submit() {
+  const s = $('#msg').value.trim()
+  if (!s) return
+  historyLog.push(['', s])
+  let i =
+    audience === -1 ? pick(state.bots.map((b, i) => (b.sleep ? -1 : i)).filter((i) => i >= 0)) : audience
+  if (i === undefined || state.bots[i].sleep) {
+    render()
+    toast(t(i === undefined ? 'quiet' : 'sleeping'))
+  } else respond(i)
+}
+function render() {
+  clearLife()
+  document.documentElement.lang = state.lang
+  document.title = t('brand')
+  document.body.classList.toggle('reduced', state.reduce)
+  document.body.classList.toggle('messagesView', page === 'chat')
+  app.innerHTML =
+    header() +
+    (page === 'chat' ? inbox() : page === 'forge' ? forge() : page === 'meet' ? meet() : scene()) +
+    popup()
+  if ($('#lang'))
+    $('#lang').onchange = (e) => {
+      state.lang = e.target.value
+      save()
+      render()
+    }
+  post('lang', state.lang)
+  if (page === 'chat') wireInbox()
+  else if (page === 'forge') wireForge()
+  else if (page === 'meet') {
+    cueActivity()
+    refreshPortraits()
+    wirePortraits($('.meeting'))
+    observeReplies()
+    $('#messages').scrollTop = $('#messages').scrollHeight
+    $('#audience').onchange = (e) => (audience = +e.target.value)
+    $('form').onsubmit = (e) => {
+      e.preventDefault()
+      submit()
+    }
+  } else {
+    controls()
+    $('#stage').classList.toggle('erasing', erase)
+    startStage($('#stage'))
+    cueActivity()
+  }
+  showVisit()
+}
+function prepare(edit) {
+  editorTab = 'appearance'
+  partKey = 'eyes'
+  editing = edit
+  draft = edit ? JSON.parse(JSON.stringify(current())) : starter(state.bots.length % 6)
+}
+window.pageTo = function (p, create = false) {
+  menu = ''
+  page = p
+  erase = false
+  if (p === 'forge') prepare(!create)
+  render()
+}
+function action(key) {
+  const sep = key.indexOf(':')
+  const k = sep < 0 ? key : key.slice(0, sep)
+  const arg = sep < 0 ? '' : key.slice(sep + 1)
+  const v = arg.split(':')[0]
+  const i = +v
+  if (['follow', 'resetZoom', 'fit', 'focus', 'zoomIn', 'zoomOut', 'panLeft', 'panRight'].includes(k)) {
+    lens.command(k)
+    return
+  }
+  if(visitAction(k))return
+  if (typeof catalogAction === 'function' && catalogAction(k, arg)) return
+  if (k === 'context') {
+    contextOpen = !contextOpen
+    refreshContext()
+    return
+  }
+  if (k === 'quick' || (k === 'page' && v === 'chat')) {
+    enterChat()
+    return
+  }
+  if (page === 'chat' && inboxAction(k, v)) return
+  if (rigAction(k, v)) return
+  if (k === 'simulate') {
+    simulation()
+    return
+  }
+  if (isEdge && k === 'expand') {
+    post('expand', v)
+    return
+  }
+  if (isEdge && k === 'hideEdge') {
+    post('hideEdge')
+    return
+  }
+  if (isEdge && ['studio', 'add'].includes(k)) {
+    if (k === 'studio' && page === 'chat')
+      post('openThread', JSON.stringify({ recipients, compose, ...drafts.get(draftKey()) }))
+    else post('studio', k === 'add' ? 'add' : page)
+    return
+  }
+  if (k === 'page') {
+    pageTo(v)
+    return
+  }
+  if (k === 'add') {
+    pageTo('forge', true)
+    return
+  }
+  if (k === 'float') {
+    if (bridge) {
+      post('detach')
+      if (!detached) toast(t('desktopHint'))
+    } else toast(t('nofloat'))
+    return
+  }
+  if (k === 'dismiss') menu = ''
+  if (['settings', 'help', 'rooms', 'delete'].includes(k)) menu = { rooms: 'room', delete: 'confirm' }[k] || k
+  if (k === 'room') {
+    if (page === 'pods') current().room = i
+    else state.common = i
+    menu = ''
+  }
+  if (['auto', 'night', 'reduce', 'edge', 'leftEdge'].includes(k)) state[k] = !state[k]
+  if (k === 'select') {
+    state.selected = i
+    if (acknowledge(i)) cueActivity()
+    if (page === 'home') {
+      controls()
+      lens?.command('focus')
+      save()
+      return
+    }
+  }
+  if (['pet', 'play', 'sleep', 'wake'].includes(k)) {
+    const a = actors.find((a) => a.bot === current())
+    if (k === 'sleep') {
+      stop(a)
+      a.nap = false
+      current().sleep = true
+      updateSleep(a)
+      animate(a, 'sleep')
+    } else {
+      wake(a)
+      animate(a, k)
+      express(a.el, k === 'play' ? 'laugh' : 'love')
+      schedule(a)
+    }
+    save()
+    controls()
+    return
+  }
+  if (k === 'place') {
+    let bag = current().items
+    if (bag.length >= 48) {
+      toast(t('limit'))
+      return
+    }
+    if (isAnimal(i)) {
+      makeAnimal(i)
+      return
+    }
+    placeObject({ kind: i })
+    erase = false
+  }
+  if (k === 'erase') {
+    erase = !erase
+    if (erase) toast(t('eraseHint'))
+  }
+  if (k === 'edit' || k === 'create') prepare(k === 'edit')
+  if (k === 'preset') {
+    const preset = starter(i)
+    if (editing || draft.name.trim()) preset.name = draft.name
+    draft = { ...preset, id: draft.id, items: draft.items, room: draft.room }
+  }
+  if (k === 'hatch') {
+    hatch(draft)
+    return
+  }
+  if (k === 'random') {
+    for (const [f, list] of Object.entries(fields)) draft[f] = Math.floor(Math.random() * list.length)
+    draft.color = Math.floor(Math.random() * colors.length)
+    draft.draw = []
+    delete draft.rig?.bodyPiece
+  }
+  if (k === 'draw') {
+    openVector('bodyPiece')
+    return
+  }
+  if (k === 'color') draft.color = i
+  if (k === 'prev' || k === 'next') {
+    stepField(draft, v, k === 'next' ? 1 : -1)
+  }
+  if (k === 'save') {
+    if (!editing && state.bots.length >= 8) {
+      toast(t('full'))
+      return
+    }
+    draft.name = draft.name.trim() || t('starter0')
+    draft.sleep ??= false
+    draft.id = editing ? current().id : newID()
+    archive(draft)
+    if (editing) state.bots[state.selected] = draft
+    else state.selected = state.bots.push(draft) - 1
+    save()
+    pageTo('home')
+    if (!editing) hatch(draft)
+    return
+  }
+  if (k === 'remove' && state.bots.length > 1) {
+    if(state.social?.ids.includes(current().id))delete state.social
+    stopJob()
+    for (const task of state.tasks)
+      if (!task.start && task.members.includes(current().id)) task.cancelled = true
+    archive(current())
+    state.bots.splice(state.selected, 1)
+    state.selected = 0
+    audience = -1
+    save()
+    pageTo('home')
+    return
+  }
+  if (k === 'clear') historyLog = []
+  if (k === 'react') {
+    respond(i)
+    return
+  }
+  if (k === 'send') {
+    submit()
+    return
+  }
+  save()
+  render()
+}
+app.onclick = (e) => {
+  const el = e.target.closest('[data-action]')
+  if (el) action(el.dataset.action)
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('.petActions')) {
+    $('.petActions [data-action="animal:close"]').click()
+    return
+  }
+  if (e.key === 'Escape' && $('.petEditor')) {
+    $('.petEditor').remove()
+    return
+  }
+  if (e.key === 'Escape' && menu) action('dismiss')
+  else if (e.key === 'Escape' && isEdge) post('hideEdge')
+})
+if (!bridge) document.addEventListener('visibilitychange', () => setVisible(!document.hidden))
+window.syncStudio = (json) => {
+  $('.petEditor')?.remove()
+  const previous = state
+  state = JSON.parse(json)
+  if (page === 'forge' && editing && byID(draft.id)) {
+    state.selected = state.bots.indexOf(byID(draft.id))
+    draft.items = clone(current().items)
+    draft.room = current().room
+    draft.sleep = current().sleep
+  }
+  planNext()
+  if (isEdge) {
+    if (document.body.classList.contains('noticeMode')) showEyes()
+    else if (document.body.classList.contains('peekMode')) showPeek()
+    else if (document.body.classList.contains('drawerMode')) render()
+  } else if (page !== 'forge' || previous.bots.length !== state.bots.length) {
+    const unsent = page === 'meet' ? $('#msg')?.value : ''
+    render()
+    if (unsent && $('#msg')) {
+      $('#msg').value = unsent
+      $('#msg').focus()
+    }
+  }
+}
+window.hideEdge = () => {
+  window.edgeLook = null
+  $('.petEditor')?.remove()
+  clearLife()
+  document.body.className = 'edgeOff'
+  app.replaceChildren()
+}
+window.showPeek = (firstX,firstY) => {
+  clearLife()
+  document.documentElement.lang = state.lang
+  document.body.className = 'peekMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
+  app.innerHTML = `<div class="heads">${state.bots
+    .map((bot, i) =>
+      btn(
+        'expand:' + i,
+        `<span class="caption"><strong>${esc(bot.name)}</strong>${t(bot.sleep ? 'sleep' : 'hi' + bot.mood)}</span><span class="peeker ${bot.sleep ? 'asleep' : ''}">${creature(bot)}</span>`,
+        '',
+        'head',
+      ),
+    )
+    .join('')}</div>
+ ${btn('expand:-1', icon('home') + icon(state.leftEdge ? 'right' : 'left'), 'home', 'pull')}`
+  const heads = document.querySelectorAll('.head')
+  heads.forEach((head, i) => {
+    head.style.setProperty('--delay', i * 40 + 'ms')
+    head.setAttribute('aria-label', state.bots[i].name)
+  })
+  wireEdge(heads,firstX,firstY)
+  cueActivity()
+  const pull = $('.pull')
+  pull.onpointerdown = (e) => {
+    pull.setPointerCapture(e.pointerId)
+    pull.onpointermove = (ev) => {
+      if (Math.abs(ev.clientX - e.clientX) > 26) {
+        pull.onpointermove = null
+        post('expand', '-1')
+      }
+    }
+    pull.onpointerup = pull.onpointercancel = () => (pull.onpointermove = null)
+  }
+}
+window.showDrawer = (selection, fromMenuBar = false) => {
+  window.edgeLook = null
+  document.body.className = 'drawerMode' + (fromMenuBar ? ' fromMenuBar' : '')
+  if (selection >= 0) {
+    acknowledge(selection)
+    state.selected = selection
+    save()
+  }
+  if (selection < 0) pageTo('home')
+  else enterChat(selection)
+}

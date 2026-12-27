@@ -1,0 +1,117 @@
+'use strict'
+// A local timeline drives the same cues in the main window, drawer and edge.
+let cueTimer
+function phase() {
+  const job = state.job
+  if (!job) return 'simulate'
+  const now = Date.now()
+  if (now >= job.finish) return 'complete'
+  return now >= job.share && job.peer >= 0 ? 'collab' : 'working'
+}
+function acknowledge(index) {
+  if (state.job?.lead === index && phase() === 'complete') {
+    delete state.job
+    return true
+  }
+  return false
+}
+function simulation() {
+  if (state.job) stopJob()
+  else {
+    const lead = state.selected
+    const peer = state.bots.findIndex((b, i) => i !== lead && !b.sleep)
+    const now = Date.now()
+    state.bots[lead].sleep = false
+    state.job = { lead, peer, share: now + 5600, finish: now + 12800 }
+  }
+  save()
+  render()
+}
+function badge(node, mode) {
+  if (!node) return
+  const mark = document.createElement('span')
+  mark.className = 'jobMark ' + mode
+  mark.innerHTML = icon(mode === 'complete' ? 'save' : mode === 'collab' ? 'meet' : 'forge')
+  node.append(mark)
+}
+function cueActivity() {
+  clearTimeout(cueTimer)
+  const job = state.job,
+    mode = phase()
+  const inPeek = document.body.classList.contains('peekMode')
+  const simulationButton = $('[data-action="simulate"]')
+  if (simulationButton) {
+    simulationButton.textContent = t(mode)
+    simulationButton.title = t(mode === 'simulate' ? 'simulate' : mode === 'complete' ? 'ack' : 'cancel')
+    simulationButton.setAttribute('aria-label', simulationButton.title)
+    simulationButton.classList.toggle('finished', mode === 'complete')
+  }
+  for (const mark of document.querySelectorAll('.jobMark,.parcel')) mark.remove()
+  refreshActivity()
+  if (!job) return
+  if (mode !== 'complete') {
+    const target = mode === 'working' && job.peer >= 0 ? job.share : job.finish
+    cueTimer = setTimeout(cueActivity, Math.max(1, target - Date.now() + 30))
+  }
+  if (inPeek) {
+    const heads = document.querySelectorAll('.head')
+    badge(heads[job.lead], mode)
+    if (mode === 'collab') badge(heads[job.peer], mode)
+    return
+  }
+  const actor = (i) => actors.find((a) => a.bot === state.bots[i])
+  const leader = actor(job.lead),
+    peer = actor(job.peer)
+  if (mode === 'complete') {
+    for (const a of actors) {
+      if (a.busy) {
+        stop(a)
+        a.busy = false
+        a.el.classList.remove('busy')
+        schedule(a)
+      }
+    }
+    if (leader) {
+      badge(leader.el, mode)
+      if (!leader.bot.sleep) animate(leader, 'pet', t(mode))
+    }
+    return
+  }
+  const go = (a, x, y, text) => {
+    if (!a || a.bot.sleep || drag?.actor === a) return
+    a.nap = false
+    updateSleep(a)
+    a.busy = true
+    a.el.classList.add('busy')
+    walk(
+      a,
+      x,
+      y,
+      () => {
+        animate(a, 'play', t(text))
+      },
+      1250,
+    )
+  }
+  if (mode === 'working') {
+    go(leader, 0.53, 0.87, 'working')
+  } else {
+    go(leader, 0.445, 0.87, 'handoff')
+    go(peer, 0.555, 0.87, 'review')
+    if (leader && peer) {
+      const packet = document.createElement('span')
+      packet.className = 'parcel'
+      leader.stage.append(packet)
+    }
+  }
+}
+window.showEyes = () => {
+  window.edgeLook=null
+  clearLife()
+  const bot = state.bots[state.job?.lead]
+  if (!bot) return
+  document.body.className =
+    'noticeMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
+  app.innerHTML = `<div class="noticeHead">${creature(bot)}</div><span class="dot"></span>`
+  fitPortrait($(".noticeHead .toon"))
+}

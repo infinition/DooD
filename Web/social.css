@@ -1,0 +1,221 @@
+.joinGroup {
+  background: #202020;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 0 12px;
+  color: #ededed;
+  font-size: 12px;
+  gap: 6px;
+}
+.messagesView .joinGroup {
+  background: #202020;
+  border: 1px solid var(--line);
+  color: #ededed;
+}
+.messagesView .joinGroup:hover {
+  background: #2d2d2d;
+  color: #fff;
+}
+.visitBar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 165;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: #0d0f21e8;
+  border: 1px solid #ffffff30;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 26px #0708156e;
+}
+.visitBar button {
+  min-height: 34px;
+  border-radius: 10px;
+  background: #ffffff12;
+  border: 1px solid #ffffff1a;
+  font-size: 12px;
+  padding: 0 10px;
+}
+.visitBar button:hover {
+  background: #ffffff22;
+}
+.visitBar .square {
+  width: 34px;
+  padding: 0;
+}
+.visitBar [data-action='returnThread'] {
+  max-width: 190px;
+}
+.visitBar [data-action='returnThread'] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visitReply {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.visitReply input {
+  width: clamp(120px, 20vw, 220px);
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: #14172b;
+  border: 1px solid #ffffff20;
+}
+.visitReply .primary {
+  background: var(--accent);
+  color: #151d0e;
+  border-color: transparent;
+}
+.visitReply .primary:hover {
+  background: #cef985;
+  color: #151d0e;
+}
+.publicRoom:has(.visitBar) > .expressions {
+  bottom: 66px;
+}
+.sceneLine {
+  position: absolute;
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: min(280px, calc(100% - 24px));
+  padding: 9px 13px;
+  min-height: 0;
+  border-radius: 15px;
+  border: 2px solid #151329;
+  background: #fffceb;
+  color: #17152c;
+  box-shadow:
+    0 3px 0 #151329,
+    0 8px 22px #090a1866;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.35;
+  font-size: 12px;
+  font-weight: 500;
+  animation: bubblePop 0.22s cubic-bezier(0.2, 1.35, 0.45, 1) both;
+}
+.sceneLine:hover {
+  background: #ffffff;
+  color: #121126;
+}
+.sceneLine strong {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: #3c2f7d;
+}
+.sceneLine span {
+  overflow-wrap: anywhere;
+}
+.sceneLine:after {
+  content: '';
+  position: absolute;
+  left: var(--tip, 50%);
+  bottom: -9px;
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top: 9px solid #fffceb;
+  border-bottom: 0;
+  filter: drop-shadow(0 2px 0 #151329);
+}
+.miniRoom .sceneLine {
+  left: 8px;
+  right: 8px;
+  bottom: 34px;
+  max-width: none;
+  padding: 6px 9px;
+  font-size: 11px;
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 3150;
+}
+.miniRoom .sceneLine:after {
+  display: none;
+}
+.tile .crowd .model {
+  left: 24%;
+  width: min(35%, 20vh);
+}
+.crowd .guestSlot {
+  left: 40%;
+  right: 4%;
+  width: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 2px;
+}
+.crowd .guestSlot svg {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: min(35%, 20vh);
+}
+.actor.visitor::after {
+  content: attr(data-name);
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: #101224d8;
+  border: 1px solid #ffffff26;
+  color: #e7e9f8;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@keyframes bubblePop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 760px) {
+  .joinGroup span {
+    display: none;
+  }
+  .joinGroup {
+    padding: 0;
+    width: 32px;
+    border-radius: 50%;
+  }
+  .visitBar {
+    bottom: 8px;
+    padding: 5px 6px;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .visitReply input {
+    width: 135px;
+    font-size: 16px;
+  }
+  .publicRoom:has(.visitBar) > .expressions {
+    bottom: 62px;
+  }
+  .sceneLine {
+    max-width: min(220px, calc(100% - 16px));
+    font-size: 11px;
+    padding: 7px 10px;
+  }
+}

@@ -1,0 +1,245 @@
+.chamber {
+  position: relative;
+  aspect-ratio: 400/420;
+  flex: none;
+  isolation: isolate;
+  background: radial-gradient(ellipse, #33ffc133, transparent 71%);
+}
+.preview .chamber {
+  width: min(95%, calc(100dvh - 345px));
+  max-width: 510px;
+}
+.chamber .machine,
+.chamber .glassCover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.chamber .model {
+  position: absolute;
+  left: 19%;
+  top: 20.8%;
+  width: 62%;
+  max-width: none;
+  aspect-ratio: 1;
+  margin: 0;
+}
+.chamber .beam {
+  opacity: 0;
+}
+.chamber .gas {
+  animation: gasUp 3.8s linear infinite;
+}
+.chamber .b1 {
+  animation-delay: -0.76s;
+}
+.chamber .b2 {
+  animation-delay: -2.1s;
+}
+.chamber .b3 {
+  animation-delay: -3.2s;
+}
+@keyframes gasUp {
+  0% {
+    transform: translateY(120px);
+    opacity: 0;
+  }
+  32% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    transform: translate(6px, -214px);
+    opacity: 0;
+  }
+}
+dialog.hatching {
+  color: #f3fff7;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 43%, #21435b 0%, #121a31 49%, #080d19 78%);
+}
+.hatchScene {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  background: radial-gradient(#ffffff16 1px, transparent 1.4px) center/23px 23px;
+}
+.hatchScene strong {
+  text-transform: uppercase;
+  letter-spacing: 4px;
+  font-size: 12px;
+  color: #8cffd2;
+}
+.hatchScene h2 {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(16px, 3vw, 26px);
+  max-width: 94%;
+  overflow-wrap: anywhere;
+  z-index: 3;
+}
+.hatchScene button {
+  z-index: 3;
+  min-height: 33px;
+  border-radius: 20px;
+  background: #ffffff0b;
+}
+.hatchScene .chamber {
+  width: min(84vw, 63dvh, 575px);
+}
+.hatchScene .starting .model {
+  animation: stir 2.35s ease-in-out both;
+}
+.hatchScene .starting .beam {
+  animation: scanBatch 0.92s ease-in-out 2 alternate;
+}
+.hatchScene .charging .broth {
+  animation: drain 0.76s ease-in forwards;
+}
+.hatchScene .charging .machine {
+  animation: pressure 0.08s ease-in-out 6 alternate;
+}
+.hatchScene .opening .hatch {
+  animation: unlock 0.62s cubic-bezier(0.27, 0.83, 0.5, 1.1) forwards;
+}
+.hatchScene .opening .glassCover {
+  animation: unseal 0.35s ease forwards;
+}
+.hatchScene .opening .model {
+  animation: leap 0.97s cubic-bezier(0.26, 0.64, 0.44, 1) forwards;
+}
+.hatchScene .opening i {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  width: 7px;
+  height: 13px;
+  border-radius: 3px;
+}
+@keyframes stir {
+  0% {
+    opacity: 0;
+    transform: translateY(28%) scale(0.36) rotate(34deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(-3%) rotate(-7deg);
+  }
+  80% {
+    transform: translateY(2%) rotate(5deg);
+  }
+  100% {
+    transform: translateY(13%) scale(1.05, 0.72);
+  }
+}
+@keyframes drain {
+  to {
+    transform: translateY(280px);
+  }
+}
+@keyframes pressure {
+  to {
+    transform: translateX(5px) rotate(1deg);
+  }
+}
+@keyframes scanBatch {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  20%,
+  85% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(210px);
+  }
+}
+@keyframes unlock {
+  to {
+    transform: translate(-50px, -148px) rotate(-17deg);
+    opacity: 0;
+  }
+}
+@keyframes unseal {
+  to {
+    opacity: 0;
+    transform: scaleX(1.25);
+  }
+}
+@keyframes leap {
+  0% {
+    transform: translateY(13%) scale(1.05, 0.72);
+  }
+  33% {
+    transform: translateY(-38%) scale(0.94, 1.11) rotate(-9deg);
+  }
+  67% {
+    transform: translateY(8%) scale(1.26, 0.98) rotate(4deg);
+  }
+  85% {
+    transform: translateY(-5%) scale(1.13, 1.25);
+  }
+  100% {
+    transform: scale(1.16);
+  }
+}
+@media (max-width: 760px) {
+  .preview .chamber {
+    width: min(49%, calc(40dvh - 97px));
+    margin-bottom: 20px;
+  }
+  .preview .previewActions {
+    width: 24%;
+  }
+  .previewActions button {
+    font-size: 10px;
+    min-height: 34px;
+  }
+}
+@media (max-height: 470px) {
+  .hatchScene .chamber {
+    width: 48vh;
+  }
+  .preview .chamber {
+    width: 155px;
+  }
+}
+
+.previewActions [data-action='hatch'] .icon {
+  display: block;
+}
+.opening .model .bounce {
+  animation: bounceOut 1.15s 0.32s cubic-bezier(0.27, 0.75, 0.45, 1) both;
+}
+.opening .model .toon {
+  filter: drop-shadow(0 13px 10px #02061b66);
+}
+@keyframes bounceOut {
+  0% {
+    transform: none;
+  }
+  52% {
+    transform: translateY(17%) scale(1.35, 1.05);
+  }
+  76% {
+    transform: translateY(3%) scale(1.23, 1.33);
+  }
+  100% {
+    transform: translateY(9%) scale(1.25);
+  }
+}

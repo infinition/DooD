@@ -1,0 +1,777 @@
+.overline {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.messagesView {
+  --base: #111;
+  --panel: #202020;
+  --muted: #a4a4a4;
+  --accent: #fafafa;
+  --line: #ffffff13;
+  color: #ededed;
+}
+.messagesView #app {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: #111;
+}
+.messagesView header {
+  height: 56px;
+  padding: 0 15px;
+  border-bottom: 1px solid var(--line);
+  background: #101010;
+}
+.messagesView .brand {
+  font-size: 15px;
+  letter-spacing: -0.3px;
+  font-weight: 550;
+}
+.messagesView .brand img {
+  height: 27px;
+  width: 27px;
+}
+.messagesView nav {
+  background: none;
+  border: 0;
+}
+.messagesView button {
+  font-weight: 450;
+  border: 0;
+  background: none;
+  color: #b1b1b1;
+  min-height: 32px;
+}
+.messagesView button:hover {
+  background: #ffffff0b;
+  color: #fafafa;
+}
+.messagesView button.active,
+.messagesView nav button.active {
+  background: #252525;
+  box-shadow: none;
+  color: white;
+  border-radius: 20px;
+}
+.messagesView .icon {
+  width: 16px;
+  height: 16px;
+}
+.messagesView .square {
+  width: 32px;
+  border-radius: 50%;
+}
+.messagesView .popup {
+  background: #191919;
+}
+.inbox {
+  position: relative;
+  display: grid;
+  grid-template-columns: clamp(225px, 21.5vw, 318px) minmax(0, 1fr) clamp(254px, 23vw, 324px);
+}
+.people,
+.thread,
+.agenda,
+.scrollLog,
+.peopleStrip {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.people,
+.thread {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.people {
+  background: #0e0e0e;
+  padding: 15px 10px 12px;
+  border-right: 1px solid var(--line);
+}
+.peopleTitle,
+.threadHead,
+.textRow,
+.detailTop,
+.composeModes,
+.detailTabs,
+.findChat,
+.personRow,
+.profilePic,
+.threadHead > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.peopleTitle {
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 550;
+  padding-left: 9px;
+}
+.peopleTitle .square,
+.detailTop .square,
+.threadHead .square {
+  background: #202020;
+  border: 1px solid var(--line);
+}
+.findChat {
+  background: #1b1b1b;
+  border: 1px solid #ffffff08;
+  border-radius: 10px;
+  padding: 0 11px;
+  margin: 12px 0 15px;
+  color: #919191;
+}
+.findChat input {
+  min-width: 0;
+  flex: 1;
+  background: none;
+  border: 0;
+  outline: none;
+  padding: 0 2px;
+  min-height: 32px;
+  color: #fff;
+  font-size: 13px;
+}
+.peopleStrip {
+  flex: 1;
+}
+.personRow {
+  margin-bottom: 3px;
+  border-radius: 13px;
+  gap: 0;
+  padding: 0 5px 0 0;
+}
+.personRow[hidden] {
+  display: none;
+}
+.personRow:hover {
+  background: #191919;
+}
+.personRow.chosen {
+  background: #222;
+}
+.inbox .person {
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-start;
+  padding: 9px 5px 9px 9px;
+  font-size: 14px;
+  color: #efeef0;
+  text-align: left;
+  gap: 10px;
+}
+.inbox .person:hover {
+  background: transparent;
+}
+.personCopy,
+.personCopy small,
+.identity > span:not(.avatar) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.inbox small {
+  font-size: 12px;
+  font-weight: 400;
+  color: #999;
+  line-height: 1.45;
+}
+.personCopy small {
+  margin-top: 3px;
+}
+.inbox .include {
+  padding: 0;
+  width: 25px;
+  min-height: 26px;
+  border-radius: 50%;
+  flex: none;
+  color: #787878;
+}
+.inbox .include[aria-pressed='true'] {
+  color: #8ac2ff;
+}
+.inbox .teamButton {
+  justify-content: flex-start;
+  padding: 0 12px;
+  gap: 12px;
+  min-height: 39px;
+}
+.portrait {
+  width: 40px;
+  height: 40px;
+  position: relative;
+  flex: none;
+}
+.avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 100%;
+  height: 100%;
+  background: #070707;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.avatar .toon {
+  width: 96%;
+  height: 96%;
+  overflow: visible;
+  rotate: var(--turn, 0deg);
+  translate: 0 var(--lean, 0px);
+  transition:
+    rotate 0.24s ease,
+    translate 0.22s ease,
+    scale 0.25s ease;
+}
+.stacked .avatar {
+  position: absolute;
+  width: 69%;
+  height: 69%;
+  top: 0;
+  left: 0;
+}
+.stacked .avatar:last-child {
+  top: 31%;
+  left: 31%;
+}
+.thread {
+  padding: 0 clamp(12px, 1.8vw, 32px);
+}
+.threadHead {
+  position: relative;
+  justify-content: center;
+  padding: 11px 0;
+  min-height: 60px;
+}
+.threadHead > div {
+  position: absolute;
+  right: 0;
+}
+.inbox .identity {
+  padding: 4px 10px 4px 5px;
+  border: 1px solid var(--line);
+  background: #1f1f1f;
+  border-radius: 30px;
+  font-size: 14px;
+  color: #f8f8f8;
+  max-width: calc(100% - 150px);
+}
+.identity .avatar {
+  width: 27px;
+  height: 27px;
+}
+.identity .icon {
+  width: 12px;
+}
+.scrollLog {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 17px;
+  padding: 16px 3px 24px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.chatStart {
+  margin: auto;
+  max-width: 235px;
+  text-align: center;
+  color: #aaa;
+  line-height: 1.5;
+}
+.chatStart .avatar {
+  width: min(94px, 16vh);
+  height: min(94px, 16vh);
+  background: none;
+}
+.line {
+  align-self: flex-start;
+  border-radius: 18px;
+  border: 1px solid #ffffff08;
+  background: #1e1e1e;
+  padding: 10px 14px;
+  max-width: min(91%, 760px);
+  font-size: 15px;
+  line-height: 1.48;
+}
+.line.mine {
+  align-self: flex-end;
+  background: #292929;
+}
+.line p,
+.agenda p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.composer {
+  padding: 5px 0 16px;
+}
+.composeModes {
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.composeModes button,
+.composeModes input,
+.detailTabs button {
+  padding: 4px 10px;
+  min-height: 28px;
+  font-size: 12px;
+  border-radius: 20px;
+}
+.composeModes input {
+  margin-left: auto;
+  max-width: 100%;
+  background: #191919;
+}
+.composeModes small {
+  margin-left: auto;
+  margin-right: 8px;
+  font-size: 11px;
+}
+.textRow {
+  background: #202020;
+  border: 1px solid #ffffff20;
+  border-radius: 24px;
+  padding: 6px 6px 6px 17px;
+  align-items: flex-end;
+}
+.textRow:focus-within {
+  border-color: #ffffff36;
+}
+.textRow textarea {
+  resize: none;
+  flex: 1;
+  min-width: 0;
+  background: none;
+  color: white;
+  font: inherit;
+  font-size: 15px;
+  padding: 6px 0;
+  line-height: 1.4;
+  border: 0;
+  outline: 0;
+  overscroll-behavior: contain;
+}
+.textRow button.primary {
+  background: #f1f1f1;
+  color: #141414;
+  width: 33px;
+  min-height: 33px;
+}
+.textRow button.primary:hover {
+  background: #d7d7d7;
+  color: #151515;
+}
+.agenda {
+  background: #131313;
+  border-left: 1px solid var(--line);
+  padding: 14px 16px 22px;
+}
+.detailTop {
+  justify-content: space-between;
+}
+.profilePic,
+.detailTabs {
+  justify-content: center;
+}
+.profilePic {
+  margin: 14px 0;
+  gap: 0;
+}
+.profilePic .avatar {
+  width: 69px;
+  height: 69px;
+}
+.agenda h3 {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  margin: 12px 0 20px;
+}
+.agenda h4 {
+  font-size: 13px;
+  font-weight: 400;
+  color: #a6a6a6;
+  margin: 22px 10px 9px;
+}
+.agenda article,
+.agenda .createTask {
+  background: #1f1f1f;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-bottom: 7px;
+  line-height: 1.45;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.agenda article strong {
+  font-weight: 500;
+  color: #9bcafe;
+}
+.agenda .danger {
+  display: block;
+  color: #ff9797;
+  padding: 0 6px;
+  margin-top: 8px;
+}
+.agenda .createTask,
+.agenda .roomLink {
+  width: 100%;
+  justify-content: flex-start;
+}
+.agenda .roomLink {
+  margin-top: 16px;
+}
+@media (min-width: 1051px) {
+  .inbox.details {
+    grid-template-columns: clamp(225px, 21.5vw, 318px) minmax(0, 1fr);
+  }
+  .inbox.details .agenda {
+    display: none;
+  }
+}
+@media (max-width: 1110px) {
+  header nav button {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 1050px) {
+  .inbox {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .agenda {
+    display: none;
+  }
+  .inbox.details .agenda {
+    display: block;
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(311px, 95%);
+    box-shadow: -10px 0 40px #0006;
+    z-index: 4;
+  }
+}
+@media (max-width: 980px) {
+  .messagesView .brand {
+    font-size: 0;
+  }
+}
+@media (max-width: 760px) {
+  header nav button {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .messagesView header {
+    padding: 0 9px;
+  }
+  .inbox {
+    display: flex;
+    flex-direction: column;
+  }
+  .people {
+    flex: none;
+    padding: 5px 9px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .peopleStrip {
+    display: flex;
+    gap: 6px;
+    scrollbar-width: none;
+    align-items: center;
+  }
+  .peopleTitle,
+  .findChat,
+  .personCopy small,
+  .teamButton span {
+    display: none;
+  }
+  .personRow {
+    flex: none;
+    padding-right: 2px;
+    margin: 0;
+  }
+  .inbox .person {
+    padding: 4px 0 4px 5px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .personCopy {
+    max-width: 64px;
+  }
+  .portrait {
+    width: 31px;
+    height: 31px;
+  }
+  .inbox .teamButton {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .thread {
+    flex: 1;
+  }
+  .threadHead {
+    min-height: 48px;
+    padding: 5px 0;
+  }
+  .composer {
+    padding-bottom: 10px;
+  }
+}
+.drawerMode header nav button {
+  font-size: 12px;
+  padding: 0 7px;
+  flex-direction: row;
+}
+.drawerMode .tools {
+  gap: 4px;
+}
+@media (max-width: 595px) {
+  header nav button {
+    font-size: 9px;
+    padding: 2px 0;
+  }
+  .drawerMode header {
+    margin-top: 0;
+  }
+  .drawerMode header nav button {
+    font-size: 11px;
+  }
+  .threadHead {
+    justify-content: flex-start;
+  }
+  .inbox .identity {
+    max-width: calc(100% - 80px);
+  }
+  .composeModes input {
+    font-size: 11px;
+    max-width: 50%;
+    padding: 2px 6px;
+  }
+}
+@media (max-width: 440px) {
+  header nav button {
+    font-size: 8px;
+  }
+  .drawerMode header nav button {
+    font-size: 10px;
+    padding: 0 3px;
+  }
+  .drawerMode nav .icon {
+    display: none;
+  }
+  .tools button.square {
+    width: 29px;
+  }
+}
+
+.avatar .torso {
+  animation: breathe 3.8s ease-in-out var(--delay, 0s) infinite;
+}
+.avatar .eyes {
+  animation: blink 4.7s linear var(--delay, 0s) infinite;
+}
+.avatar .hat,
+.avatar .wings {
+  animation: tilt 2.5s ease-in-out var(--delay, 0s) infinite alternate;
+}
+.person:hover .avatar:not(.asleep) .toon,
+.identity:hover .toon {
+  scale: 1.13;
+}
+.person:hover .avatar:not(.asleep) .arm,
+.avatar[data-status='collab'] .arm {
+  animation: wave 0.33s ease-in-out infinite alternate;
+}
+.avatar[data-status='working'] .toon {
+  animation: consider 2.2s ease-in-out infinite;
+}
+.avatar[data-status='working'] .arm {
+  animation: tilt 0.26s ease-in-out infinite alternate;
+}
+.avatar[data-status='collab'] .toon {
+  animation: discuss 1.7s ease-in-out infinite alternate;
+}
+.avatar[data-status='collab'] .mouth {
+  animation: wave 0.35s ease alternate infinite;
+}
+.avatar[data-status='complete'] .toon {
+  animation: celebrate 3.5s ease-in-out infinite;
+}
+.avatar[data-status='sleep'] .toon {
+  animation: dreaming 3.9s ease-in-out infinite alternate;
+}
+.avatar[data-status='planned'] .hat {
+  animation: tilt 1.2s ease-in-out infinite alternate;
+}
+.avatar:not([data-status='idle']):not([data-status='sleep']):after {
+  position: absolute;
+  content: '';
+  width: 7px;
+  height: 7px;
+  bottom: 1%;
+  right: 1%;
+  background: #76b8ff;
+  border-radius: 50%;
+  border: 1.5px solid #131313;
+  animation: throb 1.4s ease-in-out infinite alternate;
+}
+.avatar[data-status='planned']:after {
+  background: #ffbb5a !important;
+}
+.avatar[data-status='complete']:after {
+  background: #74dc9a !important;
+}
+.avatar[data-status='collab']:after {
+  background: #b89aff !important;
+}
+@keyframes dreaming {
+  from {
+    transform: translateY(4%) rotate(-9deg) scale(1, 0.9);
+  }
+  to {
+    transform: translateY(9%) rotate(-14deg) scale(1.02, 0.81);
+  }
+}
+@keyframes consider {
+  0%,
+  100% {
+    transform: translateY(2%) rotate(-4deg);
+  }
+  45%,
+  70% {
+    transform: translateY(6%) rotate(5deg);
+  }
+  55%,
+  80% {
+    transform: translateY(0);
+  }
+}
+@keyframes discuss {
+  from {
+    transform: translateX(-4%) rotate(-6deg);
+  }
+  to {
+    transform: translateX(6%) rotate(5deg);
+  }
+}
+@keyframes celebrate {
+  0%,
+  20%,
+  100% {
+    transform: none;
+  }
+  6%,
+  14% {
+    transform: translateY(-13%) rotate(5deg);
+  }
+  10% {
+    transform: translateY(1%) scale(1, 0.9);
+  }
+}
+
+body:not(.messagesView) header nav {
+  background: transparent;
+  border: 0;
+}
+body:not(.messagesView) header nav button {
+  font-weight: 500;
+  min-height: 33px;
+  border-radius: 20px;
+}
+body:not(.messagesView) header nav button.active {
+  background: #ffffff0f;
+  box-shadow: none;
+}
+body:not(.messagesView) header .tools button {
+  background: transparent;
+  border-radius: 50%;
+  border: 0;
+}
+body:not(.messagesView) header .tools button:hover {
+  background: #ffffff14;
+}
+@media (min-width: 761px) {
+  body:not(.messagesView) header {
+    height: 63px;
+  }
+  body:not(.messagesView) .brand {
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  body:not(.messagesView) .brand img {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (min-width: 981px) {
+  body:not(.messagesView) .brand {
+    font-size: 16px;
+  }
+}
+@media (max-width: 980px) and (min-width: 761px) {
+  .native header {
+    margin-top: 22px;
+  }
+}
+.answerRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+.answerRow > .avatar {
+  width: 35px;
+  height: 35px;
+  margin-top: 3px;
+}
+.answerRow > .line {
+  max-width: min(calc(100% - 44px), 760px);
+  min-width: 0;
+}
+.answerRow p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.answerRow.distant .avatar * {
+  animation-play-state: paused !important;
+}
+#messages .answerRow {
+  margin-bottom: 12px;
+}
+#messages .answerRow p {
+  margin: 0;
+}
+@media (max-width: 540px) {
+  .answerRow {
+    gap: 7px;
+  }
+  .answerRow > .avatar {
+    width: 30px;
+    height: 30px;
+  }
+  .answerRow > .line {
+    max-width: calc(100% - 37px);
+    font-size: 14px;
+  }
+}

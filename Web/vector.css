@@ -1,0 +1,426 @@
+.vectorLab {
+  width: min(1190px, 98vw);
+  height: min(880px, 97dvh);
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid #ffffff20;
+  background: #131623;
+  color: #f8faff;
+  border-radius: 20px;
+  padding: 0;
+  overflow: hidden;
+  --accent: #bcfb66;
+  --muted: #a6abc4;
+  --panel: #212438;
+}
+.vectorLab[open] {
+  display: flex;
+  flex-direction: column;
+}
+.vectorLab::backdrop {
+  background: #07070ee8;
+}
+.vHead,
+.vTools,
+.vZoom,
+.vCheck,
+.vFlags,
+.vWeight,
+.vColors,
+.vColors label,
+.vEdits,
+.poseRow,
+.vPoints:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.vectorLab button,
+.vectorLab input,
+.vectorLab select {
+  min-height: 34px;
+  padding: 3px 11px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.vectorLab button:disabled {
+  opacity: 0.33;
+  cursor: default;
+}
+.vHead {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 17px;
+}
+.vHead strong {
+  font-size: 16px;
+}
+.vHead span {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.vHead div {
+  display: flex;
+  gap: 6px;
+}
+.vHead [data-op='keepInk'] {
+  background: #bcfb66;
+  color: #151c0e;
+}
+.vBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(304px, 30%, 365px);
+  flex: 1;
+  min-height: 0;
+}
+.vArt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  background: #0f111c;
+}
+.vTools {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.vTools button {
+  background: transparent;
+  font-size: 11px;
+  padding: 4px 7px;
+  gap: 5px;
+  border-color: transparent;
+}
+.vTools button.active,
+.layers button.active {
+  background: #adfc6812;
+  color: #c3ff84;
+  border-color: #adfc684f;
+}
+.vTools button:hover {
+  background: #232838;
+}
+.vSurface {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  container-type: size;
+}
+.vectorLab #inkPad {
+  position: static;
+  width: min(99cqw, 99cqh);
+  height: min(99cqw, 99cqh);
+  aspect-ratio: 1;
+  background: radial-gradient(ellipse at 42% 32%, #383a57, #212538);
+  border: 1px solid #ffffff28;
+  border-radius: 10px;
+  overflow: hidden;
+  outline: none;
+}
+#inkPad .guide * {
+  animation: none !important;
+  pointer-events: none;
+}
+#inkPad [data-point] {
+  cursor: crosshair;
+}
+#inkPad [data-layer] {
+  cursor: grab;
+}
+.vZoom {
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.vZoom button,
+.vEdits button,
+.vHead div button {
+  padding: 0 8px;
+  min-width: 32px;
+}
+.vZoom [data-op='resetZoom'] {
+  min-width: 62px;
+}
+.vPanel {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--line);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.vPanel > * {
+  flex: none;
+}
+.vPanel .chamber {
+  width: min(65%, 24vh);
+  margin: auto;
+}
+.vPanel .vTank {
+  background:
+    radial-gradient(#ffffff16 1px, transparent 1.4px) center/14px 14px,
+    #191e31;
+  border-radius: 15px;
+}
+.vPanel select,
+.vPanel input:not([type='checkbox'], [type='color']) {
+  flex: 1;
+  min-width: 0;
+}
+.vPanel #partName {
+  flex: none;
+}
+.vectorLab input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: #baff74;
+}
+.vectorLab label,
+.vPanel output {
+  font-size: 12px;
+  color: #dcdfed;
+}
+.vectorLab input[type='color'] {
+  height: 32px;
+  width: 33px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.vFlags,
+.vColors,
+.vEdits,
+.vPoints:not([hidden]) {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.vPanel input[type='range'] {
+  accent-color: #bcfb66;
+  padding: 0;
+}
+.vPanel output {
+  width: 26px;
+  text-align: right;
+}
+.vPanel small,
+.vArt small {
+  line-height: 1.35;
+  color: #aab1c8;
+  font-size: 12px;
+}
+.layers {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.layers button {
+  justify-content: flex-start;
+  overflow: hidden;
+  gap: 4px;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.layers button svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.vEdits [data-op='deleteShape'] {
+  color: #ff8797;
+}
+@media (max-width: 980px) {
+  .vTools span {
+    display: none;
+  }
+  .vTools button {
+    padding: 5px 8px;
+  }
+}
+@media (max-width: 730px) {
+  .vectorLab {
+    height: 100dvh;
+    width: 100vw;
+    border: 0;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+  .vHead {
+    padding: 6px;
+    gap: 4px;
+  }
+  .vHead strong {
+    display: none;
+  }
+  .vHead span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .vHead button,
+  .vHead div button {
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+  .vBody {
+    grid-template-columns: 1fr;
+    grid-template-rows: min(61%, calc(100vw + 106px)) minmax(0, 1fr);
+  }
+  .vArt {
+    padding: 5px;
+    gap: 4px;
+  }
+  .vArt small {
+    font-size: 10px;
+    text-align: center;
+    line-height: 1.12;
+  }
+  .vZoom {
+    gap: 5px;
+  }
+  .vZoom label {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .vZoom button {
+    min-width: 23px;
+    min-height: 27px;
+    padding: 1px 5px;
+  }
+  .vZoom [data-op='resetZoom'] {
+    min-width: 40px;
+    font-size: 11px;
+  }
+  .vPanel {
+    display: block;
+    padding: 9px;
+    min-width: 0;
+    border-top: 1px solid var(--line);
+  }
+  .vPanel > * {
+    margin-bottom: 10px;
+  }
+  .vTank {
+    float: right;
+    width: 26%;
+    margin-left: 7px;
+  }
+  .vPanel .chamber {
+    width: 100%;
+  }
+  .vPanel #partName {
+    width: 70%;
+  }
+  .vColors {
+    clear: both;
+  }
+  .vPanel button,
+  .vPanel select {
+    font-size: 11px;
+  }
+  .vFlags {
+    justify-content: flex-start;
+  }
+  .vPanel small {
+    display: block;
+  }
+}
+@media (max-height: 460px) {
+  .vBody {
+    grid-template-columns: 1fr minmax(260px, 40%);
+    grid-template-rows: 100%;
+  }
+  .vTools button {
+    padding: 2px 5px;
+    min-height: 25px;
+  }
+  .vArt small {
+    display: none;
+  }
+}
+.pose {
+  display: none;
+}
+
+.talk .variants.has-speaking > :is(.rest, .pose) {
+  display: none;
+}
+.talk .variants.has-speaking > .pose-speaking {
+  display: block;
+}
+.asleep .variants.has-sleep > :is(.rest, .pose) {
+  display: none;
+}
+.asleep .variants.has-sleep > .pose-sleep {
+  display: block;
+}
+[data-emotion='laugh'] .variants.has-laugh > :is(.rest, .pose) {
+  display: none;
+}
+[data-emotion='laugh'] .variants.has-laugh > .pose-laugh {
+  display: block;
+}
+[data-emotion='cry'] .variants.has-cry > :is(.rest, .pose) {
+  display: none;
+}
+[data-emotion='cry'] .variants.has-cry > .pose-cry {
+  display: block;
+}
+[data-emotion='surprised'] .variants.has-surprised > :is(.rest, .pose) {
+  display: none;
+}
+[data-emotion='surprised'] .variants.has-surprised > .pose-surprised {
+  display: block;
+}
+[data-emotion='love'] .variants.has-love > :is(.rest, .pose) {
+  display: none;
+}
+[data-emotion='love'] .variants.has-love > .pose-love {
+  display: block;
+}
+
+.coords:not([hidden]),
+.coords label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.coords span {
+  color: #acb0c6;
+  font-size: 12px;
+}
+.coords input {
+  width: 72px;
+}
+.partsList button svg {
+  border-radius: 8px;
+  background:
+    radial-gradient(#ffffff18 1px, transparent 1.2px) center/10px 10px,
+    #343750;
+}
+.preview .chamber .model .handmade {
+  animation: none;
+}
+.talk .pose-speaking {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pronounce 0.24s ease-in-out infinite alternate;
+}
+@keyframes pronounce {
+  to {
+    transform: scale(1.02, 0.76);
+  }
+}

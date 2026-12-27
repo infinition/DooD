@@ -1,0 +1,380 @@
+import AppKit
+import WebKit
+
+final class PetPanel: NSPanel {
+  var reopen: (() -> Void)?
+  var react: (() -> Void)?
+  private var start: NSPoint?
+  private var origin = NSPoint.zero
+  private var moved = false
+
+  override func sendEvent(_ event: NSEvent) {
+    switch event.type {
+    case .leftMouseDown:
+      start = NSEvent.mouseLocation
+      origin = frame.origin
+      moved = false
+    case .leftMouseDragged:
+      guard let start else { return }
+      let p = NSEvent.mouseLocation
+      if hypot(p.x - start.x, p.y - start.y) > 3 { moved = true }
+      if moved { setFrameOrigin(NSPoint(x: origin.x + p.x - start.x, y: origin.y + p.y - start.y)) }
+    case .leftMouseUp:
+      if !moved {
+        if event.clickCount > 1 { reopen?() } else { react?() }
+      }
+      start = nil
+    case .rightMouseDown: orderOut(nil)
+    default: super.sendEvent(event)
+    }
+  }
+}
+
+final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler,
+  NSWindowDelegate
+{
+  private var window: NSWindow!
+  private var main: WKWebView!
+  private var pet: PetPanel?
+  private var mini: WKWebView?
+  private var statusItem: NSStatusItem?
+  private lazy var edge = EdgeController(
+    create: { [unowned self] in self.makeWeb($0) },
+    onVisibility: { [weak self] in self?.visibility() })
+  private var locale = "en"
+  private var locales = [String: [String: String]]()
+  private var state = ""
+  private let web = Bundle.main.resourceURL!.appendingPathComponent("Web")
+  private let file = FileManager.default.urls(
+    for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    .appendingPathComponent("Doodarium/studio.json")
+  private var capture: URL?
+  private var shot = 0
+
+  func applicationDidFinishLaunching(_ note: Notification) {
+    if let i = CommandLine.arguments.firstIndex(of: "--capture"),
+      CommandLine.arguments.indices.contains(i + 1)
+    {
+      capture = URL(fileURLWithPath: CommandLine.arguments[i + 1])
+    } else {
+      state = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+    }
+    for lang in ["fr", "en"] {
+      let data = try! Data(contentsOf: web.appendingPathComponent("locales/\(lang).json"))
+      locales[lang] = try! JSONDecoder().decode([String: String].self, from: data)
+    }
+    locale = Locale.preferredLanguages.first?.hasPrefix("fr") == true ? "fr" : "en"
+    menu()
+    let visible = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1280, height: 800)
+    let size =
+      capture == nil
+      ? CGSize(width: min(1230, visible.width * 0.92), height: min(810, visible.height * 0.91))
+      : CGSize(width: 1200, height: 800)
+    window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: size),
+      styleMask: [.titled, .resizable, .closable, .miniaturizable, .fullSizeContentView],
+      backing: .buffered, defer: false)
+    window.title = "Dood"
+    window.titleVisibility = .hidden
+    window.titlebarAppearsTransparent = true
+    window.isMovableByWindowBackground = false
+    window.minSize = NSSize(width: 375, height: 540)
+    window.backgroundColor = NSColor(srgbRed: 0.055, green: 0.063, blue: 0.094, alpha: 1)
+    window.isReleasedWhenClosed = false
+    window.delegate = self
+    main = makeWeb(window)
+    window.center()
+    if capture == nil {
+      window.setFrameAutosaveName("studio")
+      setupStatusItem()
+    }
+    present()
+    if capture == nil { edge.configure(json: state) }
+  }
+
+  func applicationWillTerminate(_ note: Notification) { edge.stop() }
+  func applicationDidChangeScreenParameters(_ note: Notification) { edge.screensChanged() }
+
+  private func makeWeb(_ host: NSWindow) -> WKWebView {
+    host.delegate = self
+    let config = WKWebViewConfiguration()
+    config.websiteDataStore = .nonPersistent()
+    config.userContentController.add(self, name: "studio")
+    let view = HabitatWebView(frame: host.contentView!.bounds, configuration: config)
+    view.setValue(false, forKey: "drawsBackground")
+    view.navigationDelegate = self
+    host.contentView = view
+    view.loadFileURL(web.appendingPathComponent("index.html"), allowingReadAccessTo: web)
+    return view
+  }
+
+  func webView(
+    _ view: WKWebView, decidePolicyFor action: WKNavigationAction,
+    decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+  ) {
+    decisionHandler(
+      action.request.url?.standardizedFileURL.path
+        == web.appendingPathComponent("index.html").standardizedFileURL.path
+        && action.request.url?.isFileURL == true ? .allow : .cancel)
+  }
+
+  func webViewWebContentProcessDidTerminate(_ view: WKWebView) { view.reload() }
+
+  func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+    view.callAsyncJavaScript(
+      "window.boot(args)",
+      arguments: [
+        "args": [
+          "edgeView": view === edge.view, "pet": view === mini, "state": state, "locales": locales,
+          "lang": capture == nil ? locale : "fr",
+          "reduced": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+        ] as [String: Any]
+      ], in: nil, in: .page
+    ) { [weak self] result in
+      if case .failure(let error) = result {
+        NSLog("%@", String(describing: error))
+        if self?.capture != nil { NSApp.terminate(nil) }
+        return
+      }
+      if view === self?.edge.view { self?.edge.ready() }
+      self?.visibility()
+      if self?.capture != nil { self?.snapshot() }
+    }
+  }
+
+  private func snapshot() {
+    let pages = ["home", "pods", "forge", "chat", "meet"]
+    guard let capture, shot < pages.count else {
+      NSApp.terminate(nil)
+      return
+    }
+    let name = pages[shot]
+    main.evaluateJavaScript("window.pageTo('\(name)')")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { [self] in
+      main.takeSnapshot(with: nil) { [self] image, _ in
+        if let data = image?.tiffRepresentation, let rep = NSBitmapImageRep(data: data) {
+          try? rep.representation(using: .png, properties: [:])?.write(
+            to: capture.appendingPathComponent(name + ".png"))
+        }
+        shot += 1
+        snapshot()
+      }
+    }
+  }
+
+  func userContentController(
+    _ controller: WKUserContentController, didReceive message: WKScriptMessage
+  ) {
+    guard message.frameInfo.isMainFrame, message.webView === main || message.webView === edge.view,
+      let data = message.body as? [String: String], let action = data["action"]
+    else { return }
+    let value = data["value"] ?? ""
+    switch action {
+    case "save":
+      guard capture == nil, value != state else { return }
+      do {
+        try FileManager.default.createDirectory(
+          at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try value.write(to: file, atomically: true, encoding: .utf8)
+        state = value
+        edge.configure(json: value)
+        let other = message.webView === main ? edge.view : main
+        other?.callAsyncJavaScript(
+          "window.syncStudio?.(value)", arguments: ["value": state], in: nil, in: .page)
+        mini?.callAsyncJavaScript(
+          "window.syncPet(value)", arguments: ["value": state], in: nil, in: .page)
+      } catch { main.evaluateJavaScript("window.saveError()") }
+    case "lang":
+      if locale != value, locales[value] != nil {
+        locale = value
+        menu()
+      }
+    case "expand":
+      if let selection = Int(value) { edge.expand(selection: selection) }
+    case "hideEdge": edge.dismiss()
+    case "openThread":
+      guard message.webView === edge.view else { return }
+      edge.dismiss()
+      present()
+      main.callAsyncJavaScript(
+        "window.openThread(value)", arguments: ["value": value], in: nil, in: .page)
+    case "studio":
+      edge.dismiss()
+      present()
+      if ["home", "pods", "forge", "add", "chat"].contains(value) {
+        main.evaluateJavaScript(
+          value == "add" ? "window.pageTo('forge',true)" : "window.pageTo('\(value)')")
+      }
+    case "detach": togglePet()
+    default: break
+    }
+  }
+
+  @objc func togglePet() {
+    if let pet {
+      if pet.isVisible { pet.orderOut(nil) } else { pet.orderFrontRegardless() }
+    } else {
+      let f = window.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
+      let panel = PetPanel(
+        contentRect: NSRect(x: f.maxX - 208, y: f.minY + 30, width: 190, height: 208),
+        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+      panel.isOpaque = false
+      panel.backgroundColor = .clear
+      panel.hasShadow = false
+      panel.level = .floating
+      panel.hidesOnDeactivate = false
+      panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+      panel.reopen = { [weak self] in self?.present() }
+      panel.react = { [weak self] in self?.mini?.evaluateJavaScript("window.reactPet()") }
+      panel.delegate = self
+      pet = panel
+      mini = makeWeb(panel)
+      panel.orderFrontRegardless()
+    }
+    visibility()
+  }
+
+  func windowDidChangeOcclusionState(_ notification: Notification) { visibility() }
+  func windowDidMiniaturize(_ notification: Notification) { visibility() }
+  func windowDidDeminiaturize(_ notification: Notification) { visibility() }
+  func applicationDidHide(_ notification: Notification) {
+    edge.dismiss()
+    visibility()
+  }
+  func applicationDidResignActive(_ notification: Notification) {
+    edge.dismissMenuBar()
+  }
+  func applicationDidUnhide(_ notification: Notification) {
+    edge.restoreNotice()
+    visibility()
+  }
+  private func visibility() {
+    for view in [main, mini, edge.view].compactMap({ $0 }) {
+      let visible =
+        view.window?.isVisible == true && view.window?.isMiniaturized == false
+        && view.window?.occlusionState.contains(.visible) == true
+      view.evaluateJavaScript("window.setVisible?.(\(visible))")
+    }
+    main?.evaluateJavaScript("window.setDetached?.(\(pet?.isVisible == true))")
+  }
+
+  @objc func present() {
+    if window.isMiniaturized { window.deminiaturize(nil) }
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
+  {
+    present()
+    return true
+  }
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    false
+  }
+
+  private func setupStatusItem() {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    if let button = item.button {
+      if let url1 = Bundle.main.resourceURL?.appendingPathComponent("menubar-icon.png"),
+        let img = NSImage(contentsOf: url1)
+      {
+        if let url2 = Bundle.main.resourceURL?.appendingPathComponent("menubar-icon@2x.png"),
+          let rep2 = NSBitmapImageRep(data: (try? Data(contentsOf: url2)) ?? Data())
+        {
+          img.addRepresentation(rep2)
+        }
+        img.isTemplate = false
+        let ratio = img.size.height > 0 ? img.size.width / img.size.height : 1.35
+        img.size = NSSize(width: (18 * ratio).rounded(), height: 18)
+        button.image = img
+        button.imagePosition = .imageOnly
+      } else {
+        button.title = "Dood"
+      }
+      button.toolTip = "Dood"
+      button.setAccessibilityLabel("Dood")
+      button.target = self
+      button.action = #selector(statusItemClicked(_:))
+      button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
+    statusItem = item
+  }
+
+  @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+    let event = NSApp.currentEvent
+    let isContext =
+      event?.type == .rightMouseUp
+      || event?.modifierFlags.contains(.control) == true
+    if isContext {
+      edge.dismissMenuBar()
+      if let menu = buildStatusMenu() {
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+      }
+      return
+    }
+    let anchor = sender.window?.frame ?? NSRect(
+      x: NSEvent.mouseLocation.x - 14, y: (NSScreen.main?.visibleFrame.maxY ?? 800), width: 28,
+      height: 24)
+    let display =
+      sender.window?.screen
+      ?? NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: anchor.midX, y: anchor.midY)) })
+      ?? NSScreen.main!
+    edge.toggleMenuBar(anchor: anchor, on: display)
+  }
+
+  private func buildStatusMenu() -> NSMenu? {
+    guard let dict = locales[locale] else { return nil }
+    let menu = NSMenu()
+    let open = menu.addItem(withTitle: dict["open"]!, action: #selector(present), keyEquivalent: "")
+    open.target = self
+    let float = menu.addItem(
+      withTitle: dict["float"]!, action: #selector(togglePet), keyEquivalent: "")
+    float.target = self
+    menu.addItem(.separator())
+    menu.addItem(
+      withTitle: dict["quit"]!, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    return menu
+  }
+
+  private func menu() {
+    let dict = locales[locale]!
+    let bar = NSMenu()
+    func group(_ name: String) -> NSMenu {
+      let item = NSMenuItem()
+      bar.addItem(item)
+      let menu = NSMenu(title: name)
+      item.submenu = menu
+      return menu
+    }
+    let app = group("Dood")
+    app.addItem(withTitle: dict["open"]!, action: #selector(present), keyEquivalent: "0").target =
+      self
+    app.addItem(withTitle: dict["float"]!, action: #selector(togglePet), keyEquivalent: "d")
+      .target = self
+    app.addItem(.separator())
+    app.addItem(
+      withTitle: dict["hide"]!, action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+    app.addItem(
+      withTitle: dict["quit"]!, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    let edit = group(dict["edit"]!)
+    for (key, selector, shortcut) in [
+      ("undo", "undo:", "z"), ("cut", "cut:", "x"), ("copy", "copy:", "c"),
+      ("paste", "paste:", "v"), ("all", "selectAll:", "a"),
+    ] {
+      edit.addItem(withTitle: dict[key]!, action: Selector(selector), keyEquivalent: shortcut)
+    }
+    let win = group(dict["window"]!)
+    win.addItem(
+      withTitle: dict["mini"]!, action: #selector(NSWindow.performMiniaturize(_:)),
+      keyEquivalent: "m")
+    win.addItem(
+      withTitle: dict["close"]!, action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    NSApp.mainMenu = bar
+  }
+}
+
+let app = NSApplication.shared
+let studio = Studio()
+app.delegate = studio
+app.setActivationPolicy(.regular)
+app.run()

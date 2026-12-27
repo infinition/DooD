@@ -1,0 +1,804 @@
+.editor {
+  gap: 10px;
+  justify-content: flex-start;
+}
+.editor .bottom {
+  margin-top: auto;
+  position: sticky;
+  bottom: -12px;
+  background: #1b1d2b;
+  padding: 8px 0;
+}
+.editor .forgeTabs {
+  position: sticky;
+  top: -10px;
+  z-index: 3;
+}
+.forgeTabs button,
+.preview .expressions button {
+  font-size: 12px;
+  padding: 0 10px;
+}
+.expressions,
+.toolRow {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.preview .sample {
+  max-width: 11%;
+}
+.preview .model,
+.preview .model .bounce,
+.preview .model .toon {
+  pointer-events: auto;
+  touch-action: none;
+}
+.preview [data-rig] {
+  cursor: grab;
+}
+.preview [data-rig]:hover {
+  filter: drop-shadow(0 0 2px #dafa8c);
+}
+.preview .model .torso,
+.preview .model .hat,
+.preview .model .arm {
+  animation-play-state: paused;
+}
+#inkPad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  background: #15152533;
+  border: 1px dashed #bbff72bb;
+}
+.editor input[type='range'] {
+  accent-color: var(--accent);
+  padding: 0;
+}
+.partsList,
+.vaultGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.partsList button,
+.vaultGrid button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  background: #101322;
+}
+.partsList button:hover,
+.vaultGrid button:hover {
+  border-color: var(--accent);
+}
+.partsList button svg,
+.vaultGrid button svg {
+  width: 85px;
+  height: 85px;
+}
+.partsList span,
+.vaultGrid b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.partsList > small {
+  grid-column: span 2;
+}
+.emotion,
+[data-emotion='laugh'] .eyes,
+[data-emotion='love'] .eyes,
+[data-emotion='laugh'] .mouth,
+[data-emotion='cry'] .mouth,
+[data-emotion='surprised'] .mouth {
+  display: none;
+}
+[data-emotion='laugh'] :is(.laughEyes, .laughMouth),
+[data-emotion='love'] .loveEyes,
+[data-emotion='cry'] :is(.cryMouth, .cryEyes),
+[data-emotion='surprised'] .gasp {
+  display: block;
+}
+[data-emotion='cry'] .tear {
+  animation: tears 0.85s ease-in infinite;
+}
+.tear:nth-child(2) {
+  animation-delay: -0.4s !important;
+}
+[data-emotion='laugh'] .torso {
+  animation: chuckle 0.19s ease-in-out infinite alternate !important;
+}
+[data-emotion='surprised'] .eyes {
+  animation: none;
+  transform: scale(1.09);
+}
+[data-emotion='love'] .loveEyes {
+  transform-origin: 100px 98px;
+  animation: throb 0.48s ease-in-out infinite alternate;
+}
+.handmade {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.handmade.tail {
+  animation: tilt 0.9s infinite alternate;
+}
+.handmade.antenna {
+  transform-origin: bottom;
+  animation: tilt 0.68s infinite alternate;
+}
+.walking :is(.leftLeg, .rightLeg) {
+  animation: step 0.36s infinite alternate;
+}
+.walking .rightLeg {
+  animation-delay: -0.36s;
+}
+.happy :is(.leftArm, .rightArm) {
+  animation: tilt 0.24s infinite alternate;
+}
+@keyframes throb {
+  to {
+    transform: scale(1.13);
+  }
+}
+@keyframes chuckle {
+  to {
+    transform: scale(1.05, 0.91) rotate(-3deg);
+  }
+}
+@keyframes tears {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(44px);
+  }
+}
+@media (max-width: 760px) {
+  .preview .expressions {
+    position: absolute;
+    bottom: 2px;
+    left: 20%;
+    width: 60%;
+    gap: 2px;
+  }
+  .preview .expressions button {
+    padding: 2px 3px;
+    min-height: 22px;
+    font-size: 9px;
+  }
+  .preview .sample {
+    max-width: none;
+    width: min(4.5vh, 32px);
+  }
+  .preview .model {
+    max-width: 46%;
+    margin-bottom: 20px;
+  }
+  .preview .presets {
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .preview {
+    padding: 6px;
+  }
+  .editor .seg button {
+    padding: 0 7px;
+  }
+}
+
+.publicRoom > .expressions {
+  position: absolute;
+  z-index: 142;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-wrap: nowrap;
+}
+.publicRoom .expressions button {
+  min-height: 28px;
+  font-size: 12px;
+  padding: 4px 11px;
+  background: #0e1020d9;
+  color: #fff;
+}
+.object > svg {
+  transform-origin: 50% 95%;
+}
+.object.critter {
+  width: 128px;
+  height: 128px;
+}
+.object.critter.dozing > svg,
+.tile .dozing svg {
+  transform: rotate(8deg) scale(1.11, 0.7);
+  animation: snoozePet 3s ease-in-out infinite alternate;
+}
+.dozing:before {
+  content: attr(data-sleep);
+  position: absolute;
+  top: -2%;
+  right: 5%;
+  color: white;
+  font-weight: 800;
+  font-size: 19px;
+  animation: dream 2s infinite;
+}
+.dozing .wag,
+.dozing .petHead {
+  animation-play-state: paused;
+}
+.dozing .petHead circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(0.13);
+}
+.trotting > svg {
+  animation: hop 0.32s ease-in-out infinite;
+}
+.thrown {
+  position: absolute;
+  z-index: 3120;
+  pointer-events: none;
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  border: 3px solid #14122c;
+  background: linear-gradient(45deg, #ffbe50 40%, #fff19c 40% 58%, #eb7150 58%);
+  box-shadow: 0 6px 12px #08071855;
+}
+.petActions .popup {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-height: 90vh;
+}
+@keyframes snoozePet {
+  to {
+    transform: rotate(7deg) scale(1.06, 0.77);
+  }
+}
+.camera button.active {
+  background: #bcfb6624;
+}
+@media (max-width: 940px) {
+  .publicRoom .camera {
+    top: 62px;
+  }
+}
+@media (max-width: 595px) {
+  .publicRoom .jobControl {
+    top: 98px;
+  }
+  .publicRoom .camera {
+    top: 54px;
+  }
+  .publicRoom .expressions button {
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+  .camera .square {
+    width: 27px;
+  }
+}
+
+.reach {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+
+.hall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.night .hall {
+  filter: brightness(0.58) hue-rotate(15deg);
+}
+.passing {
+  animation: ride 48s linear infinite;
+}
+.passing.fast {
+  animation-duration: 19s;
+}
+@keyframes ride {
+  to {
+    transform: translateX(-3000px);
+  }
+}
+.wallScreen,
+.miniScreen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  gap: 4px;
+  position: absolute;
+  left: 1220px;
+  top: 82px;
+  width: 235px;
+  height: 103px;
+  padding: 8px 13px;
+  border: 6px solid #342f4c;
+  box-shadow:
+    0 0 0 3px #161832,
+    0 6px 0 #191936,
+    inset 0 0 25px #49ebe621;
+  background: linear-gradient(140deg, #132433, #112533);
+  color: #e6ffe5;
+  border-radius: 12px;
+}
+.wallScreen strong,
+.miniScreen strong {
+  color: #74f6c6;
+}
+:is(.wallScreen, .miniScreen) > * {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wallScreen small {
+  color: #f2be86;
+}
+.miniRoom {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.tile .miniRoom .model {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  width: min(48%, 25vh);
+  transform: translateX(-50%);
+  transition: left 0.7s ease;
+}
+.tile .hosting .model {
+  left: 34%;
+  width: min(40%, 23vh);
+}
+.guestSlot {
+  position: absolute;
+  left: 49%;
+  bottom: 10%;
+  width: min(40%, 23vh);
+}
+.guestSlot svg {
+  width: 100%;
+  animation: arrive 0.65s ease;
+}
+.miniItem {
+  position: absolute;
+  display: block;
+  width: 17%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -100%);
+  filter: drop-shadow(0 3px 4px #18101e66);
+}
+.miniItem svg {
+  width: 100%;
+  height: 100%;
+}
+.miniPet {
+  width: 15%;
+  animation: amble 7s ease-in-out infinite alternate;
+}
+.miniPet svg {
+  animation: hop 0.65s ease-in-out infinite;
+}
+.miniRoom .miniScreen {
+  left: 4%;
+  top: 5%;
+  max-width: 65%;
+  width: auto;
+  height: auto;
+  gap: 1px;
+  padding: 5px 8px;
+  font-size: clamp(9px, 1vw, 12px);
+  border: 0;
+  box-shadow: none;
+  border-radius: 6px;
+}
+.miniScreen small {
+  display: none;
+}
+.tile b {
+  z-index: 3200;
+  pointer-events: none;
+  bottom: 5px;
+  left: 5px;
+  font-size: 11px;
+  padding: 4px 6px;
+}
+@keyframes amble {
+  0%,
+  20% {
+    transform: translate(-50%, -100%);
+  }
+  65%,
+  100% {
+    transform: translate(calc(-50% + var(--shift)), -90%);
+  }
+}
+.peeker > .toon {
+  animation: peekBreath 3.2s ease-in-out var(--delay) infinite alternate;
+}
+.peeker .arm,
+.peeker .hat {
+  animation: tilt 1.4s ease-in-out var(--delay) infinite alternate;
+}
+.head.engaged .peeker .arm {
+  animation-duration: 0.34s;
+}
+@keyframes peekBreath {
+  from {
+    transform: translateY(2%) rotate(-2deg);
+  }
+  to {
+    transform: translateY(-3%) rotate(3deg);
+  }
+}
+
+.peeker {
+  transition:
+    translate 0.24s ease-out,
+    transform .17s cubic-bezier(.15,1.15,.42,1);
+}
+.handmade.tail {
+  transform-origin: 50% 70%;
+  animation: tilt 1.65s ease-in-out infinite alternate;
+}
+
+.actor.reaching {
+
+  pointer-events: none;
+}
+
+.neon {
+  animation: lit 8s linear infinite;
+}
+.shuttle {
+  animation: crossSky 22s linear infinite;
+}
+@keyframes lit {
+  0%,
+  71%,
+  73%,
+  77%,
+  100% {
+    opacity: 1;
+  }
+  72%,
+  75% {
+    opacity: 0.52;
+  }
+}
+@keyframes crossSky {
+  0% {
+    transform: translate(-2200px, 20px);
+  }
+  100% {
+    transform: translate(3200px, -42px);
+  }
+}
+.miniRoom .model:not(.asleep) .bounce {
+  animation: observe 9s ease-in-out infinite alternate;
+}
+@keyframes observe {
+  0%,
+  26% {
+    transform: translateX(-4%);
+  }
+  50%,
+  72% {
+    transform: translateX(6%) rotate(2deg);
+  }
+  90%,
+  100% {
+    transform: translateX(1%);
+  }
+}
+
+.miniRoom .model,.miniRoom .guestSlot{z-index:2711}
+.miniRoom .miniScreen{z-index:3100}
+
+/* Unified visual pickers and parts library */
+.pickerRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #131524;
+  border: 1px solid var(--line);
+}
+.pickerTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pickerInfo {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 2px 6px 2px 2px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  gap: 9px;
+}
+.pickerInfo:hover {
+  background: #ffffff0e;
+}
+.pickerThumb {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  background: #1f2238;
+  border: 1px solid #ffffff14;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+}
+.pickerThumb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pickerMeta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pickerMeta strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f3f4ff;
+}
+.pickerMeta small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pickerControls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.pickerControls button {
+  width: 28px;
+  min-height: 28px;
+  border-radius: 8px;
+  background: #25283d;
+}
+.pickerCount {
+  min-width: 34px;
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.pickerSlider {
+  width: 100%;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.tagCustom {
+  display: inline-block;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #bcfb6626;
+  color: var(--accent);
+  border: 1px solid #bcfb6644;
+  flex: none;
+}
+.rigBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #131524;
+  border: 1px solid var(--line);
+}
+.rigBox .toolRow {
+  justify-content: flex-start;
+}
+.rigBox .toolRow button {
+  min-height: 32px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+.rangeField {
+  display: grid !important;
+  grid-template-columns: 74px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+.rangeField input {
+  width: 100% !important;
+  min-height: 24px;
+  border: 0;
+  background: transparent;
+}
+.rangeField output {
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.libraryBar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.partChips {
+  display: flex;
+  gap: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.partChips .chip {
+  flex: none;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: #141728;
+  color: var(--muted);
+}
+.partChips .chip.active {
+  background: #bcfb6620;
+  color: var(--accent);
+  border-color: #bcfb6666;
+}
+.sourceTabs {
+  width: 100%;
+}
+.sourceTabs button {
+  font-size: 11px;
+  min-height: 28px;
+  padding: 0 6px;
+}
+.partsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 7px;
+}
+.partCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 13px;
+  background: #111424;
+  border: 1px solid var(--line);
+  transition:
+    border-color 0.16s,
+    background 0.16s;
+}
+.partCard:hover {
+  border-color: #ffffff38;
+  background: #181c30;
+}
+.partCard.equipped {
+  border-color: var(--accent);
+  background: #bcfb6614;
+  box-shadow: inset 0 0 0 1px #bcfb6644;
+}
+.partSelect {
+  width: 100%;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 6px 7px;
+  min-height: 98px;
+  border: 0;
+  background: transparent;
+  border-radius: 12px;
+}
+.partSelect:hover {
+  background: transparent;
+}
+.partGlyph {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+}
+.partGlyph svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.partName {
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.partSlotTag {
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.cardTools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+.partCard:hover .cardTools,
+.partCard:focus-within .cardTools {
+  opacity: 1;
+}
+.miniBtn {
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 7px;
+  background: #0d1020e0;
+  border: 1px solid #ffffff24;
+}
+.miniBtn .icon {
+  width: 13px;
+  height: 13px;
+}
+.emptyGrid {
+  grid-column: 1 / -1;
+  padding: 12px 6px;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .partsGrid {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+  .cardTools {
+    opacity: 1;
+  }
+}

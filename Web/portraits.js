@@ -1,0 +1,86 @@
+'use strict'
+function thumbnail(bot) {
+  return `<span class="avatar" data-bot="${bot.id}">${creature(bot)}</span>`
+}
+function portraitActivity(bot) {
+  if (bot.sleep) return 'sleep'
+  const job = state.job
+  const task = state.tasks.find((m) => m.id === job?.task)
+  const i = state.bots.indexOf(bot)
+  if (job && (i === job.lead || i === job.peer || task?.members.includes(bot.id))) {
+    const phaseName = phase()
+    if (phaseName === 'complete' && i !== job.lead) return 'idle'
+    return phaseName
+  }
+  return state.tasks.some((m) => !m.cancelled && !m.start && m.members.includes(bot.id)) ? 'planned' : 'idle'
+}
+function refreshPortraits() {
+  const states = new Map(state.bots.map((bot) => [bot.id, portraitActivity(bot)]))
+  for (const node of document.querySelectorAll('.avatar')) {
+    const id = node.dataset.bot
+    const mode = states.get(id)
+    node.dataset.status = mode
+    node.classList.toggle('asleep', mode === 'sleep')
+    node.style.setProperty('--delay', -0.81 * state.bots.indexOf(byID(id)) + 's')
+    if (mode === 'complete' && node.lastMode !== 'complete' && !state.reduce) express(node, 'laugh')
+    node.lastMode = mode
+  }
+  for (const node of document.querySelectorAll('[data-preview]')) {
+    const id = node.dataset.preview,
+      bot = byID(id)
+    const status = states.get(id)
+    const last = state.threads[id]?.lines.at(-1)
+    node.textContent =
+      bot && status !== 'idle' ? t(status) : last?.text || (bot ? t(moods[bot.mood]) : t('group'))
+    node.parentNode.parentNode.setAttribute('aria-label', compactName(id.split('_')))
+    const toggle = node.closest('.personRow').querySelector('.include')
+    if (toggle) toggle.setAttribute('aria-pressed', String(recipients.includes(id)))
+  }
+}
+let portraitObserver
+function observeReplies() {
+  portraitObserver?.disconnect()
+  portraitObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) entry.target.classList.toggle('distant', !entry.isIntersecting)
+  })
+  for (const row of document.querySelectorAll('.answerRow')) portraitObserver.observe(row)
+}
+function wirePortraits(root = $('.inbox')) {
+  let frame = 0,
+    cursor,
+    active = new Set()
+  const reset = (node) => {
+    node.style.removeProperty('--turn')
+    node.style.removeProperty('--lean')
+    node.querySelectorAll('.pupil').forEach((p) => (p.style.transform = ''))
+  }
+  const track = () => {
+    frame = 0
+    if (!root.isConnected || !visible || state.reduce || !cursor) return
+    const next = new Set()
+    for (const node of root.querySelectorAll('.avatar:not(.asleep)')) {
+      if (node.closest('.distant')) continue
+      const r = node.getBoundingClientRect()
+      if (!r.width) continue
+      const x = cursor.x - r.left - r.width / 2,
+        y = cursor.y - r.top - r.height / 2
+      if (Math.hypot(x, y) > Math.max(220, 3 * r.width)) continue
+      next.add(node)
+      aim(node.querySelectorAll('.pupil'), cursor.x, cursor.y, 6)
+      node.style.setProperty('--turn', clamp(x * 0.055, -6, 6) + 'deg')
+      node.style.setProperty('--lean', clamp(y * 0.035, -3, 3) + 'px')
+    }
+    for (const node of active) if (!next.has(node)) reset(node)
+    active = next
+  }
+  root.onpointermove = (e) => {
+    if (state.reduce) return
+    cursor = { x: e.clientX, y: e.clientY }
+    if (!frame) frame = requestAnimationFrame(track)
+  }
+  root.onpointerleave = () => {
+    cursor = null
+    active.forEach(reset)
+    active.clear()
+  }
+}

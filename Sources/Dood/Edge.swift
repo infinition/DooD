@@ -1,0 +1,354 @@
+import AppKit
+import WebKit
+
+final class HabitatWebView: WKWebView {
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+private final class HabitatPanel: NSPanel {
+  override var canBecomeKey: Bool { frame.width > 278 }
+}
+
+final class EdgeController {
+  private var notificationTask: DispatchWorkItem?
+  private var lastLook: TimeInterval = 0
+  private var lastJob: Double?
+  private var passive = false
+  private var pending = false
+  private var lead = 0
+  private var selected = 0
+  private var displays = NSScreen.screens
+  private var global: Any?
+  private var local: Any?
+  private var popoverMonitors = [Any]()
+  private var hideTask: DispatchWorkItem?
+  private var panel: NSPanel?
+  private var screen: NSScreen?
+  private var enabled = false
+  private var left = false
+  private var count = 3
+  private var cursor: NSPoint?
+  private var suppressed = false
+  private var viewReady = false
+  private var pendingDrawer: (selection: Int, fromMenuBar: Bool)?
+  private var menuBarOpen = false
+  private var menuBarAnchor: NSRect?
+  private(set) var drawer = false
+  private(set) var view: WKWebView?
+  private let create: (NSWindow) -> WKWebView
+  private let onVisibility: () -> Void
+  private let margin: CGFloat = 20
+
+  init(create: @escaping (NSWindow) -> WKWebView, onVisibility: @escaping () -> Void) {
+    self.create = create
+    self.onVisibility = onVisibility
+  }
+
+  func configure(json: String) {
+    let settings = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
+    let nextEnabled = settings?["edge"] as? Bool ?? true
+    let nextLeft = settings?["leftEdge"] as? Bool ?? false
+    let oldCount = count
+    count = (settings?["bots"] as? [Any])?.count ?? 3
+    let rawSelected = settings?["selected"] as? Int ?? 0
+    selected = max(0, min(rawSelected, max(0, count - 1)))
+    if nextLeft != left {
+      left = nextLeft
+      if !menuBarOpen { dismiss(restore: false) }
+    }
+    let job = settings?["job"] as? [String: Any]
+    lead = job?["lead"] as? Int ?? 0
+    let finish = job?["finish"] as? Double
+    if finish != lastJob || nextEnabled != enabled {
+      lastJob = finish
+      notificationTask?.cancel()
+      pending = false
+      if passive { dismiss(restore: false) }
+      if let finish, nextEnabled {
+        let delay = max(0, finish / 1000 - Date().timeIntervalSince1970)
+        let task = DispatchWorkItem { [weak self] in
+          self?.pending = true
+          self?.restoreNotice()
+        }
+        notificationTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: task)
+      }
+    } else if pending && !passive {
+      restoreNotice()
+    }
+    if enabled == nextEnabled {
+      if oldCount != count, let screen, panel?.isVisible == true, !drawer {
+        show(on: screen, expanded: false, notice: passive)
+      }
+      return
+    }
+    enabled = nextEnabled
+    if enabled {
+      let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .rightMouseDown]
+      global = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
+        self?.handle(event)
+      }
+      local = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
+        self?.handle(event)
+        return event
+      }
+    } else {
+      stopEdgeMonitors()
+    }
+  }
+
+  private func stopEdgeMonitors() {
+    notificationTask?.cancel()
+    pending = false
+    if !menuBarOpen { dismiss(restore: false) }
+    if let global { NSEvent.removeMonitor(global) }
+    if let local { NSEvent.removeMonitor(local) }
+    global = nil
+    local = nil
+    enabled = false
+  }
+
+  private func clearPopoverMonitors() {
+    for monitor in popoverMonitors { NSEvent.removeMonitor(monitor) }
+    popoverMonitors.removeAll()
+  }
+
+  private func installPopoverMonitors() {
+    clearPopoverMonitors()
+    guard global == nil else { return }
+    let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+    if let g = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
+      self?.handleOutsideClick(event)
+    }) {
+      popoverMonitors.append(g)
+    }
+    if let l = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+      self?.handleOutsideClick(event)
+      return event
+    }) {
+      popoverMonitors.append(l)
+    }
+  }
+
+  private func handleOutsideClick(_ event: NSEvent) {
+    guard menuBarOpen, let panel, panel.isVisible else { return }
+    let p = NSEvent.mouseLocation
+    if let anchor = menuBarAnchor, anchor.contains(p) { return }
+    if !panel.frame.contains(p) { dismiss() }
+  }
+
+  func stop() {
+    clearPopoverMonitors()
+    notificationTask?.cancel()
+    pending = false
+    dismiss(restore: false)
+    if let global { NSEvent.removeMonitor(global) }
+    if let local { NSEvent.removeMonitor(local) }
+    global = nil
+    local = nil
+    enabled = false
+  }
+
+  private func handle(_ event: NSEvent) {
+    guard !NSApp.isHidden else { return }
+    let p = NSEvent.mouseLocation
+    if event.type != .mouseMoved {
+      if let panel, panel.isVisible, !passive {
+        if let anchor = menuBarAnchor, anchor.contains(p) { return }
+        if !panel.frame.contains(p) || (!drawer && event.type == .rightMouseDown) {
+          dismiss()
+        }
+      }
+      return
+    }
+    guard enabled else { return }
+    move(to: p)
+  }
+
+  func move(to p: NSPoint) {
+    guard enabled, !drawer else { return }
+    cursor = p
+    if let panel, panel.isVisible, !passive {
+      let distance = left ? p.x - panel.frame.minX : panel.frame.maxX - p.x
+      if panel.frame.insetBy(dx: -10, dy: -12).contains(p), distance >= 0, distance < 136 {
+        hideTask?.cancel()
+        hideTask = nil
+        let hit = distance <= 111 && p.y >= panel.frame.minY && p.y <= panel.frame.maxY
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - lastLook >= 1.0 / 60 {
+          lastLook = now
+          view?.evaluateJavaScript(
+            "window.edgeLook?.(\(p.x - panel.frame.minX),\(panel.frame.maxY - p.y))")
+        }
+        if panel.ignoresMouseEvents == hit { panel.ignoresMouseEvents = !hit }
+      } else {
+        panel.ignoresMouseEvents = true
+        if hideTask == nil {
+          let work = DispatchWorkItem { [weak self] in self?.dismiss() }
+          hideTask = work
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
+        }
+      }
+      return
+    }
+    guard let display = displays.first(where: { $0.frame.contains(p) }) else { return }
+    let onNotice = passive && panel?.frame.contains(p) == true
+    let distance = abs(p.x - (left ? display.frame.minX : display.frame.maxX))
+    let layout = EdgeLayout(visible: display.visibleFrame, count: count)
+    guard onNotice || (distance <= margin && layout.triggers(at: p.y)) else {
+      suppressed = false
+      return
+    }
+    guard !suppressed else { return }
+    screen = display
+    show(on: display, expanded: false)
+  }
+
+  func screensChanged() {
+    displays = NSScreen.screens
+    screen = nil
+    dismiss(restore: false)
+    restoreNotice()
+  }
+
+  func restoreNotice() {
+    guard enabled, pending, !NSApp.isHidden, panel?.isVisible != true,
+      let target = screen ?? NSScreen.main
+    else { return }
+    screen = target
+    show(on: target, expanded: false, notice: true)
+  }
+
+  func ready() {
+    viewReady = true
+    if panel?.isVisible != true {
+      view?.evaluateJavaScript("window.hideEdge()")
+    } else if passive {
+      view?.evaluateJavaScript("window.showEyes()")
+    } else if drawer, let pending = pendingDrawer {
+      pendingDrawer = nil
+      view?.evaluateJavaScript(
+        "window.showDrawer(\(pending.selection),\(pending.fromMenuBar ? "true" : "false"))")
+      if pending.selection >= 0 { panel?.makeKey() }
+    } else if !drawer {
+      showRoster()
+    }
+  }
+
+  private func ensurePanel(frame: NSRect) -> NSPanel {
+    if let panel { return panel }
+    let host = HabitatPanel(
+      contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+      defer: false)
+    host.isOpaque = false
+    host.backgroundColor = .clear
+    host.hasShadow = false
+    host.level = .floating
+    host.hidesOnDeactivate = false
+    host.acceptsMouseMovedEvents = true
+    host.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+    panel = host
+    viewReady = false
+    view = create(host)
+    return host
+  }
+
+  private func showRoster() {
+    guard let frame = panel?.frame else { return }
+    let point = cursor ?? NSEvent.mouseLocation
+    view?.evaluateJavaScript("window.showPeek?.(\(point.x-frame.minX),\(frame.maxY-point.y))")
+  }
+
+  private func show(on display: NSScreen, expanded: Bool, notice: Bool = false) {
+    hideTask?.cancel()
+    hideTask = nil
+    menuBarOpen = false
+    menuBarAnchor = nil
+    clearPopoverMonitors()
+    let visible = display.visibleFrame
+    let layout = EdgeLayout(visible: visible, count: count)
+    let width: CGFloat = notice ? 94 : expanded ? min(492, visible.width - 12) : 278
+    let height: CGFloat =
+      notice ? layout.rowHeight : expanded ? min(visible.height - 20, 664) : layout.stackHeight
+    let y = (notice ? layout.center(of: lead) : visible.midY) - height / 2
+    let outer = expanded ? visible : display.frame
+    let x = left ? outer.minX : outer.maxX - width
+    let frame = NSRect(x: x, y: y, width: width, height: height)
+    let panel = ensurePanel(frame: frame)
+    drawer = expanded
+    passive = notice
+    panel.hasShadow = expanded
+    panel.ignoresMouseEvents = notice
+    panel.setFrame(frame, display: true)
+    panel.orderFrontRegardless()
+    if !expanded {
+      if notice { view?.evaluateJavaScript("window.showEyes?.()") } else { showRoster() }
+    }
+    onVisibility()
+  }
+
+  func toggleMenuBar(anchor: NSRect, on display: NSScreen) {
+    if menuBarOpen && panel?.isVisible == true {
+      dismiss()
+      return
+    }
+    hideTask?.cancel()
+    hideTask = nil
+    screen = display
+    let frame = MenuBarLayout(visible: display.visibleFrame, anchor: anchor).panelFrame()
+    let panel = ensurePanel(frame: frame)
+    drawer = true
+    passive = false
+    menuBarOpen = true
+    menuBarAnchor = anchor
+    panel.hasShadow = true
+    panel.ignoresMouseEvents = false
+    panel.setFrame(frame, display: true)
+    panel.makeKeyAndOrderFront(nil)
+    installPopoverMonitors()
+    let target = max(0, min(selected, max(0, count - 1)))
+    if viewReady {
+      pendingDrawer = nil
+      view?.evaluateJavaScript("window.showDrawer(\(target),true)")
+    } else {
+      pendingDrawer = (target, true)
+    }
+    onVisibility()
+  }
+
+  func dismissMenuBar() {
+    if menuBarOpen { dismiss() }
+  }
+
+  func expand(selection: Int) {
+    guard let screen, panel?.isVisible == true, selection >= -1, selection < count else { return }
+    show(on: screen, expanded: true)
+    if selection >= 0 { panel?.makeKey() }
+    if viewReady {
+      pendingDrawer = nil
+      view?.evaluateJavaScript("window.showDrawer(\(selection),false)")
+    } else {
+      pendingDrawer = (selection, false)
+    }
+  }
+
+  func dismiss(restore: Bool = true) {
+    hideTask?.cancel()
+    hideTask = nil
+    clearPopoverMonitors()
+    let wasMenuBar = menuBarOpen
+    menuBarOpen = false
+    menuBarAnchor = nil
+    pendingDrawer = nil
+    guard let panel, panel.isVisible else { return }
+    passive = false
+    suppressed = drawer && !wasMenuBar
+    drawer = false
+    panel.hasShadow = false
+    panel.ignoresMouseEvents = true
+    panel.orderOut(nil)
+    view?.evaluateJavaScript("window.hideEdge?.()")
+    onVisibility()
+    if restore { restoreNotice() }
+  }
+}

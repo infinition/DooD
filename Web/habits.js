@@ -1,0 +1,294 @@
+'use strict'
+let trackingFrame
+function releasePets() {
+  cancelAnimationFrame(trackingFrame)
+  $('.petActions')?.remove()
+  for (const p of staged) {
+    clearTimeout(p.timer)
+    p.motion?.cancel()
+    p.ball?.remove()
+  }
+}
+function creaturePause(hidden) {
+  for (const p of staged.filter((o) => isAnimal(o.kind))) {
+    if (hidden) {
+      clearTimeout(p.timer)
+      p.motion?.pause()
+    } else if (p.motion) p.motion.play()
+    else petLater(p)
+  }
+}
+function petLater(p, ms) {
+  clearTimeout(p.timer)
+  if (!visible || !state.auto || !staged.includes(p) || p === drag?.object || p.locked) return
+  p.timer = setTimeout(() => petStep(p), ms ?? (p.napping ? 14000 : 3100 + Math.random() * 4900))
+}
+function petSleep(p, nap) {
+  p.napping = nap
+  p.el.classList.toggle('dozing', nap)
+  p.el.classList.remove('trotting')
+  petLater(p)
+}
+function releasePet(p) {
+  clearTimeout(p.timer)
+  if (p.motion) {
+    const r = p.el.getBoundingClientRect(),
+      box = p.el.parentNode.getBoundingClientRect()
+    p.x = (r.left + r.width / 2 - box.left) / box.width
+    p.y = (r.bottom - box.top) / box.height
+    p.motion.onfinish = null
+    p.motion.cancel()
+    p.motion = null
+    position(p)
+  }
+  p.locked = false
+  p.goal = null
+  p.ball?.remove()
+  p.ball = null
+  p.napping = false
+  p.el.classList.remove('dozing', 'trotting')
+}
+function trot(p, x, y, done) {
+  clearTimeout(p.timer)
+  if (!staged.includes(p)) return
+  p.el.classList.add('trotting')
+  const dx = (x - p.x) * 3000,
+    dy = (y - p.y) * 560
+  p.goal = { x, y }
+  p.motion = p.el.animate(
+    groundFrames(p,dx,dy,y),
+    {
+      duration: state.reduce ? 75 : clamp(Math.hypot(dx, dy) / (p.kind === 17 ? 0.1 : 0.244), 400, 3600),
+      easing: 'ease-in-out',
+    },
+  )
+  p.motion.onfinish = () => {
+    p.x = x
+    p.y = y
+    p.motion = null
+    p.goal = null
+    p.el.classList.remove('trotting')
+    position(p)
+    done?.()
+    if (!p.motion) petLater(p)
+  }
+}
+function petStep(p) {
+  if (p.napping) {
+    petSleep(p, false)
+    p.turn = 0
+    return
+  }
+  p.turn = (p.turn || 0) + 1
+  if (p.turn >= (state.night ? 2 : 5)) {
+    const couch = staged.find((x) => [6, 14].includes(x.kind) && Math.abs(p.x - x.x) < 0.24)
+    if (couch) trot(p, couch.x, clamp(couch.y - 0.065, 0.54, 0.88), () => petSleep(p, true))
+    else petSleep(p, true)
+    return
+  }
+  const object = pick(
+    staged.filter(
+      (o) => o !== drag?.object && [2, 3, 7, 8, 9, 10, 11, 13].includes(o.kind) && Math.abs(o.x - p.x) < 0.28,
+    ),
+  )
+  if (object && p.turn % 2 === 0) {
+    trot(p, clamp(object.x + (p.x < object.x ? -0.046 : 0.046), 0.03, 0.97), 0.9, () => {
+      if (staged.includes(object) && drag?.object !== object) toggleProp(object, false)
+      if (!state.reduce) sparkle(p.el, 'pet')
+    })
+  } else {
+    const owner = actors[0]
+    const x = owner?.x ?? 0.5
+    const side = Math.random() < 0.5 ? -1 : 1
+    const desired = clamp(x + side * (0.08 + Math.random() * 0.076), 0.035, 0.965)
+    const place = landing(p, desired, 0.93, true)
+    trot(p, place.x, place.y)
+  }
+}
+function landing(a, x, y, small = false) {
+  const low = small ? 0.033 : 0.052
+  const occupied = [...actors, ...staged].filter((z) => z !== a && z !== drag?.object)
+  const candidates = [0, 0.024, -0.024, 0.048, -0.048, 0.072, -0.072, 0.1, -0.1, 0.135, -0.135]
+  let best = Infinity,
+    spot
+  for (const shift of candidates) {
+    const px = clamp(x + shift, low, 1 - low)
+    const cost = occupied.reduce((score, z) => {
+      const at = z.goal || z
+      if (Math.abs(at.y - y) > 0.28) return score
+      const gap = (small ? 0.021 : 0.04) + (z.bot ? 0.041 : 0.022)
+      return score + Math.max(0, gap - Math.abs(at.x - px)) * 8
+    }, Math.abs(shift))
+    if (cost < best) {
+      best = cost
+      spot = { x: px, y }
+    }
+  }
+  return spot
+}
+function nearPosition(actor, p) {
+  const side = p.x < actor.x ? 1 : -1
+  const gap = isAnimal(p.kind) ? 0.062 : 0.08
+  const x = p.x + side * gap
+  return { x: x < 0.046 || x > 0.954 ? p.x - side * gap : x, y: clamp(p.y - 0.01, 0.79, 0.9) }
+}
+function petActions(p) {
+  $('.petActions')?.remove()
+  const overlay = document.createElement('div')
+  overlay.className = 'petActions'
+  overlay.innerHTML = `<div class="shade"></div><aside class="popup"><h3>${esc(p.item.name)}</h3>
+ ${['petting', 'fetch', p.napping ? 'wake' : 'nap', 'run', 'change', 'close'].map((k) => btn('animal:' + k, t(k), k)).join('')}</aside>`
+  document.body.append(overlay)
+  const priorNap = p.napping
+  releasePet(p)
+  p.locked = true
+  overlay.onclick = (e) => {
+    const k = e.target.closest('button')?.dataset.action.split(':')[1] || 'close'
+    overlay.remove()
+    if (!staged.includes(p)) return
+    p.locked = false
+    if (k === 'change') {
+      makeAnimal(p.kind, current().items.indexOf(p.item))
+      petLater(p)
+      return
+    }
+    if (k === 'nap' || (priorNap && k === 'close')) {
+      petSleep(p, true)
+      return
+    }
+    if (k === 'close' || k === 'wake') {
+      petSleep(p, false)
+      return
+    }
+    const a = actors[0]
+    if (k === 'run') {
+      trot(p, clamp(a.x + (a.x > 0.5 ? -0.072 : 0.072), 0.03, 0.97), 0.9)
+      return
+    }
+    if (lens) {
+      lens.follow = true
+      lens.command('focus')
+    }
+    bond(a, p, k)
+  }
+}
+function bond(a, p, kind) {
+  if (!p || !staged.includes(p) || p.locked) return
+  wake(a)
+  releasePet(p)
+  p.locked = true
+  const dest = nearPosition(a, p)
+  walk(
+    a,
+    dest.x,
+    dest.y,
+    () => {
+      a.partner = null
+      if (!p.locked || drag?.object === p || !staged.includes(p)) return
+      p.locked = false
+      const left = p.x < a.x
+      const side = left ? 'leftArm' : 'rightArm'
+      const hand = a.el.querySelector(`[data-rig="${side}"] .arm,[data-rig="${side}"] .handmade`)
+      if (hand && kind === 'fetch' && !state.reduce)
+        hand.animate(
+          [
+            { transform: 'rotate(0)' },
+            { transform: 'rotate(49deg) translate(-5px,0)' },
+            { transform: 'rotate(28deg)' },
+          ],
+          { duration: 510, iterations: 1, direction: 'alternate' },
+        )
+      if (kind === 'fetch') {
+        throwBall(a, p)
+        express(a.el, 'laugh')
+      } else {
+        express(a.el, 'love')
+        if (!state.reduce) {
+          const reach = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+          reach.classList.add('reach')
+          reach.setAttribute('viewBox', '0 0 200 200')
+          const ratio = 200 / a.el.offsetWidth,
+            tx = 100 + (p.x - a.x) * 3000 * ratio,
+            ty = 200 + ((p.y - a.y) * 560 - p.el.offsetHeight * 0.83) * ratio
+          const sx = left ? 54 : 146
+          reach.innerHTML = `<path d="M${sx} 126Q${(sx + tx) / 2} ${ty - 42} ${tx} ${ty}" stroke="#121128" stroke-linecap="round" stroke-width="7" fill="none"/><ellipse cx="${tx}" cy="${ty}" rx="14" ry="7" fill="${colors[a.bot.color]}" stroke="#121128" stroke-width="4"/>`
+          if (hand) hand.style.visibility = 'hidden'
+          a.el.append(reach)
+          a.el.classList.add('reaching')
+          reach.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-13px) rotate(3deg)' }], {
+            iterations: 6,
+            direction: 'alternate',
+            duration: 290,
+          })
+          setTimeout(() => {
+            reach.remove()
+            a.el.classList.remove('reaching')
+            if (hand) hand.style.visibility = ''
+          }, 1780)
+          sparkle(p.el, 'pet')
+          p.el
+            .querySelector('svg')
+            .animate(
+              [
+                { transform: 'rotate(0)' },
+                { transform: 'translateY(-13px) rotate(9deg)' },
+                { transform: 'rotate(0)' },
+              ],
+              { duration: 600, iterations: 3 },
+            )
+        }
+        petLater(p, 3400)
+      }
+    },
+    2200,
+  )
+  a.partner = p
+}
+function throwBall(a, p) {
+  const stage = a.stage,
+    dir = p.x > a.x ? 1 : -1
+  const side = a.x > 0.77 ? -1 : a.x < 0.23 ? 1 : dir
+  const ball = document.createElement('div')
+  ball.className = 'thrown'
+  const start = a.x + side * 0.04,
+    finish = clamp(a.x + side * clamp((lens?.view ?? 0.4) * 0.36, 0.091, 0.171), 0.045, 0.955)
+  const d = (finish - start) * 3000
+  ball.style.left = start * 100 + '%'
+  ball.style.top = (a.y - 0.24) * 100 + '%'
+  stage.append(ball)
+  p.ball = ball
+  const h = (0.897 - a.y + 0.24) * 560
+  const flight = ball.animate(
+    [
+      { transform: 'translate(0,0)' },
+      { transform: `translate(${d * 0.35}px,-125px) rotate(175deg)`, offset: 0.33 },
+      { transform: `translate(${d * 0.76}px,${h}px) rotate(360deg)`, offset: 0.69 },
+      { transform: `translate(${d * 0.89}px,${h - 48}px) rotate(456deg)`, offset: 0.84 },
+      { transform: `translate(${d}px,${h}px) rotate(555deg)` },
+    ],
+    { duration: state.reduce ? 0 : 1110, fill: 'forwards' },
+  )
+  trot(p, finish, 0.92, () => {
+    flight.cancel()
+    p.el.append(ball)
+    ball.style.left = '48%'
+    ball.style.top = '53%'
+    trot(p, clamp(a.x + side * 0.067, 0.04, 0.96), 0.93, () => {
+      ball.remove()
+      p.ball = null
+      if (!state.reduce) sparkle(p.el, 'pet')
+    })
+  })
+}
+function followActor(a) {
+  if (a?.social || !lens?.follow || !visible || !a || a.bot !== current() || !a.motion || a.guest) return
+  cancelAnimationFrame(trackingFrame)
+  const animation = a.motion
+  const tick = () => {
+    if (!visible || !lens?.follow || a.motion !== animation || !a.el.isConnected) return
+    const progress = animation.effect.getComputedTiming().progress ?? 0
+    if (a.goal) lens.track(a.x + (a.goal.x - a.x) * progress)
+    trackingFrame = requestAnimationFrame(tick)
+  }
+  trackingFrame = requestAnimationFrame(tick)
+}

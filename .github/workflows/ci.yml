@@ -1,0 +1,17 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - run: node --test Tests/*.test.cjs
+      - run: for f in Web/*.js; do node --check "$f"; done
+      - run: scripts/build_app.sh

@@ -1,0 +1,58 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+install=false
+dmg=false
+for opt in "$@"; do
+ case "$opt" in
+  --install) install=true ;;
+  --dmg) dmg=true ;;
+  *) exit 2 ;;
+ esac
+done
+mkdir -p dist
+swift scripts/generate_icon.swift
+swift build -c release
+app=dist/Dood.app
+rm -rf "$app"
+mkdir -p "$app/Contents/"{MacOS,Resources}
+cp "$(swift build -c release --show-bin-path)/Dood" "$app/Contents/MacOS/"
+iconutil -c icns dist/Dood.iconset -o "$app/Contents/Resources/Dood.icns"
+cp dist/menubar-icon.png dist/menubar-icon@2x.png "$app/Contents/Resources/"
+ditto Web "$app/Contents/Resources/Web"
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Dood</string>
+<key>CFBundleDisplayName</key><string>Dood</string>
+<key>CFBundleIdentifier</key><string>com.infinition.Dood</string>
+<key>CFBundleExecutable</key><string>Dood</string>
+<key>CFBundleIconFile</key><string>Dood.icns</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleDevelopmentRegion</key><string>fr</string>
+<key>CFBundleLocalizations</key><array><string>fr</string><string>en</string></array>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.entertainment</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSHumanReadableCopyright</key><string>Copyright (c) 2026 infinition</string>
+</dict></plist>
+PLIST
+codesign --force --sign - --identifier com.infinition.Dood "$app"
+codesign --verify --strict "$app"
+if $install; then
+ rm -rf /Applications/Dood.app
+ ditto "$app" /Applications/Dood.app
+fi
+if $dmg; then
+ stage=$(mktemp -d)
+ trap 'rm -rf "$stage"' EXIT
+ ditto "$app" "$stage/Dood.app"
+ ln -s /Applications "$stage/Applications"
+ hdiutil create -ov -volname Dood -srcfolder "$stage" -format UDZO dist/Dood.dmg
+ ditto -c -k --keepParent "$app" dist/Dood.zip
+ (cd dist && shasum -a 256 Dood.{dmg,zip} > checksums-sha256.txt)
+fi

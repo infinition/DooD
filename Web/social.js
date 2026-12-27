@@ -1,0 +1,262 @@
+'use strict'
+// Only the thread pointer and timing travel between views. Text stays in its original thread.
+const visitDuration = 120000
+let visitTimer, speechTimer, socialResize, sceneSpeech
+
+function currentVisit() {
+  const g = state.social
+  if (!g || Date.now() - g.at >= visitDuration || !g.ids.every(byID)) return null
+  return g
+}
+function startVisit(ids, at = Date.now()) {
+  const key = ids.slice().sort().join('_')
+  state.social = { key, ids: ids.slice(), at }
+  for (const id of ids) byID(id).sleep = false
+}
+function groupForScene() {
+  const g = currentVisit()
+  if (!g || !['pods', 'home', 'meet'].includes(page)) return null
+  if (page === 'pods' && g.ids[0] !== current().id) return null
+  if (
+    ['working', 'collab'].includes(phase()) &&
+    [state.job.lead, state.job.peer].some((i) => g.ids.includes(state.bots[i]?.id))
+  )
+    return null
+  return g
+}
+function latestReplies(g) {
+  const lines = state.threads[g.key]?.lines || []
+  const start = lines.findLastIndex((l) => l.mine)
+  return lines.slice(start + 1).filter((l) => l.from && g.ids.includes(l.from) && l.text)
+}
+function shortSpeech(text, max = 84) {
+  const chars = Array.from(text.replace(/\s+/gu, ' ').trim())
+  if (chars.length <= max) return chars.join('')
+  const head = chars.slice(0, max - 1).join('')
+  return (head.lastIndexOf(' ') > max * 0.6 ? head.slice(0, head.lastIndexOf(' ')) : head) + '…'
+}
+function clearVisit() {
+  clearTimeout(visitTimer)
+  clearTimeout(speechTimer)
+  socialResize?.disconnect()
+  sceneSpeech = null
+}
+function podGuests() {
+  const g = groupForScene()
+  return g ? g.ids.slice(1).map(byID) : []
+}
+function inviteToStage(stage, bot, i) {
+  addActor(stage, bot, i % 2 ? 0.28 : 0.72, 0.84)
+  const guest = actors.at(-1)
+  guest.guest = true
+  guest.el.classList.add('visitor')
+  guest.el.dataset.name = bot.name
+  guest.el.onpointerdown = null
+  guest.el.onclick = () => express(guest.el, 'laugh')
+  return guest
+}
+function visitPod() {
+  const stage = $('#stage')
+  if (!stage || page !== 'pods') return
+  const job = state.job
+  const active = phase() === 'collab' && [job.lead, job.peer].includes(state.selected)
+  const guests = active ? [state.bots[job.lead === state.selected ? job.peer : job.lead]] : podGuests()
+  for (const a of actors.filter((a) => a.guest && !guests.includes(a.bot))) {
+    stop(a)
+    clearTimeout(a.reaction)
+    a.el.remove()
+    actors.splice(actors.indexOf(a), 1)
+  }
+  guests.forEach((bot, i) => {
+    if (!actors.some((a) => a.bot === bot)) inviteToStage(stage, bot, i)
+  })
+}
+function sendFromScene(g) {
+  const input = $('#podReply')
+  if (!input) return
+  const text = input.value.trim()
+  if (!text) return
+  const existing = (state.threads[g.key] ??= { id: newID(), lines: [] })
+  const request = {
+    id: newID(),
+    session: existing.id,
+    kind: 'conversation',
+    text,
+    due: Date.now(),
+    members: g.ids.slice(),
+    context: g.ids.map((id) => ({ id, ...podContext(byID(id)) })),
+    created: Date.now(),
+  }
+  existing.lines.push({ mine: true, text, at: request.created, task: null })
+  const accept = (event) => {
+    collectReply(existing, request, event, t)
+  }
+  try {
+    const pending = runtime.dispatch(request, accept)
+    pending?.catch(() => accept({ type: 'error' }))
+  } catch {
+    accept({ type: 'error' })
+  }
+  g.at = Date.now()
+  input.value = ''
+  save()
+  clearTimeout(visitTimer)
+  visitTimer = setTimeout(() => {
+    if (state.social === g) render()
+  }, visitDuration + 40)
+  playReplies(g, 120)
+}
+function gatherInScene(g) {
+  const members = g.ids.map((id) => actors.find((a) => a.bot.id === id)).filter(Boolean)
+  if (!members.length) return
+  const group = members.length > 1
+  const stage = $('#stage')
+  if (group) {
+    const n = members.length
+    const size = Math.min(
+      n > 4 ? 149 : n === 2 ? 260 : 217,
+      Math.max(108, ((lens.view * 3000 - 40) / Math.min(n, 4)) * 0.85),
+    )
+    const gap = (size + 16) / 3000
+    members.forEach((a, i) => {
+      a.el.style.setProperty('--size', size + 'px')
+      a.social = true
+      a.nap = false
+      updateSleep(a)
+      const columns = n > 4 ? 4 : n,
+        row = Math.floor(i / columns),
+        count = Math.min(columns, n - row * columns)
+      const x = 0.5 + ((i % columns) - (count - 1) / 2) * gap
+      const y = n > 4 ? 0.66 + row * 0.27 : 0.87 - (i % 2) * 0.07
+      walk(a, x, y, () => a.el.classList.toggle('left', x > 0.5), 900)
+    })
+    if (page === 'home') {
+      const others = actors.filter((a) => !members.includes(a))
+      others.forEach((a, i) => {
+        const dir = i % 2 ? -1 : 1
+        const x = 0.5 + dir * ((gap * Math.min(n, 4)) / 2 + 0.049 + Math.floor(i / 2) * 0.078)
+        if (!a.busy && Math.abs(a.x - 0.5) < (gap * Math.min(n, 4)) / 2 + 0.05) walk(a, x, 0.87, undefined, 880)
+      })
+    }
+    if (lens.follow) lens.centerGroup?.()
+  }
+  const frame = stage.parentElement
+  const placeholder = group
+    ? t('replyInPod')
+    : t('chatHint').replace('{name}', members[0].bot.name)
+  frame.insertAdjacentHTML(
+    'beforeend',
+    `<aside class="visitBar">
+ ${btn('returnThread', icon('chat') + `<span>${esc(group ? t('groupPod').replace('{name}', members[0].bot.name) : members[0].bot.name)}</span>`, 'backToThread')}
+ <div class="visitReply"><input id="podReply" maxlength="400" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">${ib('up', 'sendPodReply', 'primary')}</div>
+ ${ib('play', 'replayLines') + ib('close', 'endVisit')}</aside>`,
+  )
+  const replyInput = $('#podReply')
+  if (replyInput) {
+    replyInput.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault()
+        sendFromScene(g)
+      }
+    }
+  }
+  socialResize = new ResizeObserver(positionSpeech)
+  socialResize.observe(frame)
+}
+function positionSpeech() {
+  if (!sceneSpeech?.frame) return
+  const { node, actor, frame } = sceneSpeech
+  if (!node.isConnected) return
+  const r = actor.el.getBoundingClientRect(),
+    box = frame.getBoundingClientRect()
+  const x = r.left + r.width / 2 - box.left,
+    y = r.top - box.top
+  node.hidden = false
+  const width = node.offsetWidth,
+    h = node.offsetHeight
+  const left = clamp(x - width / 2, 8, box.width - width - 8)
+  node.style.left = left + 'px'
+  node.style.top = clamp(y - h + 5, box.width < 750 ? 95 : 56, box.height - h - 72) + 'px'
+  node.style.setProperty('--tip', clamp(x - left, 16, width - 16) + 'px')
+  node.hidden = x < 0 || x > box.width
+}
+function finishLine() {
+  clearTimeout(speechTimer)
+  if (sceneSpeech) {
+    sceneSpeech.actor?.el.classList.remove('talk')
+    sceneSpeech.node.remove()
+    sceneSpeech = null
+  }
+}
+function playReplies(g, delay = 0) {
+  finishLine()
+  const lines = latestReplies(g)
+  let index = 0
+  function speak() {
+    finishLine()
+    if (index >= lines.length || !groupForScene()) return
+    const line = lines[index++],
+      bot = byID(line.from)
+    if (!bot) return
+    const node = document.createElement(page === 'meet' ? 'span' : 'button')
+    if (page !== 'meet') node.type = 'button'
+    node.className = 'sceneLine'
+    node.dataset.action = 'returnThread'
+    node.title = t('backToThread')
+    const excerpt = shortSpeech(line.text, page === 'meet' ? 47 : 86)
+    node.innerHTML = `<strong>${esc(bot.name)}</strong><span>${esc(excerpt)}</span>`
+    if (page === 'meet') {
+      const room = document.querySelectorAll('.miniRoom')[state.bots.indexOf(bot)]
+      if (!room) return
+      room.append(node)
+      sceneSpeech = { node, actor: { el: room } }
+      room.classList.add('talk')
+    } else {
+      const actor = actors.find((a) => a.bot === bot)
+      if (!actor) return
+      const frame = actor.stage.parentElement
+      frame.append(node)
+      sceneSpeech = { actor, node, frame }
+      actor.el.classList.add('talk')
+      express(actor.el, 'laugh')
+      positionSpeech()
+    }
+    speechTimer = setTimeout(speak, clamp(1700 + excerpt.length * 39, 3000, 5350))
+  }
+  speechTimer = setTimeout(speak, delay)
+}
+function showVisit() {
+  const g = groupForScene()
+  if (!g || !['home', 'pods', 'meet'].includes(page)) return
+  if (page !== 'meet') gatherInScene(g)
+  if (visible) playReplies(g, g.ids.length > 1 && page !== 'meet' ? 920 : 50)
+  visitTimer = setTimeout(() => {
+    if (state.social === g) render()
+  }, Math.max(1, g.at + visitDuration - Date.now() + 40))
+}
+function visitAction(k) {
+  const g = currentVisit()
+  if (!g) return false
+  if (k === 'endVisit') {
+    delete state.social
+    save()
+    render()
+    return true
+  }
+  if (k === 'replayLines') {
+    playReplies(g)
+    return true
+  }
+  if (k === 'sendPodReply') {
+    sendFromScene(g)
+    return true
+  }
+  if (k === 'returnThread') {
+    recipients = g.ids.slice()
+    compose = 'conversation'
+    agendaOpen = false
+    pageTo('chat')
+    return true
+  }
+  return false
+}

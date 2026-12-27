@@ -1,0 +1,394 @@
+'use strict'
+const clone = (value) => JSON.parse(JSON.stringify(value))
+const newID = () => crypto.randomUUID()
+let recipients = [],
+  compose = 'conversation',
+  taskAlarm,
+  agendaOpen = false
+const drafts = new Map()
+function migrate() {
+  state.gallery ??= []
+  state.library ??= []
+  state.tasks ??= []
+  state.threads ??= {}
+  state.follow ??= true
+  state.common ??= 0
+  state.bots.forEach((bot, i) => {
+    if (!bot.id) {
+      bot.id = 'original-' + i
+      archive(bot)
+    }
+  })
+  state.version = 2
+}
+function archive(bot) {
+  const copy = clone(bot)
+  delete copy.id
+  if (!state.gallery.some((g) => JSON.stringify(g) === JSON.stringify(copy))) state.gallery.unshift(copy)
+}
+const threadId = () => recipients.slice().sort().join('_')
+const byID = (id) => state.bots.find((b) => b.id === id)
+const stamp = (date) =>
+  new Intl.DateTimeFormat(state.lang, { dateStyle: 'short', timeStyle: 'short' }).format(date)
+function taskPhase(m) {
+  if (m.cancelled) return 'cancelled'
+  if (!m.start) return m.due > Date.now() ? 'planned' : 'queued'
+  return Date.now() >= m.finish
+    ? 'complete'
+    : m.share <= Date.now() && m.members.length > 1
+      ? 'collab'
+      : 'working'
+}
+function stopJob() {
+  const task = state.tasks.find((m) => m.id === state.job?.task)
+  if (task && taskPhase(task) !== 'complete') task.cancelled = true
+  delete state.job
+}
+function planNext() {
+  clearTimeout(taskAlarm)
+  if (isPet || isEdge) return
+  const queue = state.tasks.filter((m) => !m.cancelled && !m.start).sort((a, b) => a.due - b.due)
+  if (!queue.length) return
+  const due = Math.max(queue[0].due, state.job?.finish || 0)
+  taskAlarm = setTimeout(
+    () => {
+      const m = queue[0]
+      if (!state.tasks.includes(m) || m.cancelled || m.start) return planNext()
+      if (Date.now() < Math.max(m.due, state.job?.finish || 0)) return planNext()
+      const ids = m.members.map((id) => state.bots.findIndex((b) => b.id === id))
+      if (ids.includes(-1)) {
+        m.cancelled = true
+        save()
+        return
+      }
+      const now = Date.now()
+      Object.assign(m, { start: now, share: now + 4600, finish: now + 15600 })
+      const [lead, peer = -1] = ids
+      state.job = { task: m.id, lead, peer, share: m.share, finish: m.finish }
+      ids.forEach((i) => (state.bots[i].sleep = false))
+      save()
+      if (page === 'home' || page === 'pods') render()
+      else if (page === 'chat' || page === 'meet') cueActivity()
+    },
+    clamp(due - Date.now(), 10, 2147483000),
+  )
+}
+function summaryFor(bot) {
+  const tasks = state.tasks.filter((m) => m.members.includes(bot.id) && !m.cancelled)
+  const active = tasks.find((m) => ['working', 'collab'].includes(taskPhase(m)))
+  const future = tasks.filter((m) => !m.start).sort((a, b) => a.due - b.due)[0]
+  const m = active || future || tasks.at(-1)
+  if (m) return [t(taskPhase(m)), m.text, stamp(m.start || m.due)]
+  if (state.job && [state.job.lead, state.job.peer].includes(state.bots.indexOf(bot)))
+    return [t(phase()), t('previewLabel'), '']
+  return [bot.name, t('noSchedule'), t(moods[bot.mood])]
+}
+function screenHTML(bot) {
+  const [status, title, when] = summaryFor(bot)
+  return `<strong>${esc(status)}</strong><span>${esc(title)}</span><small>${esc(when)}</small>`
+}
+function refreshActivity() {
+  if ($('main.inbox')) refreshInbox()
+  document.querySelectorAll('[data-screen]').forEach((node) => {
+    const bot = byID(node.dataset.screen)
+    if (bot) node.innerHTML = screenHTML(bot)
+  })
+  if (page === 'meet' && $('.cards')) updateVisitors()
+  if (page === 'pods' && $('#stage')) visitPod()
+}
+function thread() {
+  return (state.threads[threadId()] ??= { id: newID(), lines: [] })
+}
+// A provider may translate the single local envelope to its own session protocol.
+function envelope(text, due) {
+  return {
+    id: newID(),
+    session: thread().id,
+    kind: compose,
+    text,
+    due,
+    members: recipients.slice(),
+    context: recipients.map((id) => ({ id, ...podContext(byID(id)) })),
+    created: Date.now(),
+  }
+}
+const runtime = simulationAdapter({
+  translate: (key) => t(key),
+  botFor: byID,
+  enqueue: (request) => state.tasks.push(request),
+})
+function enterChat(i = state.selected) {
+  recipients = [state.bots[i].id]
+  agendaOpen = false
+  searchText = ''
+  compose = 'conversation'
+  pageTo('chat')
+}
+let detailView = 'activity',
+  searchText = ''
+function compactName(ids) {
+  return ids
+    .map((id) => byID(id)?.name)
+    .filter(Boolean)
+    .join(', ')
+}
+function botRow(ids, action, idx) {
+  const selected = ids.slice().sort().join('_') === threadId()
+  const names = compactName(ids)
+  const avatars = ids
+    .slice(0, 2)
+    .map((id) => thumbnail(byID(id)))
+    .join('')
+  const toggle =
+    idx == null
+      ? ''
+      : btn('recipient:' + idx, icon(recipients.includes(ids[0]) ? 'save' : 'add'), 'addToChat', 'include')
+  return `<div class="personRow ${selected ? 'chosen' : ''}">
+ ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}</span><span class="personCopy">${esc(names)}<small data-preview="${ids.slice().sort().join('_')}"></small></span>`, 'openChat', 'person')}
+ ${toggle}</div>`
+}
+function inbox() {
+  recipients = recipients.filter(byID)
+  if (!recipients.length) recipients = [current().id]
+  const names = compactName(recipients)
+  const groupKeys = Object.keys(state.threads).filter((k) => k.includes('_') && k.split('_').every(byID))
+  const people =
+    state.bots.map((bot, i) => botRow([bot.id], 'solo:' + i, i)).join('') +
+    groupKeys.map((k) => botRow(k.split('_'), 'reopen:' + k)).join('')
+  const hint = compose === 'mission' ? t('promptMission') : t('chatHint').replace('{name}', names)
+  return `<main class="inbox ${agendaOpen ? 'details' : ''}">
+ <section class="people"><div class="peopleTitle">${t('botList')}${ib('add')}</div>
+ <label class="findChat">${icon('search')}<input type="search" id="searchBot" placeholder="${t('findChat')}" value="${esc(searchText)}"></label>
+ <div class="peopleStrip">${people}</div>
+ ${btn('team', icon('group') + '<span>' + t('group') + '</span>', 'group', 'teamButton')}</section>
+ <section class="thread">
+ <div class="threadHead">${btn('plan', thumbnail(byID(recipients[0])) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
+ <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
+ <div class="scrollLog"></div>
+ <div class="composer"><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}
+ ${compose === 'mission' ? `<input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : `<small title="${t('offlineMsg')}">${t('localMode')}</small>`}</div>
+ <div class="textRow"><textarea id="quick" rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
+ <section class="agenda"></section>
+ </main>`
+}
+function profile(tasks) {
+  const bots = recipients.map(byID)
+  const contexts = bots.map(podContext)
+  const list = contexts
+    .map((c, i) => {
+      const items =
+        detailView === 'activity'
+          ? [c.personality, c.habitat, ...c.animals.map((a) => a.name)].join(' · ')
+          : [
+              ...c.animals.map((a) => a.name + ' · ' + a.species),
+              ...c.items.map((it) => it.name + ' × ' + it.count.toLocaleString(state.lang)),
+            ].join('\n') || t('emptyRoom')
+      return `<article class="about">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p></article>`
+    })
+    .join('')
+  return `<div class="detailTop">${ib('erase', 'clearThread') + ib('close', 'plan')}</div>
+ <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
+ <h3>${esc(compactName(recipients))}</h3>
+ <div class="detailTabs">${['activity', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
+ <h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}
+ ${detailView === 'activity' ? `<h4>${t('scheduleBrief')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}` : ''}
+ ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
+}
+function filterRows() {
+  for (const row of document.querySelectorAll('.personRow')) {
+    row.hidden = !row.textContent
+      .toLocaleLowerCase(state.lang)
+      .includes(searchText.trim().toLocaleLowerCase(state.lang))
+  }
+}
+
+function refreshInbox() {
+  if (!$('.scrollLog')) return
+  const lines = state.threads[threadId()]?.lines || []
+  const log = $('.scrollLog')
+  log.innerHTML = lines.length
+    ? lines
+        .map((line) => {
+          const m = state.tasks.find((m) => m.id === line.task)
+          const sender = byID(line.from)
+          const bubble = `<div class="line ${line.mine ? 'mine' : ''}"><small>${esc(line.mine ? t('me') : byID(line.from)?.name || t('preview'))} · ${stamp(line.at)}</small><p>${esc(line.text)}</p>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
+          return sender && !line.mine
+            ? `<div class="answerRow" data-at="${line.at}">${thumbnail(sender)}${bubble}</div>`
+            : bubble
+        })
+        .join('')
+    : `<div class="chatStart">${thumbnail(byID(recipients[0]))}<p>${t('readyToTalk')}</p></div>`
+  for (const row of log.querySelectorAll('.answerRow')) {
+    const remaining = 1450 - (Date.now() - Number(row.dataset.at))
+    if (remaining > 0 && !state.reduce) {
+      const face = row.querySelector('.avatar')
+      face.classList.add('talk')
+      setTimeout(() => face.classList.remove('talk'), remaining)
+    }
+  }
+  log.scrollTop = log.scrollHeight
+  observeReplies()
+  const tasks = state.tasks
+    .filter((m) => m.members.some((id) => recipients.includes(id)))
+    .slice()
+    .reverse()
+  $('.agenda').innerHTML = profile(
+    tasks
+      .map((m) => {
+        const status = taskPhase(m)
+        return `<article><strong>${t(status)}</strong><p>${esc(m.text)}</p><small>${stamp(m.due)} · ${esc(m.members.map((id) => byID(id)?.name || t('noAgent')).join(', '))}</small>${!['complete', 'cancelled'].includes(status) ? btn('abort:' + m.id, t('stop'), 'stop', 'danger') : ''}</article>`
+      })
+      .join(''),
+  )
+  refreshPortraits()
+  filterRows()
+}
+function draftKey() {
+  return threadId() + compose
+}
+function wireInbox() {
+  refreshInbox()
+  $('#searchBot').oninput = (e) => {
+    searchText = e.target.value
+    filterRows()
+  }
+  wirePortraits()
+  const field = $('#quick'),
+    key = draftKey()
+  field.value = drafts.get(key)?.text || ''
+  const size = () => {
+    field.style.height = 'auto'
+    field.style.height = Math.min(138, field.scrollHeight) + 'px'
+  }
+  size()
+  const capture = () => {
+    size()
+    drafts.set(key, { text: field.value, due: $('#due')?.value })
+  }
+  field.oninput = capture
+  if ($('#due')) {
+    $('#due').value = drafts.get(key)?.due || ''
+    $('#due').oninput = capture
+  }
+  field.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault()
+      deliver()
+    }
+  }
+  field.focus()
+  cueActivity()
+}
+function deliver() {
+  const message = $('#quick').value.trim()
+  if (!message) return
+  const date = $('#due')?.value,
+    due = date ? new Date(date).getTime() : Date.now()
+  if (date && (!Number.isFinite(due) || due <= Date.now())) return toast(t('invalidTime'))
+  const request = envelope(message, due)
+  const lines = thread().lines
+  lines.push({
+    mine: true,
+    text: message,
+    at: request.created,
+    task: compose === 'mission' ? request.id : null,
+  })
+  const key = threadId()
+  let sending = true
+  const accept = (event) => {
+    if (!collectReply(state.threads[key], request, event, t) || sending) return
+    save()
+    if (page === 'chat' && threadId() === key) refreshInbox()
+  }
+  try {
+    const pending = runtime.dispatch(request, accept)
+    pending?.catch(() => accept({ type: 'error' }))
+  } catch {
+    accept({ type: 'error' })
+  }
+  if(request.kind==='conversation')startVisit(request.members)
+  sending = false
+  drafts.delete(draftKey())
+  $('#quick').value = ''
+  $('#quick').style.height = 'auto'
+  if ($('#due')) $('#due').value = ''
+  save()
+  if (recipients.length > 1 && !document.querySelector('[data-action="reopen:' + threadId() + '"]')) render()
+  else refreshInbox()
+  for (const node of document.querySelectorAll('.portrait[data-id]'))
+    if (recipients.includes(node.dataset.id))
+      express(node, compose === 'conversation' ? 'laugh' : 'surprised')
+  $('#quick').focus()
+}
+function inboxAction(k, v) {
+  switch (k) {
+    case 'solo':
+      recipients = [state.bots[+v].id]
+      state.selected = +v
+      save()
+      break
+    case 'reopen':
+      recipients = v.split('_').filter(byID)
+      break
+    case 'profile':
+      detailView = v
+      break
+    case 'recipient': {
+      const id = state.bots[+v].id
+      if (recipients.includes(id)) {
+        if (recipients.length > 1) recipients = recipients.filter((x) => x !== id)
+      } else recipients.push(id)
+      break
+    }
+    case 'team':
+      recipients = recipients.length === state.bots.length ? [current().id] : state.bots.map((b) => b.id)
+      break
+    case 'compose':
+      if (matchMedia('(max-width:1050px)').matches) agendaOpen = false
+      compose = v
+      break
+    case 'deliver':
+      deliver()
+      return true
+    case 'plan':
+      agendaOpen = !agendaOpen
+      break
+    case 'visit':
+      if(compose==='conversation')startVisit(recipients)
+      state.selected = state.bots.indexOf(byID(recipients[0]))
+      save()
+      pageTo('pods')
+      return true
+    case 'clearThread':
+      menu = 'clearThread'
+      break
+    case 'confirmClear':
+      if(state.social?.key===threadId())delete state.social
+      delete state.threads[threadId()]
+      menu = ''
+      save()
+      break
+    case 'abort': {
+      const m = state.tasks.find((m) => m.id === v)
+      if (m) m.cancelled = true
+      if (state.job?.task === v) stopJob()
+      save()
+      toast(t('stopped'))
+      break
+    }
+    default:
+      return false
+  }
+  render()
+  return true
+}
+
+window.openThread = (value) => {
+  const data = JSON.parse(value)
+  recipients = data.recipients.filter(byID)
+  if (!recipients.length) return enterChat()
+  compose = data.compose === 'mission' ? 'mission' : 'conversation'
+  if (data.text || data.due) drafts.set(draftKey(), { text: data.text, due: data.due })
+  agendaOpen = false
+  pageTo('chat')
+}
