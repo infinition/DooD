@@ -54,7 +54,7 @@ Copy **Dood.app** from the DMG to `/Applications`. This open-source build target
 
 ### Architecture and data
 
-AppKit owns the windows, menu bar item, screen-edge monitors, SQLite memory store, native tools and optional local MCP client in `Sources/Dood`. An embedded Rust engine (`Engine/src/main.rs`) manages agent steps, budgets, compaction and execution journaling over private pipes. WebKit renders local SVG assets. Configuration lives in `~/Library/Application Support/Doodarium/studio.json` alongside `memory.sqlite`, `events.sqlite` and portable `.dood` exports. See [the runtime documentation](docs/runtime.md) for architecture and test commands.
+AppKit owns the windows, menu bar item, screen-edge monitors, SQLite memory store, native tools and optional local MCP client in `Sources/Dood`. An embedded Rust engine (`engine/src/main.rs`) manages agent steps, budgets, compaction and execution journaling over private pipes. WebKit renders local SVG assets. Configuration lives in `~/Library/Application Support/Doodarium/studio.json` alongside `memory.sqlite`, `events.sqlite` and portable `.dood` exports. See [the runtime documentation](docs/runtime.md) for architecture and test commands.
 
 ### Legal Notice
 
@@ -100,18 +100,18 @@ Glisse **Dood.app** du DMG vers `/Applications`. Cette version open source pour 
 ```sh
 swift test
 node --test Tests/*.test.cjs
-(cd Engine && cargo test)
+(cd engine && cargo test)
 scripts/build_app.sh --dmg --install
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
 ### Architecture et données
 
-AppKit gère les fenêtres, l’icône de barre des menus, le bord réactif, la mémoire SQLite, les outils natifs et le client MCP local facultatif dans `Sources/Dood`. Un moteur Rust embarqué (`Engine/src/main.rs`) pilote les étapes, les budgets, la compaction et la journalisation sur tubes privés. WebKit affiche les scènes SVG embarquées. Les créations et réglages sont stockés dans `~/Library/Application Support/Doodarium/studio.json` avec `memory.sqlite`, `events.sqlite` et l’import/export `.dood`. [La documentation du moteur](docs/runtime.md) détaille le fonctionnement et la suite de vérification.
+AppKit gère les fenêtres, l’icône de barre des menus, le bord réactif, la mémoire SQLite, les outils natifs et le client MCP local facultatif dans `Sources/Dood`. Un moteur Rust embarqué (`engine/src/main.rs`) pilote les étapes, les budgets, la compaction et la journalisation sur tubes privés. WebKit affiche les scènes SVG embarquées. Les créations et réglages sont stockés dans `~/Library/Application Support/Doodarium/studio.json` avec `memory.sqlite`, `events.sqlite` et l’import/export `.dood`. [La documentation du moteur](docs/runtime.md) détaille le fonctionnement et la suite de vérification.
 
 | Module | Rôle |
 | --- | --- |
-| `Engine/src/main.rs` et `Sources/Dood/Engine.swift` | Moteur Rust embarqué, budgets, compaction et journal SQLite |
+| `engine/src/main.rs` et `Sources/Dood/Engine.swift` | Moteur Rust embarqué, budgets, compaction et journal SQLite |
 | `Sources/Dood/MemoryStore.swift` et `MCPClient.swift` | Mémoire locale hybride (FTS5 + sémantique), contradictions, MCP stdio |
 | `Sources/Dood/ToolAccess.swift`, `ToolRunner.swift`, `Checkpoints.swift` | Permissions natives, worktrees Git contrôlés et annulation persistante |
 | `Web/creatures.js`, `Web/rig.js` et `Web/catalog.js` | Silhouettes, pièces, queues orientées, bibliothèque visuelle et curseurs |
