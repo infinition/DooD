@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import UniformTypeIdentifiers
 
 final class PetPanel: NSPanel {
   var reopen: (() -> Void)?
@@ -430,6 +431,32 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       {
         targetView?.callAsyncJavaScript(
           "window.onCheckpointUndone?.(val)", arguments: ["val": str], in: nil, in: .page)
+      }
+    case "exportDood", "importDood":
+      guard message.webView === main, capture == nil else { return }
+      let fileType = UTType(filenameExtension:"dood",conformingTo:.data) ?? .data
+      let limit = 2 * 1024 * 1024
+      do {
+        if action == "exportDood" {
+          let panel = NSSavePanel()
+          panel.allowedContentTypes = [fileType]
+          panel.nameFieldStringValue = "Dood.dood"
+          guard panel.runModal() == .OK, let url = panel.url else { return }
+          guard value.utf8.count <= limit else { throw CocoaError(.fileWriteUnknown) }
+          try Data(value.utf8).write(to:url,options:.atomic)
+          main.evaluateJavaScript("toast(t('doodSaved'))")
+        } else {
+          let panel = NSOpenPanel()
+          panel.allowedContentTypes = [fileType]
+          panel.allowsMultipleSelection = false
+          guard panel.runModal() == .OK, let url = panel.url else { return }
+          let meta = try url.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey])
+          guard meta.isRegularFile == true, let size=meta.fileSize, size<=limit else {throw CocoaError(.fileReadTooLarge)}
+          let content = try String(contentsOf:url,encoding:.utf8)
+          main.callAsyncJavaScript("window.onDoodFile(val)",arguments:["val":content],in:nil,in:.page)
+        }
+      } catch {
+        main.evaluateJavaScript("toast(t('doodInvalid'))")
       }
     case "saveProcedure":
       guard let req = try? JSONDecoder().decode([String:String].self, from:Data(value.utf8)),

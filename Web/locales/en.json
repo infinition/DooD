@@ -652,5 +652,13 @@
   "skillActivate": "Save and enable",
   "skillSaved": "Procedure saved.",
   "shareFact": "Share a copy",
-  "shareFactHint": "The selected Dood will keep its own copy even if you delete the original."
+  "shareFactHint": "The selected Dood will keep its own copy even if you delete the original.",
+  "doodExport": "Export Dood",
+  "doodImport": "Import Dood",
+  "doodInvalid": "Unreadable, invalid or oversized Dood file.",
+  "doodPrivacy": "The file includes the name, appearance, accessories, Pod and pets. Chats, tools, credentials and memories stay on this Mac.",
+  "doodPersona": "Include role, identity and style",
+  "doodPreview": "This creation will open in the Forge with optional tools disabled. Save to give it a fresh identity.",
+  "doodLoad": "Open in Forge",
+  "doodSaved": "Dood file saved."
 }

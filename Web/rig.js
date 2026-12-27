@@ -110,6 +110,7 @@ function rigOptions() {
 }
 function vault() {
   return `<small>${t('vaultInfo')}</small>${btn('archive', icon('add') + t('saveModel'), 'saveModel')}
+ ${bridge?`<div class="toolRow">${btn('doodImport',t('doodImport'),'doodImport')}${btn('doodExport',t('doodExport'),'doodExport')}</div>`:''}
  <div class="vaultGrid">${state.gallery.map((b, i) => btn('restore:' + i, creature(b) + `<b>${esc(b.name)}</b><small>${t('restore')}</small>`, 'restore')).join('')}</div>`
 }
 function configurePart() {

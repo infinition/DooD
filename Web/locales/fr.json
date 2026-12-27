@@ -652,5 +652,13 @@
   "skillActivate": "Enregistrer et activer",
   "skillSaved": "Procédure enregistrée.",
   "shareFact": "Partager une copie",
-  "shareFactHint": "Le Dood choisi gardera sa propre copie, même si tu effaces l’original."
+  "shareFactHint": "Le Dood choisi gardera sa propre copie, même si tu effaces l’original.",
+  "doodExport": "Exporter un Dood",
+  "doodImport": "Importer un Dood",
+  "doodInvalid": "Fichier Dood illisible, invalide ou trop volumineux.",
+  "doodPrivacy": "Le fichier contient le nom, l’apparence, les accessoires, le Pod et ses animaux. Les conversations, outils, accès et souvenirs restent sur ce Mac.",
+  "doodPersona": "Inclure le rôle, l’identité et le style",
+  "doodPreview": "Cette création s’ouvrira dans la Forge avec les outils optionnels désactivés. Enregistre-la pour lui donner une nouvelle identité.",
+  "doodLoad": "Ouvrir dans la Forge",
+  "doodSaved": "Fichier Dood enregistré."
 }
