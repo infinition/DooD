@@ -744,5 +744,18 @@
   "visorCap": "Cap",
   "halo": "Halo",
   "jetpack": "Jetpack",
-  "cape": "Cape"
+  "cape": "Cape",
+  "extractingDoc": "{name} extracted {path}",
+  "discoveringWeb": "{name} mapped {url}",
+  "deepSearching": "{name} ran deep web research: {q}",
+  "searchingImages": "{name} searched images: {q}",
+  "searchingHistory": "{name} searched past threads: {q}",
+  "updatingTodo": "{name} updated checklist",
+  "presentingMedia": "{name} shared media",
+  "usingClipboard": "{name} accessed clipboard",
+  "usingCalendar": "{name} accessed macOS Calendar",
+  "listingWindows": "{name} listed desktop windows",
+  "sendingNotify": "{name} sent a desktop notification",
+  "checkingSystem": "{name} checked system info",
+  "evaluatingMath": "{name} computed {expr}"
 }

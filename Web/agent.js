@@ -201,6 +201,18 @@ const NATIVE_TOOLS = new Set([
   'forget_memory',
   'mcp_list',
   'mcp_call',
+  'system_info',
+  'math_eval',
+  'read_extract',
+  'web_discover',
+  'web_deep',
+  'image_search',
+  'clipboard_read',
+  'clipboard_write',
+  'list_windows',
+  'mac_notify',
+  'calendar_list',
+  'calendar_add',
 ])
 
 const TOOL_CATALOG = {
@@ -773,6 +785,308 @@ const TOOL_CATALOG = {
       },
     },
   },
+  system_info: {
+    pack: 'core',
+    hot: false,
+    summary: 'Return current macOS version, architecture, local date/time, timezone and workspace.',
+    keywords: 'system info date time timezone os architecture environment',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'system_info',
+        description: 'Get local date, time, timezone, OS version, architecture and workspace path.',
+        parameters: { type: 'object', properties: {} },
+      },
+    },
+  },
+  math_eval: {
+    pack: 'core',
+    hot: false,
+    summary: 'Safely evaluate exact arithmetic and scientific math expressions.',
+    keywords: 'math calculate arithmetic expression formula sqrt sin cos log',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'math_eval',
+        description: 'Evaluate a math expression (supports + - * / % ^, parentheses, pi, e, sqrt, abs, round, floor, ceil, sin, cos, tan, log, ln, min, max).',
+        parameters: {
+          type: 'object',
+          properties: {
+            expression: { type: 'string', description: 'Math expression to evaluate.' },
+          },
+          required: ['expression'],
+        },
+      },
+    },
+  },
+  todo: {
+    pack: 'core',
+    hot: false,
+    summary: 'Display and update a structured mission checklist directly in the conversation.',
+    keywords: 'todo checklist steps plan progress task',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'todo',
+        description: 'Update a live step checklist shown to the user for multi-step work.',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'Optional short checklist heading.' },
+            items: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  status: { type: 'string', enum: ['pending', 'in_progress', 'done'] },
+                },
+                required: ['title', 'status'],
+              },
+            },
+          },
+          required: ['items'],
+        },
+      },
+    },
+  },
+  session_search: {
+    pack: 'core',
+    hot: false,
+    summary: 'Search past conversation threads belonging to this Dood.',
+    keywords: 'session history search past conversation earlier thread recall',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'session_search',
+        description: 'Search earlier messages in this Dood’s private and group conversations.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Keywords to look for in past messages.' },
+            limit: { type: 'integer', description: 'Max matches (1-10, default 5).' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+  },
+  media_present: {
+    pack: 'core',
+    hot: false,
+    summary: 'Display an image or media card cleanly below the reply.',
+    keywords: 'media image photo chart visual show present display',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'media_present',
+        description: 'Display a verified https:// image or link preview card inside the conversation.',
+        parameters: {
+          type: 'object',
+          properties: {
+            url: { type: 'string', description: 'Verified https:// image or resource URL.' },
+            title: { type: 'string', description: 'Short caption or title.' },
+          },
+          required: ['url'],
+        },
+      },
+    },
+  },
+  read_extract: {
+    pack: 'dev',
+    hot: false,
+    summary: 'Extract text from PDF, DOCX, XLSX, PPTX, RTF or run local Vision OCR on images.',
+    keywords: 'pdf ocr document docx xlsx pptx rtf image scan extract read',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'read_extract',
+        description: 'Extract readable text from PDF, Office documents (DOCX/XLSX/PPTX), RTF or images (local macOS Vision OCR) inside the workspace.',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'File path inside the workspace.' },
+            max_chars: { type: 'integer', description: 'Max characters to return (default 12000).' },
+          },
+          required: ['path'],
+        },
+      },
+    },
+  },
+  web_discover: {
+    pack: 'web',
+    hot: false,
+    summary: 'Inspect a web page structure: title, headings, links and RSS/Atom feeds.',
+    keywords: 'web discover sitemap links headings rss feed inspect url',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'web_discover',
+        description: 'Fetch a URL and extract its title, headings, deduplicated links and RSS/Atom feeds.',
+        parameters: {
+          type: 'object',
+          properties: {
+            url: { type: 'string', description: 'Full http:// or https:// URL to inspect.' },
+          },
+          required: ['url'],
+        },
+      },
+    },
+  },
+  web_deep: {
+    pack: 'web',
+    hot: false,
+    summary: 'Search the web and read the top 2-4 primary pages in parallel.',
+    keywords: 'web deep research synthesis sources compare multi search',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'web_deep',
+        description: 'Run a web search and fetch readable content from the top matching pages in parallel.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Research query.' },
+            max_pages: { type: 'integer', description: 'Number of top pages to fetch (1-4, default 3).' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+  },
+  image_search: {
+    pack: 'web',
+    hot: false,
+    summary: 'Search Wikimedia Commons for verified high-resolution images with licenses.',
+    keywords: 'image photo picture illustration wikimedia search visual',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'image_search',
+        description: 'Find verified https:// image URLs and license info for a query.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Image search query.' },
+            limit: { type: 'integer', description: 'Max images (1-8, default 5).' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+  },
+  clipboard_read: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Read plain text from the macOS clipboard.',
+    keywords: 'clipboard pasteboard copy paste read mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'clipboard_read',
+        description: 'Read current plain text from the macOS clipboard.',
+        parameters: { type: 'object', properties: {} },
+      },
+    },
+  },
+  clipboard_write: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Copy plain text into the macOS clipboard.',
+    keywords: 'clipboard pasteboard copy write mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'clipboard_write',
+        description: 'Write plain text to the macOS clipboard.',
+        parameters: {
+          type: 'object',
+          properties: {
+            text: { type: 'string', description: 'Text to copy into the clipboard.' },
+          },
+          required: ['text'],
+        },
+      },
+    },
+  },
+  list_windows: {
+    pack: 'mac',
+    hot: false,
+    summary: 'List visible desktop applications and window titles on macOS.',
+    keywords: 'windows desktop apps screen open active mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'list_windows',
+        description: 'List currently visible desktop apps and window titles on macOS.',
+        parameters: { type: 'object', properties: {} },
+      },
+    },
+  },
+  mac_notify: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Display a native macOS desktop notification.',
+    keywords: 'notify notification alert mac banner desktop',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'mac_notify',
+        description: 'Show a native macOS notification.',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'Short notification title.' },
+            body: { type: 'string', description: 'Notification message.' },
+          },
+          required: ['body'],
+        },
+      },
+    },
+  },
+  calendar_list: {
+    pack: 'mac',
+    hot: false,
+    summary: 'List upcoming events from macOS Calendar.',
+    keywords: 'calendar agenda events schedule apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'calendar_list',
+        description: 'Read upcoming events from macOS Calendar for the next N days.',
+        parameters: {
+          type: 'object',
+          properties: {
+            days: { type: 'integer', description: 'Number of upcoming days (1-30, default 7).' },
+          },
+        },
+      },
+    },
+  },
+  calendar_add: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Create a new event in macOS Calendar.',
+    keywords: 'calendar add event meeting appointment apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'calendar_add',
+        description: 'Add an event to macOS Calendar.',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'Event title.' },
+            date: { type: 'string', description: 'Date as YYYY-MM-DD.' },
+            time: { type: 'string', description: 'Start time as HH:MM (default 09:00).' },
+            duration_minutes: { type: 'integer', description: 'Duration in minutes (default 60).' },
+            calendar: { type: 'string', description: 'Optional target calendar name.' },
+          },
+          required: ['title', 'date'],
+        },
+      },
+    },
+  },
 }
 
 let hasApiKey = false
@@ -1068,7 +1382,19 @@ function enabledSkillsFor(bot) {
 
 function isMutatingTool(name, args = {}) {
   if (name === 'remember_fact' && args.shared || name === 'forget_memory') return true
-  if (['edit_file', 'write_file', 'run_shell', 'open_mac', 'mcp_call'].includes(name)) return true
+  if (
+    [
+      'edit_file',
+      'write_file',
+      'run_shell',
+      'open_mac',
+      'mcp_call',
+      'clipboard_write',
+      'calendar_add',
+      'mac_notify',
+    ].includes(name)
+  )
+    return true
   if (
     name === 'git_worktree' &&
     ['create', 'merge', 'remove'].includes(String(args.action || '').toLowerCase())
@@ -1128,6 +1454,36 @@ function initialLoadedTools(bot, userText = '', allowAskDood = true, readOnly = 
   }
   if (/\b(open|ouvr|finder|safari|browser|navigateur|app)\b/i.test(text)) {
     if (allowedSet.has('open_mac')) loaded.add('open_mac')
+  }
+  if (/\b(pdfs?|ocr|docx|xlsx|pptx|rtf|documents?|scans?|factures?|invoices?)\b/i.test(text)) {
+    if (allowedSet.has('read_extract')) loaded.add('read_extract')
+  }
+  if (/\b(deep|approfondi|compar|synth|sources?|benchmark|état de l'art|state of the art)\b/i.test(text)) {
+    if (allowedSet.has('web_deep')) loaded.add('web_deep')
+    if (allowedSet.has('web_discover')) loaded.add('web_discover')
+  }
+  if (/\b(images?|photos?|illustrations?|visuels?|pictures?|montre|affiche)\b/i.test(text)) {
+    if (allowedSet.has('image_search')) loaded.add('image_search')
+    if (allowedSet.has('media_present')) loaded.add('media_present')
+  }
+  if (/\b(clipboard|presse-papiers?|copie|colle)\b/i.test(text)) {
+    if (allowedSet.has('clipboard_read')) loaded.add('clipboard_read')
+    if (allowedSet.has('clipboard_write')) loaded.add('clipboard_write')
+  }
+  if (/\b(calendars?|calendriers?|rdv|rendez-vous|événements?|events?|meetings?)\b/i.test(text)) {
+    if (allowedSet.has('calendar_list')) loaded.add('calendar_list')
+    if (allowedSet.has('calendar_add')) loaded.add('calendar_add')
+  }
+  if (/\b(fenêtres?|windows?|notif|calcul|math|heures?|timezone|fuseau)\b/i.test(text)) {
+    for (const k of ['list_windows', 'mac_notify', 'math_eval', 'system_info']) {
+      if (allowedSet.has(k)) loaded.add(k)
+    }
+  }
+  if (/\b(hier|avant|précédent|earlier|last week|déjà parlé|historique|fils?)\b/i.test(text)) {
+    if (allowedSet.has('session_search')) loaded.add('session_search')
+  }
+  if (/\b(étape|steps?|checklist|planifi|refactor|implément|implement|build)\b/i.test(text)) {
+    if (allowedSet.has('todo')) loaded.add('todo')
   }
   return loaded
 }
@@ -1693,6 +2049,25 @@ function summarizeToolActivity(bot, name, args) {
   if (name === 'open_mac') return t('openingTarget').replace('{name}', bot.name).replace('{target}', shortSpeech(args.target || '', 64))
   if (name === 'mcp_list' || name === 'mcp_call')
     return t('callingMCP').replace('{name}', bot.name).replace('{tool}', shortSpeech(args.tool || args.server || 'MCP', 48))
+  if (name === 'read_extract')
+    return t('extractingDoc').replace('{name}', bot.name).replace('{path}', shortSpeech(args.path || '', 56))
+  if (name === 'web_discover')
+    return t('discoveringWeb').replace('{name}', bot.name).replace('{url}', shortSpeech(args.url || '', 56))
+  if (name === 'web_deep')
+    return t('deepSearching').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || '', 56))
+  if (name === 'image_search')
+    return t('searchingImages').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || '', 56))
+  if (name === 'session_search')
+    return t('searchingHistory').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || '', 56))
+  if (name === 'todo') return t('updatingTodo').replace('{name}', bot.name)
+  if (name === 'media_present') return t('presentingMedia').replace('{name}', bot.name)
+  if (name === 'clipboard_read' || name === 'clipboard_write') return t('usingClipboard').replace('{name}', bot.name)
+  if (name === 'calendar_list' || name === 'calendar_add') return t('usingCalendar').replace('{name}', bot.name)
+  if (name === 'list_windows') return t('listingWindows').replace('{name}', bot.name)
+  if (name === 'mac_notify') return t('sendingNotify').replace('{name}', bot.name)
+  if (name === 'system_info') return t('checkingSystem').replace('{name}', bot.name)
+  if (name === 'math_eval')
+    return t('evaluatingMath').replace('{name}', bot.name).replace('{expr}', shortSpeech(args.expression || '', 40))
   return `${bot.name}: ${name}`
 }
 
@@ -2152,6 +2527,79 @@ async function executeAgentTool(name, args, ctx) {
         lastSummary: w.lastSummary,
       })),
     }
+  }
+
+  if (name === 'todo') {
+    const items = Array.isArray(args.items)
+      ? args.items
+          .slice(0, 12)
+          .map((it) => ({
+            title: String(it?.title || '').trim().slice(0, 140),
+            status: ['pending', 'in_progress', 'done'].includes(it?.status) ? it.status : 'pending',
+          }))
+          .filter((it) => it.title)
+      : []
+    const title = String(args.title || '').trim().slice(0, 80)
+    let card = threadObj.lines.findLast((l) => l.activity && l.kind === 'todo' && l.botId === bot.id)
+    if (card && Date.now() - (card.at || 0) < 30 * 60 * 1000) {
+      card.title = title || card.title
+      card.items = items
+      card.at = Date.now()
+    } else {
+      threadObj.lines.push({ activity: true, kind: 'todo', botId: bot.id, title, items, text: t('updatingTodo').replace('{name}', bot.name), at: Date.now() })
+    }
+    save()
+    if (page === 'chat' && threadId() === threadKey) refreshInbox()
+    return { ok: true, count: items.length, done: items.filter((i) => i.status === 'done').length }
+  }
+
+  if (name === 'session_search') {
+    const query = String(args.query || '').trim().toLowerCase()
+    const cap = clamp(Number(args.limit) || 5, 1, 10)
+    if (!query) return { ok: false, error: 'Query is required' }
+    const tokens = query.split(/\s+/).filter((w) => w.length >= 2)
+    const hits = []
+    for (const [k, th] of Object.entries(state.threads || {})) {
+      const members = k.split('_')
+      if (!members.includes(bot.id)) continue
+      for (const l of th?.lines || []) {
+        if (l.activity || !l.text) continue
+        const low = l.text.toLowerCase()
+        const score = tokens.reduce((acc, tok) => acc + (low.includes(tok) ? 1 : 0), 0)
+        if (score > 0) {
+          hits.push({
+            thread: k,
+            sender: l.mine ? 'User' : byID(l.from)?.name || l.from || 'Dood',
+            at: l.at ? new Date(l.at).toISOString() : '',
+            excerpt: shortSpeech(l.text, 220),
+            score,
+          })
+        }
+      }
+    }
+    hits.sort((a, b) => b.score - a.score || (b.at > a.at ? 1 : -1))
+    const out = { ok: true, query: args.query, matches: hits.slice(0, cap) }
+    pushActivityLine(threadObj, threadKey, summarizeToolActivity(bot, name, args), formatToolDetail(name, args, out))
+    return out
+  }
+
+  if (name === 'media_present') {
+    const url = String(args.url || '').trim()
+    if (!/^https:\/\/\S+$/i.test(url)) {
+      return { ok: false, error: 'Only verified https:// URLs can be presented.' }
+    }
+    const title = String(args.title || '').trim().slice(0, 120)
+    threadObj.lines.push({
+      activity: true,
+      kind: 'media',
+      url,
+      title,
+      text: title || t('presentingMedia').replace('{name}', bot.name),
+      at: Date.now(),
+    })
+    save()
+    if (page === 'chat' && threadId() === threadKey) refreshInbox()
+    return { ok: true, url, title }
   }
 
   return { ok: false, error: `Unknown tool: ${name}` }

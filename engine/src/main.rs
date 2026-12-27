@@ -24,7 +24,15 @@ struct Turn {
 fn is_mutating_tool(name: &str) -> bool {
     matches!(
         name,
-        "write_file" | "edit_file" | "run_shell" | "git_worktree" | "open_mac" | "mcp_call"
+        "write_file"
+            | "edit_file"
+            | "run_shell"
+            | "git_worktree"
+            | "open_mac"
+            | "mcp_call"
+            | "clipboard_write"
+            | "calendar_add"
+            | "mac_notify"
     )
 }
 fn text(v: &V) -> &str {
@@ -135,9 +143,18 @@ impl Turn {
                 "ask_dood"
                     | "web_search"
                     | "web_fetch"
+                    | "web_discover"
+                    | "web_deep"
+                    | "image_search"
                     | "list_files"
                     | "search_files"
                     | "read_file"
+                    | "read_extract"
+                    | "system_info"
+                    | "math_eval"
+                    | "session_search"
+                    | "list_windows"
+                    | "calendar_list"
             );
             tasks.push(json!({"id":id,"name":name,"args":args,"blocked":blocked}));
             schemas.push(json!({"id":id,"type":"function","function":{"name":name,"arguments":c["arguments"]}}));

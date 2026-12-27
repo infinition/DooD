@@ -34,10 +34,11 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 
 - [x] Retrouver le Dood dans l’état natif, vérifier ses outils, ses procédures et les chemins de fichiers dans le dossier choisi. Tester les liens symboliques et les accès entre Doods.
 - [x] Isoler les processus de commande shell via bac à sable macOS Seatbelt (`sandbox-exec` limité en écriture au dossier de travail, blocage lecture `.ssh`/`.aws`/Keychains, arrêt de l’arbre de processus au timeout et sortie bornée).
-- [x] Catalogues progressifs et choix des outils par Dood. Recherche, navigation, développement, fichiers, bureau, calendrier interne et surveillance.
+- [x] Catalogues progressifs et choix des outils par Dood. Recherche web (`web_search`, `web_fetch`, `web_discover`, `web_deep`, `image_search`), documents et OCR local (`read_extract` PDF/Office/Vision), développement, fichiers, bureau (`clipboard_*`, `calendar_*`, `list_windows`, `mac_notify`, `open_mac`), utilitaires (`system_info`, `math_eval`, `todo`, `session_search`, `media_present`), calendrier interne et surveillance.
+- [x] Neuf compétences `SKILL.md` réécrites pour Dood (`dev-workflow`, `web-research`, `ocr-and-documents`, `cognitive-memory`, `local-git`, `long-running-work`, `deep-research-synthesis`, `mac-automation`, `systematic-debugging`), chargées uniquement à la demande via `load_skill`.
 - [x] Écrire une procédure personnelle, la relire, l’activer pour un Dood et la charger à la demande.
 - [x] Proposer une procédure à partir d’une mission réussie multi-étapes. Présenter le texte dans la boîte de relecture et demander confirmation avant activation.
-- [ ] Documents, tableaux, médias, calendrier système et communication via connexions optionnelles. Valider chaque intégration avant exposition.
+- [x] Documents locaux (PDF, DOCX, XLSX, PPTX, RTF, images OCR), médias en fil et calendrier système macOS intégrés nativement avec permissions par pack. Connecteurs cloud externes en option via MCP.
 - [ ] Création d’outils sur proposition avec validation, tests et révocation. Aucune exécution de code importé automatiquement.
 
 ## P3. Souvenirs

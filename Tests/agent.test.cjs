@@ -559,3 +559,50 @@ test('cancelling a scheduled run leaves an unrelated approval intact',async()=>{
   ctx.resolveToolApproval(next.id,true)
   assert.equal(await two,true)
 })
+
+test('todo checklist, media_present guard, session_search scope and lazy extended tools', async () => {
+  const { ctx, state } = sandbox()
+  state.bots[0].packs = ['dev', 'web', 'mac']
+  state.threads.ooze = { id: 't1', lines: [{ mine: true, text: 'Let us deploy orbital rocket v9', at: 1000 }] }
+  state.threads.brainy = { id: 't2', lines: [{ mine: true, text: 'Brainy private secret rocket code', at: 2000 }] }
+  state.threads.brainy_ooze = { id: 't3', lines: [{ from: 'brainy', text: 'Shared rocket fuel note', at: 3000 }] }
+
+  const loadedPdf = ctx.initialLoadedTools(state.bots[0], 'Inspect this PDF and run deep research on images')
+  assert.equal(loadedPdf.has('read_extract'), true)
+  assert.equal(loadedPdf.has('web_deep'), true)
+  assert.equal(loadedPdf.has('web_discover'), true)
+  assert.equal(loadedPdf.has('image_search'), true)
+  assert.equal(loadedPdf.has('media_present'), true)
+
+  const allowed = new Set(ctx.allowedToolNames(state.bots[0], true, false))
+  const todoRes = await ctx.executeAgentTool(
+    'todo',
+    { title: 'Build', items: [{ title: 'Step A', status: 'done' }, { title: 'Step B', status: 'in_progress' }] },
+    { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loadedPdf },
+  )
+  assert.equal(todoRes.ok, true)
+  assert.equal(todoRes.done, 1)
+
+  const searchRes = await ctx.executeAgentTool(
+    'session_search',
+    { query: 'rocket' },
+    { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loadedPdf },
+  )
+  assert.equal(searchRes.ok, true)
+  assert.equal(searchRes.matches.length, 2)
+  assert.ok(searchRes.matches.every((m) => m.thread !== 'brainy'))
+
+  const badMedia = await ctx.executeAgentTool(
+    'media_present',
+    { url: 'javascript:alert(1)', title: 'bad' },
+    { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loadedPdf },
+  )
+  assert.equal(badMedia.ok, false)
+
+  const goodMedia = await ctx.executeAgentTool(
+    'media_present',
+    { url: 'https://upload.wikimedia.org/demo.png', title: 'Demo' },
+    { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loadedPdf },
+  )
+  assert.equal(goodMedia.ok, true)
+})

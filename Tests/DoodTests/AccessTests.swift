@@ -277,4 +277,60 @@ final class AccessTests: XCTestCase {
     XCTAssertEqual(MemoryStore.relationScope("ooze", "brainy"), MemoryStore.relationScope("brainy", "ooze"))
     XCTAssertTrue(MemoryStore.relationScope("ooze", "brainy").hasPrefix("relation:"))
   }
+
+  func testExtendedMathSystemExtractDiscoveryAndSkills() async throws {
+    let fm = FileManager.default
+    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: dir) }
+
+    // 1. Safe math evaluator
+    let mathOk = ExtendedTools.mathEval(expression: "(2 + 3) * sqrt(16) + 2^3")
+    XCTAssertEqual(mathOk["ok"] as? Bool, true)
+    XCTAssertEqual(mathOk["formatted"] as? String, "28")
+    XCTAssertEqual(ExtendedTools.mathEval(expression: "1 / 0")["ok"] as? Bool, false)
+
+    // 2. System info
+    let sys = ExtendedTools.systemInfo(workspace: dir.path)
+    XCTAssertEqual(sys["ok"] as? Bool, true)
+    XCTAssertEqual(sys["workspace"] as? String, dir.path)
+
+    // 3. Document extraction (RTF + plain text) and ToolAccess workspace boundary
+    let doc = dir.appendingPathComponent("note.rtf")
+    try #"{\rtf1\ansi Hello Dood PDF/RTF}"#.write(to: doc, atomically: true, encoding: .utf8)
+    let extracted = await ExtendedTools.readExtract(path: doc.path)
+    XCTAssertEqual(extracted["ok"] as? Bool, true)
+    XCTAssertTrue((extracted["content"] as? String ?? "").contains("Hello Dood"))
+
+    let bot: [String: Any] = ["id": "a", "workspace": dir.path, "packs": ["dev", "web", "mac"]]
+    XCTAssertNotNil(ToolAccess(name: "read_extract", args: ["path": "note.rtf"], bot: bot))
+    XCTAssertNil(ToolAccess(name: "read_extract", args: ["path": "../secret.pdf"], bot: bot))
+    XCTAssertNotNil(ToolAccess(name: "web_deep", args: ["query": "swift"], bot: bot))
+    XCTAssertNotNil(ToolAccess(name: "clipboard_read", args: [:], bot: bot))
+    XCTAssertNil(ToolAccess(name: "clipboard_read", args: [:], bot: ["id": "a", "packs": ["dev"]]))
+
+    // 4. Web discovery parser (headings, links, RSS)
+    let sampleHTML = """
+      <html><head><title>Orbital News</title>
+      <link rel="alternate" type="application/rss+xml" href="/feed.xml"></head>
+      <body><h1>Station Update</h1><h2>Launch Pad</h2>
+      <a href="/docs">Docs</a><a href="https://example.com/a">A</a></body></html>
+      """
+    let disc = ExtendedTools.parseDiscoveryHTML(sampleHTML, baseURL: URL(string: "https://example.com/")!)
+    XCTAssertEqual(disc["title"] as? String, "Orbital News")
+    XCTAssertEqual((disc["headings"] as? [String])?.count, 2)
+    XCTAssertEqual((disc["feeds"] as? [String])?.first, "https://example.com/feed.xml")
+    XCTAssertEqual((disc["links"] as? [[String: String]])?.count, 2)
+
+    // 5. All 9 Dood-native starter skills are written cleanly with zero em dashes or LaRuche refs
+    let skillDir = dir.appendingPathComponent("skills")
+    SkillStore.ensureDefaults(root: skillDir)
+    let folders = try fm.contentsOfDirectory(atPath: skillDir.path).sorted()
+    XCTAssertEqual(folders.count, 9)
+    for slug in folders {
+      let body = try String(contentsOf: skillDir.appendingPathComponent(slug).appendingPathComponent("SKILL.md"), encoding: .utf8)
+      XCTAssertFalse(body.contains("\u{2014}"), "Em dash found in \(slug)")
+      XCTAssertFalse(body.lowercased().contains("laruche"), "External ref found in \(slug)")
+    }
+  }
 }

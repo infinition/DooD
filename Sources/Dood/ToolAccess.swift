@@ -13,9 +13,14 @@ struct ToolAccess {
       checked["bot_id"] = id
       checked["project_scope"] = MemoryStore.projectScope(
         botId: id, workspace: bot["workspace"] as? String)
-    case "web_search", "web_fetch":
+    case "system_info":
+      folder = bot["workspace"] as? String
+    case "math_eval":
+      break
+    case "web_search", "web_fetch", "web_discover", "web_deep", "image_search":
       guard packs.contains("web") else { return nil }
-    case "open_mac":
+    case "open_mac", "clipboard_read", "clipboard_write", "list_windows", "mac_notify",
+      "calendar_list", "calendar_add":
       guard packs.contains("mac") else { return nil }
     case "load_skill":
       let disabled = bot["disabledSkills"] as? [String] ?? []
@@ -43,8 +48,8 @@ struct ToolAccess {
         return nil
       }
       checked["allowed_servers"] = allowedServers
-    case "read_file", "list_files", "search_files", "write_file", "edit_file", "run_shell",
-      "git_status", "git_diff", "git_log", "git_worktree":
+    case "read_file", "read_extract", "list_files", "search_files", "write_file", "edit_file",
+      "run_shell", "git_status", "git_diff", "git_log", "git_worktree":
       guard packs.contains("dev"), let path = bot["workspace"] as? String, path.hasPrefix("/")
       else { return nil }
       let root = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL

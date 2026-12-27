@@ -215,6 +215,62 @@ enum ToolRunner {
       guard !target.isEmpty else { return ["ok": false, "error": "Target is required"] }
       return await openMac(target: target)
 
+    case "system_info":
+      return ExtendedTools.systemInfo(workspace: workspace)
+
+    case "math_eval":
+      return ExtendedTools.mathEval(expression: args["expression"] as? String ?? "")
+
+    case "read_extract":
+      let path = resolvePath(args["path"] as? String ?? "", workspace: workspace)
+      let maxChars = args["max_chars"] as? Int ?? 12000
+      return await ExtendedTools.readExtract(path: path, maxChars: maxChars)
+
+    case "web_discover":
+      guard let raw = args["url"] as? String, let url = URL(string: raw),
+        ["http", "https"].contains(url.scheme?.lowercased())
+      else { return ["ok": false, "error": "Valid http/https URL is required"] }
+      return await ExtendedTools.webDiscover(url: url)
+
+    case "web_deep":
+      let query = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !query.isEmpty else { return ["ok": false, "error": "Query is required"] }
+      let maxPages = args["max_pages"] as? Int ?? 3
+      return await ExtendedTools.webDeep(query: query, maxPages: maxPages)
+
+    case "image_search":
+      let query = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !query.isEmpty else { return ["ok": false, "error": "Query is required"] }
+      let limit = args["limit"] as? Int ?? 5
+      return await ExtendedTools.imageSearch(query: query, limit: limit)
+
+    case "clipboard_read":
+      return await ExtendedTools.clipboardRead()
+
+    case "clipboard_write":
+      let text = args["text"] as? String ?? ""
+      return await ExtendedTools.clipboardWrite(text: text)
+
+    case "list_windows":
+      return ExtendedTools.listWindows()
+
+    case "mac_notify":
+      let title = (args["title"] as? String ?? "Dood").trimmingCharacters(in: .whitespacesAndNewlines)
+      let body = (args["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !body.isEmpty else { return ["ok": false, "error": "Notification body is required"] }
+      return await ExtendedTools.macNotify(title: title, body: body)
+
+    case "calendar_list":
+      return await ExtendedTools.calendarList(days: args["days"] as? Int ?? 7)
+
+    case "calendar_add":
+      return await ExtendedTools.calendarAdd(
+        title: args["title"] as? String ?? "",
+        date: args["date"] as? String ?? "",
+        time: args["time"] as? String ?? "09:00",
+        durationMinutes: args["duration_minutes"] as? Int ?? 60,
+        calendar: args["calendar"] as? String ?? "")
+
     default:
       return ["ok": false, "error": "Unknown native tool: \(name)"]
     }
@@ -250,7 +306,7 @@ enum ToolRunner {
 
   // MARK: - Web Search (DuckDuckGo HTML)
 
-  private static func webSearch(query: String, limit: Int) async -> [String: Any] {
+  static func webSearch(query: String, limit: Int) async -> [String: Any] {
     var comps = URLComponents(string: "https://html.duckduckgo.com/html/")!
     comps.queryItems = [URLQueryItem(name: "q", value: query)]
     guard let url = comps.url else { return ["ok": false, "error": "Invalid search URL"] }
@@ -364,7 +420,7 @@ enum ToolRunner {
 
   // MARK: - Web Fetch
 
-  private static func webFetch(url: URL, maxChars: Int) async -> [String: Any] {
+  static func webFetch(url: URL, maxChars: Int) async -> [String: Any] {
     var req = URLRequest(url: url)
     req.timeoutInterval = 18
     req.setValue(
@@ -422,7 +478,7 @@ enum ToolRunner {
     return lines.joined(separator: "\n")
   }
 
-  private static func extractTitle(_ html: String) -> String {
+  static func extractTitle(_ html: String) -> String {
     guard let re = try? NSRegularExpression(
       pattern: "<title[^>]*>([\\s\\S]*?)</title>", options: [.caseInsensitive]),
       let match = re.firstMatch(in: html, range: NSRange(location: 0, length: (html as NSString).length))

@@ -1,0 +1,701 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import PDFKit
+import Vision
+
+enum ExtendedTools {
+  static func systemInfo(workspace: String?) -> [String: Any] {
+    let fmt = ISO8601DateFormatter()
+    fmt.timeZone = TimeZone.current
+    fmt.formatOptions = [.withInternetDateTime, .withTimeZone]
+    #if arch(arm64)
+      let arch = "arm64"
+    #else
+      let arch = "x86_64"
+    #endif
+    return [
+      "ok": true,
+      "os": "macOS " + ProcessInfo.processInfo.operatingSystemVersionString,
+      "arch": arch,
+      "hostname": ProcessInfo.processInfo.hostName,
+      "now": fmt.string(from: Date()),
+      "timezone": TimeZone.current.identifier,
+      "locale": Locale.current.identifier,
+      "workspace": workspace ?? "",
+    ]
+  }
+
+  // MARK: - Safe arithmetic evaluator (no NSExpression crashes or code execution)
+
+  static func mathEval(expression: String) -> [String: Any] {
+    let raw = expression.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !raw.isEmpty, raw.count <= 512 else {
+      return ["ok": false, "error": "Expression must be between 1 and 512 characters"]
+    }
+    var parser = MathParser(raw)
+    do {
+      let val = try parser.parseFull()
+      guard val.isFinite else { return ["ok": false, "error": "Result is not finite"] }
+      let formatted =
+        val.rounded() == val && abs(val) < 1e15
+        ? String(Int64(val))
+        : String(format: "%.10g", val)
+      return ["ok": true, "expression": raw, "result": val, "formatted": formatted]
+    } catch let err as MathParser.ParseError {
+      return ["ok": false, "error": err.message]
+    } catch {
+      return ["ok": false, "error": error.localizedDescription]
+    }
+  }
+
+  private struct MathParser {
+    struct ParseError: Error { let message: String }
+    let chars: [Character]
+    var idx = 0
+
+    init(_ input: String) {
+      self.chars = Array(input)
+    }
+
+    mutating func skipWS() {
+      while idx < chars.count && chars[idx].isWhitespace { idx += 1 }
+    }
+
+    mutating func parseFull() throws -> Double {
+      let v = try parseAddSub()
+      skipWS()
+      if idx < chars.count { throw ParseError(message: "Unexpected token near '\(chars[idx])'") }
+      return v
+    }
+
+    mutating func parseAddSub() throws -> Double {
+      var lhs = try parseMulDiv()
+      while true {
+        skipWS()
+        guard idx < chars.count else { break }
+        let c = chars[idx]
+        if c == "+" {
+          idx += 1
+          lhs += try parseMulDiv()
+        } else if c == "-" {
+          idx += 1
+          lhs -= try parseMulDiv()
+        } else {
+          break
+        }
+      }
+      return lhs
+    }
+
+    mutating func parseMulDiv() throws -> Double {
+      var lhs = try parsePower()
+      while true {
+        skipWS()
+        guard idx < chars.count else { break }
+        let c = chars[idx]
+        if c == "*" {
+          idx += 1
+          lhs *= try parsePower()
+        } else if c == "/" {
+          idx += 1
+          let rhs = try parsePower()
+          guard rhs != 0 else { throw ParseError(message: "Division by zero") }
+          lhs /= rhs
+        } else if c == "%" {
+          idx += 1
+          let rhs = try parsePower()
+          guard rhs != 0 else { throw ParseError(message: "Modulo by zero") }
+          lhs = lhs.truncatingRemainder(dividingBy: rhs)
+        } else {
+          break
+        }
+      }
+      return lhs
+    }
+
+    mutating func parsePower() throws -> Double {
+      let base = try parseUnary()
+      skipWS()
+      if idx < chars.count && chars[idx] == "^" {
+        idx += 1
+        let exp = try parsePower()
+        return pow(base, exp)
+      }
+      return base
+    }
+
+    mutating func parseUnary() throws -> Double {
+      skipWS()
+      if idx < chars.count && chars[idx] == "+" {
+        idx += 1
+        return try parseUnary()
+      }
+      if idx < chars.count && chars[idx] == "-" {
+        idx += 1
+        return -(try parseUnary())
+      }
+      return try parsePrimary()
+    }
+
+    mutating func parsePrimary() throws -> Double {
+      skipWS()
+      guard idx < chars.count else { throw ParseError(message: "Unexpected end of expression") }
+      if chars[idx] == "(" {
+        idx += 1
+        let v = try parseAddSub()
+        skipWS()
+        guard idx < chars.count && chars[idx] == ")" else {
+          throw ParseError(message: "Missing closing parenthesis")
+        }
+        idx += 1
+        return v
+      }
+      if chars[idx].isLetter || chars[idx] == "_" {
+        let start = idx
+        while idx < chars.count && (chars[idx].isLetter || chars[idx].isNumber || chars[idx] == "_")
+        {
+          idx += 1
+        }
+        let ident = String(chars[start..<idx]).lowercased()
+        skipWS()
+        if idx < chars.count && chars[idx] == "(" {
+          idx += 1
+          var args = [Double]()
+          skipWS()
+          if idx < chars.count && chars[idx] != ")" {
+            while true {
+              args.append(try parseAddSub())
+              skipWS()
+              if idx < chars.count && chars[idx] == "," {
+                idx += 1
+              } else {
+                break
+              }
+            }
+          }
+          guard idx < chars.count && chars[idx] == ")" else {
+            throw ParseError(message: "Missing ')' after \(ident)(")
+          }
+          idx += 1
+          return try applyFunc(ident, args)
+        }
+        switch ident {
+        case "pi": return Double.pi
+        case "e": return M_E
+        default: throw ParseError(message: "Unknown identifier '\(ident)'")
+        }
+      }
+      let start = idx
+      var sawDot = false
+      while idx < chars.count {
+        let c = chars[idx]
+        if c.isNumber {
+          idx += 1
+        } else if c == "." && !sawDot {
+          sawDot = true
+          idx += 1
+        } else if (c == "e" || c == "E") && idx > start {
+          idx += 1
+          if idx < chars.count && (chars[idx] == "+" || chars[idx] == "-") { idx += 1 }
+        } else {
+          break
+        }
+      }
+      guard idx > start, let num = Double(String(chars[start..<idx])) else {
+        throw ParseError(message: "Invalid number near '\(chars[idx])'")
+      }
+      return num
+    }
+
+    private func applyFunc(_ name: String, _ args: [Double]) throws -> Double {
+      guard !args.isEmpty else { throw ParseError(message: "\(name) requires arguments") }
+      switch name {
+      case "sqrt": return sqrt(args[0])
+      case "abs": return abs(args[0])
+      case "round": return args[0].rounded()
+      case "floor": return floor(args[0])
+      case "ceil": return ceil(args[0])
+      case "sin": return sin(args[0])
+      case "cos": return cos(args[0])
+      case "tan": return tan(args[0])
+      case "log", "log10": return log10(args[0])
+      case "ln": return log(args[0])
+      case "exp": return exp(args[0])
+      case "min": return args.min() ?? 0
+      case "max": return args.max() ?? 0
+      case "pow":
+        guard args.count >= 2 else { throw ParseError(message: "pow requires 2 arguments") }
+        return pow(args[0], args[1])
+      default:
+        throw ParseError(message: "Unknown function '\(name)'")
+      }
+    }
+  }
+
+  // MARK: - Documents & OCR (PDFKit, Vision, Office XML, RTF)
+
+  static func readExtract(path: String, maxChars: Int = 12000) async -> [String: Any] {
+    let url = URL(fileURLWithPath: path)
+    let fm = FileManager.default
+    guard fm.fileExists(atPath: url.path) else {
+      return ["ok": false, "error": "File not found: \(path)"]
+    }
+    let ext = url.pathExtension.lowercased()
+    let cap = max(1000, min(24000, maxChars))
+
+    if ext == "pdf" {
+      guard let doc = PDFDocument(url: url) else {
+        return ["ok": false, "error": "Could not open PDF document"]
+      }
+      var chunks = [String]()
+      for i in 0..<doc.pageCount {
+        if let text = doc.page(at: i)?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !text.isEmpty
+        {
+          chunks.append("--- Page \(i + 1) ---\n\(text)")
+        }
+      }
+      let joined = chunks.joined(separator: "\n\n")
+      return [
+        "ok": true,
+        "path": url.path,
+        "format": "pdf",
+        "pages": doc.pageCount,
+        "content": ToolRunner.truncateHeadTail(joined, maxChars: cap),
+      ]
+    }
+
+    if ["png", "jpg", "jpeg", "webp", "heic", "tif", "tiff", "bmp"].contains(ext) {
+      return await ocrImage(url: url, maxChars: cap)
+    }
+
+    if ["docx", "xlsx", "pptx", "odt"].contains(ext) {
+      let xmlText = extractOfficeXML(url: url, ext: ext)
+      return [
+        "ok": !xmlText.isEmpty,
+        "path": url.path,
+        "format": ext,
+        "content": ToolRunner.truncateHeadTail(xmlText, maxChars: cap),
+      ]
+    }
+
+    if ["rtf", "rtfd", "doc", "html", "htm"].contains(ext) {
+      if let data = try? Data(contentsOf: url),
+        let attr = try? NSAttributedString(data: data, options: [:], documentAttributes: nil)
+      {
+        return [
+          "ok": true,
+          "path": url.path,
+          "format": ext,
+          "content": ToolRunner.truncateHeadTail(attr.string, maxChars: cap),
+        ]
+      }
+    }
+
+    if let raw = try? String(contentsOf: url, encoding: .utf8) {
+      return [
+        "ok": true,
+        "path": url.path,
+        "format": ext.isEmpty ? "text" : ext,
+        "content": ToolRunner.truncateHeadTail(raw, maxChars: cap),
+      ]
+    }
+    return ["ok": false, "error": "Unsupported or unreadable file format: .\(ext)"]
+  }
+
+  private static func ocrImage(url: URL, maxChars: Int) async -> [String: Any] {
+    await withCheckedContinuation { cont in
+      DispatchQueue.global(qos: .userInitiated).async {
+        guard let nsImage = NSImage(contentsOf: url),
+          let cgImage = nsImage.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        else {
+          cont.resume(returning: ["ok": false, "error": "Could not decode image for OCR"])
+          return
+        }
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = true
+        req.recognitionLanguages = ["fr-FR", "en-US"]
+        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+        do {
+          try handler.perform([req])
+          let lines = (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+          cont.resume(returning: [
+            "ok": true,
+            "path": url.path,
+            "format": "image-ocr",
+            "lines": lines.count,
+            "content": ToolRunner.truncateHeadTail(lines.joined(separator: "\n"), maxChars: maxChars),
+          ])
+        } catch {
+          cont.resume(returning: ["ok": false, "error": "OCR failed: \(error.localizedDescription)"])
+        }
+      }
+    }
+  }
+
+  private static func extractOfficeXML(url: URL, ext: String) -> String {
+    let entries: [String]
+    switch ext {
+    case "docx": entries = ["word/document.xml"]
+    case "xlsx": entries = ["xl/sharedStrings.xml", "xl/worksheets/sheet1.xml"]
+    case "pptx": entries = ["ppt/slides/slide1.xml", "ppt/slides/slide2.xml", "ppt/slides/slide3.xml"]
+    case "odt": entries = ["content.xml"]
+    default: entries = []
+    }
+    var parts = [String]()
+    for entry in entries {
+      let proc = Process()
+      proc.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+      proc.arguments = ["-p", url.path, entry]
+      let pipe = Pipe()
+      proc.standardOutput = pipe
+      proc.standardError = FileHandle.nullDevice
+      if (try? proc.run()) != nil {
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        proc.waitUntilExit()
+        if proc.terminationStatus == 0, let xml = String(data: data, encoding: .utf8), !xml.isEmpty
+        {
+          let spaced = xml.replacingOccurrences(
+            of: "</(w:p|w:tr|text:p|a:p|si|row)>", with: "\n", options: .regularExpression)
+          let stripped = spaced.replacingOccurrences(
+            of: "<[^>]+>", with: " ", options: .regularExpression)
+          let clean = stripped
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "[ \\t]{2,}", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+          if !clean.isEmpty { parts.append(clean) }
+        }
+      }
+    }
+    return parts.joined(separator: "\n\n")
+  }
+
+  // MARK: - Web Discover, Deep Research & Image Search
+
+  static func webDiscover(url: URL) async -> [String: Any] {
+    var req = URLRequest(url: url, timeoutInterval: 14)
+    req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
+    do {
+      let (data, response) = try await URLSession.shared.data(for: req)
+      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+      guard (200..<400).contains(status), let html = String(data: data.prefix(350_000), encoding: .utf8)
+      else {
+        return ["ok": false, "url": url.absoluteString, "error": "HTTP \(status)"]
+      }
+      return parseDiscoveryHTML(html, baseURL: url)
+    } catch {
+      return ["ok": false, "url": url.absoluteString, "error": error.localizedDescription]
+    }
+  }
+
+  static func parseDiscoveryHTML(_ html: String, baseURL: URL) -> [String: Any] {
+    let title = ToolRunner.extractTitle(html)
+    var headings = [String]()
+    if let hRx = try? NSRegularExpression(
+      pattern: "<h[1-3][^>]*>([\\s\\S]*?)</h[1-3]>", options: [.caseInsensitive])
+    {
+      let ns = html as NSString
+      for m in hRx.matches(in: html, range: NSRange(location: 0, length: ns.length)).prefix(25) {
+        let txt = ToolRunner.htmlToReadableText(ns.substring(with: m.range(at: 1)))
+        if !txt.isEmpty { headings.append(String(txt.prefix(140))) }
+      }
+    }
+
+    var links = [[String: String]]()
+    var seen = Set<String>()
+    if let aRx = try? NSRegularExpression(
+      pattern: "<a[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>([\\s\\S]*?)</a>", options: [.caseInsensitive])
+    {
+      let ns = html as NSString
+      for m in aRx.matches(in: html, range: NSRange(location: 0, length: ns.length)) {
+        if links.count >= 40 { break }
+        let href = ns.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let resolved = URL(string: href, relativeTo: baseURL)?.absoluteURL,
+          ["http", "https"].contains(resolved.scheme?.lowercased()),
+          !seen.contains(resolved.absoluteString)
+        else { continue }
+        seen.insert(resolved.absoluteString)
+        let label = ToolRunner.htmlToReadableText(ns.substring(with: m.range(at: 2)))
+        links.append(["text": String(label.prefix(90)), "url": resolved.absoluteString])
+      }
+    }
+
+    var feeds = [String]()
+    if let fRx = try? NSRegularExpression(
+      pattern: "<link[^>]*type=[\"']application/(rss|atom)\\+xml[\"'][^>]*href=[\"']([^\"']+)[\"']",
+      options: [.caseInsensitive])
+    {
+      let ns = html as NSString
+      for m in fRx.matches(in: html, range: NSRange(location: 0, length: ns.length)).prefix(5) {
+        let href = ns.substring(with: m.range(at: 2))
+        if let u = URL(string: href, relativeTo: baseURL)?.absoluteURL.absoluteString {
+          feeds.append(u)
+        }
+      }
+    }
+
+    return [
+      "ok": true,
+      "url": baseURL.absoluteString,
+      "title": title,
+      "headings": headings,
+      "links": links,
+      "feeds": feeds,
+    ]
+  }
+
+  static func webDeep(query: String, maxPages: Int = 3) async -> [String: Any] {
+    let cap = max(1, min(4, maxPages))
+    let search = await ToolRunner.webSearch(query: query, limit: cap + 2)
+    guard search["ok"] as? Bool == true,
+      let results = search["results"] as? [[String: String]],
+      !results.isEmpty
+    else { return search }
+
+    let targets = Array(results.prefix(cap))
+    let sources = await withTaskGroup(of: [String: Any]?.self) { group -> [[String: Any]] in
+      for item in targets {
+        guard let urlStr = item["url"], let url = URL(string: urlStr) else { continue }
+        group.addTask {
+          let fetched = await ToolRunner.webFetch(url: url, maxChars: 4200)
+          return [
+            "title": (fetched["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+              ?? (item["title"] ?? urlStr),
+            "url": urlStr,
+            "snippet": item["snippet"] ?? "",
+            "content": (fetched["content"] as? String) ?? "",
+            "ok": fetched["ok"] as? Bool ?? false,
+          ]
+        }
+      }
+      var out = [[String: Any]]()
+      for await entry in group {
+        if let entry { out.append(entry) }
+      }
+      return out
+    }
+    return ["ok": true, "query": query, "sources": sources]
+  }
+
+  static func imageSearch(query: String, limit: Int = 5) async -> [String: Any] {
+    let cap = max(1, min(8, limit))
+    var comps = URLComponents(string: "https://commons.wikimedia.org/w/api.php")!
+    comps.queryItems = [
+      URLQueryItem(name: "action", value: "query"),
+      URLQueryItem(name: "generator", value: "search"),
+      URLQueryItem(name: "gsrsearch", value: query),
+      URLQueryItem(name: "gsrnamespace", value: "6"),
+      URLQueryItem(name: "gsrlimit", value: String(cap)),
+      URLQueryItem(name: "prop", value: "imageinfo"),
+      URLQueryItem(name: "iiprop", value: "url|extmetadata"),
+      URLQueryItem(name: "iiurlwidth", value: "800"),
+      URLQueryItem(name: "format", value: "json"),
+    ]
+    guard let url = comps.url else { return ["ok": false, "error": "Invalid query"] }
+    var req = URLRequest(url: url, timeoutInterval: 12)
+    req.setValue("Doodarium/0.2.0 (macOS desktop app)", forHTTPHeaderField: "User-Agent")
+    do {
+      let (data, _) = try await URLSession.shared.data(for: req)
+      guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let q = json["query"] as? [String: Any],
+        let pages = q["pages"] as? [String: [String: Any]]
+      else {
+        return ["ok": true, "query": query, "images": []]
+      }
+      var images = [[String: String]]()
+      for (_, page) in pages {
+        guard let infos = page["imageinfo"] as? [[String: Any]], let info = infos.first else {
+          continue
+        }
+        let imgUrl = (info["thumburl"] as? String) ?? (info["url"] as? String) ?? ""
+        guard imgUrl.hasPrefix("https://") else { continue }
+        let title = ((page["title"] as? String) ?? "").replacingOccurrences(of: "File:", with: "")
+        let meta = info["extmetadata"] as? [String: [String: Any]]
+        let license = (meta?["LicenseShortName"]?["value"] as? String) ?? ""
+        images.append(["title": title, "url": imgUrl, "license": license])
+      }
+      return ["ok": true, "query": query, "images": Array(images.prefix(cap))]
+    } catch {
+      return ["ok": false, "error": error.localizedDescription]
+    }
+  }
+
+  // MARK: - Mac & Desktop Tools
+
+  static func clipboardRead() async -> [String: Any] {
+    await MainActor.run {
+      let text = NSPasteboard.general.string(forType: .string) ?? ""
+      return [
+        "ok": true,
+        "text": ToolRunner.truncateHeadTail(text, maxChars: 8000),
+        "empty": text.isEmpty,
+      ]
+    }
+  }
+
+  static func clipboardWrite(text: String) async -> [String: Any] {
+    await MainActor.run {
+      let pb = NSPasteboard.general
+      pb.clearContents()
+      let ok = pb.setString(text, forType: .string)
+      return ["ok": ok, "chars": text.count]
+    }
+  }
+
+  static func listWindows() -> [String: Any] {
+    let raw =
+      CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+      as? [[String: Any]] ?? []
+    var seen = Set<String>()
+    var windows = [[String: Any]]()
+    for info in raw {
+      guard let layer = info[kCGWindowLayer as String] as? Int, layer == 0,
+        let owner = info[kCGWindowOwnerName as String] as? String, !owner.isEmpty
+      else { continue }
+      let title = (info[kCGWindowName as String] as? String) ?? ""
+      let key = "\(owner)|\(title)"
+      if seen.insert(key).inserted {
+        windows.append(["app": owner, "title": title])
+        if windows.count >= 40 { break }
+      }
+    }
+    return ["ok": true, "windows": windows]
+  }
+
+  static func macNotify(title: String, body: String) async -> [String: Any] {
+    let script = """
+      on run argv
+        display notification (item 2 of argv) with title (item 1 of argv)
+      end run
+      """
+    return await runAppleScript(script, args: [String(title.prefix(80)), String(body.prefix(240))])
+  }
+
+  static func calendarList(days: Int = 7) async -> [String: Any] {
+    let span = max(1, min(30, days))
+    let script = """
+      on run argv
+        set spanDays to (item 1 of argv) as integer
+        set startD to current date
+        set endD to startD + (spanDays * days)
+        set outLines to {}
+        tell application "Calendar"
+          repeat with cal in calendars
+            set calName to name of cal
+            repeat with ev in (every event of cal whose start date >= startD and start date <= endD)
+              set end of outLines to calName & " | " & (summary of ev) & " | " & ((start date of ev) as string)
+              if (count of outLines) >= 30 then exit repeat
+            end repeat
+            if (count of outLines) >= 30 then exit repeat
+          end repeat
+        end tell
+        set AppleScript's text item delimiters to linefeed
+        return outLines as string
+      end run
+      """
+    let res = await runAppleScript(script, args: [String(span)])
+    if res["ok"] as? Bool == true {
+      let lines = (res["stdout"] as? String ?? "")
+        .split(separator: "\n")
+        .map(String.init)
+        .filter { !$0.isEmpty }
+      return ["ok": true, "days": span, "events": lines]
+    }
+    return res
+  }
+
+  static func calendarAdd(
+    title: String,
+    date: String,
+    time: String = "09:00",
+    durationMinutes: Int = 60,
+    calendar: String = ""
+  ) async -> [String: Any] {
+    let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    let cleanDate = date.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !cleanTitle.isEmpty, cleanDate.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil
+    else {
+      return ["ok": false, "error": "title and date (YYYY-MM-DD) are required"]
+    }
+    let cleanTime =
+      time.range(of: #"^\d{2}:\d{2}$"#, options: .regularExpression) != nil ? time : "09:00"
+    let dur = max(5, min(720, durationMinutes))
+    let parts = cleanDate.split(separator: "-").map(String.init)
+    let tParts = cleanTime.split(separator: ":").map(String.init)
+    let script = """
+      on run argv
+        set evTitle to item 1 of argv
+        set y to (item 2 of argv) as integer
+        set m to (item 3 of argv) as integer
+        set d to (item 4 of argv) as integer
+        set hh to (item 5 of argv) as integer
+        set mm to (item 6 of argv) as integer
+        set durMin to (item 7 of argv) as integer
+        set calWanted to item 8 of argv
+        set startD to current date
+        set year of startD to y
+        set month of startD to m
+        set day of startD to d
+        set hours of startD to hh
+        set minutes of startD to mm
+        set seconds of startD to 0
+        set endD to startD + (durMin * minutes)
+        tell application "Calendar"
+          if calWanted is not "" and (exists calendar calWanted) then
+            set targetCal to calendar calWanted
+          else
+            set targetCal to first calendar
+          end if
+          make new event at end of events of targetCal with properties {summary:evTitle, start date:startD, end date:endD}
+          return name of targetCal
+        end tell
+      end run
+      """
+    return await runAppleScript(
+      script,
+      args: [cleanTitle, parts[0], parts[1], parts[2], tParts[0], tParts[1], String(dur), calendar])
+  }
+
+  private static func runAppleScript(_ source: String, args: [String]) async -> [String: Any] {
+    await withCheckedContinuation { cont in
+      DispatchQueue.global(qos: .userInitiated).async {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        proc.arguments = ["-"] + args
+        let tx = Pipe()
+        let out = Pipe()
+        let err = Pipe()
+        proc.standardInput = tx
+        proc.standardOutput = out
+        proc.standardError = err
+
+        let killer = DispatchWorkItem { if proc.isRunning { proc.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 10, execute: killer)
+        defer { killer.cancel() }
+
+        do {
+          try proc.run()
+          if let data = source.data(using: .utf8) {
+            try tx.fileHandleForWriting.write(contentsOf: data)
+          }
+          try? tx.fileHandleForWriting.close()
+          let outData = out.fileHandleForReading.readDataToEndOfFile()
+          let errData = err.fileHandleForReading.readDataToEndOfFile()
+          proc.waitUntilExit()
+          cont.resume(returning: [
+            "ok": proc.terminationStatus == 0,
+            "stdout": String(data: outData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+            "stderr": String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+          ])
+        } catch {
+          cont.resume(returning: ["ok": false, "error": error.localizedDescription])
+        }
+      }
+    }
+  }
+}

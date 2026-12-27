@@ -362,6 +362,21 @@ function refreshInbox() {
                 : ''
             if (line.at) prevAt = line.at
             if (line.activity) {
+              if (line.kind === 'todo' && Array.isArray(line.items)) {
+                const marks = { done: '✓', in_progress: '◔', pending: '○' }
+                const itemsHTML = line.items
+                  .map(
+                    (it) =>
+                      `<li class="todo_${esc(it.status)}"><span>${marks[it.status] || '○'}</span>${esc(it.title)}</li>`,
+                  )
+                  .join('')
+                return `${divider}<div class="todoCard">${line.title ? `<strong>${esc(line.title)}</strong>` : ''}<ul>${itemsHTML}</ul></div>`
+              }
+              if (line.kind === 'media' && line.url && /^https:\/\//i.test(line.url)) {
+                const isImg = /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(line.url) || line.url.includes('wikimedia.org')
+                const preview = isImg ? `<img src="${esc(line.url)}" alt="${esc(line.title || '')}" loading="lazy">` : ''
+                return `${divider}<div class="mediaCard">${preview}<a class="mdLink" href="${esc(line.url)}" data-url="${esc(line.url)}">${esc(line.title || line.url)}</a></div>`
+              }
               if (line.kind === 'suggestProcedure' && line.botId) {
                 return `${divider}<div class="activityPill"><span>${esc(line.text)}</span>${btn('saveSuggestedProc:' + encodeURIComponent(line.botId) + ':' + encodeURIComponent(line.procTitle || '') + ':' + encodeURIComponent(line.procSteps || ''), t('saveAsProc'), 'saveAsProc', 'chipBtn')}</div>`
               }

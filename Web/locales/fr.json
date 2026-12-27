@@ -744,5 +744,18 @@
   "visorCap": "Casquette",
   "halo": "Auréole",
   "jetpack": "Jetpack",
-  "cape": "Cape"
+  "cape": "Cape",
+  "extractingDoc": "{name} a extrait {path}",
+  "discoveringWeb": "{name} a exploré {url}",
+  "deepSearching": "{name} a lancé une recherche approfondie : {q}",
+  "searchingImages": "{name} a cherché des images : {q}",
+  "searchingHistory": "{name} a fouillé l’historique : {q}",
+  "updatingTodo": "{name} a mis à jour sa liste d’étapes",
+  "presentingMedia": "{name} a partagé un média",
+  "usingClipboard": "{name} a utilisé le presse-papiers",
+  "usingCalendar": "{name} a consulté Calendrier macOS",
+  "listingWindows": "{name} a listé les fenêtres actives",
+  "sendingNotify": "{name} a envoyé une notification macOS",
+  "checkingSystem": "{name} a vérifié les infos système",
+  "evaluatingMath": "{name} a calculé {expr}"
 }
