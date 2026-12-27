@@ -915,14 +915,14 @@ const TOOL_CATALOG = {
   },
   web_discover: {
     pack: 'web',
-    hot: false,
-    summary: 'Inspect a web page structure: title, headings, links and RSS/Atom feeds.',
-    keywords: 'web discover sitemap links headings rss feed inspect url',
+    hot: true,
+    summary: 'Inspect a web page structure: title, headings, frames, download links and RSS/Atom feeds.',
+    keywords: 'web discover sitemap links headings frames download rss feed inspect url',
     schema: {
       type: 'function',
       function: {
         name: 'web_discover',
-        description: 'Fetch a URL and extract its title, headings, deduplicated links and RSS/Atom feeds.',
+        description: 'Fetch a URL and extract its title, headings, <frame>/<iframe> targets, download links, deduplicated links and RSS/Atom feeds.',
         parameters: {
           type: 'object',
           properties: {
@@ -1552,7 +1552,7 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
     skills.length
       ? `Available Skills (call load_skill(name) only when the task matches):\n${skills.map((s) => `- ${s.slug}: ${s.description}`).join('\n')}`
       : '',
-    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Prefer edit_file over write_file when modifying existing files. Never invent tool results or claim an action succeeded unless the tool returned ok:true.`,
+    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Prefer edit_file over write_file when modifying existing files. Never invent tool results or claim an action succeeded unless the tool returned ok:true.${hasPack(bot, 'web') ? ' For web research: search in both the user’s language and English when relevant, use web_discover to inspect links, download buttons and <frame> pages instead of shell curl, and never conclude a resource does not exist from major English hubs alone.' : ''}`,
     extraNote || '',
   ]
   return lines.filter(Boolean).join('\n\n')
@@ -2145,7 +2145,7 @@ async function runDoodTurn({
             tools: schemasForTools(loadedTools),
             temperature: soul.temperature,
             reasoning: soul.reasoning,
-            maxTokens: 2048,
+            maxTokens: resolved.authMode === 'local' ? 4096 : 8192,
           },
           (chunk) => {
             if (run.cancelled) return
@@ -2175,7 +2175,7 @@ async function runDoodTurn({
             tools: schemasForTools(loadedTools),
             temperature: soul.temperature,
             reasoning: soul.reasoning,
-            maxTokens: 2048,
+            maxTokens: resolved.authMode === 'local' ? 4096 : 8192,
           },
           (chunk) => {
             if (run.cancelled) return
@@ -2203,7 +2203,21 @@ async function runDoodTurn({
         for (const key of ['usage', 'durationMs', 'model']) if (result[key]) line[key] = result[key]
       }
       if (frame.action === 'done') {
-        if (usedToolSteps.length >= 3 && !isDelegated && threadKey !== '__meet__') {
+        const distinctTools = new Set(usedToolSteps.map((s) => s.split('(')[0]))
+        const nonWebStep = [...distinctTools].some(
+          (n) => !['web_search', 'web_fetch', 'web_discover', 'web_deep', 'image_search', 'discover_tools'].includes(n),
+        )
+        const recentSuggest = (threadObj.lines || []).findLast(
+          (l) => l.activity && l.kind === 'suggestProcedure' && Date.now() - (l.at || 0) < 3600000,
+        )
+        if (
+          usedToolSteps.length >= 4 &&
+          distinctTools.size >= 2 &&
+          nonWebStep &&
+          !recentSuggest &&
+          !isDelegated &&
+          threadKey !== '__meet__'
+        ) {
           const title = shortSpeech(lastUserText || bot.name, 42).replace(/…$/, '')
           const steps = usedToolSteps.map((s, idx) => `${idx + 1}. ${s}`).join('\n')
           threadObj.lines.push({

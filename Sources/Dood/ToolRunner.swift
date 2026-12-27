@@ -431,22 +431,38 @@ enum ToolRunner {
       let http = response as? HTTPURLResponse
       let status = http?.statusCode ?? 0
       let mime = (http?.mimeType ?? "text/plain").lowercased()
-      let raw = String(data: data.prefix(400_000), encoding: .utf8)
-        ?? String(data: data.prefix(400_000), encoding: .isoLatin1)
+      let prefix = data.prefix(400_000)
+      let raw = String(data: prefix, encoding: .utf8)
+        ?? String(data: prefix, encoding: .windowsCP1252)
+        ?? String(data: prefix, encoding: .isoLatin1)
         ?? ""
-      let isHTML = mime.contains("html") || raw.localizedCaseInsensitiveContains("<html")
+      let finalURL = http?.url ?? url
+      let isHTML =
+        mime.contains("html")
+        || raw.localizedCaseInsensitiveContains("<html")
+        || raw.localizedCaseInsensitiveContains("<frameset")
       let title = isHTML ? extractTitle(raw) : ""
       let text = isHTML ? htmlToReadableText(raw) : raw
       let truncated = text.count > maxChars
       let body = truncateHeadTail(text, maxChars: maxChars)
-      return [
+      var out: [String: Any] = [
         "ok": status >= 200 && status < 400,
         "status": status,
-        "url": http?.url?.absoluteString ?? url.absoluteString,
+        "url": finalURL.absoluteString,
         "title": title,
         "truncated": truncated,
         "content": body,
       ]
+      if isHTML {
+        let disc = ExtendedTools.parseDiscoveryHTML(raw, baseURL: finalURL)
+        if let frames = disc["frames"] as? [String], !frames.isEmpty {
+          out["frames"] = frames
+        }
+        if let downloads = disc["downloads"] as? [[String: String]], !downloads.isEmpty {
+          out["downloads"] = Array(downloads.prefix(25))
+        }
+      }
+      return out
     } catch {
       return ["ok": false, "error": error.localizedDescription]
     }

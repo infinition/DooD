@@ -42,14 +42,14 @@ enum SkillStore {
         """
         ---
         name: Web Research
-        description: Discover pages, run deep web searches, find images and cite verified clickable links.
+        description: Search in user language and English, inspect links/frames/downloads with web_discover and cite verified links.
         ---
         # Web Research (Dood)
 
-        1. Use `web_search` for quick lookups, `web_discover` to inspect headings and links on a site, or `web_deep` to search and read the top 2-4 primary sources in parallel.
-        2. Cross-check dates, numbers and claims across at least two primary sources.
-        3. Use `image_search` + `media_present` only when a visual adds concrete clarity.
-        4. Cite every key claim with clickable Markdown links `[title](https://...)`.
+        1. Always query in both the user's language (e.g. French terms like "télécharger", "personnages", forums locaux) and English when searching niche or historical topics.
+        2. Use `web_search` for targeted discovery, `web_discover` to extract raw links, download buttons, `<frame>` targets and RSS feeds (never use shell `curl` when `web_discover` or `web_fetch` works), and `web_deep` for parallel multi-source reading.
+        3. Never conclude a resource does not exist solely because major English hubs (GitHub, Nexus, Archive.org) have no match; check regional forums and legacy fan sites.
+        4. Cross-check dates, numbers and claims across sources and cite clickable Markdown links `[title](https://...)`.
         """
       ),
       (

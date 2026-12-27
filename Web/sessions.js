@@ -19,7 +19,7 @@ async function sessionReply(bot, messages, run, onText) {
       tools: [],
       temperature: soul.temperature,
       reasoning: soul.reasoning,
-      maxTokens: 2048,
+      maxTokens: resolved.authMode === 'local' ? 4096 : 6144,
     },
     (chunk) => {
       if (!run.cancelled) onText((text += chunk))

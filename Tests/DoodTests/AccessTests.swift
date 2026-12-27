@@ -309,17 +309,21 @@ final class AccessTests: XCTestCase {
     XCTAssertNotNil(ToolAccess(name: "clipboard_read", args: [:], bot: bot))
     XCTAssertNil(ToolAccess(name: "clipboard_read", args: [:], bot: ["id": "a", "packs": ["dev"]]))
 
-    // 4. Web discovery parser (headings, links, RSS)
+    // 4. Web discovery parser (headings, links, RSS, legacy HTML4 framesets & unquoted download links)
     let sampleHTML = """
       <html><head><title>Orbital News</title>
       <link rel="alternate" type="application/rss+xml" href="/feed.xml"></head>
+      <frameset cols="20%,*"><frame src=menu.htm><frame src="file/index.htm"></frameset>
       <body><h1>Station Update</h1><h2>Launch Pad</h2>
-      <a href="/docs">Docs</a><a href="https://example.com/a">A</a></body></html>
+      <a href="/docs">Docs</a><A HREF=perso_rings.zip><IMG SRC=dl.gif ALT="TELECHARGER"></A></body></html>
       """
     let disc = ExtendedTools.parseDiscoveryHTML(sampleHTML, baseURL: URL(string: "https://example.com/")!)
     XCTAssertEqual(disc["title"] as? String, "Orbital News")
     XCTAssertEqual((disc["headings"] as? [String])?.count, 2)
     XCTAssertEqual((disc["feeds"] as? [String])?.first, "https://example.com/feed.xml")
+    XCTAssertEqual((disc["frames"] as? [String])?.count, 2)
+    XCTAssertEqual((disc["downloads"] as? [[String: String]])?.first?["url"], "https://example.com/perso_rings.zip")
+    XCTAssertEqual((disc["downloads"] as? [[String: String]])?.first?["text"], "TELECHARGER")
     XCTAssertEqual((disc["links"] as? [[String: String]])?.count, 2)
 
     // 5. All 9 Dood-native starter skills are written cleanly with zero em dashes or LaRuche refs

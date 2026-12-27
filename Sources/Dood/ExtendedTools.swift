@@ -382,46 +382,103 @@ enum ExtendedTools {
     req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
     do {
       let (data, response) = try await URLSession.shared.data(for: req)
-      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-      guard (200..<400).contains(status), let html = String(data: data.prefix(350_000), encoding: .utf8)
-      else {
+      let http = response as? HTTPURLResponse
+      let status = http?.statusCode ?? 0
+      let prefix = data.prefix(400_000)
+      let html =
+        String(data: prefix, encoding: .utf8)
+        ?? String(data: prefix, encoding: .windowsCP1252)
+        ?? String(data: prefix, encoding: .isoLatin1)
+      guard (200..<400).contains(status), let html else {
         return ["ok": false, "url": url.absoluteString, "error": "HTTP \(status)"]
       }
-      return parseDiscoveryHTML(html, baseURL: url)
+      return parseDiscoveryHTML(html, baseURL: http?.url ?? url)
     } catch {
       return ["ok": false, "url": url.absoluteString, "error": error.localizedDescription]
     }
   }
 
+  private static let downloadExts: Set<String> = [
+    "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "pdf", "dmg", "pkg", "exe", "msi",
+    "dsparty", "dssave", "dsasave", "dsres", "dsmap", "gas", "mod", "pak", "sav", "csv", "json",
+    "docx", "xlsx", "pptx",
+  ]
+
   static func parseDiscoveryHTML(_ html: String, baseURL: URL) -> [String: Any] {
     let title = ToolRunner.extractTitle(html)
+    let ns = html as NSString
+    let full = NSRange(location: 0, length: ns.length)
+
     var headings = [String]()
     if let hRx = try? NSRegularExpression(
       pattern: "<h[1-3][^>]*>([\\s\\S]*?)</h[1-3]>", options: [.caseInsensitive])
     {
-      let ns = html as NSString
-      for m in hRx.matches(in: html, range: NSRange(location: 0, length: ns.length)).prefix(25) {
+      for m in hRx.matches(in: html, range: full).prefix(25) {
         let txt = ToolRunner.htmlToReadableText(ns.substring(with: m.range(at: 1)))
         if !txt.isEmpty { headings.append(String(txt.prefix(140))) }
       }
     }
 
+    var frames = [String]()
+    var seenFrames = Set<String>()
+    if let frRx = try? NSRegularExpression(
+      pattern: "<i?frame\\b[^>]*\\bsrc\\s*=\\s*(?:\"([^\"]+)\"|'([^']+)'|([^\\s>\"']+))",
+      options: [.caseInsensitive])
+    {
+      for m in frRx.matches(in: html, range: full).prefix(12) {
+        let rawSrc = (1...3).compactMap { idx -> String? in
+          let r = m.range(at: idx)
+          return r.location != NSNotFound ? ns.substring(with: r) : nil
+        }.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if let resolved = URL(string: rawSrc, relativeTo: baseURL)?.absoluteURL,
+          ["http", "https"].contains(resolved.scheme?.lowercased()),
+          seenFrames.insert(resolved.absoluteString).inserted
+        {
+          frames.append(resolved.absoluteString)
+        }
+      }
+    }
+
     var links = [[String: String]]()
+    var downloads = [[String: String]]()
     var seen = Set<String>()
     if let aRx = try? NSRegularExpression(
-      pattern: "<a[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>([\\s\\S]*?)</a>", options: [.caseInsensitive])
+      pattern:
+        "<a\\b[^>]*\\bhref\\s*=\\s*(?:\"([^\"#]+)\"|'([^'#]+)'|([^\\s>\"'#]+))[^>]*>([\\s\\S]*?)</a>",
+      options: [.caseInsensitive])
     {
-      let ns = html as NSString
-      for m in aRx.matches(in: html, range: NSRange(location: 0, length: ns.length)) {
-        if links.count >= 40 { break }
-        let href = ns.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let resolved = URL(string: href, relativeTo: baseURL)?.absoluteURL,
+      for m in aRx.matches(in: html, range: full) {
+        let href = (1...3).compactMap { idx -> String? in
+          let r = m.range(at: idx)
+          return r.location != NSNotFound ? ns.substring(with: r) : nil
+        }.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !href.isEmpty,
+          let resolved = URL(string: href, relativeTo: baseURL)?.absoluteURL,
           ["http", "https"].contains(resolved.scheme?.lowercased()),
-          !seen.contains(resolved.absoluteString)
+          seen.insert(resolved.absoluteString).inserted
         else { continue }
-        seen.insert(resolved.absoluteString)
-        let label = ToolRunner.htmlToReadableText(ns.substring(with: m.range(at: 2)))
-        links.append(["text": String(label.prefix(90)), "url": resolved.absoluteString])
+        let inner = ns.substring(with: m.range(at: 4))
+        var label = ToolRunner.htmlToReadableText(inner)
+        if label.isEmpty,
+          let altRx = try? NSRegularExpression(
+            pattern: "\\balt\\s*=\\s*(?:\"([^\"]+)\"|'([^']+)'|([^\\s>\"']+))",
+            options: [.caseInsensitive]),
+          let am = altRx.firstMatch(in: inner, range: NSRange(location: 0, length: (inner as NSString).length))
+        {
+          label = (1...3).compactMap { idx -> String? in
+            let r = am.range(at: idx)
+            return r.location != NSNotFound ? (inner as NSString).substring(with: r) : nil
+          }.first ?? ""
+        }
+        let item = ["text": String(label.prefix(90)), "url": resolved.absoluteString]
+        if downloadExts.contains(resolved.pathExtension.lowercased())
+          || label.localizedCaseInsensitiveContains("download")
+          || label.localizedCaseInsensitiveContains("telecharg")
+          || label.localizedCaseInsensitiveContains("télécharg")
+        {
+          if downloads.count < 40 { downloads.append(item) }
+        }
+        if links.count < 80 { links.append(item) }
       }
     }
 
@@ -430,8 +487,7 @@ enum ExtendedTools {
       pattern: "<link[^>]*type=[\"']application/(rss|atom)\\+xml[\"'][^>]*href=[\"']([^\"']+)[\"']",
       options: [.caseInsensitive])
     {
-      let ns = html as NSString
-      for m in fRx.matches(in: html, range: NSRange(location: 0, length: ns.length)).prefix(5) {
+      for m in fRx.matches(in: html, range: full).prefix(5) {
         let href = ns.substring(with: m.range(at: 2))
         if let u = URL(string: href, relativeTo: baseURL)?.absoluteURL.absoluteString {
           feeds.append(u)
@@ -444,6 +500,8 @@ enum ExtendedTools {
       "url": baseURL.absoluteString,
       "title": title,
       "headings": headings,
+      "frames": frames,
+      "downloads": downloads,
       "links": links,
       "feeds": feeds,
     ]
