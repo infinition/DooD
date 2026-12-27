@@ -384,15 +384,37 @@ enum ExtendedTools {
       let (data, response) = try await URLSession.shared.data(for: req)
       let http = response as? HTTPURLResponse
       let status = http?.statusCode ?? 0
+      let mime = (http?.mimeType ?? "application/octet-stream").lowercased()
+      let finalURL = http?.url ?? url
+      let bytes = (http?.expectedContentLength ?? -1) > 0 ? Int(http!.expectedContentLength) : data.count
+      guard (200..<400).contains(status) else {
+        return ["ok": false, "status": status, "url": finalURL.absoluteString, "error": "HTTP \(status)"]
+      }
+      let isHTML =
+        mime.contains("html")
+        || mime.contains("xml")
+        || (mime.hasPrefix("text/") && data.prefix(2048).contains(UInt8(ascii: "<")))
+      if !isHTML {
+        return [
+          "ok": true,
+          "status": status,
+          "url": finalURL.absoluteString,
+          "mime": mime,
+          "bytes": bytes,
+          "binary": true,
+        ]
+      }
       let prefix = data.prefix(400_000)
       let html =
         String(data: prefix, encoding: .utf8)
         ?? String(data: prefix, encoding: .windowsCP1252)
         ?? String(data: prefix, encoding: .isoLatin1)
-      guard (200..<400).contains(status), let html else {
-        return ["ok": false, "url": url.absoluteString, "error": "HTTP \(status)"]
-      }
-      return parseDiscoveryHTML(html, baseURL: http?.url ?? url)
+        ?? ""
+      var res = parseDiscoveryHTML(html, baseURL: finalURL)
+      res["status"] = status
+      res["mime"] = mime
+      res["bytes"] = bytes
+      return res
     } catch {
       return ["ok": false, "url": url.absoluteString, "error": error.localizedDescription]
     }
