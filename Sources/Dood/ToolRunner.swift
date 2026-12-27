@@ -12,7 +12,7 @@ enum ToolRunner {
 
     case "web_fetch":
       let rawURL = (args["url"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-      let maxChars = max(500, min(20000, args["max_chars"] as? Int ?? 9000))
+      let maxChars = max(500, min(12000, args["max_chars"] as? Int ?? 4500))
       guard let url = URL(string: rawURL), ["http", "https"].contains(url.scheme?.lowercased())
       else {
         return ["ok": false, "error": "Valid http/https URL is required"]
