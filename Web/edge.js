@@ -7,6 +7,34 @@ function fitPortrait(svg) {
  const cx=bounds.x+bounds.width/2,cy=bounds.y+bounds.height/2
  if(Number.isFinite(width)&&bounds.width)svg.setAttribute('viewBox',`${cx-width/2} ${cy-width/2} ${width} ${width}`)
 }
+// Measure the eyes in the original drawing before turning the portrait sideways.
+// The bottom of the viewBox then coincides with the physical edge on either side.
+function fitEyePeek(svg) {
+  const eyes = svg.querySelector('[data-rig="eyes"] .eyes')
+  svg.classList.add('measuring')
+  try {
+    const bounds = svg.getBBox()
+    let bottom = 125
+    if (eyes) {
+      const box = eyes.getBBox()
+      const root = svg.getCTM()
+      const pose = eyes.getCTM()
+      if (root && pose && box.width && box.height) {
+        const matrix = root.inverse().multiply(pose)
+        const corners = [box.x, box.x + box.width].flatMap((x) =>
+          [box.y, box.y + box.height].map((y) => new DOMPoint(x, y).matrixTransform(matrix).y),
+        )
+        bottom = Math.max(...corners)
+      }
+    }
+    const cut = bottom + 6
+    const top = Math.min(bounds.y - 6, cut - 102)
+    svg.setAttribute('viewBox', `${bounds.x - 6} ${top} ${bounds.width + 12} ${cut - top}`)
+    svg.setAttribute('preserveAspectRatio', 'xMidYMax meet')
+  } finally {
+    svg.classList.remove('measuring')
+  }
+}
 function wireEdge(heads,firstX,firstY){
  const entries=Array.from(heads,(head,i)=>{
   const face=head.querySelector('.peeker'),svg=face.querySelector('.toon')

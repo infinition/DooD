@@ -3,6 +3,27 @@ import XCTest
 @testable import Dood
 
 final class EdgeNoticeTests: XCTestCase {
+  func testNoticeSizesFitTheirRow() {
+    for height in [550.0, 900] {
+      let display = CGRect(x: -1280, y: -40, width: 1280, height: height)
+      let layout = EdgeLayout(visible: display.insetBy(dx: 20, dy: 16), count: 8)
+      for left in [true, false] {
+        for index in 0..<layout.count {
+          let compact = layout.noticeFrame(
+            display: display, index: index, left: left, eyesOnly: true)
+          let normal = layout.noticeFrame(
+            display: display, index: index, left: left, eyesOnly: false)
+          XCTAssertEqual(compact.width * 2, normal.width)
+          XCTAssertEqual(compact.height, min(layout.rowHeight, 78))
+          XCTAssertEqual(normal.height, min(layout.rowHeight, 100))
+          XCTAssertEqual(compact.midY, normal.midY, accuracy: 0.001)
+          XCTAssertEqual(compact.midY, layout.center(of: index), accuracy: 0.001)
+          XCTAssertTrue(left ? compact.minX == display.minX : compact.maxX == display.maxX)
+        }
+      }
+    }
+  }
+
   func testSyncDoesNotReplaceSenderWithSelection() {
     var alerts = EdgeNotices()
     alerts.update(["a", "b", "c"])

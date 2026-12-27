@@ -1493,6 +1493,23 @@ body.drawerMode {
   transform: rotate(var(--peek-angle));
   filter: drop-shadow(0 1px 2px #15102e42);
 }
+.noticeMode.eyesOnly {
+  --peek-angle: -90deg;
+  --peek-shift: 0%;
+}
+.noticeMode.eyesOnly.onLeft { --peek-angle: 90deg; }
+.eyesOnly .noticeHead .toon {
+  width: 100vh;
+  height: 100vw;
+}
+.eyesOnly .noticeHead .measuring * { animation: none !important; }
+.eyesOnly .noticeHead [data-rig="mouth"] { display: none; }
+.noticeMode.eyesOnly .dot {
+  width: 7px;
+  height: 7px;
+  border-width: 1px;
+  top: 4%;
+}
 @keyframes peekIn {
   from { transform: translateX(var(--peek-away)); }
   65% { transform: translateX(0); }

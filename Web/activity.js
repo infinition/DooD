@@ -110,8 +110,12 @@ function refreshNotice(previous) {
   const idx = state.bots.findIndex((b) => b.id === id)
   if (idx < 0) return
   const before = previous.bots.find((b) => b.id === id)
-  if (state.leftEdge !== previous.leftEdge || state.reduce !== previous.reduce ||
-      JSON.stringify(before) !== JSON.stringify(state.bots[idx])) showEyes(idx)
+  if (
+    state.leftEdge !== previous.leftEdge ||
+    state.eyesOnly !== previous.eyesOnly ||
+    state.reduce !== previous.reduce ||
+    JSON.stringify(before) !== JSON.stringify(state.bots[idx])
+  ) showEyes(idx)
 }
 window.showEyes = (idx = state.job?.lead) => {
   const bot = state.bots[idx]
@@ -119,9 +123,11 @@ window.showEyes = (idx = state.job?.lead) => {
   window.edgeLook = null
   clearLife()
   document.body.className =
-    'noticeMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
+    'noticeMode' + (state.eyesOnly ? ' eyesOnly' : '') + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
   app.innerHTML = `<div class="noticeHead">${creature(bot)}</div><span class="dot"></span>`
   const head = $('.noticeHead')
   head.dataset.sender = bot.id
-  fitPortrait(head.querySelector('.toon'))
+  const svg = head.querySelector('.toon')
+  if (state.eyesOnly) fitEyePeek(svg)
+  else fitPortrait(svg)
 }

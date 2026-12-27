@@ -142,6 +142,7 @@ window.boot = (args) => {
   migrate()
   state.edge ??= true
   state.leftEdge ??= false
+  state.eyesOnly ??= false
   isEdge = args.edgeView
   if (isEdge) {
     hideEdge()
@@ -281,7 +282,8 @@ function popup() {
   <small class="permHint">${t('skillsHint')}</small>
  </div>`
           : `<div class="settingsBody">
-  ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge'] : [])].map((k) => btn(k, t(k) + `<span class="switch ${state[k] ? 'on' : ''}"></span>`, k)).join('')}
+  ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly'] : [])].map((k) =>
+    `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
   <div class="settingsDivider"></div>
   ${bridge && state.edge ? btn('previewEdge', icon('follow') + t('previewEdge'), 'previewEdge') : ''}
@@ -673,7 +675,7 @@ function action(key) {
     else state.common = i
     menu = ''
   }
-  if (['auto', 'night', 'reduce', 'edge', 'leftEdge'].includes(k)) state[k] = !state[k]
+  if (['auto', 'night', 'reduce', 'edge', 'leftEdge', 'eyesOnly'].includes(k)) state[k] = !state[k]
   if (k === 'toggleAI') {
     state.ai.enabled = !state.ai.enabled
     aiTestMessage = ''

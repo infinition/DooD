@@ -31,6 +31,7 @@ final class EdgeController {
   private var screen: NSScreen?
   private var enabled = false
   private var left = false
+  private var eyesOnly = false
   private var count = 3
   private var cursor: NSPoint?
   private var suppressed = false
@@ -53,6 +54,8 @@ final class EdgeController {
     let settings = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
     let nextEnabled = settings?["edge"] as? Bool ?? true
     let nextLeft = settings?["leftEdge"] as? Bool ?? false
+    let previousStyle = eyesOnly
+    eyesOnly = settings?["eyesOnly"] as? Bool ?? false
     let oldCount = count
     let oldLead = lead
     let ids = (settings?["bots"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []
@@ -85,6 +88,15 @@ final class EdgeController {
       }
     }
     if enabled == nextEnabled {
+      if previousStyle != eyesOnly, passive, let screen, let lead, oldLead == lead,
+        oldCount == count
+      {
+        // Keep the sender and hover anchor in place while changing the crop.
+        let layout = EdgeLayout(visible: screen.visibleFrame, count: count)
+        let frame = layout.noticeFrame(
+          display: screen.frame, index: lead, left: left, eyesOnly: eyesOnly)
+        panel?.setFrame(frame, display: true)
+      }
       if oldCount != count, let screen, panel?.isVisible == true, !drawer, !passive {
         show(on: screen, expanded: false)
       }
@@ -341,14 +353,18 @@ final class EdgeController {
     let visible = display.visibleFrame
     let layout = EdgeLayout(visible: visible, count: count)
     let lead = self.lead ?? 0
-    let width: CGFloat = notice ? 72 : expanded ? min(492, visible.width - 12) : 278
-    let height: CGFloat =
-      notice
-      ? min(layout.rowHeight, 100) : expanded ? min(visible.height - 20, 664) : layout.stackHeight
-    let y = (notice ? layout.center(of: lead) : visible.midY) - height / 2
-    let outer = expanded ? visible : display.frame
-    let x = left ? outer.minX : outer.maxX - width
-    let frame = NSRect(x: x, y: y, width: width, height: height)
+    let frame: NSRect
+    if notice {
+      frame = layout.noticeFrame(
+        display: display.frame, index: lead, left: left, eyesOnly: eyesOnly)
+    } else {
+      let outer = expanded ? visible : display.frame
+      let width: CGFloat = expanded ? min(492, visible.width - 12) : 278
+      let height = expanded ? min(visible.height - 20, 664) : layout.stackHeight
+      frame = NSRect(
+        x: left ? outer.minX : outer.maxX - width, y: visible.midY - height / 2,
+        width: width, height: height)
+    }
     let panel = ensurePanel(frame: frame)
     drawer = expanded
     passive = notice

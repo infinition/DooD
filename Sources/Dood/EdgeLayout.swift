@@ -10,6 +10,14 @@ struct EdgeLayout {
   func center(of index: Int) -> CGFloat {
     top - (CGFloat(index) + 0.5) * rowHeight
   }
+  func noticeFrame(display: CGRect, index: Int, left: Bool, eyesOnly: Bool) -> CGRect {
+    let width: CGFloat = eyesOnly ? 36 : 72
+    let height = min(rowHeight, eyesOnly ? 78 : 100)
+    return CGRect(
+      x: left ? display.minX : display.maxX - width,
+      y: center(of: index) - height / 2, width: width, height: height)
+  }
+
   func triggers(at y: CGFloat) -> Bool {
     // Limit activation to the middle of the display, including the pull handle.
     abs(y - visible.midY) <= min(stackHeight / 2, visible.height * 0.36)
