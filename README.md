@@ -33,9 +33,9 @@ Doods wander with 2.5D floor-contact depth sorting, investigate objects, gather 
 ### Try it
 
 1. **Messages** opens at launch. Click a name for a private conversation, or add multiple Doods to form a group. Sending a message or clicking **View group** gathers the participants in the first recipient's Pod or in the Doodarium, with clickable speech excerpts and an inline quick-reply bar.
-2. Select **Mission** and optionally set a date. Return sends the request, Shift-Return adds a line. Keep Dood running for scheduled missions. Watch them in **Pods** or **DoodMeet**. Click the wall display to open the chat.
+2. Select **Mission** or open the interactive **Timeline** (continuous zoom from 6h to 30 days, recurring rules, drag/reschedule). Return sends the request, Shift-Return adds a line. Keep Dood running for scheduled missions. Watch them in **Pods** or **DoodMeet**. Click the movable **CRT TV** in any Pod to open the displayed mission or conversation.
 3. Close the window with Command-W and move within 20 points of the middle of the right screen edge. The roster stays anchored in a fixed slot and reacts to hover with eye tracking and animations. Click a Dood to write or assign a mission, or pull the handle to open the Doodarium. When a reply arrives in the background, a mission ends or a watcher fires, the sender peeks in. A green dot marks the Dood in the roster. Click it to open the corresponding conversation, including group threads. Under Settings > General, turn on **Edge alerts · Eyes only** to show just the top of the head and eyes at a right angle to the edge. **Test edge notification** shows a six-second preview. Left-click the menu bar icon to open the Doods and conversations popover directly below it over any app (right-click for quick actions). Command-Q quits the app.
-4. In **Pods**, drag the scene to pause camera tracking. The target resumes it. Zoom with the wheel or pinch. Click a pet to play fetch, pet it, let it nap or change its appearance. Drag an object to place it and click to use it. Characters, pets and props sort dynamically by floor contact as they move. Each Pod holds up to 48 items.
+4. In **Pods**, drag the scene to pause camera tracking. The target resumes it. Zoom with the wheel or pinch. Adopt cats (including true solid black), dogs, space slugs, astro-lizards, floating mini-medusas and hovering mini-bots, with directional movement and species animations. Furnish Pods with movable CRT TVs, floor rugs, fridges, stoves, exercise mats and punching bags. Characters, pets and props sort dynamically by floor contact as they move, and real tool runs trigger matching Pod reactions. Each Pod holds up to 48 items.
 5. The **Forge** has eight starter Doods including two humanoids. Style pickers and sliders cycle through both built-in parts and your custom vector creations. Click any picker row or open **Parts** to browse the unified visual library (All, Built-in, Custom) with category filters, scale/rotation sliders with live readouts, and direct editing. Up to eight Doods can be active. Command-D toggles a floating desktop Dood.
 
 ### Incubator and vector studio
@@ -54,7 +54,7 @@ Copy **Dood.app** from the DMG to `/Applications`. This open-source build target
 
 ### Architecture and data
 
-AppKit owns the windows, menu bar item and screen-edge monitors in `Sources/Dood`. WebKit renders local SVG assets. The screen-edge monitor listens for pointer movement and clicks without storing them. The app writes configuration to `~/Library/Application Support/Doodarium/studio.json`. Messages, local missions, custom parts and gallery snapshots are stored in that file as plain text. The DoodMeet transcript and camera positions are temporary. See [the runtime interface](docs/runtime.md) for details of the agent loop, providers and LaRuche codec.
+AppKit owns the windows, menu bar item, screen-edge monitors, SQLite memory store, native tools and optional local MCP client in `Sources/Dood`. An embedded Rust engine (`Engine/src/main.rs`) manages agent steps, budgets, compaction and execution journaling over private pipes. WebKit renders local SVG assets. Configuration lives in `~/Library/Application Support/Doodarium/studio.json` alongside `memory.sqlite`, `events.sqlite` and portable `.dood` exports. See [the runtime documentation](docs/runtime.md) for architecture and test commands.
 
 ### Legal Notice
 
@@ -78,9 +78,9 @@ Les Doods explorent le décor avec un tri de profondeur 2.5D au contact du sol, 
 ### Prise en main
 
 1. **Messages** s’ouvre au lancement. Clique sur un Dood pour lui parler en privé, ou ajoute plusieurs Doods pour former un groupe. L’envoi d’un message ou le bouton **Voir le groupe** réunit les participants dans le Pod du premier destinataire ou dans le Doodarium, avec des bulles d’extrait cliquables et une barre de réponse rapide intégrée.
-2. Choisis **Mission**, indique éventuellement une date, puis appuie sur Entrée. Maj-Entrée insère un saut de ligne. Laisse Dood ouvert pour les missions planifiées. Observe-les dans **Pods** ou **DoodMeet**. L’écran du pod ouvre la conversation.
+2. Choisis **Mission** ou ouvre le **Planning** interactif (zoom continu de 6 h à 30 jours, récurrences, déplacement). Appuie sur Entrée pour envoyer, Maj-Entrée pour un saut de ligne. Laisse Dood ouvert pour les missions planifiées. Observe-les dans **Pods** ou **DoodMeet**. Clique sur le **téléviseur CRT** déplaçable d’un Pod pour ouvrir la mission ou le fil affiché.
 3. Ferme la fenêtre avec Command-W puis approche le pointeur à moins de 20 points du milieu du bord droit. La pile reste ancrée à position fixe et réagit au survol (regard, posture, animations). Clique sur un Dood pour écrire ou tire la poignée pour ouvrir le Doodarium. Le Dood pointe le nez quand une réponse arrive en arrière-plan, qu’une mission se termine ou qu’une surveillance se déclenche. Au survol, un point vert identifie l’expéditeur. Clique sur ce Dood pour ouvrir la bonne conversation, y compris en groupe. Dans Réglages > Général, active **Notifications de bord · Yeux seuls** pour cadrer le haut de la tête et les yeux à 90°. **Tester la notification de bord** lance un aperçu de six secondes. Un clic gauche sur l’icône dans la barre des menus ouvre la fenêtre des Doods et conversations juste en dessous au-dessus de n’importe quelle app (clic droit pour le menu rapide). Command-Q quitte l’app.
-4. Dans **Pods**, glisse le fond pour suspendre le suivi, utilise la cible pour le reprendre. La molette et le pincement règlent le zoom. Clique sur un animal pour lui lancer la balle, le caresser, le faire dormir ou le personnaliser. Les personnages, animaux et objets passent devant ou derrière selon leur point de contact au sol. Chaque pod accepte 48 éléments.
+4. Dans **Pods**, glisse le fond pour suspendre le suivi, utilise la cible pour le reprendre. La molette et le pincement règlent le zoom. Adopte chats (dont noir uni), chiens, limaces astrales, astro-lézards, mini-méduses flottantes et mini-robots à propulseur, avec orientation selon le trajet et animations par espèce. Aménage les Pods avec téléviseur CRT, tapis au sol, réfrigérateur, cuisinière, tapis de sport et sac de frappe. Les personnages, animaux et objets passent devant ou derrière selon leur point de contact au sol, et les outils réels des agents déclenchent des réactions dans le décor. Chaque pod accepte 48 éléments.
 5. La **Forge** propose huit Doods de départ dont deux humanoïdes. Les curseurs et sélecteurs de Style parcourent à la fois les pièces de base et tes créations perso. Clique sur une ligne ou ouvre **Pièces** pour parcourir la bibliothèque visuelle unifiée (Tout, De base, Perso) avec filtres par catégorie, curseurs de taille/rotation avec valeurs en direct et édition directe. La limite est de huit Doods actifs. Command-D affiche un Dood flottant sur le bureau.
 
 ### Incubateur et atelier vectoriel
@@ -100,27 +100,26 @@ Glisse **Dood.app** du DMG vers `/Applications`. Cette version open source pour 
 ```sh
 swift test
 node --test Tests/*.test.cjs
-scripts/build_app.sh
-open dist/Dood.app
-scripts/build_app.sh --install
-scripts/build_app.sh --dmg
+(cd Engine && cargo test)
+scripts/build_app.sh --dmg --install
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
 ### Architecture et données
 
-AppKit gère les fenêtres, l’icône de barre des menus et le bord réactif dans `Sources/Dood`. WebKit affiche les scènes SVG embarquées. Les créations et réglages sont dans `~/Library/Application Support/Doodarium/studio.json`. Les conversations, le planning, les pièces perso et la galerie sont enregistrés en clair dans ce fichier. Le fil DoodMeet et la position de la caméra sont temporaires. [Le contrat du moteur](docs/runtime.md) décrit la boucle, les fournisseurs et le codec LaRuche.
+AppKit gère les fenêtres, l’icône de barre des menus, le bord réactif, la mémoire SQLite, les outils natifs et le client MCP local facultatif dans `Sources/Dood`. Un moteur Rust embarqué (`Engine/src/main.rs`) pilote les étapes, les budgets, la compaction et la journalisation sur tubes privés. WebKit affiche les scènes SVG embarquées. Les créations et réglages sont stockés dans `~/Library/Application Support/Doodarium/studio.json` avec `memory.sqlite`, `events.sqlite` et l’import/export `.dood`. [La documentation du moteur](docs/runtime.md) détaille le fonctionnement et la suite de vérification.
 
 | Module | Rôle |
 | --- | --- |
-| `Web/creatures.js`, `Web/rig.js` et `Web/catalog.js` | Silhouettes, pièces, bibliothèque visuelle unifiée et curseurs |
-| `Web/incubator.js` et `Web/vector.js` | Cuve animée, éditeur vectoriel par calques et variantes |
-| `Web/inbox.js`, `Web/runtime.js`, `Web/portraits.js` et `Web/social.js` | Fils, missions, visites de groupe, bulles en scène et miniatures |
-| `Web/commons.js`, `Web/habits.js` et `Web/edge.js` | Lieux communs, routines des animaux et bord réactif ancré |
-| `Web/worlds.js` et `Web/pods.js` | Décors, objets, animaux, caméra et fonction `podContext` |
-| `Web/life.js` | Routines autonomes, tri de profondeur 2.5D et interactions |
-| `Web/activity.js` | État des tâches et notifications |
-| `Web/app.js` et `Web/locales/` | Navigation, édition et traductions EN/FR |
+| `Engine/src/main.rs` et `Sources/Dood/Engine.swift` | Moteur Rust embarqué, budgets, compaction et journal SQLite |
+| `Sources/Dood/MemoryStore.swift` et `MCPClient.swift` | Mémoire locale hybride (FTS5 + sémantique), contradictions, MCP stdio |
+| `Sources/Dood/ToolAccess.swift`, `ToolRunner.swift`, `Checkpoints.swift` | Permissions natives, worktrees Git contrôlés et annulation persistante |
+| `Web/creatures.js`, `Web/rig.js` et `Web/catalog.js` | Silhouettes, pièces, queues orientées, bibliothèque visuelle et curseurs |
+| `Web/incubator.js`, `Web/vector.js` et `Web/exchange.js` | Cuve animée, éditeur vectoriel par calques et import/export `.dood` |
+| `Web/inbox.js`, `Web/timeline.js`, `Web/sessions.js`, `Web/social.js` | Fils, planning interactif, discussions temporaires, avis croisés et visites |
+| `Web/worlds.js`, `Web/decor.js`, `Web/pods.js`, `Web/habits.js` | Décors, CRT, mobilier, animaux animés, pelages unis et caméra |
+| `Web/life.js`, `Web/commons.js`, `Web/edge.js` | Routines autonomes, tri 2.5D, réactions agents, lieux communs et bord fixe |
+| `Web/app.js`, `Web/agent.js` et `Web/locales/` | Navigation, boucle agentique, outils différés et traductions EN/FR |
 
 ![DoodMeet](docs/screenshots/meet.png)
 
