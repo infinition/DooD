@@ -90,6 +90,7 @@ final class LLMClient {
       "model": model,
       "messages": payload["messages"] ?? [],
       "stream": true,
+      "stream_options": ["include_usage": true],
     ]
     if let tools = payload["tools"] as? [[String: Any]], !tools.isEmpty {
       body["tools"] = tools
@@ -136,6 +137,8 @@ final class LLMClient {
 
       var fullText = ""
       var toolCalls = [Int: LLMToolCallDelta]()
+      var usage: [String: Any]?
+      let startedAt = Date()
 
       for try await line in bytes.lines {
         if Task.isCancelled {
@@ -147,8 +150,14 @@ final class LLMClient {
         let dataPart = String(trimmed.dropFirst(5)).trimmingCharacters(in: .whitespaces)
         if dataPart == "[DONE]" { break }
         guard let data = dataPart.data(using: .utf8),
-          let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let choices = obj["choices"] as? [[String: Any]],
+          let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { continue }
+
+        if let u = obj["usage"] as? [String: Any], !u.isEmpty {
+          usage = u
+        }
+
+        guard let choices = obj["choices"] as? [[String: Any]],
           let first = choices.first
         else { continue }
 
@@ -186,12 +195,16 @@ final class LLMClient {
         ]
       }
 
-      onEvent([
+      var donePayload: [String: Any] = [
         "id": requestId,
         "type": "done",
         "text": fullText,
         "toolCalls": sortedTools,
-      ])
+        "model": model,
+        "durationMs": Int(Date().timeIntervalSince(startedAt) * 1000),
+      ]
+      if let usage { donePayload["usage"] = usage }
+      onEvent(donePayload)
     } catch is CancellationError {
       onEvent(["id": requestId, "type": "stopped"])
     } catch let urlError as URLError where urlError.code == .cancelled {

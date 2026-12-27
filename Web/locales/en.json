@@ -429,5 +429,22 @@
   "checkNow": "Check now",
   "checkingWatcher": "Checking watcher…",
   "pause": "Pause",
-  "resume": "Resume"
+  "resume": "Resume",
+  "approve": "Approve",
+  "deny": "Deny",
+  "approvalPrompt": "{name} requests permission to run {tool}",
+  "waitingApproval": "Waiting for approval ({name})…",
+  "toolDeniedNote": "Permission denied for {tool}.",
+  "autoApprove": "Auto-approve computer tools",
+  "copied": "Copied",
+  "setupAIHint": "Connect an API key or local model in Settings to chat with your Doods.",
+  "openAISettings": "Configure AI model",
+  "liveMeet": "DoodMeet Live",
+  "meetCheckIn": "Say a quick hello and share your current status.",
+  "webSearching": "{name} is searching the web: {q}",
+  "webFetching": "{name} is reading {url}",
+  "readingFile": "{name} inspected {path}",
+  "writingFile": "{name} wrote {path}",
+  "runningShell": "{name} ran: {cmd}",
+  "openingTarget": "{name} opened {target}"
 }

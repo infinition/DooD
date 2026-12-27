@@ -802,6 +802,12 @@ body:not(.messagesView) header .tools button:hover {
   color: #bcfb66 !important;
   font-weight: 500;
 }
+.setupLink {
+  font-size: 12px;
+  color: #ffd382 !important;
+  padding: 0 8px !important;
+  min-height: 26px !important;
+}
 .activityPill {
   display: flex;
   justify-content: center;
@@ -838,4 +844,212 @@ body:not(.messagesView) header .tools button:hover {
   font-size: 11px;
   background: #252525;
   border-radius: 8px;
+}
+/* Markdown rendering, message metadata and tool approval cards */
+.lineHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.lineHead small {
+  margin: 0 !important;
+}
+.metaBadge {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: #8f96b0;
+  background: #ffffff0c;
+  padding: 1px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.mdBody {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.mdBody > *:first-child {
+  margin-top: 0;
+}
+.mdBody > *:last-child {
+  margin-bottom: 0;
+}
+.mdBody p {
+  margin: 0 0 7px;
+}
+.mdBody .mdH {
+  margin: 10px 0 5px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #f4f6ff;
+}
+.mdBody code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: #0d101b;
+  border: 1px solid #ffffff16;
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: #c8f986;
+}
+.mdCode {
+  margin: 8px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #ffffff18;
+  background: #0b0d17;
+}
+.codeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  background: #141726;
+  border-bottom: 1px solid #ffffff12;
+  font-size: 11px;
+  color: #9ba3bd;
+}
+.codeHead .copyCode {
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-radius: 6px;
+  background: #ffffff12;
+  color: #e2e6f5;
+}
+.codeHead .copyCode:hover {
+  background: #ffffff24;
+}
+.mdCode pre {
+  margin: 0;
+  padding: 9px 11px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+}
+.mdCode pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #e6ebff;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+}
+.mdLink {
+  color: #7cc7ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.mdLink:hover {
+  color: #b4e0ff;
+}
+.mdList {
+  margin: 4px 0 8px;
+  padding-left: 19px;
+}
+.mdList li {
+  margin: 2px 0;
+}
+.mdQuote {
+  margin: 6px 0;
+  padding: 4px 10px;
+  border-left: 3px solid #bcfb6688;
+  color: #c3c8df;
+  background: #ffffff07;
+  border-radius: 0 8px 8px 0;
+}
+.mdHr {
+  border: 0;
+  border-top: 1px solid #ffffff1c;
+  margin: 8px 0;
+}
+.mdTableWrap {
+  overflow-x: auto;
+  margin: 8px 0;
+}
+.mdTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.mdTable th,
+.mdTable td {
+  border: 1px solid #ffffff1c;
+  padding: 5px 8px;
+  text-align: left;
+}
+.mdTable th {
+  background: #ffffff10;
+  font-weight: 700;
+}
+.approvalCard {
+  margin: 8px auto;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: #1f1b14;
+  border: 1px solid #ffbe5c66;
+  max-width: min(94%, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.approvalCard strong {
+  font-size: 12px;
+  color: #ffd382;
+}
+.approvalCard pre {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #0f111a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #e9ecf9;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.approvalOps {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.approvalOps button {
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.setupNotice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  margin: 10px auto;
+  max-width: 420px;
+  border-radius: 14px;
+  background: #1a1d2b;
+  border: 1px solid #ffffff1a;
+  text-align: center;
+}
+.setupNotice p {
+  margin: 0;
+  font-size: 13px;
+  color: #c5cbe0;
+}
+.setupNotice button {
+  min-height: 32px;
+  padding: 0 14px;
+}
+.meeting .mdBody {
+  font-size: 13px;
+}
+.meeting .answerRow .lineHead {
+  margin-bottom: 3px;
 }

@@ -172,7 +172,7 @@ function inbox() {
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
  <div class="scrollLog"></div>
  <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}
- ${compose === 'mission' ? `<input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI() ? `<small class="liveBadge" title="${esc(state.ai.baseURL)}">${esc(t('liveMode') + ' · ' + state.ai.model)}</small>` : `<small title="${t('offlineMsg')}">${t('localMode')}</small>`}</div>
+ ${compose === 'mission' ? `<input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI() ? `<small class="liveBadge" title="${esc(state.ai.baseURL)}">${esc(t('liveMode') + ' · ' + state.ai.model)}</small>` : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
  <div class="textRow"><textarea id="quick" rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
  <section class="agenda"></section>
  </main>`
@@ -218,22 +218,35 @@ function refreshInbox() {
   if (!$('.scrollLog')) return
   const lines = state.threads[threadId()]?.lines || []
   const log = $('.scrollLog')
-  log.innerHTML = lines.length
-    ? lines
-        .map((line) => {
-          if (line.activity) {
-            return `<div class="activityPill"><span>${esc(line.text)}</span></div>`
-          }
-          const m = state.tasks.find((m) => m.id === line.task)
-          const sender = byID(line.from)
-          const streamAttr = line.stream ? ` data-stream="${esc(line.stream)}"` : ''
-          const bubble = `<div class="line ${line.mine ? 'mine' : ''}"${streamAttr}><small>${esc(line.mine ? t('me') : byID(line.from)?.name || t('preview'))} · ${stamp(line.at)}</small><p>${esc(line.text)}</p>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
-          return sender && !line.mine
-            ? `<div class="answerRow" data-at="${line.at}">${thumbnail(sender)}${bubble}</div>`
-            : bubble
-        })
-        .join('')
-    : `<div class="chatStart">${thumbnail(byID(recipients[0]))}<p>${t('readyToTalk')}</p></div>`
+  const formatTime = (ts) => (typeof formatMessageTime === 'function' ? formatMessageTime(ts) : stamp(ts))
+  const formatMeta = (l) => (typeof formatMessageMeta === 'function' ? formatMessageMeta(l) : '')
+  const formatBody = (txt) => (typeof renderMarkdown === 'function' ? renderMarkdown(txt) : `<p>${esc(txt)}</p>`)
+  const approvalHTML =
+    typeof pendingApproval !== 'undefined' && pendingApproval && pendingApproval.threadKey === threadId()
+      ? `<div class="approvalCard"><strong>${esc(t('approvalPrompt').replace('{name}', pendingApproval.botName).replace('{tool}', pendingApproval.tool))}</strong><pre>${esc(pendingApproval.preview)}</pre><div class="approvalOps">${btn('denyTool:' + pendingApproval.id, t('deny'), 'deny', 'danger')}${btn('approveTool:' + pendingApproval.id, t('approve'), 'approve', 'primary')}</div></div>`
+      : ''
+  const emptyHTML =
+    typeof isLiveAI === 'function' && !isLiveAI()
+      ? `<div class="chatStart">${thumbnail(byID(recipients[0]))}<div class="setupNotice"><p>${t('setupAIHint')}</p>${btn('settings', t('openAISettings'), 'openAISettings', 'primary')}</div></div>`
+      : `<div class="chatStart">${thumbnail(byID(recipients[0]))}<p>${t('readyToTalk')}</p></div>`
+  log.innerHTML =
+    (lines.length
+      ? lines
+          .map((line) => {
+            if (line.activity) {
+              return `<div class="activityPill"><span>${esc(line.text)}</span></div>`
+            }
+            const m = state.tasks.find((m) => m.id === line.task)
+            const sender = byID(line.from)
+            const streamAttr = line.stream ? ` data-stream="${esc(line.stream)}"` : ''
+            const who = line.mine ? t('me') : sender?.name || t('brand')
+            const bubble = `<div class="line ${line.mine ? 'mine' : ''}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small>${formatMeta(line)}</div><div class="mdBody">${formatBody(line.text)}</div>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
+            return sender && !line.mine
+              ? `<div class="answerRow" data-at="${line.at}">${thumbnail(sender)}${bubble}</div>`
+              : bubble
+          })
+          .join('')
+      : emptyHTML) + approvalHTML
   for (const row of log.querySelectorAll('.answerRow')) {
     const remaining = 1450 - (Date.now() - Number(row.dataset.at))
     if (remaining > 0 && !state.reduce) {
@@ -321,19 +334,25 @@ function deliver() {
   })
   const key = threadId()
   const useLive = typeof isLiveAI === 'function' && isLiveAI()
-  if (useLive) {
-    drafts.delete(draftKey())
-    $('#quick').value = ''
-    $('#quick').style.height = 'auto'
-    if ($('#due')) $('#due').value = ''
-    save()
-    if (recipients.length > 1 && !document.querySelector('[data-action="reopen:' + threadId() + '"]')) render()
-    else refreshInbox()
-    runLiveConversation(request, key)
-    $('#quick').focus()
+  if (!useLive) {
+    lines.pop()
+    toast(t('setupAIHint'))
+    if (bridge) {
+      menu = 'settings'
+      render()
+    }
     return
   }
-  let sending = true
+  drafts.delete(draftKey())
+  $('#quick').value = ''
+  $('#quick').style.height = 'auto'
+  if ($('#due')) $('#due').value = ''
+  save()
+  if (recipients.length > 1 && !document.querySelector('[data-action="reopen:' + threadId() + '"]')) render()
+  else refreshInbox()
+  runLiveConversation(request, key)
+  $('#quick').focus()
+  return
   const accept = (event) => {
     if (!collectReply(state.threads[key], request, event, t) || sending) return
     save()

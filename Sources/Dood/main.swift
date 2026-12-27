@@ -265,6 +265,32 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       monitor.checkNow(id: value)
     case "notifyEdge":
       if let idx = Int(value) { edge.notify(botIndex: idx) }
+    case "openURL":
+      if let url = URL(string: value), ["http", "https", "mailto"].contains(url.scheme?.lowercased())
+      {
+        NSWorkspace.shared.open(url)
+      }
+    case "runTool":
+      let targetView = message.webView
+      if let data = value.data(using: .utf8),
+        let req = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let callId = req["id"] as? String,
+        let name = req["name"] as? String
+      {
+        let args = req["args"] as? [String: Any] ?? [:]
+        Task {
+          let result = await ToolRunner.run(name: name, args: args)
+          let payload: [String: Any] = ["id": callId, "result": result]
+          if let json = try? JSONSerialization.data(withJSONObject: payload),
+            let str = String(data: json, encoding: .utf8)
+          {
+            await MainActor.run {
+              targetView?.callAsyncJavaScript(
+                "window.onToolResult?.(val)", arguments: ["val": str], in: nil, in: .page)
+            }
+          }
+        }
+      }
     default: break
     }
   }

@@ -97,21 +97,8 @@ function sendFromScene(g) {
     })
     return
   }
-  const accept = (event) => {
-    collectReply(existing, request, event, t)
-  }
-  try {
-    const pending = runtime.dispatch(request, accept)
-    pending?.catch(() => accept({ type: 'error' }))
-  } catch {
-    accept({ type: 'error' })
-  }
-  save()
-  clearTimeout(visitTimer)
-  visitTimer = setTimeout(() => {
-    if (state.social === g) render()
-  }, visitDuration + 40)
-  playReplies(g, 120)
+  existing.lines.pop()
+  toast(t('setupAIHint'))
 }
 function gatherInScene(g) {
   const members = g.ids.map((id) => actors.find((a) => a.bot.id === id)).filter(Boolean)

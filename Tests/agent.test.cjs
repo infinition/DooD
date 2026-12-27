@@ -113,3 +113,35 @@ test('ReAct loop executes ask_dood, schedule_mission and create_watcher end-to-e
     ['ooze', 'Brainy confirmed, mission and watcher ready.'],
   ])
 })
+
+test('mutating computer tools wait for explicit user approval unless autoApprove is enabled', async () => {
+  let calls = 0
+  let nativeRan = false
+  const { ctx, state } = sandbox((req) => {
+    calls++
+    if (calls === 1) {
+      return {
+        toolCalls: [{ id: 'sh1', name: 'run_shell', arguments: JSON.stringify({ command: 'echo hi' }) }],
+      }
+    }
+    return { text: 'Understood, I did not run it.' }
+  })
+  const origPost = ctx.post
+  ctx.post = (action, value) => {
+    if (action === 'runTool') nativeRan = true
+    return origPost(action, value)
+  }
+
+  const runPromise = ctx.runLiveConversation(
+    { id: 'r2', kind: 'conversation', members: ['ooze'], created: Date.now() },
+    'ooze',
+  )
+  await new Promise((r) => setTimeout(r, 10))
+  const pending = runInNewContext('pendingApproval', ctx)
+  assert.ok(pending)
+  assert.equal(pending.tool, 'run_shell')
+  ctx.resolveToolApproval(pending.id, false)
+  await runPromise
+  assert.equal(nativeRan, false)
+  assert(state.threads.ooze.lines.some((l) => l.text === 'Understood, I did not run it.'))
+})

@@ -6,10 +6,24 @@ const AI_PRESETS = {
   custom: { baseURL: '', model: '' },
 }
 
+const MUTATING_TOOLS = new Set(['write_file', 'run_shell', 'open_mac'])
+const NATIVE_TOOLS = new Set([
+  'web_search',
+  'web_fetch',
+  'list_files',
+  'read_file',
+  'search_files',
+  'write_file',
+  'run_shell',
+  'open_mac',
+])
+
 let hasApiKey = false
 let aiTestMessage = ''
 let activeRun = null
+let pendingApproval = null
 const pendingLLM = new Map()
+const pendingTools = new Map()
 
 function defaultAI() {
   return {
@@ -17,6 +31,7 @@ function defaultAI() {
     preset: 'deepseek',
     baseURL: 'https://api.deepseek.com',
     model: 'deepseek-v4-flash',
+    autoApprove: false,
   }
 }
 
@@ -52,6 +67,127 @@ function modelForBot(bot) {
 
 function agentTools(allowAskDood = true) {
   const list = [
+    {
+      type: 'function',
+      function: {
+        name: 'web_search',
+        description:
+          'Search the live web for current facts, documentation, news, products or links. Always use this when you need up-to-date online information.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Search query string.' },
+            max_results: { type: 'integer', description: 'Number of results (1-10, default 5).' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'web_fetch',
+        description:
+          'Fetch and extract readable text from a public http/https webpage URL (for reading an article, docs page or search result).',
+        parameters: {
+          type: 'object',
+          properties: {
+            url: { type: 'string', description: 'Full http:// or https:// URL to fetch.' },
+            max_chars: { type: 'integer', description: 'Max characters to return (default 9000).' },
+          },
+          required: ['url'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'list_files',
+        description: 'List files and folders inside a local macOS directory path (supports ~).',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Directory path, e.g. ~/Desktop or ~/Coding.' },
+          },
+          required: ['path'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'read_file',
+        description: 'Read UTF-8 text lines from a local file on the Mac (supports ~).',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'File path.' },
+            start_line: { type: 'integer', description: 'First line number (1-based).' },
+            end_line: { type: 'integer', description: 'Last line number (optional).' },
+          },
+          required: ['path'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'search_files',
+        description: 'Search filenames and text content recursively inside a local folder (supports ~).',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Root directory to search.' },
+            query: { type: 'string', description: 'Case-insensitive text or filename fragment.' },
+          },
+          required: ['path', 'query'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'write_file',
+        description: 'Create or overwrite a local text file on the Mac (asks user approval first unless auto-approve is enabled).',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Destination file path (supports ~).' },
+            content: { type: 'string', description: 'Full UTF-8 text content to write.' },
+          },
+          required: ['path', 'content'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'run_shell',
+        description: 'Execute a macOS zsh shell command (asks user approval first unless auto-approve is enabled).',
+        parameters: {
+          type: 'object',
+          properties: {
+            command: { type: 'string', description: 'Shell command to execute.' },
+            cwd: { type: 'string', description: 'Optional working directory (supports ~).' },
+          },
+          required: ['command'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'open_mac',
+        description: 'Open a URL in the default browser, a local file/folder in Finder, or a macOS app.',
+        parameters: {
+          type: 'object',
+          properties: {
+            target: { type: 'string', description: 'URL, file path, or app name (e.g. Safari, Notes).' },
+          },
+          required: ['target'],
+        },
+      },
+    },
     {
       type: 'function',
       function: {
@@ -182,7 +318,8 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '') {
     activeMissions.length ? `Current planned/active missions:\n${activeMissions.join('\n')}` : '',
     activeWatchers.length ? `Active watchers:\n${activeWatchers.join('\n')}` : '',
     `Current local date/time: ${new Date().toString()} (ISO: ${new Date().toISOString()}).`,
-    `Rules: Reply naturally in ${langName} unless the user writes in another language. Stay concise, clear, useful and true to your character. Never use em dashes. Use tools when the user asks to consult another Dood, collaborate, schedule/plan something, or watch/monitor a URL, file or reminder. Never claim you scheduled or created a watcher unless you actually called the tool.`,
+    `Capabilities: You have REAL web tools (web_search, web_fetch), REAL macOS computer tools (list_files, read_file, search_files, write_file, run_shell, open_mac), teammate consultation (ask_dood), mission scheduling (schedule_mission) and persistent background watchers (create_watcher).`,
+    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Use tools proactively whenever the user asks to look something up online, inspect/edit files, run a command, consult another Dood, schedule something or watch a target. Never invent tool results or claim an action succeeded unless the tool returned ok:true.`,
     extraNote || '',
   ]
   return lines.filter(Boolean).join('\n\n')
@@ -222,6 +359,28 @@ function callNativeLLM(payload, onToken) {
   })
 }
 
+function callNativeTool(name, args) {
+  return new Promise((resolve) => {
+    const id = newID()
+    pendingTools.set(id, (result) => {
+      pendingTools.delete(id)
+      resolve(result)
+    })
+    post('runTool', JSON.stringify({ id, name, args }))
+  })
+}
+
+window.onToolResult = (raw) => {
+  let ev
+  try {
+    ev = JSON.parse(raw)
+  } catch {
+    return
+  }
+  const fn = pendingTools.get(ev.id)
+  if (fn) fn(ev.result ?? { ok: false, error: 'Empty tool result' })
+}
+
 window.onLLMEvent = (raw) => {
   let ev
   try {
@@ -234,7 +393,13 @@ window.onLLMEvent = (raw) => {
   if (ev.type === 'token') {
     entry.onToken?.(ev.text || '')
   } else if (ev.type === 'done') {
-    entry.resolve({ text: ev.text || '', toolCalls: ev.toolCalls || [] })
+    entry.resolve({
+      text: ev.text || '',
+      toolCalls: ev.toolCalls || [],
+      usage: ev.usage || null,
+      model: ev.model || '',
+      durationMs: ev.durationMs || 0,
+    })
   } else if (ev.type === 'stopped') {
     entry.resolve({ text: '', toolCalls: [], stopped: true })
   } else if (ev.type === 'error') {
@@ -244,7 +409,7 @@ window.onLLMEvent = (raw) => {
 
 window.onKeyStatus = (has) => {
   hasApiKey = !!has
-  if (menu === 'settings' || page === 'chat') render()
+  if (menu === 'settings' || page === 'chat' || page === 'meet') render()
 }
 
 window.onAITestResult = (raw) => {
@@ -271,7 +436,42 @@ function updateLiveStatus(text) {
   }
 }
 
+function resolveToolApproval(id, approved) {
+  if (!pendingApproval || pendingApproval.id !== id) return
+  const fn = pendingApproval.resolve
+  pendingApproval = null
+  if (page === 'chat') refreshInbox()
+  fn(approved)
+}
+
+function requestToolApproval(bot, toolName, args, threadKey) {
+  if (state.ai?.autoApprove) return Promise.resolve(true)
+  const preview =
+    toolName === 'run_shell'
+      ? (args.cwd ? `cd ${args.cwd} && ` : '') + (args.command || '')
+      : toolName === 'write_file'
+        ? `${args.path}\n(${String(args.content || '').length} chars)`
+        : `${args.target || ''}`
+  return new Promise((resolve) => {
+    pendingApproval = {
+      id: newID(),
+      threadKey,
+      botName: bot.name,
+      tool: toolName,
+      preview,
+      resolve,
+    }
+    updateLiveStatus(t('waitingApproval').replace('{name}', bot.name))
+    if (page === 'chat') refreshInbox()
+  })
+}
+
 function stopActiveTurn() {
+  if (pendingApproval) {
+    const fn = pendingApproval.resolve
+    pendingApproval = null
+    fn(false)
+  }
   if (!activeRun) return
   activeRun.cancelled = true
   for (const id of activeRun.requestIds) post('llmCancel', id)
@@ -297,9 +497,14 @@ function resolveAssignees(names, fallbackBot) {
 }
 
 function pushActivityLine(threadObj, key, text) {
+  if (!threadObj) return
   threadObj.lines.push({ activity: true, text, at: Date.now() })
   save()
   if (page === 'chat' && threadId() === key) refreshInbox()
+}
+
+function renderMessageHTML(text) {
+  return typeof renderMarkdown === 'function' ? renderMarkdown(text) : `<p>${esc(text)}</p>`
 }
 
 function streamIntoThread(threadObj, key, bot, streamId, delta) {
@@ -311,15 +516,26 @@ function streamIntoThread(threadObj, key, bot, streamId, delta) {
   }
   line.text += delta
   if (page === 'chat' && threadId() === key) {
-    const p = document.querySelector(`[data-stream="${streamId}"] p`)
-    if (p) {
-      p.textContent = line.text
+    const body = document.querySelector(`[data-stream="${streamId}"] .mdBody`)
+    if (body) {
+      body.innerHTML = renderMessageHTML(line.text)
       const log = $('.scrollLog')
       if (log) log.scrollTop = log.scrollHeight
     } else {
       refreshInbox()
     }
   }
+}
+
+function summarizeToolActivity(bot, name, args) {
+  if (name === 'web_search') return t('webSearching').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || '', 64))
+  if (name === 'web_fetch') return t('webFetching').replace('{name}', bot.name).replace('{url}', shortSpeech(args.url || '', 64))
+  if (name === 'list_files' || name === 'read_file' || name === 'search_files')
+    return t('readingFile').replace('{name}', bot.name).replace('{path}', shortSpeech(args.path || '', 64))
+  if (name === 'write_file') return t('writingFile').replace('{name}', bot.name).replace('{path}', shortSpeech(args.path || '', 64))
+  if (name === 'run_shell') return t('runningShell').replace('{name}', bot.name).replace('{cmd}', shortSpeech(args.command || '', 64))
+  if (name === 'open_mac') return t('openingTarget').replace('{name}', bot.name).replace('{target}', shortSpeech(args.target || '', 64))
+  return `${bot.name}: ${name}`
 }
 
 async function runDoodTurn({
@@ -340,8 +556,14 @@ async function runDoodTurn({
       ]
     : buildConversationMessages(bot, threadObj, groupIds, extraNote)
   const allowAsk = hop < 2
-  const tools = directQuestion ? agentTools(false).filter((x) => x.function.name === 'list_schedule') : agentTools(allowAsk)
-  const maxSteps = 4
+  const tools = directQuestion
+    ? agentTools(false).filter((x) =>
+        ['web_search', 'web_fetch', 'list_files', 'read_file', 'search_files', 'list_schedule'].includes(
+          x.function.name,
+        ),
+      )
+    : agentTools(allowAsk)
+  const maxSteps = 8
   let finalReply = ''
 
   for (let step = 0; step < maxSteps; step++) {
@@ -356,7 +578,7 @@ async function runDoodTurn({
         messages,
         tools,
         temperature: 0.7,
-        maxTokens: 1200,
+        maxTokens: 1600,
       },
       (chunk) => {
         if (run.cancelled) return
@@ -370,9 +592,16 @@ async function runDoodTurn({
     const text = (result.text || streamed || '').trim()
     const toolCalls = result.toolCalls || []
 
+    let targetLine = threadObj.lines.findLast((l) => l.stream === streamId && l.from === bot.id)
     if (!toolCalls.length) {
-      if (text && !streamed) {
-        threadObj.lines.push({ from: bot.id, text, at: Date.now() })
+      if (text && !targetLine) {
+        targetLine = { from: bot.id, text, at: Date.now() }
+        threadObj.lines.push(targetLine)
+      }
+      if (targetLine) {
+        if (result.usage) targetLine.usage = result.usage
+        if (result.durationMs) targetLine.durationMs = result.durationMs
+        if (result.model) targetLine.model = result.model
       }
       finalReply = text
       save()
@@ -380,7 +609,12 @@ async function runDoodTurn({
       return finalReply
     }
 
-    // Remove partial pre-tool text only if empty; keep assistant tool-call turn in ReAct history
+    if (targetLine) {
+      if (result.usage) targetLine.usage = result.usage
+      if (result.durationMs) targetLine.durationMs = result.durationMs
+      if (result.model) targetLine.model = result.model
+    }
+
     messages.push({
       role: 'assistant',
       content: text || null,
@@ -417,6 +651,21 @@ async function runDoodTurn({
 
 async function executeAgentTool(name, args, ctx) {
   const { bot, threadObj, threadKey, groupIds, hop, run } = ctx
+
+  if (NATIVE_TOOLS.has(name)) {
+    const activity = summarizeToolActivity(bot, name, args)
+    if (MUTATING_TOOLS.has(name)) {
+      const approved = await requestToolApproval(bot, name, args, threadKey)
+      if (!approved || run.cancelled) {
+        pushActivityLine(threadObj, threadKey, t('toolDeniedNote').replace('{tool}', name))
+        return { ok: false, error: 'User denied permission for this action.' }
+      }
+    }
+    pushActivityLine(threadObj, threadKey, activity)
+    updateLiveStatus(activity)
+    return await callNativeTool(name, args)
+  }
+
   if (name === 'ask_dood') {
     const peer = findDoodByName(args.target_name)
     if (!peer || peer.id === bot.id) {
@@ -445,7 +694,7 @@ async function executeAgentTool(name, args, ctx) {
       threadKey,
       groupIds: visitIds,
       directQuestion: `[${bot.name}]: ${question}`,
-      extraNote: `${bot.name} is consulting you directly. Answer ONLY ${bot.name}'s question concisely in your own role and personality. Do not create duplicate missions or watchers unless explicitly asked in this question.`,
+      extraNote: `${bot.name} is consulting you directly. Answer ONLY ${bot.name}'s question concisely in your own role and personality. You may use read-only search/fetch/file tools if needed, but do not create duplicate missions or watchers.`,
       hop: hop + 1,
       run,
     })
@@ -563,7 +812,7 @@ async function runLiveConversation(request, threadKey) {
     if (request.kind === 'mission') {
       state.tasks.push({ ...request, live: true })
       const note = t(request.due > request.created + 1500 ? 'plannedMsg' : 'newMission')
-      threadObj.lines.push({ from: request.members[0], text: note, at: Date.now() })
+      threadObj.lines.push({ activity: true, text: note, at: Date.now() })
       save()
       if (page === 'chat' && threadId() === threadKey) refreshInbox()
       return
@@ -600,6 +849,83 @@ async function runLiveConversation(request, threadKey) {
   }
 }
 
+async function runLiveMeet(text, targetIdx = -1) {
+  if (!isLiveAI()) {
+    toast(t('setupAIHint'))
+    return
+  }
+  const speakers =
+    targetIdx >= 0
+      ? [state.bots[targetIdx]].filter((b) => b && !b.sleep)
+      : state.bots.filter((b) => !b.sleep)
+  if (!speakers.length) {
+    toast(t(targetIdx >= 0 ? 'sleeping' : 'quiet'))
+    return
+  }
+  if (text) {
+    historyLog.push({ mine: true, name: t('me'), text, at: Date.now() })
+    historyLog = historyLog.slice(-60)
+    if (page === 'meet') render()
+  }
+  if (activeRun) stopActiveTurn()
+  const run = { requestIds: new Set(), cancelled: false, status: '' }
+  activeRun = run
+  const tempThread = {
+    id: 'meet-session',
+    lines: historyLog.map((entry) =>
+      entry.mine
+        ? { mine: true, text: entry.text, at: entry.at }
+        : { from: entry.id, text: entry.text, at: entry.at },
+    ),
+  }
+  try {
+    for (const bot of speakers) {
+      if (run.cancelled) break
+      const tileIdx = state.bots.indexOf(bot)
+      const tile = document.querySelectorAll('.tile')[tileIdx]
+      tile?.classList.add('talk')
+      const reply = await runDoodTurn({
+        bot,
+        threadObj: tempThread,
+        threadKey: '__meet__',
+        groupIds: speakers.map((b) => b.id),
+        extraNote:
+          'You are live on DoodMeet video call. Answer concisely in 1-4 sentences (with Markdown/links if using web search).',
+        hop: 0,
+        run,
+      })
+      tile?.classList.remove('talk')
+      const lastLine = tempThread.lines.findLast((l) => l.from === bot.id)
+      if (reply || lastLine?.text) {
+        historyLog.push({
+          id: bot.id,
+          name: bot.name,
+          text: lastLine?.text || reply,
+          at: Date.now(),
+          usage: lastLine?.usage,
+          durationMs: lastLine?.durationMs,
+          model: lastLine?.model,
+        })
+        historyLog = historyLog.slice(-60)
+        if (page === 'meet') {
+          render()
+          const updatedTile = document.querySelectorAll('.tile')[tileIdx]
+          express(updatedTile, 'laugh')
+          updatedTile?.classList.add('happy', 'talk')
+          if (!state.reduce && updatedTile) sparkle(updatedTile, 'star')
+          setTimeout(() => updatedTile?.classList.remove('talk', 'happy'), 1700)
+        }
+      }
+    }
+  } catch (err) {
+    historyLog.push({ name: 'DoodMeet', text: `${t('runtimeError')} (${err?.message || err})`, at: Date.now() })
+    if (page === 'meet') render()
+  } finally {
+    if (activeRun === run) activeRun = null
+    updateLiveStatus('')
+  }
+}
+
 async function runLiveMission(m) {
   const lead = byID(m.members[0])
   if (!lead) return
@@ -609,7 +935,7 @@ async function runLiveMission(m) {
   if (!activeRun) activeRun = run
   try {
     pushActivityLine(threadObj, key, t('missionStartedNote').replace('{title}', shortSpeech(m.text, 64)))
-    const extra = `You are now executing a scheduled mission assigned to you: "${m.text}". Deliver a concrete, concise result directly. You may consult other Doods or create a watcher if helpful.`
+    const extra = `You are now executing a scheduled mission assigned to you: "${m.text}". Use your real web/computer/teammate tools if needed and deliver a concrete result directly.`
     for (const id of m.members) {
       const bot = byID(id)
       if (!bot) continue

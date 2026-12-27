@@ -215,12 +215,13 @@ function popup() {
  <label class="stackField">${t('apiUrl')}<input id="aiUrl" value="${esc(ai.baseURL || '')}" placeholder="https://api.deepseek.com"></label>
  <label class="stackField">${t('modelId')}<input id="aiModel" value="${esc(ai.model || '')}" placeholder="deepseek-v4-flash"></label>
  <label class="stackField">${t('apiKey')}<input id="aiKey" type="password" autocomplete="off" placeholder="${esc(hasApiKey ? t('keySaved') : t('keyPlaceholder'))}"></label>
+ ${btn('toggleAutoApprove', t('autoApprove') + `<span class="switch ${ai.autoApprove ? 'on' : ''}"></span>`, 'autoApprove')}
  <div class="aiActions">${btn('saveApiKey', t('saveKey'), 'saveKey', 'primary')}${hasApiKey ? btn('clearApiKey', t('clearKey'), 'clearKey', 'danger') : ''}${btn('testApi', t('testAI'), 'testAI')}</div>
- <small id="aiTestStatus" role="status">${esc(aiTestMessage || (hasApiKey ? t('keyInKeychain') : t('localMode')))}</small>
+ <small id="aiTestStatus" role="status">${esc(aiTestMessage || (hasApiKey ? t('keyInKeychain') : t('setupAIHint')))}</small>
  </div>`
      : ''
  }
- <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p><small>${t(isLiveAI() ? 'liveMode' : 'local')}</small>`
+ <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p><small>${t(isLiveAI() ? 'liveMode' : 'openAISettings')}</small>`
   }
   if (menu === 'help')
     html = `<h3>${t('help')}</h3><p>${t('instructions')}</p>${page === 'pods' ? '<p>' + t('podHint') + '</p>' : ''}`
@@ -233,9 +234,10 @@ function popup() {
 function scene() {
   const pod = page === 'pods',
     room = pod ? current().room : state.common
+  const activeJob = !pod && state.job
   return `<main class="habitat"><section class="frame panorama ${pod ? 'privateRoom' : 'publicRoom'} ${state.night ? 'night' : ''}">
  <div id="stage">${pod ? landscape(room) + wing(room, false) + wing(room, true) + monitor(current()) : commonRoom(room)}</div>${podTools(pod)}
- ${pod ? '' : btn('simulate', t(phase()), 'simulate', 'glass jobControl')}
+ ${activeJob ? btn('quick', t(phase()), 'openChat', 'glass jobControl') : ''}
  <div class="hud">${btn('rooms', icon('room') + t((pod ? worlds : venues)[room]) + icon('down'), 'room', 'glass')}<div>${ib(state.night ? 'day' : 'night', 'night', 'glass')}${ib('help', 'help', 'glass')}</div></div>
  </section>${pod ? `<section class="furniture">${furnitureBar()}</section>` : ''}
  <footer></footer></main>`
@@ -327,11 +329,26 @@ function wireForge() {
   })
 }
 function meet() {
+  const formatTime = (ts) => (typeof formatMessageTime === 'function' ? formatMessageTime(ts) : '')
+  const formatMeta = (l) => (typeof formatMessageMeta === 'function' ? formatMessageMeta(l) : '')
+  const formatBody = (txt) => (typeof renderMarkdown === 'function' ? renderMarkdown(txt) : `<p>${esc(txt)}</p>`)
+  const headText = isLiveAI() ? `${t('liveMeet')} · ${state.ai.model}` : t('openAISettings')
   return `<main class="meeting"><section class="cards">${state.bots.map((b, i) => btn('react:' + i, miniRoom(b, i) + `<b>${esc(b.name)}</b>`, 'respond', 'tile')).join('')}</section>
- <section class="chat"><div class="chatHead"><span>${t('demo')}</span>${ib('erase', 'clear')}</div>
- <div id="messages">${historyLog.map(([name, msg, id]) => `<div class="answerRow">${byID(id) ? thumbnail(byID(id)) : ''}<p><b>${esc(name || t('me'))}</b>${esc(msg)}</p></div>`).join('')}</div>
+ <section class="chat"><div class="chatHead"><span>${esc(headText)}</span>${ib('erase', 'clear')}</div>
+ <div id="messages">${
+   historyLog.length
+     ? historyLog
+         .map((entry) => {
+           const sender = entry.id ? byID(entry.id) : null
+           return `<div class="answerRow">${sender ? thumbnail(sender) : ''}<div class="line ${entry.mine ? 'mine' : ''}"><div class="lineHead"><small>${esc(entry.name || t('me'))}${entry.at ? ' · ' + esc(formatTime(entry.at)) : ''}</small>${formatMeta(entry)}</div><div class="mdBody">${formatBody(entry.text)}</div></div></div>`
+         })
+         .join('')
+     : !isLiveAI()
+       ? `<div class="setupNotice"><p>${t('setupAIHint')}</p>${btn('settings', t('openAISettings'), 'openAISettings', 'primary')}</div>`
+       : ''
+ }</div>
  <form><select id="audience">${[t('group'), ...state.bots.map((b) => b.name)].map((s, i) => `<option value="${i - 1}" ${audience === i - 1 ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
- <div><input id="msg" maxlength="400" placeholder="${t('message')}">${btn('send', icon('send'), 'send', 'primary')}</div></form></section></main>`
+ <div><input id="msg" maxlength="1000" placeholder="${t('message')}">${btn('send', icon('send'), 'send', 'primary')}</div></form></section></main>`
 }
 function respond(i) {
   const bot = state.bots[i]
@@ -339,26 +356,29 @@ function respond(i) {
     toast(t('sleeping'))
     return
   }
-  historyLog.push([bot.name, t('reply' + bot.mood), bot.id])
-  historyLog = historyLog.slice(-60)
-  render()
-  const tile = document.querySelectorAll('.tile')[i]
-  express(tile, 'laugh')
-  tile.classList.add('happy', 'talk')
-  if (!state.reduce) sparkle(tile, 'star')
-  setTimeout(() => tile.classList.remove('talk', 'happy'), 1700)
-  $('#msg').focus()
+  if (!isLiveAI()) {
+    toast(t('setupAIHint'))
+    if (bridge) {
+      menu = 'settings'
+      render()
+    }
+    return
+  }
+  runLiveMeet(t('meetCheckIn'), i)
 }
 function submit() {
   const s = $('#msg').value.trim()
   if (!s) return
-  historyLog.push(['', s])
-  let i =
-    audience === -1 ? pick(state.bots.map((b, i) => (b.sleep ? -1 : i)).filter((i) => i >= 0)) : audience
-  if (i === undefined || state.bots[i].sleep) {
-    render()
-    toast(t(i === undefined ? 'quiet' : 'sleeping'))
-  } else respond(i)
+  if (!isLiveAI()) {
+    toast(t('setupAIHint'))
+    if (bridge) {
+      menu = 'settings'
+      render()
+    }
+    return
+  }
+  $('#msg').value = ''
+  runLiveMeet(s, audience)
 }
 function render() {
   clearLife()
@@ -500,6 +520,13 @@ function action(key) {
     state.ai.enabled = !state.ai.enabled
     aiTestMessage = ''
   }
+  if (k === 'toggleAutoApprove') {
+    state.ai.autoApprove = !state.ai.autoApprove
+  }
+  if (k === 'approveTool' || k === 'denyTool') {
+    if (typeof resolveToolApproval === 'function') resolveToolApproval(v, k === 'approveTool')
+    return
+  }
   if (k === 'saveApiKey') {
     const raw = $('#aiKey')?.value?.trim() || ''
     if (!raw) {
@@ -640,6 +667,24 @@ function action(key) {
   render()
 }
 app.onclick = (e) => {
+  const link = e.target.closest('a.mdLink[data-url]')
+  if (link) {
+    e.preventDefault()
+    const url = link.dataset.url
+    if (bridge) post('openURL', url)
+    else window.open(url, '_blank', 'noopener,noreferrer')
+    return
+  }
+  const copyBtn = e.target.closest('[data-copy-code]')
+  if (copyBtn) {
+    const code = copyBtn.closest('.mdCode')?.querySelector('pre code')?.textContent || ''
+    if (code && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).catch(() => {})
+    }
+    copyBtn.textContent = t('copied')
+    setTimeout(() => (copyBtn.textContent = t('copy')), 1300)
+    return
+  }
   const el = e.target.closest('[data-action]')
   if (el) action(el.dataset.action)
 }

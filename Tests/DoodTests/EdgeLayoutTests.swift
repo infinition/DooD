@@ -55,4 +55,21 @@ final class EdgeLayoutTests: XCTestCase {
     XCTAssertTrue(LLMURLBuilder.isLocalEndpoint("http://127.0.0.1:11434/v1"))
     XCTAssertFalse(LLMURLBuilder.isLocalEndpoint("https://api.deepseek.com"))
   }
+
+  func testToolRunnerParsesSearchAndReadableHTML() {
+    let ddg = """
+      <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fswift.org%2F&amp;rut=1">Swift.org &amp; Docs</a>
+      <a class="result__snippet">The <b>Swift</b> programming language.</a>
+      """
+    let parsed = ToolRunner.parseDuckDuckGoHTML(ddg, limit: 5)
+    XCTAssertEqual(parsed.count, 1)
+    XCTAssertEqual(parsed[0]["url"], "https://swift.org/")
+    XCTAssertEqual(parsed[0]["title"], "Swift.org & Docs")
+    XCTAssertEqual(parsed[0]["snippet"], "The Swift programming language.")
+
+    let text = ToolRunner.htmlToReadableText(
+      "<html><head><style>body{}</style></head><body><h1>Hello</h1><script>bad()</script><p>World &amp; Dood</p></body></html>"
+    )
+    XCTAssertEqual(text, "Hello\nWorld & Dood")
+  }
 }

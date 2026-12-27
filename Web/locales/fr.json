@@ -429,5 +429,22 @@
   "checkNow": "Vérifier",
   "checkingWatcher": "Vérification en cours…",
   "pause": "Pause",
-  "resume": "Reprendre"
+  "resume": "Reprendre",
+  "approve": "Autoriser",
+  "deny": "Refuser",
+  "approvalPrompt": "{name} demande l’autorisation d’exécuter {tool}",
+  "waitingApproval": "En attente de validation ({name})…",
+  "toolDeniedNote": "Autorisation refusée pour {tool}.",
+  "autoApprove": "Auto-valider les actions Mac",
+  "copied": "Copié",
+  "setupAIHint": "Configure une clé API ou un modèle local dans Réglages pour discuter avec tes Doods.",
+  "openAISettings": "Configurer le modèle IA",
+  "liveMeet": "DoodMeet en direct",
+  "meetCheckIn": "Fais un rapide coucou et partage ton statut actuel.",
+  "webSearching": "{name} cherche sur le web : {q}",
+  "webFetching": "{name} lit {url}",
+  "readingFile": "{name} a inspecté {path}",
+  "writingFile": "{name} a écrit {path}",
+  "runningShell": "{name} a exécuté : {cmd}",
+  "openingTarget": "{name} a ouvert {target}"
 }
