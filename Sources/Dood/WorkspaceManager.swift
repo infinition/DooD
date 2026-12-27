@@ -1,82 +1,11 @@
 import AppKit
 import Foundation
 
-struct FileCheckpoint: Codable {
-  let id: String
-  let path: String
-  let existed: Bool
-  let backupPath: String?
-  let at: Int64
-}
-
 struct SkillMeta: Codable {
   let slug: String
   let name: String
   let description: String
   let path: String
-}
-
-final class CheckpointStore: @unchecked Sendable {
-  static let shared = CheckpointStore()
-  private let queue = DispatchQueue(label: "com.infinition.Dood.checkpoints")
-  private var items = [String: FileCheckpoint]()
-  private let root: URL = {
-    let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("Doodarium/checkpoints")
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    return dir
-  }()
-
-  func recordBeforeWrite(path: String) -> String {
-    let id = UUID().uuidString.prefix(12).lowercased()
-    let fm = FileManager.default
-    let existed = fm.fileExists(atPath: path)
-    var backupPath: String?
-    if existed, let data = try? Data(contentsOf: URL(fileURLWithPath: path)) {
-      let dest = root.appendingPathComponent("\(id).bak")
-      if (try? data.write(to: dest, options: .atomic)) != nil {
-        backupPath = dest.path
-      }
-    }
-    let cp = FileCheckpoint(
-      id: id,
-      path: path,
-      existed: existed,
-      backupPath: backupPath,
-      at: Int64(Date().timeIntervalSince1970 * 1000))
-    queue.sync { items[id] = cp }
-    return id
-  }
-
-  func undo(id: String) -> [String: Any] {
-    let cp: FileCheckpoint? = queue.sync { items.removeValue(forKey: id) }
-    guard let cp else {
-      return ["ok": false, "id": id, "error": "Checkpoint not found or already undone"]
-    }
-    let fm = FileManager.default
-    let targetURL = URL(fileURLWithPath: cp.path)
-    do {
-      if cp.existed {
-        guard let bp = cp.backupPath,
-          let data = try? Data(contentsOf: URL(fileURLWithPath: bp))
-        else {
-          return ["ok": false, "id": id, "error": "Backup file missing"]
-        }
-        try fm.createDirectory(
-          at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: targetURL, options: .atomic)
-        try? fm.removeItem(atPath: bp)
-        return ["ok": true, "id": id, "path": cp.path, "action": "restored"]
-      } else {
-        if fm.fileExists(atPath: cp.path) {
-          try fm.removeItem(atPath: cp.path)
-        }
-        return ["ok": true, "id": id, "path": cp.path, "action": "removed"]
-      }
-    } catch {
-      return ["ok": false, "id": id, "error": error.localizedDescription]
-    }
-  }
 }
 
 enum SkillStore {

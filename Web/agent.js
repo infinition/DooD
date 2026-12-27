@@ -818,6 +818,7 @@ function isInsideWorkspace(filePath, workspace) {
 
 function shouldRequireApproval(bot, toolName, args = {}) {
   if (!isMutatingTool(toolName, args)) return false
+  if (['remember_fact','forget_memory'].includes(toolName)) return true
   const mode = currentPermissionMode()
   if (mode === 'ask') return true
   if (mode === 'full') {
@@ -1008,6 +1009,7 @@ function enabledSkillsFor(bot) {
 }
 
 function isMutatingTool(name, args = {}) {
+  if (name === 'remember_fact' && args.shared || name === 'forget_memory') return true
   if (['edit_file', 'write_file', 'run_shell', 'open_mac'].includes(name)) return true
   if (name === 'git_worktree' && ['create', 'remove'].includes(String(args.action || '').toLowerCase())) return true
   return false
@@ -1171,14 +1173,14 @@ function callNativeLLM(payload, onToken, owner = activeRun) {
   })
 }
 
-function callNativeTool(name, args, workspace = '') {
+function callNativeTool(name, args, workspace = '', botId = args.bot_id) {
   return new Promise((resolve) => {
     const id = newID()
     pendingTools.set(id, (result) => {
       pendingTools.delete(id)
       resolve(result)
     })
-    post('runTool', JSON.stringify({ id, name, args, workspace }))
+    post('runTool', JSON.stringify({ id, name, args, workspace, botId }))
   })
 }
 
@@ -1331,7 +1333,7 @@ window.onCheckpointUndone = (raw) => {
     return
   }
   if (!ev.ok) {
-    toast(t('undoFailed').replace('{error}', ev.error || ''))
+    toast(t('undoFailed').replace('{error}', t(ev.error || 'undoMissing')))
     return
   }
   for (const th of Object.values(state.threads || {})) {
@@ -1406,7 +1408,7 @@ function requestToolApproval(bot, toolName, args, threadKey) {
   } else if (toolName === 'git_worktree') {
     preview = `git worktree ${args.action || ''} ${args.target || ''} ${args.branch || ''}`.trim()
   } else {
-    preview = `${args.target || ''}`
+    preview = String(args.content || args.id || args.target || '')
   }
   return new Promise((resolve) => {
     const item = {
@@ -1421,6 +1423,7 @@ function requestToolApproval(bot, toolName, args, threadKey) {
     }
     if (!pendingApproval) {
       pendingApproval = item
+      notifyReply(bot.id, threadKey, true)
       updateLiveStatus(t('waitingApproval').replace('{name}', bot.name))
       if (page === 'chat') refreshInbox()
     } else {
@@ -1725,7 +1728,7 @@ async function executeAgentTool(name, args, ctx) {
       const found = enabled.find(
         (s) => s.slug.toLowerCase() === needle || String(s.name || '').toLowerCase() === needle,
       )
-      if (!found && enabled.length > 0 && installedSkills.some((s) => s.slug.toLowerCase() === needle)) {
+      if (!found) {
         return { ok: false, error: `Skill "${args.name}" is disabled for ${bot.name}.` }
       }
     }
@@ -1741,7 +1744,8 @@ async function executeAgentTool(name, args, ctx) {
     updateLiveStatus(activity)
     const callArgs =
       name === 'remember_fact' || name === 'recall_memory' ? { ...args, bot_id: bot.id } : args
-    const res = await callNativeTool(name, callArgs, bot.workspace || '')
+    const res = await callNativeTool(name, callArgs, bot.workspace || '', bot.id)
+    if (res?.error === 'toolScopeDenied') res.error=t('toolScopeDenied')
     if (name === 'remember_fact' || name === 'forget_memory') {
       requestMemories(bot.id)
     }

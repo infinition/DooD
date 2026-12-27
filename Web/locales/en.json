@@ -628,5 +628,8 @@
   "timeSummary": "Next mission",
   "timeEmptyRange": "No missions in this period",
   "timeInclude": "Include monitors",
-  "timeOpen": "Open in timeline"
+  "timeOpen": "Open in timeline",
+  "toolScopeDenied": "Access denied. Check this Dood’s enabled tools and folder.",
+  "undoMissing": "Backup unavailable or already used.",
+  "undoConflict": "The file has changed since then. Your edits have been preserved."
 }

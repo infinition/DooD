@@ -390,9 +390,17 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let name = req["name"] as? String
       {
         let args = req["args"] as? [String: Any] ?? [:]
-        let workspace = req["workspace"] as? String
+        let studio = try? JSONSerialization.jsonObject(with: Data(state.utf8)) as? [String:Any]
+        let bots = studio?["bots"] as? [[String:Any]] ?? []
+        let bot = bots.first { ($0["id"] as? String) == (req["botId"] as? String) }
+        let access = bot.flatMap { ToolAccess(name:name,args:args,bot:$0) }
         Task {
-          let result = await ToolRunner.run(name: name, args: args, workspace: workspace)
+          let result: [String:Any]
+          if let access {
+            result = await ToolRunner.run(name: name, args: access.args, workspace: access.workspace)
+          } else {
+            result = ["ok":false,"error":"toolScopeDenied"]
+          }
           let payload: [String: Any] = ["id": callId, "result": result]
           if let json = try? JSONSerialization.data(withJSONObject: payload),
             let str = String(data: json, encoding: .utf8)
@@ -468,7 +476,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let id = obj["id"] as? String,
         let botId = obj["botId"] as? String
       {
-        _ = MemoryStore.shared.forget(id: id)
+        _ = MemoryStore.shared.forget(id: id,scope:botId,includeShared:true)
         let rows = MemoryStore.shared.list(botId: botId)
         let payload: [String: Any] = ["botId": botId, "memories": rows]
         if let json = try? JSONSerialization.data(withJSONObject: payload),

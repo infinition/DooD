@@ -254,17 +254,21 @@ final class MemoryStore: @unchecked Sendable {
     }
   }
 
-  func forget(id: String) -> Bool {
+  func forget(id: String,scope:String,includeShared:Bool=false) -> Bool {
     let clean = id.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !clean.isEmpty else { return false }
     return lock.withLock {
       guard let db else { return false }
       var s1: OpaquePointer?
-      if sqlite3_prepare_v2(db, "DELETE FROM memories WHERE id = ?", -1, &s1, nil) == SQLITE_OK {
+      let sql = "DELETE FROM memories WHERE id = ? AND (scope = ? OR (scope = 'shared' AND ? = 1))"
+      if sqlite3_prepare_v2(db, sql, -1, &s1, nil) == SQLITE_OK {
         sqlite3_bind_text(s1, 1, clean, -1, sqliteTransient)
-        sqlite3_step(s1)
-      }
-      sqlite3_finalize(s1)
+        sqlite3_bind_text(s1, 2, scope, -1, sqliteTransient)
+        sqlite3_bind_int(s1, 3, includeShared ? 1 : 0)
+        let removed = sqlite3_step(s1) == SQLITE_DONE && sqlite3_changes(db) == 1
+        sqlite3_finalize(s1)
+        if !removed { return false }
+      } else { return false }
       var s2: OpaquePointer?
       if sqlite3_prepare_v2(db, "DELETE FROM memories_fts WHERE id = ?", -1, &s2, nil) == SQLITE_OK {
         sqlite3_bind_text(s2, 1, clean, -1, sqliteTransient)
@@ -298,15 +302,17 @@ final class MemoryStore: @unchecked Sendable {
     guard let db else { return }
     var s1: OpaquePointer?
     if sqlite3_prepare_v2(
-      db, "UPDATE memories SET superseded_by = ?, updated_at = ? WHERE id = ?", -1, &s1, nil)
+      db, "UPDATE memories SET superseded_by = ?, updated_at = ? WHERE id = ? AND scope = (SELECT scope FROM memories WHERE id = ?)", -1, &s1, nil)
       == SQLITE_OK
     {
       sqlite3_bind_text(s1, 1, newId, -1, sqliteTransient)
       sqlite3_bind_double(s1, 2, now)
       sqlite3_bind_text(s1, 3, oldId, -1, sqliteTransient)
-      sqlite3_step(s1)
-    }
-    sqlite3_finalize(s1)
+      sqlite3_bind_text(s1, 4, newId, -1, sqliteTransient)
+      let changed = sqlite3_step(s1) == SQLITE_DONE && sqlite3_changes(db) == 1
+      sqlite3_finalize(s1)
+      if !changed {return}
+    } else {return}
     var s2: OpaquePointer?
     if sqlite3_prepare_v2(db, "DELETE FROM memories_fts WHERE id = ?", -1, &s2, nil) == SQLITE_OK {
       sqlite3_bind_text(s2, 1, oldId, -1, sqliteTransient)

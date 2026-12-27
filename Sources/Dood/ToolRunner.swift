@@ -139,7 +139,7 @@ enum ToolRunner {
     case "forget_memory":
       let id = (args["id"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       guard !id.isEmpty else { return ["ok": false, "error": "Memory id is required"] }
-      return ["ok": MemoryStore.shared.forget(id: id), "id": id]
+      return ["ok": MemoryStore.shared.forget(id: id, scope:args["bot_id"] as? String ?? ""), "id": id]
 
     case "open_mac":
       let target = (args["target"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -468,7 +468,7 @@ enum ToolRunner {
     var hits = [[String: Any]]()
     var scanned = 0
     while let url = enumerator.nextObject() as? URL {
-      if skipDirs.contains(url.lastPathComponent) {
+      if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != false || skipDirs.contains(url.lastPathComponent) {
         enumerator.skipDescendants()
         continue
       }
@@ -518,7 +518,6 @@ enum ToolRunner {
             "Target matched \(occurrences) times in \(full). Provide more surrounding context or set replace_all: true.",
         ]
       }
-      let checkpointId = CheckpointStore.shared.recordBeforeWrite(path: full)
       let updated: String
       if replaceAll {
         updated = current.replacingOccurrences(of: target, with: replacement)
@@ -527,7 +526,7 @@ enum ToolRunner {
       } else {
         updated = current
       }
-      try updated.write(toFile: full, atomically: true, encoding: .utf8)
+      let checkpointId = try CheckpointStore.shared.commit(url: URL(fileURLWithPath: full), expected: Data(current.utf8), replacement: Data(updated.utf8))
       let removedLines = target.components(separatedBy: .newlines).count * (replaceAll ? occurrences : 1)
       let addedLines = replacement.components(separatedBy: .newlines).count * (replaceAll ? occurrences : 1)
       return [
@@ -546,11 +545,8 @@ enum ToolRunner {
   private static func writeFile(path: String, content: String) -> [String: Any] {
     let full = expand(path)
     let url = URL(fileURLWithPath: full)
-    let checkpointId = CheckpointStore.shared.recordBeforeWrite(path: full)
     do {
-      try FileManager.default.createDirectory(
-        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try content.write(to: url, atomically: true, encoding: .utf8)
+      let checkpointId = try CheckpointStore.shared.commit(url: url, replacement: Data(content.utf8))
       return ["ok": true, "path": full, "bytes": content.utf8.count, "checkpointId": checkpointId]
     } catch {
       return ["ok": false, "error": error.localizedDescription]
@@ -596,7 +592,8 @@ enum ToolRunner {
       DispatchQueue.global(qos: .userInitiated).async {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        proc.arguments = ["-lc", command]
+        proc.arguments = ["-f", "-c", command]
+        proc.environment = ["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": NSHomeDirectory(), "LANG":"en_US.UTF-8", "TMPDIR": NSTemporaryDirectory()]
         if let cwd, !cwd.isEmpty {
           let dir = expand(cwd)
           if FileManager.default.fileExists(atPath: dir) {

@@ -1,0 +1,68 @@
+import Foundation
+
+struct ToolAccess {
+  let args: [String: Any]
+  let workspace: String?
+  init?(name: String, args: [String: Any], bot: [String: Any]) {
+    guard let id = bot["id"] as? String, !id.isEmpty, id != "shared" else { return nil }
+    let packs = bot["packs"] as? [String] ?? ["dev", "web"]
+    var checked = args
+    var folder: String?
+    switch name {
+    case "remember_fact", "forget_memory", "recall_memory":
+      checked["bot_id"] = id
+    case "web_search", "web_fetch":
+      guard packs.contains("web") else { return nil }
+    case "open_mac":
+      guard packs.contains("mac") else { return nil }
+    case "load_skill":
+      let disabled = bot["disabledSkills"] as? [String] ?? []
+      let needle = (args["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        .lowercased()
+      guard
+        let match = SkillStore.list().first(where: {
+          $0.slug.lowercased() == needle || $0.name.lowercased() == needle
+        }), !disabled.contains(match.slug)
+      else { return nil }
+      checked["name"] = match.slug
+    case "read_file", "list_files", "search_files", "write_file", "edit_file", "run_shell",
+      "git_status", "git_diff", "git_log", "git_worktree":
+      guard packs.contains("dev"), let path = bot["workspace"] as? String, path.hasPrefix("/")
+      else { return nil }
+      let root = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL
+      guard root.path != "/",
+        (try? root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+      else { return nil }
+      folder = root.path
+      for key in ["path", "file", "target", "cwd"] {
+        if key == "target" && name != "git_worktree" { continue }
+        guard let raw = args[key] as? String else { continue }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.contains("\0"), !trimmed.hasPrefix("~"), !trimmed.hasPrefix(":"),
+          !trimmed.split(separator: "/").contains("..")
+        else { return nil }
+        let candidate = URL(fileURLWithPath: ToolRunner.resolvePath(trimmed, workspace: root.path))
+        guard Self.inside(candidate, root: root) else { return nil }
+        checked[key] = trimmed
+      }
+      if let branch = args["branch"] as? String, branch.hasPrefix("-") { return nil }
+    default: return nil
+    }
+    self.args = checked
+    workspace = folder
+  }
+
+  static func inside(_ candidate: URL, root: URL) -> Bool {
+    // Resolve the nearest existing parent even when creating nested files.
+    var cursor = candidate
+    let fm = FileManager.default
+    while !fm.fileExists(atPath: cursor.path) {
+      if cursor.path == "/" || (try? fm.destinationOfSymbolicLink(atPath: cursor.path)) != nil {
+        return false
+      }
+      cursor.deleteLastPathComponent()
+    }
+    let path = cursor.resolvingSymlinksInPath().standardizedFileURL.path
+    return path == root.path || path.hasPrefix(root.path + "/")
+  }
+}

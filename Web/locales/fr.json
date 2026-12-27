@@ -628,5 +628,8 @@
   "timeSummary": "Prochaine mission",
   "timeEmptyRange": "Aucune mission sur cette période",
   "timeInclude": "Inclure les veilles",
-  "timeOpen": "Ouvrir dans le planning"
+  "timeOpen": "Ouvrir dans le planning",
+  "toolScopeDenied": "Accès refusé. Vérifie les outils autorisés et le dossier du Dood.",
+  "undoMissing": "Sauvegarde inaccessible ou déjà utilisée.",
+  "undoConflict": "Le fichier a changé depuis. Tes modifications sont conservées."
 }

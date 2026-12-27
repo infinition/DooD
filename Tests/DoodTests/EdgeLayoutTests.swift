@@ -199,7 +199,7 @@ final class EdgeLayoutTests: XCTestCase {
 
     // Forget removes the fact
     let id4 = try XCTUnwrap(r4["id"] as? String)
-    XCTAssertTrue(store.forget(id: id4))
+    XCTAssertTrue(store.forget(id: id4, scope: "ooze"))
     XCTAssertFalse(store.list(botId: "ooze").compactMap { $0["id"] as? String }.contains(id4))
   }
 }
