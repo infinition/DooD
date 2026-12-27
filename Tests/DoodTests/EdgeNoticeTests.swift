@@ -64,4 +64,22 @@ final class EdgeNoticeTests: XCTestCase {
     alerts.update([])
     XCTAssertNil(alerts.current)
   }
+
+  func testFilteredEdgeRosterAndLargeCountLayout() {
+    var alerts = EdgeNotices()
+    alerts.update(["a", "c"], all: ["a", "b", "c"])
+    // Group thread with hidden bot "b" still alerts visible sender "c"
+    alerts.add(sender: "c", thread: "b_c")
+    XCTAssertEqual(alerts.index, 1)
+    XCTAssertEqual(alerts.thread(forBotId: "c"), "b_c")
+    // Hidden bot "b" does not trigger edge notice
+    alerts.add(sender: "b", thread: "b")
+    XCTAssertEqual(alerts.pending.count, 1)
+
+    let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let layout = EdgeLayout(visible: display.insetBy(dx: 20, dy: 20), count: 12)
+    XCTAssertEqual(layout.visibleCount, 8)
+    let frame = layout.noticeFrame(display: display, index: 11, left: false, eyesOnly: false)
+    XCTAssertTrue(display.contains(frame))
+  }
 }

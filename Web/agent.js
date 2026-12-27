@@ -279,6 +279,52 @@ const TOOL_CATALOG = {
       },
     },
   },
+  create_dood: {
+    pack: 'core',
+    hot: false,
+    summary: 'Create a new specialized Dood teammate with its own name, role, prompt, tool packs and Pod.',
+    keywords: 'create dood bot agent teammate spawn architect specialist nouveau creer ajouter',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'create_dood',
+        description:
+          'Create a new autonomous Dood teammate in the Doodarium with a unique sci-fi appearance, role, custom prompt, tool packs and optional workspace. Use only when the user asks to create or add a new bot/Dood.',
+        parameters: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Short unique name for the new Dood (max 24 chars, e.g. Architecte).' },
+            role: { type: 'string', description: 'Short specialty or role (e.g. Project Architect & GitHub Reviewer).' },
+            prompt: { type: 'string', description: 'Custom personality, operating instructions and focus areas.' },
+            packs: {
+              type: 'array',
+              items: { type: 'string', enum: ['dev', 'web', 'mac'] },
+              description: 'Optional enabled tool packs (defaults to ["web"]).',
+            },
+            inherit_workspace: {
+              type: 'boolean',
+              description: 'If true, attach your current workspace folder to the new Dood.',
+            },
+            on_edge: {
+              type: 'boolean',
+              description: 'Whether to show the new Dood on the screen edge (defaults to true).',
+            },
+            mood: {
+              type: 'string',
+              enum: ['curious', 'grumpy', 'speedy', 'dreamy'],
+              description: 'Optional personality temperament.',
+            },
+            world: {
+              type: 'string',
+              enum: ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen'],
+              description: 'Optional Pod habitat.',
+            },
+          },
+          required: ['name'],
+        },
+      },
+    },
+  },
   schedule_mission: {
     pack: 'core',
     hot: false,
@@ -334,6 +380,10 @@ const TOOL_CATALOG = {
             target: { type: 'string', description: 'URL, local file path, or reminder note.' },
             keyword: { type: 'string', description: 'Optional keyword to match.' },
             interval_minutes: { type: 'number', description: 'Check interval in minutes (minimum 0.5, default 5).' },
+            bot_name: {
+              type: 'string',
+              description: 'Optional name of the Dood that owns this watcher (e.g. a newly created Dood). Defaults to yourself.',
+            },
           },
           required: ['name', 'kind', 'target'],
         },
@@ -1285,6 +1335,7 @@ function shouldRequireApproval(bot, toolName, args = {}) {
     const act = String(args.action || '').toLowerCase()
     return act === 'remove' || act === 'merge'
   }
+  if (toolName === 'create_dood') return false
   if (toolName === 'mcp_call') return true
   return true
 }
@@ -1475,6 +1526,7 @@ function isMutatingTool(name, args = {}) {
       'clipboard_write',
       'calendar_add',
       'mac_notify',
+      'create_dood',
     ].includes(name)
   )
     return true
@@ -1493,7 +1545,7 @@ function allowedToolNames(bot, allowAskDood = true, delegated = false) {
   for (const [name, entry] of Object.entries(TOOL_CATALOG)) {
     if (!packs.has(entry.pack)) continue
     if (name === 'ask_dood' && (!allowAskDood || state.bots.length <= 1)) continue
-    if (delegated && ['schedule_mission', 'create_watcher', 'update_watcher', 'delete_watcher'].includes(name)) {
+    if (delegated && ['create_dood', 'schedule_mission', 'create_watcher', 'update_watcher', 'delete_watcher'].includes(name)) {
       continue
     }
     names.push(name)
@@ -1520,11 +1572,17 @@ function initialLoadedTools(bot, userText = '', allowAskDood = true, readOnly = 
   if (/\b(create|crée|cree|write|écri|ecri|nouveau fichier|new file|scaffold|init)\b/i.test(text)) {
     if (allowedSet.has('write_file')) loaded.add('write_file')
   }
+  if (
+    /(cr[ée]e[rz]?|nouveau|nouvelle|ajoute[rz]?|create|spawn|make|fabrique[rz]?).{0,32}\b(bot|dood|agent|architecte|sp[ée]cialiste|assistant|coll[èe]gue|teammate)/i.test(text) ||
+    /\b(bot|dood|agent|architecte)\b.{0,24}(cr[ée]e[rz]?|nouveau|ajoute[rz]?|create|spawn)/i.test(text)
+  ) {
+    if (allowedSet.has('create_dood')) loaded.add('create_dood')
+  }
   if (/\b(mission|plan|rappel|remind|schedule|agenda|demain|minutes?|heures?|tâche|tache)\b/i.test(text)) {
     if (allowedSet.has('schedule_mission')) loaded.add('schedule_mission')
     if (allowedSet.has('list_schedule')) loaded.add('list_schedule')
   }
-  if (/\b(watch|veille|surveill|monitor|alert|alerte|check|vérifi|routine)\b/i.test(text)) {
+  if (/\b(watch|veille|surveill|monitor|alert|alerte|check|vérifi|verifi|routine)/i.test(text)) {
     if (allowedSet.has('create_watcher')) loaded.add('create_watcher')
     if (allowedSet.has('update_watcher')) loaded.add('update_watcher')
     if (allowedSet.has('delete_watcher')) loaded.add('delete_watcher')
@@ -2633,6 +2691,96 @@ async function executeAgentTool(name, args, ctx) {
     return { ok: true, from: peer.name, reply: peerReply || '(no reply)' }
   }
 
+  if (name === 'create_dood') {
+    const rawName = String(args.name || '').trim().slice(0, 24)
+    if (!rawName) return { ok: false, error: 'name is required' }
+    const cap = typeof maxBotsLimit === 'function' ? maxBotsLimit() : clamp(Number(state.maxBots) || 12, 4, 24)
+    if (state.bots.length >= cap) {
+      return { ok: false, error: t('fullLimit').replace('{n}', cap) }
+    }
+    const exists = state.bots.find((b) => b.name.toLowerCase() === rawName.toLowerCase())
+    if (exists) {
+      return { ok: false, error: `A Dood named "${exists.name}" already exists.` }
+    }
+    if (shouldRequireApproval(bot, 'create_dood', args)) {
+      const ok = await requestToolApproval(bot, 'create_dood', args, threadKey, run)
+      if (!ok) {
+        pushActivityLine(threadObj, threadKey, t('toolDeniedNote').replace('{tool}', name))
+        return { ok: false, error: 'User denied permission for this action.' }
+      }
+    }
+    const idx = state.bots.length
+    const base =
+      typeof starter === 'function'
+        ? starter(idx % 8)
+        : { color: idx % 10, form: idx % 7, eyes: idx % 6, mouth: idx % 5, hat: idx % 9, back: idx % 6, mood: idx % 4, room: idx % 6, items: [], draw: [], sleep: false }
+    const usedColors = new Set(state.bots.map((b) => b.color))
+    const colorPool = typeof colors !== 'undefined' ? colors.length : 10
+    let chosenColor = base.color
+    if (usedColors.has(chosenColor)) {
+      for (let c = 0; c < colorPool; c++) {
+        if (!usedColors.has(c)) {
+          chosenColor = c
+          break
+        }
+      }
+    }
+    const moodList = ['curious', 'grumpy', 'speedy', 'dreamy']
+    const worldList = ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen']
+    const moodIdx = moodList.indexOf(String(args.mood || '').toLowerCase())
+    const worldIdx = worldList.indexOf(String(args.world || ''))
+    const validPacks = Array.isArray(args.packs)
+      ? args.packs.map((p) => String(p).toLowerCase()).filter((p) => ['dev', 'web', 'mac'].includes(p))
+      : []
+    const packs = validPacks.length ? [...new Set(validPacks)] : ['web']
+    const role = String(args.role || '').trim().slice(0, 60)
+    const prompt = String(args.prompt || '').trim().slice(0, 2000)
+    const created = {
+      ...base,
+      id: newID(),
+      name: rawName,
+      color: chosenColor,
+      mood: moodIdx >= 0 ? moodIdx : base.mood,
+      room: worldIdx >= 0 ? worldIdx : idx % worldList.length,
+      role,
+      prompt,
+      soul: { role, prompt, temperature: 0.7, reasoning: 'medium' },
+      packs,
+      workspace: args.inherit_workspace && bot.workspace ? bot.workspace : '',
+      onEdge: typeof args.on_edge === 'boolean' ? args.on_edge : true,
+      createdAt: Date.now(),
+      items: [],
+      draw: [],
+      sleep: false,
+    }
+    state.bots.push(created)
+    state.threads ??= {}
+    state.threads[created.id] = { id: newID(), lines: [] }
+    save()
+    if (typeof render === 'function' && (page === 'home' || page === 'pods' || page === 'chat')) {
+      if (page === 'chat') refreshInbox()
+      else render()
+    }
+    pushActivityLine(
+      threadObj,
+      threadKey,
+      t('doodCreatedNote')
+        .replace('{name}', created.name)
+        .replace('{role}', created.role || t('mood' + created.mood)),
+      `**${created.name}**${created.role ? ` (${created.role})` : ''}\n\nPacks: ${created.packs.join(', ')}${created.workspace ? `\nWorkspace: \`${created.workspace}\`` : ''}${created.prompt ? `\n\n${created.prompt}` : ''}`,
+    )
+    return {
+      ok: true,
+      id: created.id,
+      name: created.name,
+      role: created.role,
+      packs: created.packs,
+      workspace: created.workspace,
+      onEdge: created.onEdge,
+      totalDoods: state.bots.length,
+    }
+  }
+
   if (name === 'schedule_mission') {
     const title = String(args.title || '').trim()
     if (!title) return { ok: false, error: 'Title is required' }
@@ -2680,10 +2828,17 @@ async function executeAgentTool(name, args, ctx) {
     const kind = ['url', 'file', 'timer'].includes(args.kind) ? args.kind : 'timer'
     const target = String(args.target || '').trim()
     if (!label || !target) return { ok: false, error: 'name and target are required' }
+    let owner = bot
+    if (args.bot_name) {
+      const wanted = String(args.bot_name).trim().toLowerCase()
+      const found = state.bots.find((b) => b.name.toLowerCase() === wanted || b.name.toLowerCase().includes(wanted))
+      if (!found) return { ok: false, error: `Dood "${args.bot_name}" not found.` }
+      owner = found
+    }
     const intervalMinutes = clamp(Number(args.interval_minutes) || 5, 0.5, 1440)
     const watcher = {
       id: newID(),
-      botId: bot.id,
+      botId: owner.id,
       name: label,
       kind,
       target,
@@ -2703,9 +2858,9 @@ async function executeAgentTool(name, args, ctx) {
       t('watcherCreatedNote')
         .replace('{name}', label)
         .replace('{interval}', intervalMinutes.toLocaleString(state.lang)),
-      `**${label}** (${kind})\n\n\`${target}\`${watcher.keyword ? `\n\nKeyword: \`${watcher.keyword}\`` : ''}`,
+      `**${label}** (${kind} · ${owner.name})\n\n\`${target}\`${watcher.keyword ? `\n\nKeyword: \`${watcher.keyword}\`` : ''}`,
     )
-    return { ok: true, id: watcher.id, name: label, kind, target, intervalMinutes }
+    return { ok: true, id: watcher.id, name: label, owner: owner.name, kind, target, intervalMinutes }
   }
 
   if (name === 'update_watcher') {

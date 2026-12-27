@@ -84,9 +84,30 @@ const post = (action, value = '') => bridge?.postMessage({ action, value })
 const btn = (action, content, title = '', cls = '') =>
   `<button type="button" class="${cls}" data-action="${action}" title="${esc(t(title))}" aria-label="${esc(t(title))}">${content}</button>`
 const ib = (k, action = k, cls = '') => btn(action, icon(k), k, 'square ' + cls)
+const maxBotsLimit = () => clamp(Number(state?.maxBots) || 12, 4, 24)
+function botLastActivity(bot) {
+  if (!bot) return 0
+  let latest = Number(bot.createdAt) || 0
+  const threads = state?.threads || {}
+  for (const [k, th] of Object.entries(threads)) {
+    if (k !== bot.id && !k.split('_').includes(bot.id)) continue
+    const last = th?.lines?.at(-1)?.at || 0
+    if (last > latest) latest = last
+  }
+  return latest
+}
+function edgeRoster() {
+  const bots = state?.bots || []
+  const visible = bots.map((b, idx) => ({ b, idx })).filter((x) => x.b.onEdge !== false)
+  if (state?.edgeRecent !== false) {
+    visible.sort((a, b) => botLastActivity(b.b) - botLastActivity(a.b) || a.idx - b.idx)
+  }
+  return visible.map((x) => x.b)
+}
 const save = () => {
   planNext()
   if (typeof syncWatchersNative === 'function') syncWatchersNative()
+  if (state?.bots) state.edgeOrder = edgeRoster().map((b) => b.id)
   const json = JSON.stringify(state)
   if (bridge) post('save', json)
   else localStorage.setItem('studio', json)
@@ -145,6 +166,8 @@ window.boot = (args) => {
   state.edge ??= true
   state.leftEdge ??= false
   state.eyesOnly ??= false
+  state.edgeRecent ??= true
+  state.maxBots ??= 12
   state.quietHours ??= false
   state.presence ??= 'balanced'
   isEdge = args.edgeView
@@ -310,8 +333,27 @@ function popup() {
   ${mcpTestStatus ? `<small role="status">${esc(mcpTestStatus)}</small>` : ''}
  </div>`
           : `<div class="settingsBody">
-  ${['auto', 'reduce', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly'] : [])].map((k) =>
+  ${['auto', 'reduce', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
+  ${
+    bridge && state.edge
+      ? `<div class="edgePicker">
+   <span class="capLabel">${t('edgeRosterLabel')} (${edgeRoster().length}/${state.bots.length})</span>
+   <div class="chipGroup">${state.bots
+     .map((b) =>
+       btn(
+         'toggleEdgeBot:' + b.id,
+         esc(b.name),
+         'edgeRosterLabel',
+         'chipToggle ' + (b.onEdge !== false ? 'on' : ''),
+       ),
+     )
+     .join('')}</div>
+   <small class="permHint">${t('edgeSwipeHint')}</small>
+  </div>`
+      : ''
+  }
+  <label>${t('maxDoods')}<select id="maxBots">${[4, 6, 8, 10, 12, 16, 20, 24].map((n) => `<option value="${n}" ${maxBotsLimit() === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
   <label>${t('presenceLevel')}<select id="presenceLevel">${['calm', 'balanced', 'lively'].map((k) => `<option value="${k}" ${(state.presence || 'balanced') === k ? 'selected' : ''}>${esc(t('presence_' + k))}</option>`).join('')}</select></label>
   <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
   <div class="settingsDivider"></div>
@@ -567,6 +609,12 @@ function render() {
       save()
       render()
     }
+  if ($('#maxBots'))
+    $('#maxBots').onchange = (e) => {
+      state.maxBots = clamp(Number(e.target.value) || 12, 4, 24)
+      save()
+      render()
+    }
   if ($('#presenceLevel'))
     $('#presenceLevel').onchange = (e) => {
       state.presence = e.target.value
@@ -723,7 +771,7 @@ function action(key) {
     else state.common = i
     menu = ''
   }
-  if (['auto', 'night', 'reduce', 'quietHours', 'edge', 'leftEdge', 'eyesOnly'].includes(k)) state[k] = !state[k]
+  if (['auto', 'night', 'reduce', 'quietHours', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
   if (k === 'toggleAI') {
     state.ai.enabled = !state.ai.enabled
     aiTestMessage = ''
@@ -896,6 +944,16 @@ function action(key) {
       delete targetBot.workspace
       if (arg !== 'draft') save()
       if (page === 'chat') refreshInbox()
+      else render()
+    }
+    return
+  }
+  if (k === 'toggleEdgeBot') {
+    const targetBot = byID(arg)
+    if (targetBot) {
+      targetBot.onEdge = targetBot.onEdge === false
+      save()
+      if (page === 'chat' && !menu) refreshInbox()
       else render()
     }
     return
@@ -1193,8 +1251,8 @@ function action(key) {
     stepField(draft, v, k === 'next' ? 1 : -1)
   }
   if (k === 'save') {
-    if (!editing && state.bots.length >= 8) {
-      toast(t('full'))
+    if (!editing && state.bots.length >= maxBotsLimit()) {
+      toast(t('fullLimit').replace('{n}', maxBotsLimit()))
       return
     }
     draft.name = draft.name.trim() || t('starter0')
@@ -1307,31 +1365,39 @@ let edgeSenders = []
 window.markAlerts = (senders) => {
   edgeSenders = senders
   document.querySelectorAll('.head').forEach((head, i) => {
-    head.classList.toggle('hasNotice', senders.includes(state.bots[i]?.id))
+    head.classList.toggle('hasNotice', senders.includes(head.dataset.botId || state.bots[i]?.id))
   })
 }
 window.showPeek = (firstX, firstY, senders = edgeSenders) => {
   clearLife()
   document.documentElement.lang = state.lang
   document.body.className = 'peekMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
-  app.innerHTML = `<div class="heads">${state.bots
-    .map((bot, i) =>
-      btn(
-        'expand:' + i,
+  const roster = edgeRoster()
+  const scrollable = roster.length > 6
+  app.innerHTML = `<div class="heads${scrollable ? ' scrollable' : ''}">${roster
+    .map((bot) => {
+      const realIdx = state.bots.indexOf(bot)
+      return btn(
+        'expand:' + realIdx,
         `<span class="caption"><strong>${esc(bot.name)}</strong>${t(bot.sleep ? 'sleep' : 'hi' + bot.mood)}</span><span class="peeker ${bot.sleep ? 'asleep' : ''}">${creature(bot)}</span>`,
         '',
         'head',
-      ),
-    )
+      )
+    })
     .join('')}</div>
  ${btn('expand:-1', icon('home') + icon(state.leftEdge ? 'right' : 'left'), 'home', 'pull')}`
   const heads = document.querySelectorAll('.head')
   heads.forEach((head, i) => {
-    head.style.setProperty('--delay', i * 40 + 'ms')
-    head.setAttribute('aria-label', state.bots[i].name)
+    head.dataset.botId = roster[i].id
+    head.style.setProperty('--delay', Math.min(i, 7) * 40 + 'ms')
+    head.setAttribute('aria-label', roster[i].name)
   })
   markAlerts(senders)
   wireEdge(heads, firstX, firstY)
+  if (scrollable && senders.length) {
+    const alerted = Array.from(heads).find((h) => senders.includes(h.dataset.botId))
+    alerted?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }
   cueActivity()
   const pull = $('.pull')
   pull.onpointerdown = (e) => {

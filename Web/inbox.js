@@ -208,7 +208,7 @@ function capabilityControls(bot, targetKey) {
     <span class="capLabel">${t('toolPacks')}</span>
     <div class="chipGroup">${(typeof PACK_ORDER !== 'undefined' ? PACK_ORDER : ['dev', 'web', 'mac'])
       .map((p) => btn('togglePack:' + targetKey + ':' + p, t('pack_' + p), 'pack_' + p, 'chipToggle ' + (packs.includes(p) ? 'on' : '')))
-      .join('')}</div>
+      .join('')}${bridge && targetKey !== 'draft' ? btn('toggleEdgeBot:' + bot.id, t('showOnEdge'), 'showOnEdge', 'chipToggle ' + (bot.onEdge !== false ? 'on' : '')) : ''}</div>
    </div>
    <div class="capRow">
     <div class="capHead">

@@ -36,12 +36,20 @@ function fitEyePeek(svg) {
   }
 }
 function wireEdge(heads,firstX,firstY){
+ const list=$('.heads')
  const entries=Array.from(heads,(head,i)=>{
   const face=head.querySelector('.peeker'),svg=face.querySelector('.toon')
   fitPortrait(svg)
-  return {head,face,svg,eyes:svg.querySelectorAll('.pupil'),bot:state.bots[i]}
+  const bot=(head.dataset.botId&&byID(head.dataset.botId))||state.bots[i]
+  return {head,face,svg,eyes:svg.querySelectorAll('.pupil'),bot}
  })
  let focus,frame=0,cursor,until=0
+ function updateFade(){
+  if(!list)return
+  const maxScroll=list.scrollHeight-list.clientHeight
+  list.classList.toggle('fadeTop',maxScroll>4&&list.scrollTop>4)
+  list.classList.toggle('fadeBottom',maxScroll>4&&list.scrollTop<maxScroll-4)
+ }
  function greet(entry){
   if(focus===entry)return
   if(focus){
@@ -72,17 +80,24 @@ function wireEdge(heads,firstX,firstY){
  }
  function paint(){
   frame=0
-  if(!entries[0]?.head.isConnected||!cursor)return
+  if(!entries[0]?.head.isConnected||!cursor||!list)return
   const {x,y}=cursor
   const distance=state.leftEdge?x:innerWidth-x
-  const slot=$('.heads').getBoundingClientRect()
-  const i=Math.floor((y-slot.top)*entries.length/slot.height)
-  greet(distance>=0&&distance<=112?entries[i]:undefined)
+  const slot=list.getBoundingClientRect()
+  const inStrip=distance>=0&&distance<=112&&y>=slot.top&&y<=slot.bottom
+  let hit
+  for(const entry of entries){
+   const box=entry.head.getBoundingClientRect()
+   if(inStrip&&y>=box.top&&y<=box.bottom){hit=entry;break}
+  }
+  greet(hit)
   if(state.reduce)return
   for(const entry of entries){
    if(entry.bot.sleep)continue
+   const box=entry.head.getBoundingClientRect()
+   if(box.bottom<slot.top-40||box.top>slot.bottom+40)continue
    const active=entry===focus
-   const center=slot.top+(entries.indexOf(entry)+.5)*slot.height/entries.length
+   const center=box.top+box.height/2
    entry.face.style.setProperty('--lift',clamp((y-center)*.062,-3,3)+'px')
    entry.face.style.setProperty('--lean',active?clamp((y-center)*.1,-5,5)+'deg':'0deg')
    aim(entry.eyes,x,y,active?11:5,active?27:62)
@@ -94,8 +109,10 @@ function wireEdge(heads,firstX,firstY){
   if(!frame)frame=requestAnimationFrame(paint)
  }
  window.edgeLook=look
- $('.heads').onpointermove=e=>look(e.clientX,e.clientY)
- $('.heads').onpointerleave=()=>{cursor=null;greet(null)}
+ list.onpointermove=e=>look(e.clientX,e.clientY)
+ list.onpointerleave=()=>{cursor=null;greet(null)}
+ list.onscroll=()=>{updateFade();if(cursor&&!frame)frame=requestAnimationFrame(paint)}
+ updateFade()
  if(Number.isFinite(firstX))look(firstX,firstY)
  else {
   const hovered=entries.find(e=>e.head.matches(':hover'))

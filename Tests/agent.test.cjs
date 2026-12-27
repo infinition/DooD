@@ -685,3 +685,60 @@ test('empty or truncated model output retries automatically instead of ending si
   assert.match(seen[2].messages.at(-1).content, /truncated before valid JSON/i)
   assert.equal(out, 'Recovered cleanly in smaller steps.')
 })
+
+test('create_dood creates a unique Dood, respects configurable limit/duplicates/delegation, and supports watcher assignment', async () => {
+  const { ctx, state } = sandbox()
+  state.maxBots = 3
+  state.bots[0].workspace = '/tmp/project-repo'
+  state.ai.permissionMode = 'auto'
+
+  assert.equal(ctx.allowedToolNames(state.bots[0], true, false).includes('create_dood'), true)
+  assert.equal(ctx.allowedToolNames(state.bots[0], true, true).includes('create_dood'), false)
+
+  const loaded = ctx.initialLoadedTools(state.bots[0], 'Crée un bot Architecte qui surveille GitHub')
+  assert.equal(loaded.has('create_dood'), true)
+  assert.equal(loaded.has('create_watcher'), true)
+
+  const allowed = new Set(ctx.allowedToolNames(state.bots[0], true, false))
+  const res = await ctx.executeAgentTool(
+    'create_dood',
+    {
+      name: 'Architecte',
+      role: 'GitHub PR & Issue Architect',
+      prompt: 'Watch PRs and issues carefully.',
+      packs: ['dev', 'web'],
+      inherit_workspace: true,
+      on_edge: false,
+    },
+    { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loaded },
+  )
+  assert.equal(res.ok, true)
+  assert.equal(res.name, 'Architecte')
+  assert.equal(res.workspace, '/tmp/project-repo')
+  assert.equal(res.onEdge, false)
+  assert.equal(state.bots.length, 3)
+
+  // Duplicate name blocked
+  const dup = await ctx.executeAgentTool(
+    'create_dood',
+    { name: 'architecte' },
+    { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loaded },
+  )
+  assert.equal(dup.ok, false)
+
+  // Assign a GitHub watcher directly to the newly created Dood
+  const watch = await ctx.executeAgentTool(
+    'create_watcher',
+    {
+      name: 'GitHub PRs',
+      kind: 'url',
+      target: 'https://api.github.com/repos/infinition/DooD/pulls',
+      interval_minutes: 30,
+      bot_name: 'Architecte',
+    },
+    { bot: state.bots[0], threadObj: state.threads.ooze, threadKey: 'ooze', groupIds: ['ooze'], hop: 0, run: {}, allowedNames: allowed, loadedTools: loaded },
+  )
+  assert.equal(watch.ok, true)
+  assert.equal(watch.owner, 'Architecte')
+  assert.equal(state.watchers.at(-1).botId, res.id)
+})

@@ -4,11 +4,13 @@ struct EdgeLayout {
   let visible: CGRect
   let count: Int
 
-  var stackHeight: CGFloat { min(visible.height - 20, CGFloat(count) * 102 + 58) }
-  var rowHeight: CGFloat { (stackHeight - 58) / CGFloat(max(count, 1)) }
+  var visibleCount: Int { max(1, min(count, 8)) }
+  var stackHeight: CGFloat { min(visible.height - 20, CGFloat(visibleCount) * 102 + 58) }
+  var rowHeight: CGFloat { (stackHeight - 58) / CGFloat(visibleCount) }
   var top: CGFloat { visible.midY + stackHeight / 2 }
   func center(of index: Int) -> CGFloat {
-    top - (CGFloat(index) + 0.5) * rowHeight
+    let slot = max(0, min(index, visibleCount - 1))
+    return top - (CGFloat(slot) + 0.5) * rowHeight
   }
   func noticeFrame(display: CGRect, index: Int, left: Bool, eyesOnly: Bool) -> CGRect {
     let width: CGFloat = eyesOnly ? 36 : 72

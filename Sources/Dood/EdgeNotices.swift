@@ -8,15 +8,17 @@ struct EdgeNotices {
     let timedJob: Bool
   }
   private(set) var roster: [String] = []
+  private(set) var allIds: [String] = []
   private(set) var pending: [Notice] = []
   var current: Notice? { pending.last }
   var index: Int? { current.flatMap { roster.firstIndex(of: $0.sender) } }
 
-  mutating func update(_ ids: [String]) {
+  mutating func update(_ ids: [String], all validIds: [String]? = nil) {
     roster = ids
+    allIds = validIds ?? ids
     pending.removeAll { item in
       !ids.contains(item.sender)
-        || !item.thread.components(separatedBy: "_").allSatisfy(ids.contains)
+        || !item.thread.components(separatedBy: "_").allSatisfy(allIds.contains)
     }
   }
 
@@ -39,5 +41,9 @@ struct EdgeNotices {
   func thread(for index: Int) -> String? {
     guard roster.indices.contains(index) else { return nil }
     return pending.last { $0.sender == roster[index] }?.thread
+  }
+
+  func thread(forBotId id: String) -> String? {
+    pending.last { $0.sender == id }?.thread
   }
 }

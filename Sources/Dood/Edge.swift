@@ -21,6 +21,11 @@ final class EdgeController {
     if let preview { return notices.roster.firstIndex(of: preview) }
     return notices.index
   }
+  private var leadBotIndex: Int? {
+    guard let lead, notices.roster.indices.contains(lead) else { return nil }
+    return allIds.firstIndex(of: notices.roster[lead])
+  }
+  private var allIds: [String] = []
   private var selected = 0
   private var displays = NSScreen.screens
   private var global: Any?
@@ -58,12 +63,23 @@ final class EdgeController {
     eyesOnly = settings?["eyesOnly"] as? Bool ?? false
     let oldCount = count
     let oldLead = lead
-    let ids = (settings?["bots"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []
-    notices.update(ids)
-    count = ids.count
-    if let preview, !ids.contains(preview) { self.preview = nil }
+    let rawBots = (settings?["bots"] as? [[String: Any]]) ?? []
+    allIds = rawBots.compactMap { $0["id"] as? String }
+    let enabledSet = Set(
+      rawBots.filter { ($0["onEdge"] as? Bool) != false }.compactMap { $0["id"] as? String })
+    let orderedEdge = (settings?["edgeOrder"] as? [String])?.filter { enabledSet.contains($0) }
+    let edgeIds: [String]
+    if let orderedEdge, !orderedEdge.isEmpty {
+      let seen = Set(orderedEdge)
+      edgeIds = orderedEdge + allIds.filter { enabledSet.contains($0) && !seen.contains($0) }
+    } else {
+      edgeIds = allIds.filter { enabledSet.contains($0) }
+    }
+    notices.update(edgeIds, all: allIds)
+    count = edgeIds.count
+    if let preview, !edgeIds.contains(preview) { self.preview = nil }
     let rawSelected = settings?["selected"] as? Int ?? 0
-    selected = max(0, min(rawSelected, max(0, count - 1)))
+    selected = max(0, min(rawSelected, max(0, allIds.count - 1)))
     if nextLeft != left {
       left = nextLeft
       if !menuBarOpen { dismiss(restore: false) }
@@ -75,9 +91,9 @@ final class EdgeController {
       lastJob = finish
       notificationTask?.cancel()
       notices.cancelTimer()
-      if let finish, nextEnabled, let index = job?["lead"] as? Int, ids.indices.contains(index) {
+      if let finish, nextEnabled, let index = job?["lead"] as? Int, allIds.indices.contains(index) {
         let delay = max(0, finish / 1000 - Date().timeIntervalSince1970)
-        let sender = ids[index]
+        let sender = allIds[index]
         let task = DispatchWorkItem { [weak self] in
           guard let self, self.enabled, self.lastJob == finish else { return }
           self.notices.add(sender: sender, thread: sender, timedJob: true)
@@ -277,9 +293,12 @@ final class EdgeController {
   }
 
   func previewNotice() {
-    guard enabled, notices.roster.indices.contains(selected) else { return }
+    let preferred =
+      allIds.indices.contains(selected) && notices.roster.contains(allIds[selected])
+      ? allIds[selected] : notices.roster.first
+    guard enabled, let targetId = preferred else { return }
     previewTask?.cancel()
-    preview = notices.roster[selected]
+    preview = targetId
     refreshNotice()
     let task = DispatchWorkItem { [weak self] in
       self?.preview = nil
@@ -290,7 +309,7 @@ final class EdgeController {
   }
 
   private func showDrawer(_ selection: Int, menu: Bool) {
-    let key = notices.thread(for: selection) ?? ""
+    let key = (allIds.indices.contains(selection) ? notices.thread(forBotId: allIds[selection]) : nil) ?? ""
     if selection >= 0 {
       preview = nil
       previewTask?.cancel()
@@ -305,7 +324,7 @@ final class EdgeController {
     if panel?.isVisible != true {
       view?.evaluateJavaScript("window.hideEdge()")
     } else if passive, let lead {
-      view?.evaluateJavaScript("window.showEyes?.(\(lead))")
+      view?.evaluateJavaScript("window.showEyes?.(\(leadBotIndex ?? lead))")
     } else if drawer, let pending = pendingDrawer {
       pendingDrawer = nil
       showDrawer(pending.selection, menu: pending.fromMenuBar)
@@ -373,7 +392,7 @@ final class EdgeController {
     panel.setFrame(frame, display: true)
     panel.orderFrontRegardless()
     if !expanded && viewReady {
-      if notice { view?.evaluateJavaScript("window.showEyes?.(\(lead))") } else { showRoster() }
+      if notice { view?.evaluateJavaScript("window.showEyes?.(\(leadBotIndex ?? lead))") } else { showRoster() }
     }
     onVisibility()
   }
@@ -397,7 +416,7 @@ final class EdgeController {
     panel.setFrame(frame, display: true)
     panel.makeKeyAndOrderFront(nil)
     installPopoverMonitors()
-    let target = max(0, min(selected, max(0, count - 1)))
+    let target = max(0, min(selected, max(0, allIds.count - 1)))
     if viewReady {
       pendingDrawer = nil
       showDrawer(target, menu: true)
@@ -412,7 +431,7 @@ final class EdgeController {
   }
 
   func expand(selection: Int) {
-    guard let screen, panel?.isVisible == true, selection >= -1, selection < count else { return }
+    guard let screen, panel?.isVisible == true, selection >= -1, selection < allIds.count else { return }
     show(on: screen, expanded: true)
     if selection >= 0 { panel?.makeKey() }
     if viewReady {
