@@ -1,20 +1,33 @@
-# Runtime interface / Interface du moteur
+# Dood runtime / Moteur de Dood
 
 ## English
 
-Version 0.3 uses only the simulator in `Web/runtime.js`. The chat and the Mac drawer share persistent threads. No API credentials, network transport, model or tool execution are included.
+### Current implementation
 
-1. `Web/inbox.js` creates a request with an ID, a stable local thread ID, recipient IDs, mode, text, timestamps in milliseconds and per-bot Pod context. Sorting the IDs gives the thread key. A restored bot gets its own ID and starts with an empty history.
-2. `dispatch(request, emit)` is the integration point. It may return a promise. The simulator queues missions or responds immediately. `collectReply` joins tokens by request and author and rejects replies to deleted threads.
-3. `laRucheExchange` is a transport-free codec for [LaRuche](https://github.com/infinition/LaRuche). Use one exchange per recipient, with a remote session scoped to that thread and recipient. It maps conversational text to the local node's `/ws/chat` protocol. It handles session, token, tool activity and end events. It sends no Pod details and cannot launch tools. The fixture tests run without a server.
-4. A future native transport can keep credentials in Keychain, authenticate to a selected node and route events to the main window. Maintain one writer per thread. Keep tool approval, cancellation, reconnection and retry policy in the transport. Stream updates in batches. The current simulation timeline must be disabled when using a real scheduler.
+Dood 0.1.2 runs its own agent loop in WebKit. Each message goes through `Web/inbox.js` to `runLiveConversation` in `Web/agent.js`. A Dood selects a provider, model, tools and skills. The loop streams replies, handles tool calls and can ask another Dood for help. The step limits are 10 by default, 24 with the development pack and 32 in full mode.
+
+The native bridge in `Sources/Dood/main.swift` passes requests to `LLMClient.swift` and `ProviderAuth.swift`. Available configurations include local servers, API keys and OAuth. Sending a request to a remote model can transmit conversation history, context and tool results. The native tools in `ToolRunner.swift` can access files and run shell commands. A Pod chooses the default working directory. The current permission prompts are implemented in JavaScript. The working directory alone provides no process isolation.
+
+`studio.json` holds conversations, settings and schedules. `MemoryStore.swift` uses SQLite for facts. `WorkspaceManager.swift` manages local skills and file backups. The undo index is held in memory. `Edge.swift` manages notifications and `Web/edge.js` frames the portrait. The eyes-only setting changes the passive alert. The full roster appears on hover.
+
+### Integration boundaries
+
+`Web/runtime.js` contains a simulation adapter and a testable codec for [LaRuche](https://github.com/infinition/LaRuche). Neither drives live chat. The codec has no network connection. [Grok Build](https://github.com/xai-org/grok-build) is an architectural reference. Dood does not currently invoke its coding agent.
+
+For a LaRuche backend, bind each local thread and Dood to a remote session. The native transport should authenticate the node and forward approvals, cancellations and streaming events. Enforce the Dood’s tool permissions, memory scope and working directory at the execution boundary. A single backend should own each run, including retries and scheduling.
 
 ## Français
 
-Seul le simulateur est actif. Une demande contient le texte, les destinataires, la date et une copie du contexte de chaque pod. Les identifiants du fil, de la requête et du bot sont distincts. La galerie ne copie jamais les conversations. Une restauration conserve le modèle, les pièces, les objets placés et les animaux.
+### Fonctionnement actuel
 
-Pour brancher [LaRuche](https://github.com/infinition/LaRuche), remplacer le simulateur injecté dans `Web/inbox.js`. Le codec de `Web/runtime.js` prépare les messages de discussion pour `/ws/chat`. Il conserve la session distante par bot et par fil. Les événements `tool_call` signalent une activité sans exécuter de commande. Les tests injectent les événements en mémoire. Aucun canal réseau ne s’ouvre.
+Dood 0.1.2 exécute sa propre boucle dans WebKit. `Web/inbox.js` transmet les messages à `runLiveConversation` dans `Web/agent.js`. Chaque Dood peut choisir un fournisseur, un modèle, des outils et des compétences. La boucle diffuse les réponses, traite les appels d’outils et peut solliciter un autre Dood. Elle autorise 10 étapes par défaut, 24 avec les outils de développement et 32 en mode autonome.
 
-La prochaine étape côté Mac sera de gérer l’authentification, les autorisations et l’annulation dans un service natif. Pour les missions, relier les identifiants locaux au catalogue `/api/missions` et aux exécutions `/api/missions/:slug/run`. Les horaires pourront provenir de `/api/cron`. La file locale devra céder la main à ce service pour éviter les doubles départs. Prévoir un accord explicite avant de transmettre le contenu du pod.
+Le pont natif de `Sources/Dood/main.swift` transmet les requêtes à `LLMClient.swift` et `ProviderAuth.swift`. Les configurations incluent les serveurs locaux, les clés API et OAuth. Un modèle distant peut recevoir l’historique, le contexte et les résultats des outils. `ToolRunner.swift` peut lire ou modifier des fichiers et lancer des commandes. Le Pod définit le dossier de travail par défaut. Les demandes d’autorisation sont gérées en JavaScript. Le choix du dossier ne suffit pas à isoler le processus.
 
-[brok-pot-harness](https://github.com/river-li/brok-pot-harness) et [Grok Build](https://github.com/xai-org/grok-build) servent de références pour la séparation de l’interface, du moteur et de l’espace de travail. Aucun de ces projets n’est embarqué.
+`studio.json` conserve les conversations, les réglages et le planning. `MemoryStore.swift` utilise SQLite pour les faits mémorisés. `WorkspaceManager.swift` gère les compétences locales et les sauvegardes de fichiers. L’index d’annulation reste en mémoire. `Edge.swift` pilote les notifications et `Web/edge.js` cadre le portrait. Le mode « Yeux seuls » concerne l’alerte au repos. Le survol affiche les Doods entiers.
+
+### Intégrations
+
+`Web/runtime.js` contient un simulateur et un codec de test pour [LaRuche](https://github.com/infinition/LaRuche). La conversation active suit un autre chemin. Le codec n’ouvre aucune connexion réseau. [Grok Build](https://github.com/xai-org/grok-build) sert de référence architecturale. Dood n’appelle actuellement pas son agent de développement.
+
+Pour utiliser LaRuche comme moteur, associer une session distante à chaque couple fil et Dood. Le transport natif devra authentifier le nœud et transmettre les validations, les annulations et les événements en continu. Le moteur qui exécute les outils devra appliquer les permissions du Dood et délimiter son accès à la mémoire et aux fichiers. Un seul moteur doit gérer chaque exécution, ses reprises et sa planification.
