@@ -473,11 +473,15 @@ const TOOL_CATALOG = {
       function: {
         name: 'web_search',
         description:
-          'Search the live web for facts, docs, news or links. Supports optional allowed_domains OR blocked_domains (never both).',
+          'Search the live web for facts, docs, news or links. If the user writes in a non-English language, call this in parallel with BOTH an English query AND a query in the user’s language (using natural local site/forum terms), including on follow-up turns. Supports optional allowed_domains OR blocked_domains (never both).',
         parameters: {
           type: 'object',
           properties: {
-            query: { type: 'string', description: 'Search query string.' },
+            query: {
+              type: 'string',
+              description:
+                'Search query string. Pair English queries with queries in the user’s language when different.',
+            },
             max_results: { type: 'integer', description: 'Number of results (1-10, default 5).' },
             allowed_domains: {
               type: 'array',
@@ -971,11 +975,15 @@ const TOOL_CATALOG = {
       function: {
         name: 'web_deep',
         description:
-          'Run a web search and fetch readable content from the top matching pages in parallel (supports allowed_domains/blocked_domains).',
+          'Run a web search and fetch readable content from the top matching pages in parallel (supports allowed_domains/blocked_domains). When the user writes in a non-English language, run queries in BOTH English and the user’s language.',
         parameters: {
           type: 'object',
           properties: {
-            query: { type: 'string', description: 'Research query.' },
+            query: {
+              type: 'string',
+              description:
+                'Research query. Pair English queries with queries in the user’s language when different.',
+            },
             max_pages: { type: 'integer', description: 'Number of top pages to fetch (1-4, default 3).' },
             allowed_domains: { type: 'array', items: { type: 'string' }, description: 'Keep only these domains.' },
             blocked_domains: { type: 'array', items: { type: 'string' }, description: 'Exclude these domains.' },
@@ -1629,7 +1637,7 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
     skills.length
       ? `Available Skills (call load_skill(name) only when the task matches):\n${skills.map((s) => `- ${s.slug}: ${s.description}`).join('\n')}`
       : '',
-    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Prefer edit_file over write_file when modifying existing files. Never invent tool results or claim an action succeeded unless the tool returned ok:true.${hasPack(bot, 'web') ? ' For web research: search in both the user’s language and English when relevant, use web_discover to inspect links, download buttons and <frame> pages instead of shell curl, and never conclude a resource does not exist from major English hubs alone.' : ''}`,
+    `Rules: Reply naturally in ${langName} unless the user writes in another language. Format replies cleanly with Markdown (headings, bullet points, code blocks, clickable [source](https://...) links when citing web results). Never use em dashes. Prefer edit_file over write_file when modifying existing files. Never invent tool results or claim an action succeeded unless the tool returned ok:true.${hasPack(bot, 'web') ? ' For web research: whenever the user writes in a non-English language, systematically run parallel queries in BOTH English AND the user’s language (using natural local terms, forums and fan sites), including on follow-up searches; use web_discover to inspect links, download buttons, frames and Wayback archives; never conclude a resource does not exist from major English hubs alone.' : ''}`,
     extraNote || '',
   ]
   return lines.filter(Boolean).join('\n\n')
