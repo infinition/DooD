@@ -3,3 +3,7 @@
 dist/
 .DS_Store
 *.xcuserstate
+ROADMAP_LOCAL.md
+*.local.md
+.env
+.env.local
