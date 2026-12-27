@@ -128,4 +128,39 @@ final class EdgeLayoutTests: XCTestCase {
     XCTAssertEqual(parsed.name, "Swift Lint")
     XCTAssertEqual(parsed.description, "Verify Swift builds and tests cleanly")
   }
+
+  func testMultiProviderURLsAndOAuthJWTClaims() {
+    XCTAssertEqual(
+      LLMURLBuilder.completionsURL(baseURL: "https://generativelanguage.googleapis.com/v1beta/openai")?
+        .absoluteString,
+      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+    XCTAssertEqual(
+      LLMURLBuilder.anthropicMessagesURL(baseURL: "https://api.anthropic.com")?.absoluteString,
+      "https://api.anthropic.com/v1/messages")
+    XCTAssertEqual(
+      LLMURLBuilder.codexResponsesURL(baseURL: "https://chatgpt.com/backend-api/codex")?.absoluteString,
+      "https://chatgpt.com/backend-api/codex/responses")
+    XCTAssertTrue(LLMURLBuilder.isLocalEndpoint("http://192.168.1.27:11434/v1"))
+
+    let claimsJSON = #"{"https://api.openai.com/auth":{"chatgpt_account_id":"acct_dood"},"exp":9999999999}"#
+    let payload = Data(claimsJSON.utf8).base64EncodedString()
+      .replacingOccurrences(of: "+", with: "-")
+      .replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+    let jwt = "eyJhbGciOiJub25lIn0.\(payload).sig"
+    XCTAssertEqual(ProviderAuthManager.codexAccountID(from: jwt), "acct_dood")
+    XCTAssertFalse(ProviderAuthManager.isTokenExpiring(jwt, skewSeconds: 120))
+    let headers = ProviderAuthManager.codexHeaders(accessToken: jwt)
+    XCTAssertEqual(headers["originator"], "codex_cli_rs")
+    XCTAssertEqual(headers["ChatGPT-Account-ID"], "acct_dood")
+
+    let parsedModels = ProviderAuthManager.parseModelList([
+      "data": [
+        ["id": "grok-4-fast"],
+        ["id": "grok-2-imagine"],
+        ["id": "claude-sonnet-4-6"],
+      ]
+    ])
+    XCTAssertEqual(parsedModels, ["grok-4-fast", "claude-sonnet-4-6"])
+  }
 }

@@ -1209,3 +1209,122 @@ details.activityPill.expandable .activityDetail {
   font-size: 11px;
   color: #8f96b0;
 }
+.engineRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.engineRow label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #9ba3bd;
+}
+.engineRow select,
+.engineRow input {
+  width: 100%;
+  min-height: 30px;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #121422;
+  color: #eef1ff;
+  border: 1px solid #ffffff1a;
+}
+.oauthBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #131624;
+  border: 1px solid #ffffff16;
+}
+.oauthHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #dce2f7;
+}
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6c738d;
+  flex: none;
+}
+.statusDot.on {
+  background: #74dc9a;
+  box-shadow: 0 0 8px #74dc9a88;
+}
+.oauthCodeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #0d101b;
+  border: 1px solid #bcfb6644;
+  text-align: center;
+}
+.oauthCode {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #c8f986;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.localNote,
+.defaultTag {
+  font-size: 11px;
+  color: #9bb8ff;
+}
+.soulPresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.soulParams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: end;
+}
+.soulParams label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+}
+.soulParams .tempField span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.soulParams input[type='range'] {
+  width: 100%;
+  accent-color: #bcfb66;
+}
+.soulParams select {
+  width: 100%;
+  min-height: 30px;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #121422;
+  color: #eef1ff;
+  border: 1px solid #ffffff1a;
+}
+@media (max-width: 560px) {
+  .soulParams {
+    grid-template-columns: 1fr;
+  }
+}

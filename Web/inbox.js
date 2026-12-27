@@ -161,6 +161,8 @@ function inbox() {
   const people =
     state.bots.map((bot, i) => botRow([bot.id], 'solo:' + i, i)).join('') +
     groupKeys.map((k) => botRow(k.split('_'), 'reopen:' + k)).join('')
+  const primaryBot = byID(recipients[0])
+  const resolvedEngine = typeof resolveProviderForBot === 'function' && primaryBot ? resolveProviderForBot(primaryBot) : null
   const hint = compose === 'mission' ? t('promptMission') : t('chatHint').replace('{name}', names)
   return `<main class="inbox ${agendaOpen ? 'details' : ''}">
  <section class="people"><div class="peopleTitle">${t('botList')}${ib('add')}</div>
@@ -168,14 +170,39 @@ function inbox() {
  <div class="peopleStrip">${people}</div>
  ${btn('team', icon('group') + '<span>' + t('group') + '</span>', 'group', 'teamButton')}</section>
  <section class="thread">
- <div class="threadHead">${btn('plan', thumbnail(byID(recipients[0])) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
+ <div class="threadHead">${btn('plan', thumbnail(primaryBot) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
  <div class="scrollLog"></div>
  <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}
- ${compose === 'mission' ? `<input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI() ? `<small class="liveBadge" title="${esc(state.ai.baseURL)}">${esc(t('liveMode') + ' · ' + state.ai.model)}</small>` : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
+ ${compose === 'mission' ? `<input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? `<small class="liveBadge" title="${esc(resolvedEngine?.baseURL || state.ai.baseURL)}">${esc((resolvedEngine ? resolvedEngine.label + ' · ' + resolvedEngine.model : t('liveMode') + ' · ' + state.ai.model))}</small>` : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
  <div class="textRow"><textarea id="quick" rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
  <section class="agenda"></section>
  </main>`
+}
+function engineSelectorHTML(bot, targetKey) {
+  const ai = typeof ensureAIConfig === 'function' ? ensureAIConfig() : state.ai
+  const defaultPid = ai?.defaultProvider || ai?.preset || 'deepseek'
+  const selectedPid = bot?.providerId || ''
+  const resolved = typeof resolveProviderForBot === 'function' ? resolveProviderForBot(bot) : { id: defaultPid, model: '', models: [] }
+  const providerList = typeof PROVIDER_ORDER !== 'undefined' ? PROVIDER_ORDER : ['deepseek', 'openai', 'ollama', 'custom']
+  const listId = targetKey === 'draft' ? 'doodModelList' : 'profileModelList'
+  const models = (resolved.models || []).map((m) => `<option value="${esc(m)}"></option>`).join('')
+  const selectId = targetKey === 'draft' ? 'doodProvider' : 'profileProvider'
+  const inputId = targetKey === 'draft' ? 'doodModel' : 'profileModel'
+  return `<div class="engineRow">
+   <label>${t('providerOverride')}<select id="${selectId}" data-bot="${esc(targetKey)}">
+    <option value="" ${!selectedPid ? 'selected' : ''}>${esc(t('useDefaultProvider').replace('{name}', t('preset_' + defaultPid)))}</option>
+    ${providerList
+      .map((pid) => {
+        const cfg = getProviderConfig(pid)
+        const dot = isProviderReady(cfg) ? '● ' : '○ '
+        return `<option value="${pid}" ${selectedPid === pid ? 'selected' : ''}>${dot}${esc(t('preset_' + pid))}</option>`
+      })
+      .join('')}
+   </select></label>
+   <label>${t('modelOverride')}<input id="${inputId}" data-bot="${esc(targetKey)}" list="${listId}" maxlength="80" value="${esc(bot?.model || '')}" placeholder="${esc(resolved.model || '')}"></label>
+   <datalist id="${listId}">${models}</datalist>
+  </div>`
 }
 function capabilityControls(bot, targetKey) {
   const packs = typeof botPacks === 'function' ? botPacks(bot) : ['dev', 'web']
@@ -234,16 +261,21 @@ function profile(tasks, watchersHTML = '') {
               ...c.animals.map((a) => a.name + ' · ' + a.species),
               ...c.items.map((it) => it.name + ' × ' + it.count.toLocaleString(state.lang)),
             ].join('\n') || t('emptyRoom')
+      const soul = typeof botSoul === 'function' ? botSoul(bot) : null
+      const soulPieces =
+        detailView === 'activity'
+          ? [soul?.identity, soul?.style, soul?.rules, bot.prompt?.trim()].filter(Boolean)
+          : []
       const promptNote =
-        detailView === 'activity' && bot.prompt?.trim()
-          ? `<small class="promptSnippet">${esc(bot.prompt.trim())}</small>`
+        soulPieces.length
+          ? `<small class="promptSnippet">${esc(soulPieces.join('\n'))}</small>`
           : ''
       return `<article class="about">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p>${promptNote}</article>`
     })
     .join('')
   const singleCaps =
     detailView === 'activity' && bots.length === 1
-      ? `<h4>${t('podStudio')}</h4><article class="capCard">${capabilityControls(bots[0], bots[0].id)}</article>`
+      ? `<h4>${t('podStudio')}</h4><article class="capCard">${engineSelectorHTML(bots[0], bots[0].id)}${capabilityControls(bots[0], bots[0].id)}</article>`
       : ''
   return `<div class="detailTop">${ib('erase', 'clearThread') + ib('close', 'plan')}</div>
  <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
@@ -334,6 +366,26 @@ function refreshInbox() {
       .join(''),
     watchers,
   )
+  const pProv = $('#profileProvider')
+  if (pProv) {
+    pProv.onchange = (e) => {
+      const bot = byID(pProv.dataset.bot)
+      if (!bot) return
+      bot.providerId = e.target.value
+      save()
+      render()
+    }
+  }
+  const pMod = $('#profileModel')
+  if (pMod) {
+    pMod.onchange = (e) => {
+      const bot = byID(pMod.dataset.bot)
+      if (!bot) return
+      bot.model = e.target.value.trim()
+      save()
+      render()
+    }
+  }
   refreshPortraits()
   filterRows()
 }

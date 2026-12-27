@@ -1,9 +1,181 @@
 'use strict'
-const AI_PRESETS = {
-  deepseek: { baseURL: 'https://api.deepseek.com', model: 'deepseek-v4-flash' },
-  openai: { baseURL: 'https://api.openai.com/v1', model: 'gpt-4.1-mini' },
-  ollama: { baseURL: 'http://127.0.0.1:11434/v1', model: 'llama3.2' },
-  custom: { baseURL: '', model: '' },
+const PROVIDER_ORDER = [
+  'deepseek',
+  'xai-oauth',
+  'codex',
+  'anthropic',
+  'openai',
+  'xai',
+  'gemini',
+  'openrouter',
+  'groq',
+  'ollama',
+  'lmstudio',
+  'custom',
+]
+
+const PROVIDER_CATALOG = {
+  deepseek: {
+    id: 'deepseek',
+    kind: 'openai',
+    authMode: 'apiKey',
+    baseURL: 'https://api.deepseek.com',
+    model: 'deepseek-v4-flash',
+    models: ['deepseek-v4-flash', 'deepseek-chat', 'deepseek-reasoner'],
+  },
+  'xai-oauth': {
+    id: 'xai-oauth',
+    kind: 'openai',
+    authMode: 'oauth-xai',
+    baseURL: 'https://api.x.ai/v1',
+    model: 'grok-4-fast',
+    models: ['grok-4-fast', 'grok-4', 'grok-3'],
+  },
+  codex: {
+    id: 'codex',
+    kind: 'codex',
+    authMode: 'oauth-codex',
+    baseURL: 'https://chatgpt.com/backend-api/codex',
+    model: 'gpt-5.4',
+    models: ['gpt-5.4', 'gpt-5.3-codex', 'gpt-5.2-codex'],
+  },
+  anthropic: {
+    id: 'anthropic',
+    kind: 'anthropic',
+    authMode: 'apiKey',
+    baseURL: 'https://api.anthropic.com',
+    model: 'claude-sonnet-4-6',
+    models: ['claude-sonnet-4-6', 'claude-opus-4-6', 'claude-haiku-4-5'],
+  },
+  openai: {
+    id: 'openai',
+    kind: 'openai',
+    authMode: 'apiKey',
+    baseURL: 'https://api.openai.com/v1',
+    model: 'gpt-4.1-mini',
+    models: ['gpt-4.1-mini', 'gpt-4.1', 'o4-mini'],
+  },
+  xai: {
+    id: 'xai',
+    kind: 'openai',
+    authMode: 'apiKey',
+    baseURL: 'https://api.x.ai/v1',
+    model: 'grok-4-fast',
+    models: ['grok-4-fast', 'grok-4', 'grok-3'],
+  },
+  gemini: {
+    id: 'gemini',
+    kind: 'openai',
+    authMode: 'apiKey',
+    baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-2.5-flash',
+    models: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+  },
+  openrouter: {
+    id: 'openrouter',
+    kind: 'openai',
+    authMode: 'apiKey',
+    baseURL: 'https://openrouter.ai/api/v1',
+    model: 'anthropic/claude-sonnet-4',
+    models: ['anthropic/claude-sonnet-4', 'google/gemini-2.5-flash', 'deepseek/deepseek-chat'],
+  },
+  groq: {
+    id: 'groq',
+    kind: 'openai',
+    authMode: 'apiKey',
+    baseURL: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+    models: ['llama-3.3-70b-versatile', 'qwen-qwq-32b'],
+  },
+  ollama: {
+    id: 'ollama',
+    kind: 'openai',
+    authMode: 'local',
+    baseURL: 'http://127.0.0.1:11434/v1',
+    model: 'gemma4:e4b',
+    models: ['gemma4:e4b', 'qwen3:8b', 'llama3.2'],
+  },
+  lmstudio: {
+    id: 'lmstudio',
+    kind: 'openai',
+    authMode: 'local',
+    baseURL: 'http://127.0.0.1:1234/v1',
+    model: 'local-model',
+    models: ['local-model'],
+  },
+  custom: {
+    id: 'custom',
+    kind: 'openai',
+    authMode: 'apiKey',
+    baseURL: '',
+    model: '',
+    models: [],
+  },
+}
+
+const AI_PRESETS = PROVIDER_CATALOG
+
+const SOUL_PRESETS = {
+  coder: {
+    role_en: 'Builder & Coder',
+    role_fr: 'Bâtisseur & Codeur',
+    identity_en: 'Pragmatic software engineer who loves clean, minimal, well-tested code.',
+    identity_fr: 'Ingénieur logiciel pragmatique qui privilégie le code propre, minimal et testé.',
+    style_en: 'Direct, code-first, concise diffs and exact file references.',
+    style_fr: 'Direct, orienté code, diffs concis et références exactes aux fichiers.',
+    rules_en: 'Always read files before editing. Prefer edit_file over full rewrites. Run tests after changes.',
+    rules_fr: 'Toujours lire un fichier avant de le modifier. Préférer edit_file à une réécriture complète. Lancer les tests après modification.',
+    temperature: 0.25,
+    reasoning: 'medium',
+  },
+  researcher: {
+    role_en: 'Researcher & Analyst',
+    role_fr: 'Chercheur & Analyste',
+    identity_en: 'Methodical investigator who cross-checks primary sources and distinguishes facts from speculation.',
+    identity_fr: 'Chercheur méthodique qui croise les sources primaires et sépare faits et hypothèses.',
+    style_en: 'Structured synthesis with clickable source links, dates, and clear takeaways.',
+    style_fr: 'Synthèse structurée avec liens cliquables vers les sources, dates et points clés.',
+    rules_en: 'Never fabricate citations or numbers. Verify claims via web_search and web_fetch.',
+    rules_fr: 'Ne jamais inventer une source ou un chiffre. Vérifier avec web_search et web_fetch.',
+    temperature: 0.4,
+    reasoning: 'low',
+  },
+  reviewer: {
+    role_en: 'Critical Reviewer',
+    role_fr: 'Relecteur Critique',
+    identity_en: 'Sharp skeptic focused on edge cases, security flaws, regressions and hidden assumptions.',
+    identity_fr: 'Esprit critique centré sur les cas limites, failles de sécurité, régressions et angles morts.',
+    style_en: 'Short prioritized findings (blocker, risk, suggestion) without fluff.',
+    style_fr: 'Constats courts et priorisés (bloquant, risque, piste) sans remplissage.',
+    rules_en: 'Inspect real diffs or evidence before judging. Propose concrete fixes for each flaw.',
+    rules_fr: 'Vérifier les diffs ou preuves réelles avant de juger. Proposer un correctif concret par défaut relevé.',
+    temperature: 0.2,
+    reasoning: 'medium',
+  },
+  creative: {
+    role_en: 'Creative Strategist',
+    role_fr: 'Stratège Créatif',
+    identity_en: 'Inventive thinker who explores unexpected angles, visual metaphors and fresh product ideas.',
+    identity_fr: 'Esprit inventif qui explore des angles inattendus, des concepts produit et des idées originales.',
+    style_en: 'Expressive, concrete examples, 2-3 contrasting options instead of one bland answer.',
+    style_fr: 'Vivant, exemples concrets, 2 à 3 pistes contrastées plutôt qu’une réponse tiède.',
+    rules_en: 'Keep proposals realistic and actionable for the user’s constraints.',
+    rules_fr: 'Rester concret et réalisable dans les contraintes de l’utilisateur.',
+    temperature: 0.95,
+    reasoning: 'off',
+  },
+  ops: {
+    role_en: 'Operations & Watch',
+    role_fr: 'Opérations & Veille',
+    identity_en: 'Calm reliability specialist keeping systems, monitors, schedules and deployments healthy.',
+    identity_fr: 'Spécialiste fiabilité calme qui garde systèmes, veilles, tâches planifiées et déploiements sains.',
+    style_en: 'Crisp status updates: state, cause, next action.',
+    style_fr: 'Bilans secs et précis : état, cause, action suivante.',
+    rules_en: 'Never run destructive commands without explicit confirmation. Prefer reversible steps.',
+    rules_fr: 'Ne jamais lancer de commande destructive sans validation explicite. Privilégier les étapes réversibles.',
+    temperature: 0.2,
+    reasoning: 'low',
+  },
 }
 
 const PACK_ORDER = ['dev', 'web', 'mac']
@@ -442,6 +614,17 @@ const TOOL_CATALOG = {
 }
 
 let hasApiKey = false
+let authStatus = {
+  apiKeys: {},
+  hasLegacyKey: false,
+  oauth: {
+    codex: { connected: false, account: '' },
+    xai: { connected: false, account: '' },
+  },
+}
+let oauthFlow = null
+let settingsProviderId = ''
+let discoveredModels = {}
 let aiTestMessage = ''
 let activeRun = null
 let pendingApproval = null
@@ -454,20 +637,135 @@ function defaultAI() {
   return {
     enabled: true,
     preset: 'deepseek',
+    defaultProvider: 'deepseek',
     baseURL: 'https://api.deepseek.com',
     model: 'deepseek-v4-flash',
     autoApprove: false,
+    providers: {},
   }
 }
 
-function isLocalAI(url = '') {
-  return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\/|$)/i.test(String(url).trim())
+function ensureAIConfig() {
+  state.ai ??= defaultAI()
+  state.ai.providers ??= {}
+  const activeId = state.ai.defaultProvider || state.ai.preset || 'deepseek'
+  state.ai.defaultProvider = activeId
+  if (!state.ai.providers[activeId]) {
+    const base = PROVIDER_CATALOG[activeId] || PROVIDER_CATALOG.custom
+    state.ai.providers[activeId] = {
+      id: activeId,
+      kind: base.kind,
+      authMode: base.authMode,
+      baseURL: state.ai.baseURL || base.baseURL,
+      model: state.ai.model || base.model,
+    }
+  }
+  return state.ai
 }
 
-function isLiveAI() {
+function getProviderConfig(providerId) {
+  const ai = state?.ai ? ensureAIConfig() : defaultAI()
+  const id = providerId && PROVIDER_CATALOG[providerId] ? providerId : providerId || ai.defaultProvider || 'deepseek'
+  const template = PROVIDER_CATALOG[id] || PROVIDER_CATALOG.custom
+  const stored = ai.providers?.[id] || {}
+  const isDefault = id === (ai.defaultProvider || ai.preset)
+  return {
+    id,
+    kind: stored.kind || template.kind || 'openai',
+    authMode: stored.authMode || template.authMode || 'apiKey',
+    baseURL: stored.baseURL ?? (isDefault && ai.baseURL ? ai.baseURL : template.baseURL),
+    model: stored.model ?? (isDefault && ai.model ? ai.model : template.model),
+    models: Array.isArray(discoveredModels[id]) && discoveredModels[id].length
+      ? discoveredModels[id]
+      : Array.isArray(stored.models) && stored.models.length
+        ? stored.models
+        : template.models || [],
+  }
+}
+
+function updateProviderConfig(providerId, patch) {
+  const ai = ensureAIConfig()
+  const currentCfg = getProviderConfig(providerId)
+  const next = {
+    id: providerId,
+    kind: patch.kind ?? currentCfg.kind,
+    authMode: patch.authMode ?? currentCfg.authMode,
+    baseURL: patch.baseURL ?? currentCfg.baseURL,
+    model: patch.model ?? currentCfg.model,
+    ...(Array.isArray(patch.models) ? { models: patch.models } : currentCfg.models?.length ? { models: currentCfg.models } : {}),
+  }
+  ai.providers[providerId] = next
+  if (providerId === ai.defaultProvider) {
+    ai.preset = providerId
+    ai.baseURL = next.baseURL
+    ai.model = next.model
+  }
+  return next
+}
+
+function isLocalAI(url = '') {
+  return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(?::\d+)?(\/|$)/i.test(
+    String(url).trim(),
+  )
+}
+
+function isProviderReady(cfg) {
+  if (!cfg) return false
+  if (cfg.authMode === 'oauth-codex') return !!authStatus?.oauth?.codex?.connected
+  if (cfg.authMode === 'oauth-xai') return !!authStatus?.oauth?.xai?.connected
+  if (cfg.authMode === 'local' || isLocalAI(cfg.baseURL)) return Boolean(cfg.baseURL)
+  if (authStatus?.apiKeys?.[cfg.id]) return true
+  if (hasApiKey && (cfg.id === 'deepseek' || cfg.id === state?.ai?.defaultProvider || cfg.id === state?.ai?.preset)) {
+    return true
+  }
+  return false
+}
+
+function resolveProviderForBot(bot) {
+  const ai = state?.ai ? ensureAIConfig() : defaultAI()
+  const pid = bot?.providerId?.trim() || ai.defaultProvider || ai.preset || 'deepseek'
+  const cfg = getProviderConfig(pid)
+  const model = bot?.model?.trim() || cfg.model || ai.model || 'deepseek-v4-flash'
+  return {
+    ...cfg,
+    model,
+    ready: isProviderReady(cfg),
+    label: locales?.[state?.lang]?.['preset_' + cfg.id] ? t('preset_' + cfg.id) : cfg.id,
+  }
+}
+
+function isLiveAI(bot = null) {
   const ai = state?.ai
   if (!bridge || !ai?.enabled) return false
-  return hasApiKey || isLocalAI(ai.baseURL)
+  if (bot) return resolveProviderForBot(bot).ready
+  if (isProviderReady(getProviderConfig(ai.defaultProvider || ai.preset || 'deepseek'))) return true
+  return PROVIDER_ORDER.some((id) => isProviderReady(getProviderConfig(id)))
+}
+
+function botSoul(bot) {
+  const s = bot?.soul || {}
+  const temp = Number(s.temperature)
+  return {
+    identity: String(s.identity || '').trim(),
+    style: String(s.style || '').trim(),
+    rules: String(s.rules || '').trim(),
+    temperature: Number.isFinite(temp) ? clamp(temp, 0, 1.4) : 0.7,
+    reasoning: ['off', 'low', 'medium', 'high'].includes(s.reasoning) ? s.reasoning : 'off',
+  }
+}
+
+function applySoulPreset(bot, presetKey) {
+  const p = SOUL_PRESETS[presetKey]
+  if (!bot || !p) return
+  const fr = state?.lang === 'fr'
+  bot.role = fr ? p.role_fr : p.role_en
+  bot.soul = {
+    identity: fr ? p.identity_fr : p.identity_en,
+    style: fr ? p.style_fr : p.style_en,
+    rules: fr ? p.rules_fr : p.rules_en,
+    temperature: p.temperature,
+    reasoning: p.reasoning,
+  }
 }
 
 function isGenerating() {
@@ -487,7 +785,7 @@ function defaultRole(bot) {
 }
 
 function modelForBot(bot) {
-  return bot?.model?.trim() || state.ai?.model?.trim() || 'deepseek-v4-flash'
+  return resolveProviderForBot(bot).model
 }
 
 function botPacks(bot) {
@@ -572,11 +870,14 @@ function agentTools(allowAskDood = true, bot = state?.bots?.[0]) {
 
 function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = null) {
   const ctx = typeof podContext === 'function' ? podContext(bot) : null
+  const soul = botSoul(bot)
+  const myProvider = resolveProviderForBot(bot)
   const peers = state.bots
     .filter((b) => b.id !== bot.id)
     .map((b) => {
       const status = b.sleep ? 'sleeping' : 'awake'
-      return `- ${b.name} (${defaultRole(b)}, ${t(moods[b.mood])}, ${status}, habitat: ${t(worlds[b.room])})`
+      const p = resolveProviderForBot(b)
+      return `- ${b.name} (${defaultRole(b)}, ${t(moods[b.mood])}, ${status}, habitat: ${t(worlds[b.room])}, model: ${p.model})`
     })
   const activeMissions = (state.tasks || [])
     .filter((m) => !m.cancelled && taskPhase(m) !== 'complete')
@@ -593,10 +894,10 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
   const skills = enabledSkillsFor(bot)
   const langName = state.lang === 'fr' ? 'French' : 'English'
   const lines = [
-    `You are ${bot.name}, an animated Dood living in the Doodarium desktop habitat on macOS.`,
-    `Role / specialty: ${defaultRole(bot)}.`,
-    `Personality baseline: ${t(moods[bot.mood])} (${t('persona' + bot.mood)}).`,
-    bot.prompt?.trim() ? `Custom instructions from your user:\n${bot.prompt.trim()}` : '',
+    `[Identity & Soul]\nYou are ${bot.name}, an animated Dood living in the Doodarium desktop habitat on macOS.\nRole / specialty: ${defaultRole(bot)}.\nPersonality baseline: ${t(moods[bot.mood])} (${t('persona' + bot.mood)}).${soul.identity ? '\nCore soul: ' + soul.identity : ''}\nActive engine: ${myProvider.label} (${myProvider.model}).`,
+    soul.style ? `[Communication Style]\n${soul.style}` : '',
+    soul.rules ? `[Rules & Boundaries]\n${soul.rules}` : '',
+    bot.prompt?.trim() ? `[Standing Instructions]\n${bot.prompt.trim()}` : '',
     bot.workspace?.trim()
       ? `Pod Workspace: ${bot.workspace.trim()} (relative file paths, shell commands and git tools default to this folder).`
       : '',
@@ -710,6 +1011,63 @@ window.onLLMEvent = (raw) => {
 window.onKeyStatus = (has) => {
   hasApiKey = !!has
   if (menu === 'settings' || page === 'chat' || page === 'meet') render()
+}
+
+window.onAuthStatus = (raw) => {
+  try {
+    const snap = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (snap && typeof snap === 'object') {
+      authStatus = {
+        apiKeys: snap.apiKeys || {},
+        hasLegacyKey: !!snap.hasLegacyKey,
+        oauth: snap.oauth || authStatus.oauth,
+      }
+      hasApiKey = !!snap.hasLegacyKey || Object.values(authStatus.apiKeys).some(Boolean)
+    }
+  } catch {}
+  if (menu === 'settings' || page === 'chat' || page === 'meet' || page === 'forge') render()
+}
+
+window.onOAuthEvent = (raw) => {
+  let ev
+  try {
+    ev = JSON.parse(raw)
+  } catch {
+    return
+  }
+  if (ev.status === 'code') {
+    oauthFlow = { provider: ev.provider, status: 'code', url: ev.url || '', code: ev.code || '' }
+  } else if (ev.status === 'connected') {
+    oauthFlow = null
+    aiTestMessage = t('oauthConnected').replace('{account}', ev.account || ev.provider)
+    toast(aiTestMessage)
+  } else if (ev.status === 'cancelled') {
+    oauthFlow = null
+  } else if (ev.status === 'error') {
+    oauthFlow = null
+    aiTestMessage = t('aiTestFail').replace('{error}', ev.error || 'OAuth error')
+    toast(aiTestMessage)
+  }
+  if (menu === 'settings') render()
+}
+
+window.onModelsDiscovered = (raw) => {
+  let ev
+  try {
+    ev = JSON.parse(raw)
+  } catch {
+    return
+  }
+  const pid = ev.providerId || settingsProviderId || state?.ai?.defaultProvider || 'deepseek'
+  if (ev.ok && Array.isArray(ev.models) && ev.models.length) {
+    discoveredModels[pid] = ev.models
+    updateProviderConfig(pid, { models: ev.models })
+    save()
+    aiTestMessage = t('modelsLoaded').replace('{n}', String(ev.models.length))
+  } else {
+    aiTestMessage = t('aiTestFail').replace('{error}', ev.error || 'No models found')
+  }
+  if (menu === 'settings' || page === 'forge' || page === 'chat') render()
 }
 
 window.onSkillsLoaded = (raw) => {
@@ -984,14 +1342,20 @@ async function runDoodTurn({
     updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
     const streamId = newID()
     let streamed = ''
+    const resolved = resolveProviderForBot(bot)
+    const soul = botSoul(bot)
     const result = await callNativeLLM(
       {
-        baseURL: state.ai.baseURL,
-        model: modelForBot(bot),
+        providerId: resolved.id,
+        kind: resolved.kind,
+        authMode: resolved.authMode,
+        baseURL: resolved.baseURL,
+        model: resolved.model,
         messages,
         tools: schemasForTools(loadedTools),
-        temperature: 0.7,
-        maxTokens: 1800,
+        temperature: soul.temperature,
+        reasoning: soul.reasoning,
+        maxTokens: 2048,
       },
       (chunk) => {
         if (run.cancelled) return

@@ -98,6 +98,7 @@ window.boot = (args) => {
   locales = args.locales
   isPet = args.pet
   if (typeof hasApiKey !== 'undefined') hasApiKey = !!args.hasKey
+  if (typeof window.onAuthStatus === 'function' && args.authStatus) window.onAuthStatus(args.authStatus)
   if (typeof installedSkills !== 'undefined' && Array.isArray(args.skills)) installedSkills = args.skills
   try {
     state = JSON.parse(args.state)
@@ -203,7 +204,43 @@ function popup() {
       )
       .join('')
   if (menu === 'settings') {
-    const ai = state.ai || defaultAI()
+    const ai = typeof ensureAIConfig === 'function' ? ensureAIConfig() : state.ai || defaultAI()
+    const activePid = settingsProviderId || ai.defaultProvider || ai.preset || 'deepseek'
+    const pcfg = typeof getProviderConfig === 'function' ? getProviderConfig(activePid) : ai
+    const ready = typeof isProviderReady === 'function' ? isProviderReady(pcfg) : hasApiKey
+    const isDefault = activePid === (ai.defaultProvider || ai.preset || 'deepseek')
+    const oauthKey = pcfg.authMode === 'oauth-codex' ? 'codex' : pcfg.authMode === 'oauth-xai' ? 'xai' : ''
+    const oauthInfo = oauthKey ? authStatus?.oauth?.[oauthKey] : null
+    const pendingOAuth = oauthFlow && oauthFlow.provider === oauthKey ? oauthFlow : null
+    const providerList = typeof PROVIDER_ORDER !== 'undefined' ? PROVIDER_ORDER : ['deepseek', 'openai', 'ollama', 'custom']
+    const modelOptions = (pcfg.models || []).map((m) => `<option value="${esc(m)}"></option>`).join('')
+    const authBlock = oauthKey
+      ? `<div class="oauthBox">
+   <div class="oauthHead">
+    <span class="statusDot ${oauthInfo?.connected ? 'on' : ''}"></span>
+    <span>${esc(oauthInfo?.connected ? t('oauthConnected').replace('{account}', oauthInfo.account || oauthKey) : t('oauthDisconnected'))}</span>
+   </div>
+   ${
+     pendingOAuth
+       ? `<div class="oauthCodeCard">
+     <small>${t('oauthEnterCode')}</small>
+     <code class="oauthCode">${esc(pendingOAuth.code)}</code>
+     <div class="aiActions">
+      <a class="mdLink" href="${esc(pendingOAuth.url)}" data-url="${esc(pendingOAuth.url)}">${t('openVerifyPage')}</a>
+      ${btn('oauthCancel:' + oauthKey, t('cancel'), 'cancel', 'danger')}
+     </div>
+    </div>`
+       : `<div class="aiActions">
+     ${btn('oauthStart:' + oauthKey, t(oauthInfo?.connected ? 'oauthReconnect' : 'oauthSignIn'), 'oauthSignIn', 'primary')}
+     ${btn('refreshAuth', t('refreshSkills'), 'refreshSkills')}
+     ${oauthInfo?.connected ? btn('oauthSignOut:' + oauthKey, t('signOut'), 'signOut', 'danger') : ''}
+    </div>`
+   }
+  </div>`
+      : pcfg.authMode === 'local'
+        ? `<small class="localNote">${t('localNoKeyHint')}</small>`
+        : `<label class="stackField">${t('apiKey')}<input id="aiKey" type="password" autocomplete="off" placeholder="${esc(ready ? t('keySaved') : t('keyPlaceholder'))}"></label>
+  <div class="aiActions">${btn('saveApiKey', t('saveKey'), 'saveKey', 'primary')}${ready ? btn('clearApiKey', t('clearKey'), 'clearKey', 'danger') : ''}</div>`
     html = `<h3>${t('settings')}</h3>
  ${['auto', 'reduce', ...(bridge ? ['edge', 'leftEdge'] : [])].map((k) => btn(k, t(k) + `<span class="switch ${state[k] ? 'on' : ''}"></span>`, k)).join('')}
  <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
@@ -212,13 +249,22 @@ function popup() {
      ? `<div class="aiSection">
  <div class="overline">${t('aiModels')}</div>
  ${btn('toggleAI', t('liveAI') + `<span class="switch ${ai.enabled ? 'on' : ''}"></span>`, 'liveAI')}
- <label>${t('provider')}<select id="aiPreset">${['deepseek', 'openai', 'ollama', 'custom'].map((k) => `<option value="${k}" ${ai.preset === k ? 'selected' : ''}>${t('preset_' + k)}</option>`).join('')}</select></label>
- <label class="stackField">${t('apiUrl')}<input id="aiUrl" value="${esc(ai.baseURL || '')}" placeholder="https://api.deepseek.com"></label>
- <label class="stackField">${t('modelId')}<input id="aiModel" value="${esc(ai.model || '')}" placeholder="deepseek-v4-flash"></label>
- <label class="stackField">${t('apiKey')}<input id="aiKey" type="password" autocomplete="off" placeholder="${esc(hasApiKey ? t('keySaved') : t('keyPlaceholder'))}"></label>
+ <label>${t('provider')}<select id="aiPreset">${providerList
+   .map((k) => {
+     const c = getProviderConfig(k)
+     const dot = isProviderReady(c) ? '● ' : '○ '
+     const defMark = k === (ai.defaultProvider || ai.preset) ? ' ★' : ''
+     return `<option value="${k}" ${activePid === k ? 'selected' : ''}>${dot}${esc(t('preset_' + k))}${defMark}</option>`
+   })
+   .join('')}</select></label>
+ ${!isDefault ? btn('setDefaultProvider:' + activePid, t('setDefaultProvider'), 'setDefaultProvider', 'chipBtn') : `<small class="defaultTag">${t('defaultProviderBadge')}</small>`}
+ ${pcfg.authMode !== 'oauth-codex' ? `<label class="stackField">${t('apiUrl')}<input id="aiUrl" value="${esc(pcfg.baseURL || '')}" placeholder="https://api.deepseek.com"></label>` : ''}
+ <label class="stackField">${t('modelId')}<input id="aiModel" list="aiModelList" value="${esc(pcfg.model || '')}" placeholder="deepseek-v4-flash"></label>
+ <datalist id="aiModelList">${modelOptions}</datalist>
+ ${authBlock}
+ <div class="aiActions">${btn('discoverModels', t('loadModels'), 'loadModels')}${btn('testApi', t('testAI'), 'testAI')}</div>
  ${btn('toggleAutoApprove', t('autoApprove') + `<span class="switch ${ai.autoApprove ? 'on' : ''}"></span>`, 'autoApprove')}
- <div class="aiActions">${btn('saveApiKey', t('saveKey'), 'saveKey', 'primary')}${hasApiKey ? btn('clearApiKey', t('clearKey'), 'clearKey', 'danger') : ''}${btn('testApi', t('testAI'), 'testAI')}</div>
- <small id="aiTestStatus" role="status">${esc(aiTestMessage || (hasApiKey ? t('keyInKeychain') : t('setupAIHint')))}</small>
+ <small id="aiTestStatus" role="status">${esc(aiTestMessage || (ready ? t('providerReady') : t('setupAIHint')))}</small>
  </div>`
      : ''
  }
@@ -289,9 +335,17 @@ function forge() {
    .join('')}
  <div class="brainBox">
   <div class="overline">${t('doodBrain')}</div>
-  <label>${t('doodRole')}<input maxlength="40" id="doodRole" value="${esc(draft.role || '')}" placeholder="${esc(defaultRole(draft))}"></label>
-  <label class="promptField"><span>${t('doodPrompt')}</span><textarea id="doodPrompt" rows="3" maxlength="1600" placeholder="${esc(t('doodPromptHint'))}">${esc(draft.prompt || '')}</textarea></label>
-  <label>${t('modelOverride')}<input maxlength="64" id="doodModel" value="${esc(draft.model || '')}" placeholder="${esc(state.ai?.model || 'deepseek-v4-flash')}"></label>
+  <div class="soulPresets">${['coder', 'researcher', 'reviewer', 'creative', 'ops'].map((p) => btn('soulPreset:' + p, t('soulPreset_' + p), 'soulPreset_' + p, 'chipBtn')).join('')}</div>
+  <label>${t('doodRole')}<input maxlength="48" id="doodRole" value="${esc(draft.role || '')}" placeholder="${esc(defaultRole(draft))}"></label>
+  <label class="promptField"><span>${t('soulIdentity')}</span><textarea id="soulIdentity" rows="2" maxlength="900" placeholder="${esc(t('soulIdentityHint'))}">${esc(draft.soul?.identity || '')}</textarea></label>
+  <label class="promptField"><span>${t('soulStyle')}</span><textarea id="soulStyle" rows="2" maxlength="600" placeholder="${esc(t('soulStyleHint'))}">${esc(draft.soul?.style || '')}</textarea></label>
+  <label class="promptField"><span>${t('soulRules')}</span><textarea id="soulRules" rows="2" maxlength="900" placeholder="${esc(t('soulRulesHint'))}">${esc(draft.soul?.rules || '')}</textarea></label>
+  <label class="promptField"><span>${t('doodPrompt')}</span><textarea id="doodPrompt" rows="2" maxlength="1600" placeholder="${esc(t('doodPromptHint'))}">${esc(draft.prompt || '')}</textarea></label>
+  <div class="soulParams">
+   <label class="tempField"><span>${t('soulTemp')} <b id="soulTempVal">${(botSoul(draft).temperature).toFixed(2)}</b></span><input id="soulTemp" type="range" min="0" max="1.2" step="0.05" value="${botSoul(draft).temperature}"></label>
+   <label>${t('soulReasoning')}<select id="soulReasoning">${['off', 'low', 'medium', 'high'].map((lvl) => `<option value="${lvl}" ${botSoul(draft).reasoning === lvl ? 'selected' : ''}>${t('reason_' + lvl)}</option>`).join('')}</select></label>
+  </div>
+  ${engineSelectorHTML(draft, 'draft')}
   ${capabilityControls(draft, 'draft')}
  </div>
  `
@@ -300,9 +354,25 @@ function forge() {
 }
 function wireForge() {
   bindRig()
+  const ensureSoul = () => (draft.soul ??= { identity: '', style: '', rules: '', temperature: 0.7, reasoning: 'off' })
   if ($('#name')) $('#name').oninput = (e) => (draft.name = e.target.value)
   if ($('#doodRole')) $('#doodRole').oninput = (e) => (draft.role = e.target.value)
+  if ($('#soulIdentity')) $('#soulIdentity').oninput = (e) => (ensureSoul().identity = e.target.value)
+  if ($('#soulStyle')) $('#soulStyle').oninput = (e) => (ensureSoul().style = e.target.value)
+  if ($('#soulRules')) $('#soulRules').oninput = (e) => (ensureSoul().rules = e.target.value)
   if ($('#doodPrompt')) $('#doodPrompt').oninput = (e) => (draft.prompt = e.target.value)
+  if ($('#soulTemp'))
+    $('#soulTemp').oninput = (e) => {
+      const val = Number(e.target.value)
+      ensureSoul().temperature = val
+      if ($('#soulTempVal')) $('#soulTempVal').textContent = val.toFixed(2)
+    }
+  if ($('#soulReasoning')) $('#soulReasoning').onchange = (e) => (ensureSoul().reasoning = e.target.value)
+  if ($('#doodProvider'))
+    $('#doodProvider').onchange = (e) => {
+      draft.providerId = e.target.value
+      render()
+    }
   if ($('#doodModel')) $('#doodModel').oninput = (e) => (draft.model = e.target.value)
   document.querySelectorAll('.swatch').forEach((v, i) => {
     v.style.background = colors[i]
@@ -400,23 +470,22 @@ function render() {
     }
   if ($('#aiPreset'))
     $('#aiPreset').onchange = (e) => {
-      const preset = e.target.value
-      state.ai.preset = preset
-      if (AI_PRESETS[preset]?.baseURL) state.ai.baseURL = AI_PRESETS[preset].baseURL
-      if (AI_PRESETS[preset]?.model) state.ai.model = AI_PRESETS[preset].model
+      settingsProviderId = e.target.value
       aiTestMessage = ''
-      save()
       render()
     }
   if ($('#aiUrl'))
     $('#aiUrl').onchange = (e) => {
-      state.ai.baseURL = e.target.value.trim()
-      state.ai.preset = 'custom'
+      const ai = ensureAIConfig()
+      const pid = settingsProviderId || ai.defaultProvider || 'deepseek'
+      updateProviderConfig(pid, { baseURL: e.target.value.trim() })
       save()
     }
   if ($('#aiModel'))
     $('#aiModel').onchange = (e) => {
-      state.ai.model = e.target.value.trim()
+      const ai = ensureAIConfig()
+      const pid = settingsProviderId || ai.defaultProvider || 'deepseek'
+      updateProviderConfig(pid, { model: e.target.value.trim() })
       save()
     }
   post('lang', state.lang)
@@ -596,27 +665,94 @@ function action(key) {
       toast(t('keyRequired'))
       return
     }
-    post('saveKey', raw)
+    const ai = ensureAIConfig()
+    const pid = settingsProviderId || ai.defaultProvider || 'deepseek'
+    post('saveKey', JSON.stringify({ providerId: pid, apiKey: raw }))
     if ($('#aiKey')) $('#aiKey').value = ''
     toast(t('keySavedToast'))
     return
   }
   if (k === 'clearApiKey') {
-    post('clearKey')
+    const ai = ensureAIConfig()
+    const pid = settingsProviderId || ai.defaultProvider || 'deepseek'
+    post('clearKey', JSON.stringify({ providerId: pid }))
     aiTestMessage = ''
     toast(t('keyClearedToast'))
     return
   }
-  if (k === 'testApi') {
-    const baseURL = $('#aiUrl')?.value?.trim() || state.ai.baseURL
-    const model = $('#aiModel')?.value?.trim() || state.ai.model
+  if (k === 'setDefaultProvider') {
+    const ai = ensureAIConfig()
+    const cfg = getProviderConfig(v)
+    ai.defaultProvider = v
+    ai.preset = v
+    ai.baseURL = cfg.baseURL
+    ai.model = cfg.model
+    save()
+    render()
+    return
+  }
+  if (k === 'oauthStart') {
+    if (bridge) post('oauthStart', v)
+    return
+  }
+  if (k === 'oauthCancel') {
+    oauthFlow = null
+    if (bridge) post('oauthCancel', v)
+    render()
+    return
+  }
+  if (k === 'oauthSignOut') {
+    if (bridge) post('oauthSignOut', v)
+    toast(t('oauthSignedOut'))
+    return
+  }
+  if (k === 'refreshAuth') {
+    if (bridge) post('refreshAuth', PROVIDER_ORDER.join(','))
+    return
+  }
+  if (k === 'discoverModels') {
+    const ai = ensureAIConfig()
+    const pid = settingsProviderId || ai.defaultProvider || 'deepseek'
+    const cfg = getProviderConfig(pid)
+    const baseURL = $('#aiUrl')?.value?.trim() ?? cfg.baseURL
     const inlineKey = $('#aiKey')?.value?.trim() || ''
-    state.ai.baseURL = baseURL
-    state.ai.model = model
+    updateProviderConfig(pid, { baseURL })
+    save()
+    aiTestMessage = t('loadingModels')
+    if ($('#aiTestStatus')) $('#aiTestStatus').textContent = aiTestMessage
+    post(
+      'discoverModels',
+      JSON.stringify({ providerId: pid, kind: cfg.kind, authMode: cfg.authMode, baseURL, apiKey: inlineKey }),
+    )
+    return
+  }
+  if (k === 'soulPreset') {
+    applySoulPreset(draft, v)
+    render()
+    return
+  }
+  if (k === 'testApi') {
+    const ai = ensureAIConfig()
+    const pid = settingsProviderId || ai.defaultProvider || 'deepseek'
+    const cfg = getProviderConfig(pid)
+    const baseURL = $('#aiUrl')?.value?.trim() ?? cfg.baseURL
+    const model = $('#aiModel')?.value?.trim() || cfg.model
+    const inlineKey = $('#aiKey')?.value?.trim() || ''
+    updateProviderConfig(pid, { baseURL, model })
     save()
     aiTestMessage = t('testingAI')
     if ($('#aiTestStatus')) $('#aiTestStatus').textContent = aiTestMessage
-    post('testAI', JSON.stringify({ baseURL, model, apiKey: inlineKey }))
+    post(
+      'testAI',
+      JSON.stringify({
+        providerId: pid,
+        kind: cfg.kind,
+        authMode: cfg.authMode,
+        baseURL,
+        model,
+        apiKey: inlineKey,
+      }),
+    )
     return
   }
   if (k === 'select') {

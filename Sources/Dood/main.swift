@@ -133,6 +133,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       capture == nil
       ? SkillStore.list().map { ["slug": $0.slug, "name": $0.name, "description": $0.description] }
       : []
+    let authSnapshot: [String: Any] =
+      capture == nil
+      ? ProviderAuthManager.authStatusSnapshot(providerIds: [])
+      : [:]
     view.callAsyncJavaScript(
       "window.boot(args)",
       arguments: [
@@ -141,6 +145,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           "lang": capture == nil ? locale : "fr",
           "reduced": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
           "hasKey": capture == nil && KeychainStore.hasKey(),
+          "authStatus": authSnapshot,
           "skills": skillsList,
         ] as [String: Any]
       ], in: nil, in: .page
@@ -221,21 +226,88 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       }
     case "detach": togglePet()
     case "saveKey":
-      let ok = KeychainStore.save(value)
-      broadcastJS("window.onKeyStatus?.(\(ok && KeychainStore.hasKey()))")
+      var providerId = "deepseek"
+      var secret = value
+      if let data = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let key = obj["apiKey"] as? String
+      {
+        providerId = (obj["providerId"] as? String) ?? "deepseek"
+        secret = key
+      }
+      _ = ProviderAuthManager.saveAPIKey(secret, providerId: providerId)
+      broadcastAuthStatus([providerId])
     case "clearKey":
-      KeychainStore.delete()
-      broadcastJS("window.onKeyStatus?.(false)")
+      var providerId = value.trimmingCharacters(in: .whitespacesAndNewlines)
+      if let data = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let pid = obj["providerId"] as? String
+      {
+        providerId = pid
+      }
+      if providerId.isEmpty { providerId = "deepseek" }
+      ProviderAuthManager.deleteAPIKey(providerId: providerId)
+      broadcastAuthStatus([providerId])
+    case "refreshAuth":
+      let ids = value.split(separator: ",").map(String.init)
+      broadcastAuthStatus(ids)
+    case "oauthStart":
+      let provider = value.trimmingCharacters(in: .whitespacesAndNewlines)
+      ProviderAuthManager.shared.startOAuth(provider: provider) { [weak self] ev in
+        if let json = try? JSONSerialization.data(withJSONObject: ev),
+          let str = String(data: json, encoding: .utf8)
+        {
+          DispatchQueue.main.async {
+            self?.broadcastJS("window.onOAuthEvent?.(val)", arg: str)
+            if (ev["status"] as? String) == "connected" {
+              self?.broadcastAuthStatus([])
+            }
+          }
+        }
+      }
+    case "oauthCancel":
+      ProviderAuthManager.shared.cancelOAuth(provider: value.trimmingCharacters(in: .whitespacesAndNewlines))
+    case "oauthSignOut":
+      ProviderAuthManager.signOutOAuth(provider: value.trimmingCharacters(in: .whitespacesAndNewlines))
+      broadcastAuthStatus([])
+    case "discoverModels":
+      if let data = value.data(using: .utf8),
+        let req = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+      {
+        let providerId = (req["providerId"] as? String) ?? "deepseek"
+        let kind = (req["kind"] as? String) ?? "openai"
+        let authMode = (req["authMode"] as? String) ?? "apiKey"
+        let baseURL = (req["baseURL"] as? String) ?? ""
+        let inlineKey = req["apiKey"] as? String
+        Task { [weak self] in
+          var res = await ProviderAuthManager.discoverModels(
+            providerId: providerId, kind: kind, authMode: authMode, baseURL: baseURL,
+            inlineKey: inlineKey)
+          res["providerId"] = providerId
+          if let json = try? JSONSerialization.data(withJSONObject: res),
+            let str = String(data: json, encoding: .utf8)
+          {
+            await MainActor.run {
+              self?.broadcastJS("window.onModelsDiscovered?.(val)", arg: str)
+            }
+          }
+        }
+      }
     case "testAI":
       if let data = value.data(using: .utf8),
         let req = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
       {
+        let providerId = (req["providerId"] as? String) ?? "deepseek"
+        let kind = (req["kind"] as? String) ?? "openai"
+        let authMode = (req["authMode"] as? String) ?? "apiKey"
         let baseURL = req["baseURL"] as? String ?? "https://api.deepseek.com"
         let model = req["model"] as? String ?? "deepseek-v4-flash"
         let inlineKey = req["apiKey"] as? String
-        let key = (inlineKey?.isEmpty == false) ? inlineKey : KeychainStore.load()
-        llm.testConnection(baseURL: baseURL, model: model, apiKey: key) { [weak self] ok, detail in
-          let out: [String: Any] = ["ok": ok, "detail": detail]
+        llm.testConnection(
+          providerId: providerId, kind: kind, authMode: authMode, baseURL: baseURL, model: model,
+          apiKey: inlineKey
+        ) { [weak self] ok, detail in
+          let out: [String: Any] = ["ok": ok, "detail": detail, "providerId": providerId]
           if let json = try? JSONSerialization.data(withJSONObject: out),
             let str = String(data: json, encoding: .utf8)
           {
@@ -251,8 +323,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let req = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
         let reqId = req["id"] as? String
       {
-        let key = KeychainStore.load()
-        llm.stream(requestId: reqId, payload: req, apiKey: key) { event in
+        llm.stream(requestId: reqId, payload: req, apiKey: nil) { event in
           guard let json = try? JSONSerialization.data(withJSONObject: event),
             let str = String(data: json, encoding: .utf8)
           else { return }
@@ -339,6 +410,16 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         view.evaluateJavaScript(script)
       }
     }
+  }
+
+  private func broadcastAuthStatus(_ providerIds: [String]) {
+    let snap = ProviderAuthManager.authStatusSnapshot(providerIds: providerIds)
+    if let json = try? JSONSerialization.data(withJSONObject: snap),
+      let str = String(data: json, encoding: .utf8)
+    {
+      broadcastJS("window.onAuthStatus?.(val)", arg: str)
+    }
+    broadcastJS("window.onKeyStatus?.(\(KeychainStore.hasKey()))")
   }
 
   private func dispatchWatcherEvent(_ payload: [String: Any]) {

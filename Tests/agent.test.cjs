@@ -254,3 +254,55 @@ test('edit_file checkpointId is attached to pill and marked reverted on onCheckp
   ctx.window.onCheckpointUndone(JSON.stringify({ ok: true, id: 'cp-42', path: '/tmp/demo/a.txt' }))
   assert.equal(pill.undone, true)
 })
+
+test('per-Dood provider routing and granular Soul fields are sent in LLM requests', async () => {
+  const captured = []
+  const { ctx, state } = sandbox((req) => {
+    captured.push(req)
+    return { text: 'Checked with my own engine.' }
+  })
+  ctx.window.onAuthStatus(
+    JSON.stringify({
+      apiKeys: { anthropic: true, deepseek: true },
+      oauth: { codex: { connected: true, account: 'dev@example.com' }, xai: { connected: false, account: '' } },
+    }),
+  )
+  state.bots[0].providerId = 'anthropic'
+  state.bots[0].model = 'claude-sonnet-4-6'
+  state.bots[0].soul = {
+    identity: 'Calm systems thinker',
+    style: 'Bullet points only',
+    rules: 'Always verify edge cases',
+    temperature: 0.3,
+    reasoning: 'medium',
+  }
+  state.bots[1].providerId = 'codex'
+  state.bots[1].model = 'gpt-5.4'
+  ctx.applySoulPreset(state.bots[1], 'reviewer')
+
+  state.threads.ooze_brainy = {
+    id: 't-group',
+    lines: [{ mine: true, text: 'Give two perspectives', at: Date.now() }],
+  }
+  await ctx.runLiveConversation(
+    { id: 'r-multi', kind: 'conversation', members: ['ooze', 'brainy'], created: Date.now() },
+    'ooze_brainy',
+  )
+
+  assert.equal(captured.length, 2)
+  assert.equal(captured[0].providerId, 'anthropic')
+  assert.equal(captured[0].kind, 'anthropic')
+  assert.equal(captured[0].model, 'claude-sonnet-4-6')
+  assert.equal(captured[0].temperature, 0.3)
+  assert.equal(captured[0].reasoning, 'medium')
+  assert.match(captured[0].messages[0].content, /Calm systems thinker/)
+  assert.match(captured[0].messages[0].content, /Bullet points only/)
+  assert.match(captured[0].messages[0].content, /Always verify edge cases/)
+
+  assert.equal(captured[1].providerId, 'codex')
+  assert.equal(captured[1].kind, 'codex')
+  assert.equal(captured[1].authMode, 'oauth-codex')
+  assert.equal(captured[1].model, 'gpt-5.4')
+  assert.equal(captured[1].reasoning, 'medium')
+  assert.match(captured[1].messages[0].content, /Sharp skeptic/)
+})
