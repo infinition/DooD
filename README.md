@@ -28,6 +28,10 @@
 - **Doodarium**: the persistent shared terrarium where your Doods live and interact.
 - **DoodMeet**: the multi-agent video call view.
 
+**Activity** shows the next and latest missions. Expand **Model and tools** to edit the workspace or skills. In a private document search, review the destination and choose whether to share passages once, always or never. Use `/nimbo` to hear a story.
+
+In the garden, add a moon pear tree from Outdoor. Pick a pear and drag it onto a table. Fill a bowl for a pet or invite it onto a Dood. In the Forge, use B for pencil, E for eraser and V for selection. Smoothing is optional. Set the stabilizer to zero for direct input.
+
 Doods wander with 2.5D floor-contact depth sorting, investigate objects, gather in Pods for group chats and nap. Configure a local or remote model in Settings for conversations, delegation and missions. Tools can modify files and execute commands. Review the selected tools and permissions before assigning work.
 
 ### Try it
@@ -88,6 +92,10 @@ Independent project distributed under the MIT license. Any third-party marks bel
 - **Doods** : tes créatures animées et personnalisables.
 - **Doodarium** : le terrarium persistant où vivent et interagissent tes Doods.
 - **DoodMeet** : la vue visio multi-agents.
+
+**Activité** montre les missions à venir et récentes. Déplie **Modèle et outils** pour régler le dossier ou les compétences. En recherche documentaire privée, vérifie la destination avant de partager les extraits une fois, toujours ou jamais. Tape `/nimbo` pour entendre une histoire.
+
+Dans le jardin, ajoute un poirier lunaire depuis le mobilier extérieur. Cueille une poire et glisse-la sur une table. Remplis une gamelle ou invite un animal sur ton Dood. Dans la Forge, B active le crayon, E la gomme et V la sélection. Le lissage est facultatif. Mets le stabilisateur à zéro pour suivre directement ton geste.
 
 Les Doods explorent le décor avec un tri de profondeur 2.5D au contact du sol, manipulent des objets, se réunissent dans les Pods pour les discussions de groupe et font la sieste. Configure un modèle local ou distant dans Réglages pour les discussions, les délégations et les missions. Les outils peuvent modifier des fichiers et exécuter des commandes. Vérifie les outils et autorisations avant de confier une mission.
 

@@ -8,6 +8,18 @@ Validation réelle des fournisseurs (locaux, OAuth et API), isolation système d
 
 Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit rester accessible depuis le fil. L’animation doit refléter un événement réel quand elle indique du travail. Une promenade ou une sieste ne consomme aucun jeton.
 
+## Livraison 0.2.3
+
+- [x] Simplifier la fiche Activité et la mémoire du fil. Masquer les réglages avancés par défaut. Exclure les erreurs techniques du résumé.
+- [x] Proposer le partage ponctuel ou persistant des extraits avec le modèle actif. Garder la recherche locale accessible.
+- [x] Conserver les données de continuation pendant les appels d’outils. Tester la reprise de flux sur transport simulé.
+- [x] Donner aux Doods un contexte sur Nimbo et des réactions à deux en visite et dans le Doodarium.
+- [x] Dessiner les six panoramas sur une seule surface. Ajouter la récolte de fruits, la gamelle, les sauts des animaux, les menus d’objets et la pose sur des supports.
+- [x] Améliorer le crayon, le lissage, le stabilisateur et la gomme vectorielle.
+- [x] Lire les ressources texte publiées sur les serveurs MCP autorisés. Ajouter les procédures de recherche et de développement utiles sans autre moteur.
+- [ ] Tester des fournisseurs distants en conditions réelles. Évaluer la précision des résumés sur des conversations longues.
+- [ ] Étendre les surfaces aux meubles personnalisés, la gomme aux portions de courbe et le choix explicite du compagnon quand plusieurs animaux habitent le pod.
+
 ## Décisions
 
 - Application indépendante, moteur Rust livré avec le Mac, transport privé par tubes. Aucun compte Dood, serveur à administrer, Docker, réseau de nœuds, découverte automatique ou hiérarchie de personnages.
@@ -36,7 +48,7 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Retrouver le Dood dans l’état natif, vérifier ses outils, ses procédures et les chemins de fichiers dans le dossier choisi. Tester les liens symboliques et les accès entre Doods.
 - [x] Isoler les processus de commande shell via bac à sable macOS Seatbelt (`sandbox-exec` limité en écriture au dossier de travail, blocage lecture `.ssh`/`.aws`/Keychains, arrêt de l’arbre de processus au timeout et sortie bornée).
 - [x] Catalogues progressifs et choix des outils par Dood. Recherche web (`web_search` avec `allowed_domains`/`blocked_domains`, `web_fetch` paginé/`focus`/`probe`/PDF/fallback JS, `web_discover` multi-canaux liens/frames/sitemap/Wayback CDX/`crt.sh` + filtre `ext`, `web_deep`, `image_search`, `research_mode`, `finding` anti-compaction), documents et OCR local (`read_extract` PDF/Office/Vision), développement, fichiers, bureau (`clipboard_*`, `calendar_*`, `list_windows`, `mac_notify`, `open_mac`), utilitaires (`system_info`, `math_eval`, `todo`, `session_search`, `media_present`), calendrier interne et surveillance.
-- [x] Dix compétences `SKILL.md` réécrites pour Dood (`dev-workflow`, `web-research`, `ocr-and-documents`, `cognitive-memory`, `local-git`, `long-running-work`, `deep-research-synthesis`, `watcher-design`, `mac-automation`, `systematic-debugging`), chargées uniquement à la demande via `load_skill`.
+- [x] Quatorze compétences `SKILL.md` réécrites pour Dood (`dev-workflow`, `web-research`, `ocr-and-documents`, `cognitive-memory`, `local-git`, `long-running-work`, `deep-research-synthesis`, `watcher-design`, `mac-automation`, `systematic-debugging`, `paper-review`, `project-map`, `patch-review`, `test-first`), chargées uniquement à la demande via `load_skill`.
 - [x] Écrire une procédure personnelle, la relire, l’activer pour un Dood et la charger à la demande.
 - [x] Proposer une procédure à partir d’une mission réussie multi-étapes. Présenter le texte dans la boîte de relecture et demander confirmation avant activation.
 - [x] Documents locaux (PDF, DOCX, XLSX, PPTX, RTF, images OCR), médias en fil et calendrier système macOS intégrés nativement avec permissions par pack. Connecteurs cloud externes en option via MCP.
