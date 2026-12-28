@@ -42,144 +42,289 @@ const sprig = (c, h) =>
     (i) =>
       `<path d="M0 0 Q-${h * 0.24} -${h / 2} 0 -${h * (0.5 + (i % 3) * 0.23)} Q${h * 0.14} -${h * 0.36} 0 0" fill="${c[i % 2]}" transform="rotate(${i * 19 - 75})"/>`,
   )
-function landscape(n) {
-  let seed = 339
+let sceneSerial = 0
+function landscape(n, wide = false) {
+  const id = 'view' + ++sceneSerial
+  const paint = (key) => `url(#${id}${key})`
+  let seed = 173 + n
   const rand = (m) => ((seed = (seed * 16807) % 2147483647) / 2147483647) * m
-  const stars = seq(168, (i) => {
-    let x = rand(1200),
-      y = rand(350)
-    return i % 12
-      ? point(x, y, rand(1.7) + 0.35, '#c8feff')
-      : group(x, y, '<path d="M0 -7L1 -1 6 0 1 1 0 7 -1 1 -6 0 -1 -1Z" fill="#fff"/>')
-  })
-  const city = seq(2, (k) =>
-    group(
-      0,
-      k * 67,
-      seq(29, (i) => {
-        let w = 26 + rand(40),
-          h = rand(95) + 24
-        let lit = ['#db8bff', '#74eeff', '#ffbf8f', '#79a2f6']
-        let col = k ? '#232950' : '#484781'
+  const oval = (x, y, w, h, c) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
+  const colors = [
+    ['#17153e', '#494d95', '#fe9b96', '#475078', '#21243d'],
+    ['#102442', '#245472', '#63d9a1', '#24605f', '#122c42'],
+    ['#2186af', '#104c76', '#151537', '#675383', '#2a2648'],
+    ['#281c3b', '#854556', '#ffa854', '#6c4250', '#261e35'],
+    ['#1a3254', '#268d90', '#fac989', '#377561', '#183b3d'],
+    ['#131439', '#423c75', '#fc8e87', '#53485e', '#242039'],
+  ][n]
+  const sea = n === 2,
+    garden = n === 4,
+    wild = n === 1 || garden || sea,
+    kitchen = n === 5,
+    shop = n === 3
+  const stroke = '#16172f'
+  const band = (y, h, c) => round(0, y, 3000, h, c, 0)
+  const drift = (name, art) => `<g class="env-${name}">${art}</g>`
+  let art = `<defs>${gradient(id + 'sky', ...colors.slice(0, 3))}${gradient(id + 'floor', ...colors.slice(3))}${gradient(id + 'moon', '#ffdf9a', '#fb8177', '#9c4899')}${gradient(id + 'light', '#fff8ba66', '#fff8ba00')}</defs>${band(0, 410, paint('sky'))}`
+  if (!sea) {
+    art += seq(172, () => point(rand(3000), rand(320), rand(1.7) + 0.4, '#e6f9ff'))
+    art += drift(
+      'twinkle',
+      seq(38, () =>
+        group(rand(3000), rand(300), '<path d="M0 -6L1 -1L6 0L1 1L0 6L-1 1L-6 0L-1 -1Z" fill="#ffffdd"/>'),
+      ),
+    )
+    art += group(
+      1570,
+      136,
+      point(0, 0, 110, '#ffb79618') +
+        point(0, 0, 89, paint('moon')) +
+        `<g transform="rotate(-16)"><path d="M-78 -34Q0 -11 78 -34M-85 21Q0 41 85 21" fill="none" stroke="#ffe19955" stroke-width="12"/><path d="M-89 -10C-265 4 -90 51 84 19Q215 -6 89 -13Q184 0 56 10Q-164 23 -89 -10" fill="#ffeac1"/></g>` +
+        point(-190, -46, 20, '#a2edda') +
+        point(134, -74, 9, '#ffcb94'),
+      kitchen ? 0.74 : 1,
+    )
+  }
+  if (wild) {
+    art += seq(
+      21,
+      (i) => `<path d="M${i * 151 + rand(70)} 0h${20 + rand(88)}l-190 394h-152Z" fill="#9bfff513"/>`,
+    )
+    art += seq(
+      2,
+      (j) =>
+        `<path fill="${j ? '#11284377' : '#22315450'}" d="M-10 420` +
+        seq(22, (i) => `L${i * 147} ${150 + rand(117) + j * 84}`) +
+        'V420Z"/>',
+    )
+    if (garden) {
+      art += `<g fill="none" stroke="#c1fff563"><path d="M0 118Q1500 -60 3000 118M0 247Q1500 134 3000 247" stroke-width="5"/>${seq(11, (i) => `<path d="M${i * 320 - 100} 405Q${i * 287 + 60} 160 ${i * 242 + 290} -30" stroke-width="10"/>`)}</g>`
+      for (const x of [490, 1280, 2120, 2720])
+        art += group(
+          x,
+          0,
+          `<path d="M0 0V139M0 97L-43 165H43L0 97" fill="none" stroke="#12374a" stroke-width="4"/>` +
+            drift(
+              'sway',
+              group(
+                0,
+                169,
+                sprig(['#258370', '#83e385'], 78) +
+                  `<path d="M-47 -5H47L31 28H-31Z" fill="#ba6761" stroke="#272639" stroke-width="4"/>`,
+              ),
+            ),
+        )
+    } else if (!sea) {
+      art += seq(12, (i) =>
+        group(
+          i * 271 - 20,
+          0,
+          `<path d="M-82 411Q15 140 -59 -22H58Q-2 187 90 417Z" fill="#18243c"/><path d="M-42 390Q24 121 -26 0" fill="none" stroke="#184353" stroke-width="12"/>` +
+            point(0, -39, 139, '#12253a') +
+            point(70, -40, 95, '#18334a') +
+            seq(4, (j) =>
+              group(
+                j * 45 - 72,
+                0,
+                round(0, 0, 3, 118 - j * 21, '#43a38d') + point(1, 118 - j * 21, 7, '#aff992'),
+              ),
+            ),
+          0.8 + rand(0.35),
+        ),
+      )
+    } else {
+      for (const x of [345, 1215, 2050, 2750])
+        art += group(
+          x,
+          391,
+          `<path d="M-134 24V-120A134 134 0 0 1 134 -120V24H74V-120A74 74 0 0 0 -74 -120V24Z" fill="#263859" stroke="#395078" stroke-width="8"/><path d="M-103 -120A103 103 0 0 1 103 -120" fill="none" stroke="#56a4ad" stroke-width="6" stroke-dasharray="10 13"/>`,
+          0.62 + rand(0.52),
+        )
+      const fish = `<path d="M-31 0Q-16 -23 15 -4L32 -16L27 0L32 16L15 5Q-19 24 -31 0" fill="#103250"/>${point(-17, -2, 2, '#90fff6')}`
+      art += drift(
+        'shoal',
+        seq(6, (i) =>
+          group(
+            75 + i * 565,
+            80 + rand(110),
+            seq(6, () => group(rand(216), rand(80), fish, 0.26 + rand(0.62))),
+          ),
+        ),
+      )
+      art += drift(
+        'ray',
+        group(
+          1560,
+          120,
+          `<path d="M-138 -29Q-38 12 -23 -9Q0 -32 23 -9Q46 12 138 -29Q57 69 5 35Q20 118 91 122Q10 125 -5 35Q-57 69 -138 -29" fill="#122849"/>${point(-10, -5, 3, '#9bffe4')}${point(10, -5, 3, '#9bffe4')}`,
+        ),
+      )
+    }
+    art += seq(46, (i) =>
+      group(i * 67, 416, sprig(sea ? ['#172847', '#174465'] : ['#174452', '#19565a'], 68 + rand(127))),
+    )
+    art += seq(16, (i) =>
+      group(
+        i * 198 + rand(92),
+        406,
+        drift(
+          i % 2 ? 'sway' : 'swaySlow',
+          sprig(sea ? ['#218d99', '#395182'] : ['#247d6b', '#35b484'], 120 + rand(130)),
+        ) +
+          seq(4, (j) =>
+            group(
+              rand(112) - 56,
+              0,
+              round(-5, -66, 10, 66, sea ? '#bb6f9e' : '#8bcf9f') +
+                oval(0, -67, 22, 14, (sea ? ['#f78197', '#bf87ff'] : ['#ffb36b', '#73fabb'])[j % 2]) +
+                point(6, -72, 4, '#fff6b8'),
+              0.45 + rand(1.1),
+            ),
+          ),
+      ),
+    )
+    art += drift(
+      'motes',
+      seq(94, () =>
+        group(
+          rand(3000),
+          110 + rand(321),
+          sea
+            ? `<circle r="${rand(5) + 2}" fill="#b0ffff13" stroke="#bbffff88"/>`
+            : point(0, 0, rand(2.4) + 1, '#eaff90'),
+        ),
+      ),
+    )
+  } else {
+    art += seq(2, (k) =>
+      seq(68, (i) => {
+        const h = 65 + rand(118) - k * 54
         return group(
-          i * 43,
-          370 - h,
-          round(0, 0, w, h + 25, col, 6) +
-            (i % 2
-              ? round(w * 0.38, -12, w * 0.36, 17, col) +
-                round(w * 0.5, -35, 2, 33, col) +
-                point(w * 0.5, -36, 3, '#ff8480')
-              : '') +
-            (i % 3 === 0 ? round(-7, 8, w + 14, 11, col) + round(-4, 10, w + 8, 3, lit[i % 4]) : '') +
-            seq(Math.floor(h / 13) - 1, (j) =>
-              round(7, 21 + j * 12, rand(w - 14), 4, rand(1) > 0.55 ? lit[(i + j) % 4] : '#565890'),
+          i * 45,
+          351 - h,
+          round(0, 0, 48, h + 71, k ? '#212645' : '#474275') +
+            round(22, -24, 2, 33, stroke) +
+            point(23, -24, 2, '#ff9282') +
+            seq(Math.floor(h / 20), (j) =>
+              round(6, j * 17 + 10, rand(24) + 4, 4, ['#faaf89', '#89cbeb', '#745a9b'][i % 3]),
             ),
         )
       }),
-    ),
-  )
-  let art = ''
-  if (n === 0) {
-    art = `<defs>${gradient('sky', '#161943', '#384281', '#9763c7', '#ffab87')}${gradient('planet', '#ffd891', '#fc937c', '#d44e9c', '#77398e')}${gradient('floor', '#414c72', '#22273f')}</defs>
- ${round(0, 0, 1200, 410, 'url(#sky)')}<g opacity=".8">${stars}</g>
- <g transform="translate(713 151) rotate(-17)">
- <ellipse rx="186" ry="25" fill="none" stroke="#f6bdcc" stroke-width="16" opacity=".8"/>
- ${point(0, 0, 92, 'url(#planet)')}
- <clipPath id="disc">${point(0, 0, 92, 'white')}</clipPath>
- <g clip-path="url(#disc)" opacity=".38" fill="#fff4b0"><path d="M-91 -48q55 14 122 6t65 4v9q-100 11-195 -4Z"/><path d="M-90 21q67 12 197 -3v4q-100 20 -197 6Z"/><path d="M-70 -67h127v6h-127Z"/></g>
- <path d="M-186 0 A186 25 0 0 0 186 0" stroke="#ffdbc9" stroke-width="16" fill="none"/>
- <path d="M-200 0 A200 35 0 0 0 200 0" stroke="#ffe0bd" stroke-width="2.5" fill="none"/></g>
- ${point(417, 134, 25, '#afa1ee')}${point(426, 129, 20, '#5b61a0')}
- <g class="ship">${group(335, 184, point(0, 0, 17, '#7af1dc') + '<ellipse rx="39" ry="10" cy="5" fill="#1e1b45" stroke="#101431" stroke-width="3"/>' + seq(5, (i) => point(-26 + 13 * i, 6, 3, '#befa68')))}</g>
- ${city}
- <g fill="#282d49" stroke="#11142b" stroke-width="6">
- <path fill-rule="evenodd" d="M-10 -10H1210V422H-10Z M136 358L209 91Q226 26 315 26H892Q978 26 997 92L1066 358Z"/>
- ${seq(
-   2,
-   (i) => `<g transform="translate(${i * 1200} 0) scale(${i ? -1 : 1} 1)">
- <path d="M126 362L195 83Q211 17 300 15H603" fill="none" stroke="#505779" stroke-width="16"/>
- <path d="M300 24L233 360" fill="none" stroke-width="19"/><path d="M300 24L233 360" fill="none" stroke="#434763" stroke-width="10"/>
- <path d="M97 0V184Q97 215 137 215H152V302" fill="none" stroke-width="34"/><path d="M97 0V184Q97 215 137 215H152V302" fill="none" stroke="#595a7d" stroke-width="23"/>
- ${round(12, 101, 132, 78, '#393d5e', 13)}${round(25, 112, 107, 48, '#141c35')}
- <path stroke="#57ebc6" stroke-width="3" fill="none" d="M30 140h14l9 -21 8 33 12 -23 7 11h30"/>
- ${seq(4, (j) => round(35 + 21 * j, 164, 10, 5, j % 2 ? '#ff8b76' : '#61e4ca'))}
- ${round(0, 211, 45, 152, '#555070')}${seq(6, (j) => round(7, 222 + j * 17, 29, 6, '#151c33'))}
- <path d="M190 -10Q112 148 -24 9M141 -12Q93 111 0 58" stroke-width="7" fill="none"/>
- </g>`,
- )}
- ${round(-10, 350, 1220, 55, '#1b213a')}${round(-10, 362, 1220, 26, '#454e6c')}
- </g>
- ${seq(8, (i) => round(43 + i * 151, 370, 75, 5, '#71e4ef'))}
- ${round(0, 400, 1200, 169, 'url(#floor)')}
- <g stroke="#191d35" stroke-width="3" fill="none">${seq(12, (i) => `<path d="M${i * 125 - 65} 402l${(i - 5) * 42} 160"/>`)}
- <path d="M0 427H1200M0 484H1200M0 557H1200"/></g>
- ${seq(9, (i) => round(25 + i * 144, 490, 43, 4, '#586189'))}
- <ellipse cx="600" cy="471" rx="387" ry="60" fill="#202443" stroke="#676398" stroke-width="4"/><ellipse cx="600" cy="471" rx="363" ry="52" stroke="#54587e" stroke-width="2" fill="none"/>`
-  } else if (n === 1) {
-    art = `<defs>${gradient('sky', '#121733', '#356874', '#84e6bb')}${gradient('floor', '#275266', '#15253e')}</defs>
- ${round(0, 0, 1200, 420, 'url(#sky)')}${stars}${point(560, 148, 88, '#b3ffcb')}${point(529, 137, 19, '#95edbf')}${point(572, 111, 12, '#95edbf')}
- ${seq(3, (i) => seq(14, (j) => `<path fill="${['#418589', '#295267', '#1e384f'][i]}" d="M${j * 104 - 130} 410l122 -${rand(128) + 163 - i * 46} 156 275Z"/>`))}
- ${seq(
-   2,
-   (i) => `<g transform="translate(${i * 1200} 0) scale(${i ? -1 : 1} 1)">
- <path d="M0 460Q150 282 102 78L290 -8H0Z" fill="#181932"/><path d="M107 386Q156 235 151 167Q161 97 394 -16L271 -8Q123 77 103 134Z" fill="#24354b"/>
- ${seq(9, (j) => {
-   let h = 68 + rand(105)
-   return (
-     `<path d="M${180 + j * 36} -10q-42 ${h} 0 ${h}" stroke="#162b40" stroke-width="4" fill="none"/>` +
-     point(180 + j * 36, h - 10, 4 + rand(7), j % 3 ? '#8ff6cc' : '#ffe68b')
-   )
- })}
- ${seq(9, (j) => point(55 * j, -6, 32 + rand(50), '#17243a'))}
- ${seq(8, (j) => group(j * 67, 400, sprig(['#0b3347', '#226064'], rand(120) + 42)))}
- </g>`,
- )}
- ${round(0, 394, 1200, 170, 'url(#floor)')}
- ${seq(54, (j) => `<ellipse cx="${rand(1200)}" cy="${399 + rand(161)}" rx="${rand(60) + 4}" ry="${rand(9) + 2}" fill="${j % 2 ? '#397071' : '#173e54'}"/>`)}
- ${seq(2, (i) => group(95 + i * 989, 575, sprig(['#21334c', '#141f39'], 153)))}
- <g class="drift">${seq(39, (i) => point(rand(1160), rand(310) + 83, rand(2.4) + 1, '#edff95'))}</g>`
-  } else if (n === 3) {
-    art = `<defs>${gradient('sky', '#211c33', '#3d2d4a', '#7c4c57')}${gradient('floor', '#594e61', '#2c2638')}</defs>
- ${round(0, 0, 1200, 410, 'url(#sky)')}
- ${seq(6, (i) => round(60 + i * 190, 28, 120, 180, '#2a223b', 10) + round(76 + i * 190, 44, 88, 120, '#181427', 6))}
- ${seq(8, (i) => round(40 + i * 150, 240, 110, 14, '#8c6e73', 4))}
- ${seq(5, (i) => group(140 + i * 225, 90, point(0, 0, 22, '#ffbc6b') + point(0, 0, 10, '#fff5c4')))}
- ${round(0, 352, 1200, 48, '#282135', 0)}${seq(12, (i) => round(20 + i * 100, 366, 62, 6, '#f7a454'))}
- ${round(0, 400, 1200, 169, 'url(#floor)')}
- <g stroke="#1b1626" stroke-width="3" fill="none">${seq(12, (i) => `<path d="M${i * 125 - 65} 402l${(i - 5) * 40} 160"/>`)}<path d="M0 440H1200M0 505H1200"/></g>`
-  } else if (n === 4) {
-    art = `<defs>${gradient('sky', '#102738', '#1e5c6b', '#7be3be')}${gradient('floor', '#3f6e5c', '#1e3c38')}</defs>
- ${round(0, 0, 1200, 410, 'url(#sky)')}<g opacity=".7">${stars}</g>
- <path d="M30 405 Q600 -180 1170 405" fill="none" stroke="#a6f5e8" stroke-width="8" opacity=".5"/>
- <path d="M160 405 Q600 -80 1040 405" fill="none" stroke="#85e3d8" stroke-width="4" opacity=".35"/>
- ${seq(9, (i) => `<path d="M${120 + i * 120} 405 L600 48" stroke="#9ef2e5" stroke-width="2" opacity=".2"/>`)}
- ${seq(14, (i) => group(55 + i * 84, 408, sprig(['#237864', '#58c996'], 95 + rand(95))))}
- ${round(0, 396, 1200, 170, 'url(#floor)')}
- <ellipse cx="600" cy="480" rx="340" ry="52" fill="#2b544c" stroke="#76dbb6" stroke-width="3"/>
- <g class="drift">${seq(28, () => point(rand(1160), 90 + rand(290), rand(2.6) + 1, '#d8ff96'))}</g>`
-  } else if (n === 5) {
-    art = `<defs>${gradient('sky', '#14172b', '#272a47', '#4a3d5e')}${gradient('floor', '#4e485c', '#262336')}</defs>
- ${round(0, 0, 1200, 410, 'url(#sky)')}
- ${round(370, 46, 460, 220, '#101933', 18)}${round(384, 60, 432, 192, '#17284a', 12)}
- <g opacity=".85">${point(520, 130, 34, '#ffe9a8')}${point(532, 122, 28, '#17284a')}</g>
- ${seq(10, (i) => round(40 + i * 116, 290, 96, 12, '#7d6b8a', 4))}
- ${seq(6, (i) => round(70 + i * 186, 302, 52, 56, i % 2 ? '#e88b72' : '#6cc8bd', 8))}
- ${round(0, 356, 1200, 44, '#242038', 0)}${seq(10, (i) => round(24 + i * 120, 368, 76, 5, '#ffd485'))}
- ${round(0, 400, 1200, 169, 'url(#floor)')}
- <g stroke="#1b1829" stroke-width="2" fill="none">${seq(16, (i) => `<path d="M${i * 85 - 40} 400l${(i - 7) * 26} 165"/>`)}<path d="M0 445H1200M0 498H1200"/></g>`
-  } else {
-    art = `<defs>${gradient('sky', '#228aaf', '#15527c', '#122c54', '#201f45')}${gradient('floor', '#655781', '#322f52')}</defs>
- ${round(0, 0, 1200, 560, 'url(#sky)')}
- ${seq(9, (i) => `<path d="M${i * 164} 0h${rand(95)}l-210 421h-127Z" fill="#81ffed" opacity=".075"/>`)}
- <g class="fish">${seq(13, (i) => group(80 + rand(634), 94 + rand(180), '<path d="M0 0Q15 -16 36 -2L45 -11V11L36 2Q17 17 0 0" fill="#102f54"/>' + point(9, -1, 1.8, '#75e4ef'), rand(1.3) + 0.45))}</g>
- <g class="drift" fill="none" stroke="#91f3ff" opacity=".6">${seq(64, (i) => point(rand(1200), rand(414), rand(6) + 1, 'none'))}</g>
- ${seq(20, (i) => group(61 * i, 436, sprig(['#174164', '#193252'], rand(196) + 64)))}
- <path d="M0 363Q211 435 418 401T823 398T1200 356V560H0Z" fill="url(#floor)"/>
- ${seq(120, (i) => point(rand(1200), 420 + rand(140), rand(4), '#262444'))}
- ${seq(2, (i) => group(i * 1040 + 75, 488, sprig(['#ba4d85', '#ff837c'], 212) + sprig(['#3ed6bc', '#17a5ab'], 114)))}
- `
+    )
+    art += drift(
+      'ship',
+      group(
+        1240,
+        127,
+        round(0, -13, 64, 23, '#2b2d53', 12) +
+          round(19, -22, 27, 17, '#91e1da', 9) +
+          round(-21, -6, 26, 6, '#ffd582'),
+      ),
+    )
+    art +=
+      band(0, 26, stroke) +
+      band(22, 11, kitchen ? '#966172' : '#535275') +
+      band(337, 70, stroke) +
+      band(343, 11, '#775f80')
+    for (const x of [5, 595, 1080, 1920, 2405, 2995])
+      art += group(
+        x,
+        0,
+        `<path fill="${stroke}" d="M-86 0H86L27 84V270L94 343H-94L-27 270V84Z"/>` +
+          round(-17, 28, 34, 292, '#484266', 14) +
+          round(-5, 104, 10, 99, shop ? '#f19656' : '#78ceca'),
+      )
+    for (const x of [268, 835, 1180, 1820, 2165, 2732]) {
+      art += group(
+        x,
+        0,
+        round(-3, 0, 6, 74, stroke) +
+          oval(0, 87, 28, 9, '#ffe990') +
+          `<path d="M-35 88Q0 10 35 88Z" fill="${kitchen ? '#bd575b' : '#343356'}" stroke="${stroke}" stroke-width="4"/><path d="M-24 89L-120 367H120L24 89Z" fill="${paint('light')}"/>`,
+      )
+      if (kitchen) {
+        art += group(
+          x,
+          272,
+          round(-112, -10, 224, 13, '#845671') +
+            seq(5, (j) =>
+              group(
+                -96 + j * 41,
+                -11,
+                round(
+                  0,
+                  -34 - (j % 2) * 14,
+                  28,
+                  34 + (j % 2) * 14,
+                  ['#ec9884', '#92cbd3', '#ebbb72'][j % 3],
+                  7,
+                ) +
+                  round(-2, -39 - (j % 2) * 14, 32, 8, stroke) +
+                  point(14, -17, 6, '#fff1c1'),
+              ),
+            ) +
+            round(-111, 14, 222, 69, '#583b56') +
+            round(-102, 28, 204, 44, '#82546c') +
+            round(-28, 35, 56, 6, '#efb578'),
+        )
+      } else if (shop) {
+        art += group(
+          x,
+          190,
+          drift(
+            'spin',
+            point(0, 0, 49, '#985854') +
+              seq(12, (i) => `<g transform="rotate(${30 * i})">${round(-10, -61, 20, 19, '#985854')}</g>`) +
+              point(0, 0, 25, stroke) +
+              point(0, 0, 12, '#ffc471'),
+          ),
+        )
+      } else {
+        art += group(
+          x - 80,
+          280,
+          round(-10, -8, 180, 13, '#42396b') +
+            seq(4, (j) =>
+              group(
+                42 * j,
+                0,
+                round(0, -65, 30, 58, '#273452', 15) +
+                  round(4, -52, 22, 37, ['#63d9c4', '#bb79d9', '#efa274'][j % 3], 12) +
+                  point(15, -37, 6, '#e8ebae') +
+                  point(15, -36, 3, stroke),
+              ),
+            ),
+        )
+      }
+    }
+    if (kitchen)
+      art += group(
+        1510,
+        340,
+        round(-98, -7, 196, 10, '#876085') +
+          round(-39, -38, 76, 34, '#bd5956', 13) +
+          round(-49, -45, 96, 10, '#ffd09d') +
+          drift(
+            'steam',
+            `<path d="M-22 -50q22 -16 0 -38t0 -33M14 -51q22 -18 0 -34t0 -41" fill="none" stroke="#ffe9d0aa" stroke-width="6"/>`,
+          ),
+      )
+    art += seq(24, (i) => round(i * 125 + 29, 375, 67, 5, shop ? '#ff9b56' : '#84d9e7'))
   }
-  return `<svg class="scenery" viewBox="0 0 1200 560" preserveAspectRatio="none">${art}</svg>`
+  art += band(400, 161, paint('floor'))
+  if (wild) {
+    art += seq(160, () => oval(rand(3000), 404 + rand(156), rand(23) + 2, rand(4) + 1, '#10142733'))
+    art += seq(21, (i) =>
+      group(
+        i * 146,
+        408 + rand(24),
+        sprig(sea ? ['#4498a3', '#885480'] : ['#296554', '#437a63'], 37 + rand(49)),
+      ),
+    )
+  } else {
+    art += `<g stroke="#19162e88" stroke-width="3" fill="none">${seq(27, (i) => `<path d="M${i * 116} 400l${(i - 13) * 25} 161"/>`)}<path d="M0 437H3000M0 497H3000"/></g>`
+  }
+  return `<svg class="scenery" aria-hidden="true" viewBox="${wide ? '0 0 3000' : '900 0 1200'} 560" preserveAspectRatio="none">${art}</svg>`
 }
 function prop(n, on = false, config) {
   const a = on ? '#ff799d' : '#92fa6b',

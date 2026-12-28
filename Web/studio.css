@@ -1126,3 +1126,22 @@
   user-select: text;
   -webkit-user-select: text;
 }
+
+.env-twinkle {animation:podGlimmer 3.8s ease-in-out infinite alternate}
+.env-shoal {animation:podSwim 23s ease-in-out infinite alternate}
+.env-ray {animation:podGlide 15s ease-in-out infinite alternate}
+.env-sway,.env-swaySlow {transform-box:fill-box;transform-origin:50% 100%;animation:podSway 3s ease-in-out infinite alternate}
+.env-swaySlow {animation-duration:4.7s;animation-delay:-2.2s}
+.env-motes {animation:podFloat 9s ease-in-out infinite alternate}
+.env-ship {animation:podTransit 38s linear infinite}
+.env-spin {transform-box:fill-box;transform-origin:center;animation:podSpin 33s linear infinite}
+.env-steam {animation:podSteam 3s ease-out infinite}
+@keyframes podGlimmer {to{opacity:.23}}
+@keyframes podSwim {from{transform:translate(96px,16px)}to{transform:translate(-205px,-18px)}}
+@keyframes podGlide {from{transform:translate(-303px,25px) rotate(-4deg)}to{transform:translate(400px,-24px) rotate(3deg)}}
+@keyframes podSway {from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
+@keyframes podFloat {to{transform:translate(38px,-95px);opacity:.43}}
+@keyframes podTransit {0%{transform:translate(-1370px,40px)}100%{transform:translate(1850px,-60px)}}
+@keyframes podSpin {to{transform:rotate(360deg)}}
+@keyframes podSteam {0%{opacity:0}30%{opacity:.86}100%{opacity:0;transform:translate(16px,-51px)}}
+@media (prefers-reduced-motion: reduce) {.scenery * {animation:none!important}}

@@ -1592,13 +1592,7 @@ body.drawerMode {
   width: 1200px;
   left: 900px;
 }
-.panorama #stage .wing {
-  width: 900px;
-  left: 0;
-}
-.panorama #stage .east {
-  left: 2100px;
-}
+.privateRoom.panorama #stage .scenery {width:3000px;left:0}
 .camera,
 .contextBox {
   position: absolute;
