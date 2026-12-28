@@ -1003,3 +1003,54 @@ test('an empty document index never grants shell access to find private files',a
   threadObj.lines.push({mine:true,text:'Search my PDFs for a receipt',at:Date.now()})
   await ctx.runDoodTurn({bot,threadKey:'ooze',threadObj,run:{requestIds:new Set()}})
 })
+test('document approval is bound to the current Dood, model, excerpt and reply',async()=>{
+  const models=[]
+  const {ctx,state}=sandbox(req=>{models.push(req);return {text:'OK'}})
+  const bot=state.bots[0],th=state.threads.ooze
+  bot.libraryRoot=true
+  let body='fixture-excerpt'
+  const native=ctx.post
+  ctx.post=(action,value)=>{
+    if(action!=='documents')return native(action,value)
+    const result={ok:true,hits:[{doc:8,name:'book.pdf',locator:'p. 7',text:body}]}
+    queueMicrotask(()=>ctx.window.onToolResult(JSON.stringify({id:JSON.parse(value).id,result})))
+  }
+  const ask=async(text='Cherche dans mes documents le séchage')=>{
+    const created=Date.now()+th.lines.length
+    th.lines.push({mine:true,text,at:created})
+    await ctx.runLiveConversation({kind:'conversation',members:[bot.id],text,created},bot.id)
+    return th.lines.at(-1).resultID
+  }
+  const choose=(id,mode)=>ctx.resolveDocumentChoice(bot.id,id,mode)
+  const first=await ask()
+  assert.equal(models.length,0)
+  assert.ok(ctx.currentDocumentOffer(bot.id,first))
+  await choose(first,'once')
+  await choose(first,'once')
+  assert.equal(models.length,1)
+  assert.ok(JSON.stringify(models[0].messages).includes(body))
+  assert.match(models[0].messages.at(-1).content,/séchage/)
+  assert.ok(!JSON.stringify(state).includes(body))
+  assert.equal(ctx.documentProvider(bot).mode,'ask')
+  const second=await ask()
+  bot.model='another-model'
+  await choose(second,'always')
+  assert.equal(models.length,1)
+  assert.equal(ctx.documentProvider(bot).mode,'ask')
+  const third=await ask()
+  body='changed excerpt'
+  await choose(third,'once')
+  assert.equal(models.length,1)
+  await choose(await ask(),'never')
+  assert.equal(ctx.documentProvider(bot).mode,'never')
+  assert.equal(ctx.currentDocumentOffer(bot.id,await ask()),null)
+  assert.equal(models.length,1)
+  bot.model='third-model'
+  await choose(await ask(),'always')
+  assert.equal(ctx.documentProvider(bot).mode,'always')
+  await ask()
+  assert.equal(models.length,3)
+  assert.equal(ctx.currentDocumentOffer(bot.id,await ask('/docs plantes')),null)
+  assert.equal(models.length,3)
+  assert.equal(ctx.documentProvider(state.bots[1]).mode,'ask')
+})

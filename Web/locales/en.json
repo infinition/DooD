@@ -952,5 +952,14 @@
   "docEvery": "Access for all current Doods",
   "docOnDevice": "On-device results · Nothing sent to the model",
   "docGroupEmpty": "No matching passages in folders shared with every Dood in this chat.",
-  "docTransient": "Repeat the search to view the local excerpts again."
+  "docTransient": "Repeat the search to view the local excerpts again.",
+  "docPromptTitle": "Share these excerpts?",
+  "docPromptBody": "To answer, {name} will send the passages, file names and references to this model. Your choice applies only to this Dood and this destination.",
+  "docPreview": "Review excerpts before sending",
+  "docOnce": "Just this reply",
+  "docAlways": "Always",
+  "docNever": "Never",
+  "docPolicy": "Excerpt sharing",
+  "docAsk": "Ask me",
+  "docChanged": "The source or model changed. Search again to review the excerpts."
 }

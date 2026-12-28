@@ -13,12 +13,17 @@ function documentRequest(bot, operation, root = 0, text = '', recipients = []) {
 function documentProvider(bot) {
   const cfg = resolveProviderForBot(bot)
   const key = JSON.stringify([cfg.id, cfg.baseURL, cfg.model])
-  let local = false
+  let local = false,
+    host = ''
   try {
+    host = new URL(cfg.baseURL).host
     local =
       cfg.authMode === 'local' && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(cfg.baseURL).hostname)
   } catch {}
-  return { local, key, label: cfg.model, allowed: local || bot.documentConsent === key }
+  const label = [cfg.label, cfg.model].filter(Boolean).join(' · ')
+  const allowed = local || bot.documentConsent === key
+  const mode = allowed ? 'always' : bot.documentConsent === 'deny:' + key ? 'never' : 'ask'
+  return { local, key, label, host, allowed, mode }
 }
 
 function documentIntent(text) {
@@ -52,8 +57,120 @@ function localDocumentRoute(request) {
   )
 }
 
-// Excerpts are view-only. A later model turn never sees the local result.
+// Raw passages and pending choices stay in this view. A choice never holds the chat queue open.
 const localExcerpts = new Map()
+const documentOffers = new Map()
+function documentChoice(bot, provider, mode) {
+  if (mode === 'ask') delete bot.documentConsent
+  else bot.documentConsent = mode === 'always' ? provider.key : 'deny:' + provider.key
+  documentOffers.delete(bot.id)
+  save()
+}
+function canOfferDocuments(bot, request) {
+  return (
+    bot?.libraryRoot &&
+    request.members.length === 1 &&
+    request.members[0] === bot.id &&
+    isLiveAI(bot) &&
+    bot.documentAuto !== false &&
+    !/^\s*\/docs?\b/i.test(request.text) &&
+    !continuity.sensitive(request.text) &&
+    documentProvider(bot).mode === 'ask'
+  )
+}
+function currentDocumentOffer(threadKey, id) {
+  const offer = documentOffers.get(threadKey)
+  const bot = byID(threadKey)
+  const lines = state.threads[threadKey]?.lines
+  if (
+    !offer ||
+    offer.id !== id ||
+    !localExcerpts.has(id) ||
+    !canOfferDocuments(bot, offer.request) ||
+    documentProvider(bot).key !== offer.key ||
+    !lines?.some((l) => l.resultID === id) ||
+    lines.findLast((l) => l.mine)?.at !== offer.request.created
+  )
+    return null
+  return offer
+}
+function documentOfferHTML(line, hits) {
+  const offer = currentDocumentOffer(threadId(), line.resultID)
+  if (!offer) return ''
+  const bot = byID(threadId())
+  const provider = documentProvider(bot)
+  const options = ['once', 'always', 'never']
+  return `<section class="docPrompt" aria-label="${esc(t('docPromptTitle'))}">
+    <div class="docPromptHead">${thumbnail(bot)}<strong>${esc(t('docPromptTitle'))}</strong>${ib('close', 'docDismiss:' + offer.id)}</div>
+    <div class="docDestination">${esc(provider.label)}<small>${esc(provider.host)}</small></div>
+    <p>${esc(t('docPromptBody').replace('{name}', () => bot.name))}</p>
+    <details><summary>${t('docPreview')}</summary>${hits.map((h) => `<div><b>${esc(h.name + ' · ' + h.locator)}</b><p>${esc((h.before || '') + h.text + (h.after || ''))}</p></div>`).join('')}</details>
+    <div class="docPromptOps">${options
+      .map((mode) => {
+        const key = 'doc' + mode[0].toUpperCase() + mode.slice(1)
+        return btn('docDecision:' + mode + ':' + offer.id, t(key), key, mode === 'once' ? 'primary' : '')
+      })
+      .join('')}</div>
+  </section>`
+}
+async function resolveDocumentChoice(threadKey, id, mode) {
+  if (!['once', 'always', 'never', 'dismiss'].includes(mode)) return
+  const offer = currentDocumentOffer(threadKey, id)
+  if (!offer) return
+  documentOffers.delete(threadKey)
+  const bot = byID(threadKey)
+  if (mode === 'always' || mode === 'never') documentChoice(bot, documentProvider(bot), mode)
+  if (page === 'chat' && threadId() === threadKey) refreshInbox()
+  if (mode === 'never' || mode === 'dismiss') return
+  await runLiveConversation(offer.request, threadKey, { ...offer, mode })
+}
+function documentGrantValid(grant, bot) {
+  if (
+    !bot?.libraryRoot ||
+    bot.id !== grant.request.members[0] ||
+    !isLiveAI(bot) ||
+    bot.documentAuto === false
+  )
+    return false
+  const provider = documentProvider(bot)
+  return provider.key === grant.key && provider.mode === (grant.mode === 'always' ? 'always' : 'ask')
+}
+async function approvedDocumentHits(grant, bot, th, run) {
+  const cached = localExcerpts.get(grant.id)
+  const prompt = th.lines.find((l) => l.resultID === grant.id)
+  if (!cached || !prompt || !documentGrantValid(grant, bot)) return null
+  // Recheck the index because files or folder rights can change while the card is visible.
+  const result = await documentRequest(bot, 'search', 0, grant.request.text, grant.request.members)
+  const hits = result.hits?.slice(0, 3)
+  if (
+    run.cancelled ||
+    !result.ok ||
+    !hits?.length ||
+    hits.length !== cached.length ||
+    !documentGrantValid(grant, byID(bot.id)) ||
+    !localExcerpts.has(grant.id) ||
+    hits.some((h, i) =>
+      ['doc', 'locator', 'name', 'text', 'before', 'after'].some((k) => h[k] !== cached[i][k]),
+    )
+  )
+    return null
+  localExcerpts.delete(grant.id)
+  Object.assign(prompt, {
+    kind: 'sources',
+    text: t('docSources'),
+    sources: hits.map(({ doc, name, locator }) => ({ doc, name, locator })),
+  })
+  delete prompt.resultID
+  save()
+  return hits.map(({ name, locator, text, before, after, doc }) => ({
+    name,
+    locator,
+    text,
+    before,
+    after,
+    doc,
+  }))
+}
 async function localDocumentReply(request, threadObj, run) {
   const members = request.members
   const bot = byID(members[0])
@@ -62,12 +179,25 @@ async function localDocumentReply(request, threadObj, run) {
     (l) => l.mine && l.text === request.text && (!request.created || l.at === request.created),
   )
   if (mine) mine.noRecall = true
+  const destination = canOfferDocuments(bot, request) ? documentProvider(bot).key : null
   const result = bot && text ? await documentRequest(bot, 'search', 0, text, members) : { ok: false }
   if (run.cancelled) return
   const id = newID()
   const hits = result.hits?.slice(0, 3) || []
   if (hits.length) {
     localExcerpts.set(id, hits)
+    if (
+      destination &&
+      mine &&
+      canOfferDocuments(byID(bot.id), request) &&
+      documentProvider(byID(bot.id)).key === destination
+    ) {
+      documentOffers.set(bot.id, {
+        id,
+        key: destination,
+        request: { kind: 'conversation', text, members: [bot.id], created: mine.at },
+      })
+    }
     if (localExcerpts.size > 24) localExcerpts.delete(localExcerpts.keys().next().value)
   }
   const status = !result.ok
@@ -89,6 +219,8 @@ async function localDocumentReply(request, threadObj, run) {
 }
 function localDocumentHTML(line) {
   const hits = localExcerpts.get(line.resultID) || []
+  const offer = documentOfferHTML(line, hits)
+  if (offer) return offer
   return `<section class="localDocs"><strong>${esc(line.text)}</strong>${hits
     .map(
       (h) =>
@@ -137,16 +269,22 @@ async function openDocuments(bot) {
   dialog.classList.add('docSheet')
   const el = (k) => dialog.querySelector(k)
   const provider = documentProvider(bot)
+  const access = provider.local
+    ? `<small>${t('docLocal')}</small>`
+    : `<label class="docPolicy"><span>${t('docPolicy')}<small>${esc(provider.label)} · ${esc(provider.host)}</small></span>
+    <select class="docConsent">${['ask', 'always', 'never'].map((m, i) => `<option value="${m}" ${m === provider.mode ? 'selected' : ''}>${t(['docAsk', 'docAlways', 'docNever'][i])}</option>`).join('')}</select></label>`
   el('.docOptions').innerHTML =
-    `<label><input type="checkbox" class="docAuto" ${bot.documentAuto !== false ? 'checked' : ''}>${t('docAuto')}</label>${provider.local ? `<small>${t('docLocal')}</small>` : `<label><input type="checkbox" class="docConsent" ${provider.allowed ? 'checked' : ''}>${esc(t('docConsent').replace('{model}', provider.label))}</label>`}<small>${t('docPrivacy')}</small>`
+    `<label><input type="checkbox" class="docAuto" ${bot.documentAuto !== false ? 'checked' : ''}>${t('docAuto')}</label>${access}<small>${t('docPrivacy')}</small>`
   el('.docAuto').onchange = (e) => {
     bot.documentAuto = e.target.checked
     save()
   }
   if (el('.docConsent'))
     el('.docConsent').onchange = (e) => {
-      bot.documentConsent = e.target.checked ? provider.key : ''
-      save()
+      const target = byID(bot.id)
+      if (!target || documentProvider(target).key !== provider.key) return dialog.close()
+      documentChoice(target, provider, e.target.value)
+      if (page === 'chat') refreshInbox()
     }
   let timer,
     seq = 0
@@ -406,7 +544,7 @@ function openDocumentCenter() {
 }
 function openInventory(bot, folder) {
   const dialog = openSheet(
-    t("docFiles"),
+    t('docFiles'),
     `<div class="docBody">
     <div class="docDetail"></div>
     <input type="search" aria-label="${t('docByName')}" placeholder="${t('docByName')}" maxlength="180">

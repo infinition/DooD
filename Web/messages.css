@@ -2090,3 +2090,33 @@ details.activityPill.handoffLine summary:hover {
   .docSheet .docPeople {grid-template-columns:minmax(0,1fr)}
   .docSheet .docBody input[type=search] {font-size:16px}
 }
+.docPrompt {
+  align-self:flex-start;
+  width:min(100%,480px);
+  box-sizing:border-box;
+  padding:15px;
+  background:#1b1b1b;
+  border:1px solid #ffffff20;
+  border-radius:18px;
+  overflow-wrap:anywhere;
+  font-size:14px;
+}
+.docPromptHead,.docPromptOps {display:flex;align-items:center;gap:8px}
+.docPromptHead .avatar {width:32px;height:32px;flex:none}
+.docPromptHead .square {margin-left:auto}
+.docPromptOps {margin-top:14px;flex-wrap:wrap}
+.docPromptOps button {padding:8px 13px;border-radius:20px;font-size:13px;background:#303030;min-height:36px}
+.docPromptOps button.primary {background:#c5ed97;color:#162111}
+.docPromptOps button:hover {filter:brightness(1.15)}
+.docPrompt p,.docPrompt details {line-height:1.5;color:#ccc;margin:9px 0;font-size:13px}
+.docPrompt summary {color:#c5ed97;cursor:pointer}
+.docPrompt details[open] {max-height:28dvh;overflow:auto;overscroll-behavior:contain}
+.docPrompt details div {border-top:1px solid #ffffff14;padding-top:10px;margin-top:8px}
+.docDestination {margin-top:10px;font-weight:550}
+.docDestination small {display:block;color:#aaa;margin-top:3px;font-weight:400}
+.docBody label.docPolicy {justify-content:space-between;align-items:center;flex-wrap:wrap}
+.docBody .docPolicy select {flex:0 1 auto;padding:8px 10px}
+@media (max-width:520px) {
+  .docPromptOps button {flex:1}
+  .docPromptOps button.primary {flex:1 0 100%}
+}

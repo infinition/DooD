@@ -717,6 +717,11 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if(key.startsWith('docDecision:') && page==='chat'){
+    const [,mode,id]=key.split(':')
+    return resolveDocumentChoice(threadId(),id,mode)
+  }
+  if(key.startsWith('docDismiss:') && page==='chat')return resolveDocumentChoice(threadId(),key.slice(11),'dismiss')
   if(key==='nimbo')return nimbo.open(current())
   if(key==='myProfile')return openOwnerProfile()
   if(key.startsWith('shareOwner:'))return openOwnerProfile(key.slice(11))

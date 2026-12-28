@@ -952,5 +952,14 @@
   "docEvery": "Accès pour tous les Doods actuels",
   "docOnDevice": "Résultats sur ce Mac · Aucun envoi au modèle",
   "docGroupEmpty": "Aucun passage trouvé dans les dossiers accessibles à tous les Doods de cette discussion.",
-  "docTransient": "Relance la recherche pour revoir les extraits locaux."
+  "docTransient": "Relance la recherche pour revoir les extraits locaux.",
+  "docPromptTitle": "Partager ces extraits ?",
+  "docPromptBody": "Pour te répondre, {name} enverra les passages, les noms des fichiers et leurs références à ce modèle. Ton choix ne concerne que ce Dood et cette destination.",
+  "docPreview": "Voir les extraits avant l’envoi",
+  "docOnce": "Pour cette réponse",
+  "docAlways": "Toujours",
+  "docNever": "Jamais",
+  "docPolicy": "Partage des extraits",
+  "docAsk": "Me demander",
+  "docChanged": "La source ou le modèle a changé. Relance la recherche pour vérifier les extraits."
 }
