@@ -23,6 +23,9 @@ codesign --force --sign - --identifier com.infinition.Dood.engine "$app/Contents
 iconutil -c icns dist/Dood.iconset -o "$app/Contents/Resources/Dood.icns"
 cp dist/menubar-icon.png dist/menubar-icon@2x.png "$app/Contents/Resources/"
 ditto Web "$app/Contents/Resources/Web"
+if [ -d extension-chrome ]; then
+ ditto extension-chrome "$app/Contents/Resources/extension-chrome"
+fi
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -63,5 +66,8 @@ if $dmg; then
  ln -s /Applications "$stage/Applications"
  hdiutil create -ov -volname Dood -srcfolder "$stage" -format UDZO dist/Dood.dmg
  ditto -c -k --keepParent "$app" dist/Dood.zip
- (cd dist && shasum -a 256 Dood.{dmg,zip} > checksums-sha256.txt)
+ if [ -d extension-chrome ]; then
+  ditto -c -k --keepParent extension-chrome dist/dood-extension-chrome.zip
+ fi
+ (cd dist && shasum -a 256 Dood.{dmg,zip} $( [ -f dood-extension-chrome.zip ] && echo dood-extension-chrome.zip ) > checksums-sha256.txt)
 fi

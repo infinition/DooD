@@ -228,6 +228,7 @@ const NATIVE_TOOLS = new Set([
   'shortcuts_run',
   'shortcuts_create',
   'home_control',
+  'browser',
 ])
 
 const TOOL_CATALOG = {
@@ -1589,6 +1590,54 @@ const TOOL_CATALOG = {
       },
     },
   },
+  browser: {
+    pack: 'web',
+    hot: false,
+    summary: 'Visually drive Google Chrome via the Dood Browser extension (animated Dood cursor, numbered refs, click, fill, key, scroll, tabs, overlays, screenshot).',
+    keywords: 'browser chrome navigateur visual cursor click fill form tabs overlay screenshot pilote onglet page',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'browser',
+        description:
+          'Drive Google Chrome visually through the Dood Browser extension with an animated Dood cursor, neon frame and live HUD. Actions: navigate, read, find, overlays, click, double_click, right_click, hover, fill, key, scroll, wait, back, forward, tabs, select, eval, screenshot, console, network, cookies, close. Use read/find to obtain numbered refs (ref_1, ref_2...) before click/fill. Never accept cookie banners blindly or bypass CAPTCHAs.',
+        parameters: {
+          type: 'object',
+          properties: {
+            action: {
+              type: 'string',
+              enum: [
+                'navigate', 'read', 'find', 'overlays',
+                'click', 'double_click', 'right_click', 'hover',
+                'fill', 'key', 'scroll', 'wait', 'back', 'forward',
+                'tabs', 'select', 'eval', 'screenshot',
+                'console', 'network', 'cookies', 'close',
+              ],
+              description: 'Browser action to perform.',
+            },
+            url: { type: 'string', description: 'URL for action=navigate.' },
+            ref: { type: 'integer', description: 'Element ref number from latest read/find (for click, fill, hover, key, scroll).' },
+            text: { type: 'string', description: 'Text to type (fill), search (find/wait/network).' },
+            key: { type: 'string', description: 'Key or chord for action=key (e.g. Enter, Tab, Escape, Control+a, Meta+k).' },
+            direction: { type: 'string', enum: ['down', 'up', 'top', 'bottom'], description: 'Scroll direction.' },
+            amount: { type: 'integer', description: 'Scroll pixels or wait ms.' },
+            tab_id: { type: 'integer', description: 'Tab ID from action=tabs (for action=select).' },
+            selector: { type: 'string', description: 'CSS selector for action=wait.' },
+            script: { type: 'string', description: 'Async JS body for action=eval.' },
+            level: { type: 'string', description: 'Console log level filter (log, warn, error).' },
+            max_chars: { type: 'integer', description: 'Max text chars for action=read (default 6500).' },
+            timeout: { type: 'integer', description: 'Wait timeout in seconds (1-20).' },
+            repeat: { type: 'integer', description: 'Repeat count for action=key (1-12).' },
+            close_tab: { type: 'boolean', description: 'Close the Dood-created tab on action=close.' },
+            glow: { type: 'boolean', description: 'Show Dood neon frame & HUD (default true; set false for clean screenshot).' },
+            animate: { type: 'boolean', description: 'Animate Dood cursor & typing (default true).' },
+            speed: { type: 'number', description: 'Animation speed multiplier (default 1, >1 slower).' },
+          },
+          required: ['action'],
+        },
+      },
+    },
+  },
 }
 
 let hasApiKey = false
@@ -1706,6 +1755,10 @@ function shouldRequireApproval(bot, toolName, args = {}) {
     return act === 'remove' || act === 'merge'
   }
   if (toolName === 'create_dood') return false
+  if (toolName === 'browser') {
+    const act = String(args.action || '').toLowerCase()
+    return act === 'eval'
+  }
   if (toolName === 'mcp_call') return true
   return true
 }
@@ -1914,6 +1967,13 @@ function isMutatingTool(name, args = {}) {
   )
     return true
   if (
+    name === 'browser' &&
+    !['tabs', 'read', 'find', 'overlays', 'console', 'network', 'cookies', 'screenshot', 'wait'].includes(
+      String(args.action || '').toLowerCase(),
+    )
+  )
+    return true
+  if (
     name === 'git_worktree' &&
     ['create', 'merge', 'remove'].includes(String(args.action || '').toLowerCase())
   )
@@ -2002,6 +2062,9 @@ function initialLoadedTools(bot, userText = '', allowAskDood = true, readOnly = 
   if (/\b(maison|homekit|apple home|lumi[èe]res?|lampes?|lights?|prises?|plugs?|domotique|sc[èe]nes?|allume|étein|etein)\b/i.test(text)) {
     if (allowedSet.has('home_control')) loaded.add('home_control')
     if (allowedSet.has('shortcuts_list')) loaded.add('shortcuts_list')
+  }
+  if (/\b(chrome|browser|navigateur|onglets?|tabs?|cliqu|rempli|formulaire|pilote|capture d'[ée]cran|screenshots?|visuel|page ouverte)\b/i.test(text)) {
+    if (allowedSet.has('browser')) loaded.add('browser')
   }
   if (/\b(pdfs?|ocr|docx|xlsx|pptx|rtf|documents?|scans?|factures?|invoices?)\b/i.test(text)) {
     if (allowedSet.has('read_extract')) loaded.add('read_extract')
@@ -2658,6 +2721,13 @@ function summarizeToolActivity(bot, name, args) {
     return t('usingShortcuts').replace('{name}', bot.name).replace('{target}', shortSpeech(args.name || args.query || '', 48))
   if (name === 'home_control')
     return t('controllingHome').replace('{name}', bot.name).replace('{target}', shortSpeech(args.target || args.action || '', 48))
+  if (name === 'browser') {
+    const act = String(args.action || 'read')
+    const detail = args.url || (args.ref ? `ref_${args.ref}` : args.text || args.key || '')
+    return t('drivingBrowser')
+      .replace('{name}', bot.name)
+      .replace('{action}', detail ? `${act} (${shortSpeech(String(detail), 42)})` : act)
+  }
   if (name === 'mac_notify') return t('sendingNotify').replace('{name}', bot.name)
   if (name === 'system_info') return t('checkingSystem').replace('{name}', bot.name)
   if (name === 'evaluatingMath') return `${bot.name}: ${name}`

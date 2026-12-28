@@ -72,6 +72,7 @@ let state,
   isWidget = false,
   widgetActive = false,
   platformCaps = { os: 'web', desktopWidget: false, edgeOverlay: false, nativeMenuBar: false },
+  browserStatus = { running: false, connected: false, port: 18419, extensionId: '', extensionPath: '' },
   page = 'home',
   menu = '',
   erase = false,
@@ -196,9 +197,17 @@ window.onSkillFile = (raw) => {
     toast(t('skillImportInvalid'))
   }
 }
+window.onBrowserStatus = (raw) => {
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (parsed && typeof parsed === 'object') browserStatus = { ...browserStatus, ...parsed }
+  } catch {}
+  if (menu === 'settings') render()
+}
 window.boot = (args) => {
   locales = args.locales
   isPet = args.pet
+  if (args.browserStatus) browserStatus = { ...browserStatus, ...args.browserStatus }
   if (typeof hasApiKey !== 'undefined') hasApiKey = !!args.hasKey
   if (typeof window.onAuthStatus === 'function' && args.authStatus) window.onAuthStatus(args.authStatus)
   if (typeof installedSkills !== 'undefined' && Array.isArray(args.skills)) installedSkills = args.skills
@@ -579,6 +588,19 @@ function popup() {
         })()
       : ''
   }
+  ${
+    bridge
+      ? `<div class="edgePicker">
+   <span class="capLabel">${esc(t('chromeBridgeTitle'))} · ${esc(browserStatus.connected ? t('chromeConnected') : t('chromeWaiting'))}</span>
+   <small class="permHint">${esc(t('chromeBridgeHint').replace('{port}', String(state.browserPort || browserStatus.port || 18419)))}</small>
+   <label>${esc(t('chromeBridgePort'))}<input id="browserPort" type="number" min="1024" max="65535" value="${Number(state.browserPort || browserStatus.port || 18419)}"></label>
+   <div class="chipGroup">
+    ${btn('openChromeExtension', esc(t('chromeOpenExt')), 'chromeOpenExt', 'chipBtn')}
+    ${btn('copyChromeExtUrl', esc(t('chromeCopyUrl')), 'chromeCopyUrl', 'chipBtn')}
+   </div>
+  </div>`
+      : ''
+  }
   ${['auto', 'reduce', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
@@ -883,6 +905,14 @@ function render() {
       save()
       render()
     }
+  if ($('#browserPort'))
+    $('#browserPort').onchange = (e) => {
+      const p = clamp(Number(e.target.value) || 18419, 1024, 65535)
+      state.browserPort = p
+      save()
+      post('browserSetPort', String(p))
+      render()
+    }
   if ($('#presenceLevel'))
     $('#presenceLevel').onchange = (e) => {
       state.presence = e.target.value
@@ -996,6 +1026,15 @@ function action(key) {
     widgetActive = w.enabled
     save()
     render()
+    return
+  }
+  if (k === 'openChromeExtension') {
+    post('openChromeExtension')
+    return
+  }
+  if (k === 'copyChromeExtUrl') {
+    navigator.clipboard?.writeText('chrome://extensions').catch(() => {})
+    toast(t('chromeUrlCopied'))
     return
   }
   if (k === 'widgetHide') {

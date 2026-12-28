@@ -19,6 +19,10 @@ struct ToolAccess {
       break
     case "web_search", "web_fetch", "web_discover", "web_deep", "image_search":
       guard packs.contains("web") else { return nil }
+    case "browser":
+      guard packs.contains("web") else { return nil }
+      if let botName = bot["name"] as? String { checked["_bot_name"] = botName }
+      if let botColor = bot["color"] as? Int { checked["_bot_color"] = botColor }
     case "open_mac", "clipboard_read", "clipboard_write", "list_windows", "mac_notify",
       "calendar_list", "calendar_add",
       "list_installed_apps",

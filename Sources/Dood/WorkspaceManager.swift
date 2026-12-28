@@ -248,6 +248,28 @@ enum SkillStore {
         Keep this inspection read-only. Distinguish current implementation from roadmap items.
         """
       ),
+      (
+        "browser-control",
+        """
+        ---
+        name: Browser Control
+        description: Visually drive Chrome through the Dood Browser extension (animated Dood cursor, refs map, tabs, forms, overlays, screenshots).
+        ---
+        # Browser Control (Dood)
+
+        1. Use `browser` with the numbered-refs loop (no screenshot needed for navigation):
+           - `browser(action="navigate", url="...")` to open a new URL in the Dood tab group.
+           - `browser(action="read")` to map interactive elements (`ref_1`, `ref_2`, ...) and visible page text.
+           - `browser(action="find", text="...")` on dense pages to filter matching refs quickly.
+           - `browser(action="click", ref=N)` or `browser(action="fill", ref=N, text="...")` or `browser(action="key", key="Enter", ref=N)`.
+        2. Refs reset after any navigation or DOM replacement: always call `read` again before clicking stale refs.
+        3. For an already-open tab the user mentions ("my open tab", "the page I'm on"), call `browser(action="tabs")` then `browser(action="select", tab_id=...)` instead of `navigate`.
+        4. If a click seems to do nothing, call `browser(action="overlays")` to inspect modals or banners. Never blindly accept a cookie consent banner; prefer "Reject all" / "Refuser tout", or ask the user.
+        5. Never bypass CAPTCHAs or anti-bot verification gates; stop and let the user complete them in Chrome.
+        6. Respect any `user_steering` or `user_stopped` signal returned from the on-page Dood HUD immediately.
+        7. Call `browser(action="close")` when finished so Chrome detaches cleanly and returns any adopted tab.
+        """
+      ),
     ]
     for (slug, body) in starters {
       let dir = root.appendingPathComponent(slug)

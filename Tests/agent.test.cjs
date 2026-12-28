@@ -1249,3 +1249,25 @@ test('mac app tools stay lazy-loaded behind mac pack and strictly require approv
   assert.equal(ctx.shouldRequireApproval(bot, 'shortcuts_run', { name: 'Demo' }), true)
   assert.equal(ctx.shouldRequireApproval(bot, 'shortcuts_create', { name: 'Demo', action_type: 'text', value: 'hi' }), true)
 })
+
+test('browser tool loads lazily under web pack and enforces ask vs auto approval boundaries', () => {
+  const { ctx, state } = sandbox(() => ({ text: 'ok' }))
+  const bot = state.bots[0]
+  bot.packs = ['dev']
+  assert.equal(ctx.initialLoadedTools(bot, 'Ouvre Chrome et clique sur le bouton').has('browser'), false)
+
+  bot.packs = ['web']
+  assert.equal(ctx.initialLoadedTools(bot, 'Bonjour').has('browser'), false)
+  assert.equal(ctx.initialLoadedTools(bot, 'Pilote Chrome sur mon onglet ouvert').has('browser'), true)
+
+  ctx.setPermissionMode('auto')
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'tabs' }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'read' }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'click', ref: 2 }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'eval', script: 'return 1' }), true)
+
+  ctx.setPermissionMode('ask')
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'read' }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'click', ref: 2 }), true)
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'navigate', url: 'https://example.com' }), true)
+})

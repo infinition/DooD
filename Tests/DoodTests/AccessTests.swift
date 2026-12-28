@@ -382,8 +382,8 @@ final class AccessTests: XCTestCase {
     let skillDir = dir.appendingPathComponent("skills")
     SkillStore.ensureDefaults(root: skillDir)
     let folders = try fm.contentsOfDirectory(atPath: skillDir.path).sorted()
-    XCTAssertEqual(folders.count, 14)
-    XCTAssertTrue(Set(["project-map", "test-first", "patch-review", "paper-review"]).isSubset(of: folders))
+    XCTAssertEqual(folders.count, 15)
+    XCTAssertTrue(Set(["project-map", "test-first", "patch-review", "paper-review", "browser-control"]).isSubset(of: folders))
     for slug in folders {
       let body = try String(contentsOf: skillDir.appendingPathComponent(slug).appendingPathComponent("SKILL.md"), encoding: .utf8)
       XCTAssertFalse(body.contains("\u{2014}"), "Em dash found in \(slug)")

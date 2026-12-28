@@ -120,11 +120,17 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     if capture == nil {
       edge.configure(json: state)
       desktopWidget.configure(json: state)
+      let savedPort = configuredBrowserPort()
+      BrowserBridge.shared.onStatusChanged = { [weak self] st in
+        self?.pushBrowserStatus(st)
+      }
+      BrowserBridge.shared.start(port: savedPort)
     }
   }
 
   func applicationWillTerminate(_ note: Notification) {
     scheduleWake?.cancel()
+    BrowserBridge.shared.stop()
     engine.stop()
     llm.cancelAll()
     monitor.stop()
@@ -198,6 +204,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           "skills": skillsList,
           "libraryBots": granted as Any? ?? NSNull(),
           "libraryTopics": topics,
+          "browserStatus": BrowserBridge.shared.status(),
         ] as [String: Any]
       ], in: nil, in: .page
     ) { [weak self] result in
@@ -245,6 +252,24 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         snapshot()
       }
     }
+  }
+
+  private func configuredBrowserPort() -> UInt16 {
+    if let data = state.data(using: .utf8),
+      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let p = obj["browserPort"] as? Int, p >= 1024, p <= 65535
+    {
+      return UInt16(p)
+    }
+    return BrowserBridge.defaultPort
+  }
+
+  private func pushBrowserStatus(_ status: [String: Any]) {
+    guard let data = try? JSONSerialization.data(withJSONObject: status),
+      let json = String(data: data, encoding: .utf8)
+    else { return }
+    main?.callAsyncJavaScript(
+      "window.onBrowserStatus?.(val)", arguments: ["val": json], in: nil, in: .page)
   }
 
   private func storedBot(_ id:String) -> [String:Any]? {
@@ -316,6 +341,20 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       if ToolAccess.inside(target, root: root), FileManager.default.fileExists(atPath: target.path) {
         NSWorkspace.shared.activateFileViewerSelecting([target])
       }
+    case "openChromeExtension":
+      let path = BrowserBridge.extensionFolderPath()
+      let url = URL(fileURLWithPath: path)
+      if FileManager.default.fileExists(atPath: path) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+      }
+    case "browserSetPort":
+      if let p = Int(value.trimmingCharacters(in: .whitespacesAndNewlines)),
+        p >= 1024, p <= 65535
+      {
+        BrowserBridge.shared.start(port: UInt16(p))
+      }
+    case "browserStatus":
+      pushBrowserStatus(BrowserBridge.shared.status())
     case "lang":
       if locale != value, locales[value] != nil {
         locale = value

@@ -1,0 +1,20 @@
+{
+  "ext_name": { "message": "Dood Browser" },
+  "ext_desc": { "message": "Permet à tes Doods de piloter Chrome visuellement avec curseur Dood animé, cadre lumineux, groupe d'onglets et arrêt instantané." },
+  "group_title": { "message": "Dood" },
+  "status_connected": { "message": "Connecté à Dood" },
+  "status_driving": { "message": "Pilotage en cours" },
+  "status_waiting": { "message": "En attente de l'app Dood..." },
+  "status_off": { "message": "Pilotage en pause" },
+  "toggle_enable": { "message": "Autoriser les Doods à piloter Chrome" },
+  "toggle_cursor": { "message": "Curseur Dood animé" },
+  "label_port": { "message": "Port local" },
+  "btn_stop": { "message": "Arrêter le pilotage" },
+  "btn_save_page": { "message": "Enregistrer la page en mémoire Dood" },
+  "note_placeholder": { "message": "Note facultative pour tes Doods..." },
+  "saved_ok": { "message": "Enregistré dans la mémoire partagée Dood." },
+  "saved_offline": { "message": "Connecte d'abord l'extension à Dood." },
+  "privacy_title": { "message": "Pont local et confidentialité" },
+  "privacy_note": { "message": "Connexion stricte à 127.0.0.1 uniquement. Les valeurs de cookies ne quittent jamais Chrome. Arrêt instantané à tout moment." },
+  "driving_label": { "message": "Onglet piloté :" }
+}

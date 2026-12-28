@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Dood Browser</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="top">
+        <span class="dot" id="dot" aria-hidden="true"></span>
+        <div class="brand">
+          <h1 id="title">Dood</h1>
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+        </div>
+        <span class="chip" id="doodTag" hidden></span>
+      </header>
+
+      <section class="card controls">
+        <label class="rowToggle">
+          <span id="lblEnable"></span>
+          <input type="checkbox" id="enabled" />
+          <span class="sw"></span>
+        </label>
+        <label class="rowToggle">
+          <span id="lblCursor"></span>
+          <input type="checkbox" id="doodCursor" />
+          <span class="sw"></span>
+        </label>
+        <div class="rowPort">
+          <label for="port" id="lblPort"></label>
+          <input type="number" id="port" min="1024" max="65535" inputmode="numeric" />
+        </div>
+      </section>
+
+      <section class="card drivingCard" id="drivingCard" hidden>
+        <div class="drivingInfo">
+          <span class="drivingLabel" id="lblDriving"></span>
+          <span class="drivingUrl" id="drivingUrl"></span>
+        </div>
+        <button type="button" class="btnDanger" id="stopBtn"></button>
+      </section>
+
+      <section class="card memoryCard">
+        <div class="pagePreview">
+          <span class="pageTitle" id="pageTitle"></span>
+          <span class="pageUrl" id="pageUrl"></span>
+        </div>
+        <textarea id="noteInput" rows="2"></textarea>
+        <button type="button" class="btnPrimary" id="savePageBtn"></button>
+        <p class="feedback" id="saveFeedback" role="status" aria-live="polite"></p>
+      </section>
+
+      <details class="privacy">
+        <summary id="lblPrivacy"></summary>
+        <p id="privacyNote"></p>
+      </details>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

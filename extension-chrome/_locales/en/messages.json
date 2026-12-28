@@ -1,0 +1,20 @@
+{
+  "ext_name": { "message": "Dood Browser" },
+  "ext_desc": { "message": "Lets your Doods drive Chrome visually with a live Dood cursor, neon frame, tab group and instant stop control." },
+  "group_title": { "message": "Dood" },
+  "status_connected": { "message": "Connected to Dood" },
+  "status_driving": { "message": "Driving tab" },
+  "status_waiting": { "message": "Waiting for Dood app..." },
+  "status_off": { "message": "Browser control paused" },
+  "toggle_enable": { "message": "Allow Doods to drive Chrome" },
+  "toggle_cursor": { "message": "Animated Dood cursor" },
+  "label_port": { "message": "Local port" },
+  "btn_stop": { "message": "Stop control" },
+  "btn_save_page": { "message": "Save page to Dood memory" },
+  "note_placeholder": { "message": "Optional note for your Doods..." },
+  "saved_ok": { "message": "Saved to shared Dood memory." },
+  "saved_offline": { "message": "Connect to Dood first to save pages." },
+  "privacy_title": { "message": "Local bridge & privacy" },
+  "privacy_note": { "message": "Connects strictly to 127.0.0.1. Cookie values never leave Chrome. You can stop control at any moment." },
+  "driving_label": { "message": "Active tab:" }
+}

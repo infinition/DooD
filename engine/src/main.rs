@@ -43,6 +43,7 @@ fn is_mutating_tool(name: &str) -> bool {
             | "shortcuts_run"
             | "shortcuts_create"
             | "home_control"
+            | "browser"
     )
 }
 fn text(v: &V) -> &str {

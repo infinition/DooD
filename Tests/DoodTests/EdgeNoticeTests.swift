@@ -202,4 +202,24 @@ final class EdgeNoticeTests: XCTestCase {
       XCTAssertNotNil(ToolAccess(name: tool, args: [:], bot: botWithMac), "\(tool) must be allowed with mac pack")
     }
   }
+
+  func testBrowserBridgeOriginCheckAndGlowAndGating() {
+    XCTAssertTrue(BrowserBridge.isAllowedOrigin("chrome-extension://\(BrowserBridge.defaultExtensionId)"))
+    XCTAssertFalse(BrowserBridge.isAllowedOrigin("chrome-extension://wrongextensionid0000000000000000"))
+    XCTAssertFalse(BrowserBridge.isAllowedOrigin("https://evil.example"))
+    XCTAssertFalse(BrowserBridge.isAllowedOrigin(nil))
+
+    let glow = BrowserTools.glowScript(doodName: "Ooze", accent: "#a1f944", speed: 1.0)
+    XCTAssertTrue(glow.contains("__dood_glow__"))
+    XCTAssertTrue(glow.contains("Ooze"))
+    XCTAssertTrue(glow.contains("dood-hud-stop"))
+
+    let botNoWeb: [String: Any] = ["id": "ooze", "name": "Ooze", "color": 2, "packs": ["dev"]]
+    let botWithWeb: [String: Any] = ["id": "ooze", "name": "Ooze", "color": 2, "packs": ["web"]]
+    XCTAssertNil(ToolAccess(name: "browser", args: ["action": "read"], bot: botNoWeb))
+    let granted = ToolAccess(name: "browser", args: ["action": "read"], bot: botWithWeb)
+    XCTAssertNotNil(granted)
+    XCTAssertEqual(granted?.args["_bot_name"] as? String, "Ooze")
+    XCTAssertEqual(granted?.args["_bot_color"] as? Int, 2)
+  }
 }
