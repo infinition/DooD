@@ -861,8 +861,10 @@ body.widgetMode #app {
   width: 12px;
   height: 12px;
 }
-body.paused.widgetMode * {
-  animation-play-state: paused !important;
+body.paused.widgetMode *,
+body.paused.widgetMode *::before,
+body.paused.widgetMode *::after {
+  animation: none !important;
 }
 .widgetMode .widgetFrame:not(.locked) #stage {
   cursor: grab;
@@ -909,8 +911,20 @@ body.paused.widgetMode * {
   animation: none !important;
   transition: none !important;
 }
-.paused * {
-  animation-play-state: paused !important;
+.paused *,
+.paused *::before,
+.paused *::after,
+body.bgIdle *,
+body.bgIdle *::before,
+body.bgIdle *::after {
+  animation: none !important;
+}
+body.lowPower .env-twinkle,
+body.lowPower .env-shoal,
+body.lowPower .avatar *,
+body.lowPower .passing,
+body.lowPower .shuttle {
+  animation: none !important;
 }
 
 .workbench,

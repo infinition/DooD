@@ -125,6 +125,23 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         self?.pushBrowserStatus(st)
       }
       BrowserBridge.shared.start(port: savedPort)
+      let nc = NotificationCenter.default
+      nc.addObserver(
+        forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.visibility()
+      }
+      let ws = NSWorkspace.shared.notificationCenter
+      ws.addObserver(
+        forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.setAllViewsPausedForSleep(true)
+      }
+      ws.addObserver(
+        forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.visibility()
+      }
     }
   }
 
@@ -931,19 +948,30 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     edge.dismiss()
     visibility()
   }
+  func applicationDidBecomeActive(_ notification: Notification) {
+    visibility()
+  }
   func applicationDidResignActive(_ notification: Notification) {
     edge.dismissMenuBar()
+    visibility()
   }
   func applicationDidUnhide(_ notification: Notification) {
     edge.restoreNotice()
     visibility()
   }
+  private func setAllViewsPausedForSleep(_ asleep: Bool) {
+    for view in [main, mini, edge.view, desktopWidget.view].compactMap({ $0 }) {
+      view.evaluateJavaScript("window.setVisible?.(\(!asleep))")
+    }
+  }
   private func visibility() {
+    let active = NSApp.isActive
+    let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     for view in [main, mini, edge.view, desktopWidget.view].compactMap({ $0 }) {
       let visible =
         view.window?.isVisible == true && view.window?.isMiniaturized == false
         && view.window?.occlusionState.contains(.visible) == true
-      view.evaluateJavaScript("window.setVisible?.(\(visible))")
+      view.evaluateJavaScript("window.setVisible?.(\(visible));window.setAppActive?.(\(active));window.setLowPower?.(\(lowPower))")
     }
     main?.evaluateJavaScript("window.setDetached?.(\(pet?.isVisible == true))")
     main?.evaluateJavaScript("window.setWidgetActive?.(\(desktopWidget.isVisible))")

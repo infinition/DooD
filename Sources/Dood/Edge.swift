@@ -12,6 +12,7 @@ private final class HabitatPanel: NSPanel {
 final class EdgeController {
   private var notificationTask: DispatchWorkItem?
   private var lastLook: TimeInterval = 0
+  private var lastProbe: TimeInterval = 0
   private var lastJob: Double?
   private var passive = false
   private var notices = EdgeNotices()
@@ -211,6 +212,11 @@ final class EdgeController {
       return
     }
     guard enabled else { return }
+    if panel?.isVisible != true || passive {
+      let now = ProcessInfo.processInfo.systemUptime
+      if now - lastProbe < 0.05 { return }
+      lastProbe = now
+    }
     move(to: p)
   }
 
@@ -224,7 +230,7 @@ final class EdgeController {
         hideTask = nil
         let hit = distance <= 111 && p.y >= panel.frame.minY && p.y <= panel.frame.maxY
         let now = ProcessInfo.processInfo.systemUptime
-        if now - lastLook >= 1.0 / 60 {
+        if now - lastLook >= 1.0 / 30 {
           lastLook = now
           view?.evaluateJavaScript(
             "window.edgeLook?.(\(p.x - panel.frame.minX),\(panel.frame.maxY - p.y))")

@@ -334,7 +334,7 @@ window.syncPet = (json) => {
   if (actors.length && signature(state) === signature(incoming)) return
   clearLife()
   state = incoming
-  document.body.className = 'petMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused')
+  document.body.className = 'petMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused') + (typeof lowPowerMode !== 'undefined' && lowPowerMode ? ' lowPower' : '')
   app.innerHTML = '<div id="stage"></div>'
   addActor($('#stage'), current(), 0.5, 1)
 }
@@ -383,7 +383,7 @@ window.syncWidget = (json) => {
   widgetSig = sig
   clearLife()
   document.documentElement.lang = state.lang
-  document.body.className = 'widgetMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused')
+  document.body.className = 'widgetMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused') + (typeof lowPowerMode !== 'undefined' && lowPowerMode ? ' lowPower' : '')
   const title = pod ? `${t('pods')} · ${bot?.name || ''}` : t('home')
   const sizeBadge = w.size === 'custom' ? '↔' : w.size === 'wide' ? 'XL' : w.size === 'large' ? 'L' : 'M'
   app.innerHTML = `<section class="frame panorama widgetFrame ${pod ? 'privateRoom' : 'publicRoom'} ${state.night ? 'night' : ''} ${w.locked ? 'locked' : ''}">
@@ -1933,7 +1933,7 @@ window.showPeek = (firstX, firstY, senders = edgeSenders) => {
 }
 window.showDrawer = (selection, fromMenuBar = false, threadKey = '') => {
   window.edgeLook = null
-  document.body.className = 'drawerMode' + (fromMenuBar ? ' fromMenuBar' : '')
+  document.body.className = 'drawerMode' + (fromMenuBar ? ' fromMenuBar' : '') + (typeof lowPowerMode !== 'undefined' && lowPowerMode ? ' lowPower' : '')
   if (selection >= 0) {
     acknowledge(selection)
     state.selected = selection

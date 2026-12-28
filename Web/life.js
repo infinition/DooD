@@ -33,16 +33,46 @@ function clearLife() {
   staged = []
   drag = null
 }
+let appActive = true
+let lowPowerMode = false
+function setAppActive(flag) {
+  const next = Boolean(flag)
+  if (appActive === next) return
+  appActive = next
+  document.body.classList.toggle('bgIdle', !appActive && !isWidget && !isPet)
+  if (!appActive && !isWidget && !isPet) {
+    creaturePause(true)
+    for (const a of actors) {
+      clearTimeout(a.timer)
+      a.motion?.pause()
+    }
+  } else if (visible) {
+    creaturePause(false)
+    for (const a of actors) {
+      a.motion?.play()
+      followActor(a)
+      if (!a.motion) schedule(a)
+    }
+  }
+}
+function setLowPower(flag) {
+  const next = Boolean(flag)
+  if (lowPowerMode === next) return
+  lowPowerMode = next
+  document.body.classList.toggle('lowPower', lowPowerMode)
+}
+window.setAppActive = setAppActive
+window.setLowPower = setLowPower
 function setVisible(flag) {
   if (visible === flag) return
   visible = flag
   if(!flag)duets.clear()
-  creaturePause(!flag)
+  creaturePause(!flag || (!appActive && !isWidget && !isPet))
   if (page === 'timeline') timelineVisibility(flag)
   if(flag&&groupForScene()&&($('.visitBar')||$('.miniRoom')))playReplies(groupForScene(),250)
   document.body.classList.toggle('paused', !visible)
   for (const a of actors) {
-    if (flag) {
+    if (flag && (appActive || isWidget || isPet)) {
       a.motion?.play()
       followActor(a)
       if (!a.motion) schedule(a)
