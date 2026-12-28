@@ -152,12 +152,13 @@ function inbox() {
   const permHTML = `<select id="permSelect" class="permSelect ${permMode}" title="${esc(t('permTip_' + permMode))}" aria-label="${esc(t('permMode'))}">${['ask', 'auto', 'full']
     .map((m) => `<option value="${m}" ${permMode === m ? 'selected' : ''}>${esc(t('perm_' + m))}</option>`)
     .join('')}</select>`
+  const compactOps = `<span class="compactThreadOps">${btn('visit', icon('pods'), recipients.length > 1 ? 'gather' : 'visit', 'square')}${ib('info', 'plan')}</span>`
   return `<main class="inbox ${agendaOpen ? 'details' : ''}">
  <section class="people"><div class="peopleTitle">${t('botList')}${btn('newChat', icon('add'), 'newConversation', 'square')}</div>
  <label class="findChat">${icon('search')}<input type="search" id="searchBot" placeholder="${t('findChat')}" value="${esc(searchText)}"></label>
  ${archivedCount ? `<div class="archiveBar">${btn('toggleArchived', icon('archive') + `<span>${t(showArchived ? 'backToActive' : 'archivedChats')} (${archivedCount})</span>`, 'archivedChats', 'archiveToggle ' + (showArchived ? 'active' : ''))}</div>` : ''}
  <div class="peopleStrip">${people}</div>
- <div class="sidebarFoot">${isEdge?'':ownerButton()}${btn('team', icon('group'), 'group', 'square')}${btn('settings', icon('settings'), 'settings', 'square sidebarSettings')}</div></section>
+ <div class="sidebarFoot">${isEdge?'':ownerButton()}${btn('team', icon('group'), 'group', 'square')}${compactOps}${btn('settings', icon('settings'), 'settings', 'square sidebarSettings')}</div></section>
  <section class="thread">
  <div class="threadHead">${btn('plan', thumbnail(primaryBot) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>

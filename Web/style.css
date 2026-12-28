@@ -1505,7 +1505,7 @@ body.drawerMode {
 }
 .drawerMode #app {
   border-radius: 24px;
-  background: #111320f5;
+  background: #141414f5;
   border: 1px solid #ffffff36;
   animation: openWorld 0.31s cubic-bezier(0.2, 0.8, 0.25, 1);
 }
