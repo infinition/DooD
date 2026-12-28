@@ -204,7 +204,7 @@ function refreshContext() {
   const card = $('.contextCard')
   if (!card) return
   card.hidden = !contextOpen
-  if (contextOpen) card.innerHTML = contextCard()
+  if (contextOpen) card.innerHTML = contextCard() + btn('nimbo', icon('nimbo') + t('nimboTitle'), 'nimboTitle', 'nimboLink')
 }
 function podTools(pod = true) {
   return `<div class="camera">

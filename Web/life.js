@@ -229,6 +229,7 @@ function routine(a) {
     schedule(a)
     return
   }
+  if (nimbo.inPod(a)) return
   const pets = staged.filter(
     (p) => isAnimal(p.kind) && !p.locked && !p.napping && !p.ball && drag?.object !== p,
   )

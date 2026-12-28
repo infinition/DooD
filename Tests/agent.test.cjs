@@ -94,6 +94,7 @@ function sandbox(llmHandler) {
   runInNewContext(readFileSync(resolve(__dirname, '../Web/continuity.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/documents.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/identity.js'), 'utf8'), ctx)
+  runInNewContext(readFileSync(resolve(__dirname, '../Web/tales.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/agent.js'), 'utf8'), ctx)
   ctx.window.onKeyStatus(true)
   return { ctx, state, posted, visits }
@@ -927,3 +928,34 @@ test('profile fields require a grant per recipient and current provider, never i
   bot.model='another-model'
   assert.doesNotMatch(await talk(),/NICKUSER/)
 })
+
+test('Nimbo uses a separate journal with no calls, no group interception or memory pollution',async()=>{
+  const models=[]
+  const {ctx,state,posted}=sandbox(req=>{models.push(req);return {text:'OK'}})
+  const lore=runInNewContext('nimbo',ctx)
+  const bot=state.bots[0],th=state.threads.ooze
+  const request={members:[bot.id],kind:'conversation',text:'Parle-moi de ta planète',created:Date.now()}
+  assert.equal(lore.localReply(bot,th,{...request,kind:'mission'}),false)
+  assert.equal(lore.localReply(bot,th,{...request,members:['a','b']}),false)
+  assert.equal(lore.localReply(bot,th,request),true)
+  assert.equal(th.lines.at(-1).fiction,true)
+  assert.equal(posted.length,0)
+  const book=state.tales[bot.id],source=book.origin
+  bot.mood=3
+  const n=lore.deck(bot).length
+  for(let i=1;i<n;i++)lore.next(bot)
+  assert.equal(book.log.length,n)
+  assert.equal(book.origin,source)
+  assert.equal(lore.ready(bot,Date.now()+9e6,true),false)
+  assert.equal(lore.ready(bot,Date.now()+9e6,false),true)
+  state.job={task:'m'}
+  assert.equal(lore.ready(bot,Date.now()+9e6,false),false)
+  delete state.job
+  book.mode='off'
+  assert.equal(lore.ready(bot,Date.now()+9e6,false),false)
+  await ctx.runDoodTurn({bot,threadKey:'ooze',threadObj:th,run:{requestIds:new Set()}})
+  assert.doesNotMatch(JSON.stringify(models),/nimboStory|Parle-moi de ta planète/)
+  const res=await ctx.executeAgentTool('session_search',{query:'nimboStory'},{bot,groupIds:[bot.id],threadKey:'ooze',threadObj:th,hop:0})
+  assert.equal(res.matches.length,0)
+})
+

@@ -308,6 +308,7 @@ function profile(tasks, watchersHTML = '') {
  <h3>${esc(compactName(recipients))}</h3>
  <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
  ${detailView==='memory' && bots.length===1 && !isEdge ? btn('shareOwner:'+bots[0].id,icon('person')+t('ownerAccess'),'ownerAccess','roomLink'):''}
+ ${detailView==='library' && bots.length===1 && !isEdge ? btn('nimboBook',icon('nimbo')+t('nimboTitle'),'nimboTitle','roomLink'):''}
  ${detailView==='library' && bots.length===1 && bridge && !isEdge ? btn('documents',icon('plan')+t('docTitle'),'docTitle','roomLink'):''}
  ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}${singleCaps}`}
  ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
@@ -467,7 +468,9 @@ function refreshInbox() {
             const streamAttr = line.stream ? ` data-stream="${esc(line.stream)}"` : ''
             const who = line.mine ? (state.owner?.name||t('me')) : sender?.name || t('brand')
             const peerCls = line.peerIncoming ? ' peerIncoming' : ''
-            const bubble = `<div class="line ${line.mine ? 'mine' : ''}${peerCls}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small>${formatMeta(line)}</div><div class="mdBody">${formatBody(line.text)}</div>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
+            const taleLabel = line.tale ? btn('nimboBook:'+line.tale,icon('nimbo')+t('nimboTale'),'nimboTitle','taleLabel') : ''
+            const displayText = line.tale ? nimbo.text({key:line.tale}) : line.text
+            const bubble = `<div class="line ${line.mine ? 'mine' : ''}${peerCls}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small>${formatMeta(line)}</div>${taleLabel}<div class="mdBody">${formatBody(displayText)}</div>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
             return (
               divider +
               (line.mine ? ownerRow(bubble,line.at) : sender
@@ -610,6 +613,14 @@ function deliver() {
   if (date && (!Number.isFinite(due) || due <= Date.now())) return toast(t('invalidTime'))
   const request = envelope(message, due)
   const lines = thread().lines
+  if(nimbo.localReply(byID(recipients[0]),thread(),request)){
+    drafts.delete(draftKey())
+    $('#quick').value=''
+    $('#quick').style.height='auto'
+    save()
+    refreshInbox()
+    return
+  }
   lines.push({
     mine: true,
     text: message,
@@ -691,6 +702,7 @@ function inboxAction(k, v) {
     case 'stopStream':
       if (typeof stopActiveTurn === 'function') stopActiveTurn()
       return true
+    case 'nimboBook': nimbo.open(byID(recipients[0]),v); return true
     case 'documents': openDocuments(byID(recipients[0])); return true
     case 'source':
       documentRequest(byID(recipients[0]),'reveal',Number(v)).then(r=>{if(!r.ok)toast(t('docError'))})

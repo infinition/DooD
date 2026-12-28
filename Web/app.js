@@ -2,6 +2,7 @@
 const $ = (s) => document.querySelector(s)
 const app = $('#app')
 const icons = {
+  nimbo:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M5 11Q-1 16 2 17C7 20 24 11 22 7Q21 5 17 6',
   person: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21a8 6 0 0 1 16 0',
   selectShape: 'M4 3l16 10-7 1-4 7Z',
   free: 'M3 21l5-1L21 7l-4-4L4 16ZM14 6l4 4',
@@ -704,6 +705,7 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if(key==='nimbo')return nimbo.open(current())
   if(key==='myProfile')return openOwnerProfile()
   if(key.startsWith('shareOwner:'))return openOwnerProfile(key.slice(11))
   if(key==='threadMemory')return openThreadMemory()
@@ -1082,7 +1084,7 @@ function action(key) {
   }
   if (k === 'resumeInterrupted') {
     interruptedRuns = []
-    const lastUser = (state.threads[threadId()]?.lines || []).findLast((l) => l.mine && l.text)
+    const lastUser = (state.threads[threadId()]?.lines || []).findLast((l) => l.mine && !l.fiction && l.text)
     if (lastUser && typeof runLiveConversation === 'function') {
       runLiveConversation({ kind: 'conversation', members: recipients.slice(), text: lastUser.text }, threadId())
     } else if (page === 'chat') {

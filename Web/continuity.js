@@ -15,7 +15,7 @@ const continuity = (() => {
     /^(?:souviens[- ]toi (?:que |de )?|retiens (?:que )?|m[ée]morise (?:que )?|note (?:bien )?que |remember (?:that )?|please remember (?:that )?|keep in mind (?:that )?)[:\s]*/iu
   const preference =
     /^(?:je pr[ée]f[èe]re |ma langue (?:est|préférée)|appelle[- ]moi |i prefer |call me |my preferred )/iu
-  const usable = (l) => l && !l.activity && !l.watchEvent && !l.noRecall && !l.transient && !!l.text
+  const usable = (l) => l && !l.fiction && !l.activity && !l.watchEvent && !l.noRecall && !l.transient && !!l.text
   const words = (s) => new Set((folded(s).match(/[\p{L}\d_]{3,}/gu) || []).filter((w) => !stop.has(w)))
   const stop = new Set(
     'pour les des une est dans qui sur pas que avec mais comme nous ton tout par son mes nous cette plus tes aux ses the for and are was with from this that you can how have what your our should'.split(

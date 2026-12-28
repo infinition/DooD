@@ -2299,7 +2299,7 @@ async function performTurn({
   const isDelegated = Boolean(delegated || directQuestion)
   const lastUserText =
     directQuestion || missionText || chatRequest?.text ||
-    (threadObj?.lines || []).findLast((l) => (l.mine || l.peerIncoming) && l.text)?.text ||
+    (threadObj?.lines || []).findLast((l) => !l.fiction && (l.mine || l.peerIncoming) && l.text)?.text ||
     ''
   const allowedNames = new Set(allowedToolNames(bot, allowAsk, isDelegated))
   const loadedTools = initialLoadedTools(bot, lastUserText, allowAsk, isDelegated)
@@ -3192,7 +3192,10 @@ async function startConversation(request, threadKey) {
     if (state.social?.ids) for (const id of state.social.ids) visited.add(id)
     startVisit([...visited])
     save()
-    if (lastSpeaker && !run.cancelled) notifyReply(lastSpeaker, threadKey, true)
+    if (lastSpeaker && !run.cancelled) {
+      run.completedBy=lastSpeaker
+      notifyReply(lastSpeaker, threadKey, true)
+    }
   } catch (err) {
     threadObj.lines.push({
       from: request.members[0],
@@ -3202,6 +3205,7 @@ async function startConversation(request, threadKey) {
     save()
   } finally {
     if (activeRun === run) activeRun = null
+    if (run.completedBy) nimbo.afterChat(byID(run.completedBy),threadObj,request)
     updateLiveStatus('')
     if (page === 'chat' && threadId() === threadKey) refreshInbox()
   }

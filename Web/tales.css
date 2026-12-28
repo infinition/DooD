@@ -1,0 +1,211 @@
+.nimboSheet.sessionSheet {
+  width: min(480px, 94vw);
+  padding: 0 0 18px;
+  overflow-x: hidden;
+  background: #17171a;
+}
+.nimboSheet.sessionSheet header {
+  background: transparent;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 13px 15px 11px 20px;
+  border: 0;
+}
+.nimboSheet header strong {
+  font-size: 17px;
+}
+.nimboSky {
+  position: relative;
+  isolation: isolate;
+  height: 158px;
+  color: #ed896c;
+  background: #211e39;
+  margin-bottom: 38px;
+}
+.nimboSky.port {
+  color: #58bfd7;
+}
+.nimboSky.station {
+  color: #efbd59;
+}
+.nimboSky.garden {
+  color: #bc88f6;
+}
+.nimboVista {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: -1;
+}
+.nimboPost {
+  position: absolute;
+  top: 24px;
+  left: 20px;
+  max-width: 45%;
+  color: white;
+  text-shadow: 0 1px 5px #171329;
+}
+.nimboPost strong {
+  display: block;
+  font-size: clamp(20px, 4vw, 27px);
+  line-height: 1.04;
+  letter-spacing: -0.7px;
+  max-width: 9ch;
+}
+.nimboSky .nimboPost small {
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #fff4d4;
+  margin-bottom: 7px;
+}
+.nimboPortrait {
+  position: absolute;
+  bottom: -29px;
+  left: 20px;
+  background: #17171a;
+  border-radius: 50%;
+  padding: 5px;
+}
+.nimboSheet .nimboPortrait .avatar {
+  width: 77px;
+  height: 77px;
+  background: #282730;
+}
+.nimboBody {
+  padding: 0 21px;
+}
+.nimboBody .nimboQuote {
+  margin: 17px 0 12px;
+  border-radius: 6px 19px 19px;
+  background: #25252b;
+  padding: 15px 16px;
+}
+.nimboQuote b {
+  font-weight: 550;
+  font-size: 14px;
+  color: #d4efa3;
+}
+.nimboQuote small {
+  display: inline;
+  margin-left: 9px;
+  font-size: 11px;
+}
+.nimboQuote p {
+  font-size: 16px;
+  line-height: 1.45;
+  margin: 7px 0 0;
+}
+.nimboBar,
+.nimboMode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.nimboBar button,
+.nimboLog button,
+.nimboLink,
+.taleLabel {
+  font-size: 13px;
+  padding: 9px 13px;
+  border-radius: 22px;
+  background: #303035;
+  color: #eee;
+}
+.nimboBar .nimboMore {
+  background: #caefa4;
+  color: #17220e;
+  font-weight: 600;
+}
+.nimboMode {
+  margin: 20px 0 10px;
+  padding-top: 14px;
+  border-top: 1px solid #ffffff15;
+  font-size: 13px;
+}
+.nimboMode select {
+  max-width: 190px;
+}
+.nimboLog {
+  margin: 12px 0;
+  max-height: 210px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.nimboLog button {
+  width: 100%;
+  display: block;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.45;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: #232325;
+}
+.nimboLog button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px #caefa4;
+}
+.nimboLink,
+.inbox .taleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  border-radius: 18px;
+  padding: 6px 10px;
+  color: #d9caff;
+  background: #9173ef21;
+  margin: 9px 0 4px;
+  min-height: 28px;
+}
+.nimboLink .icon,
+.taleLabel .icon {
+  width: 15px;
+  height: 15px;
+}
+.nimboLink:hover,
+.inbox .taleLabel:hover {
+  background: #9173ef45;
+  color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced) .nimboMoons {
+    animation: nimboFloat 7s ease-in-out infinite alternate;
+  }
+}
+@keyframes nimboFloat {
+  to {
+    transform: translate(6px, 9px);
+  }
+}
+@media (max-width: 450px) {
+  .nimboSky {
+    height: 137px;
+  }
+  .nimboPost {
+    max-width: 44%;
+    left: 14px;
+  }
+  .nimboSky .nimboPost small {
+    letter-spacing: 0.5px;
+    font-size: 10px;
+  }
+  .nimboPortrait {
+    left: 12px;
+  }
+  .nimboSheet .nimboPortrait .avatar {
+    width: 64px;
+    height: 64px;
+  }
+  .nimboBody {
+    padding: 0 15px;
+  }
+  .nimboBar button {
+    font-size: 12px;
+    padding: 9px 10px;
+  }
+}
