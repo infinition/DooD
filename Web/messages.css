@@ -780,8 +780,6 @@ body:not(.messagesView) header .tools button:hover {
   min-width: 0;
   max-width: 100%;
   flex-shrink: 0;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 76px;
 }
 .answerRow > .avatar {
   width: 35px;
