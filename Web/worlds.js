@@ -1,5 +1,5 @@
 'use strict'
-const worlds = ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen']
+const worlds = ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen', 'skyFlat', 'starship', 'scrapYard', 'alienHouse', 'polarBase', 'spaceMotel', 'reefHome', 'moonDeck', 'paperOffice', 'turboGarage']
 const objects = [
   'vat',
   'terminal',
@@ -52,6 +52,7 @@ function landscape(n, wide = false) {
   let seed = 173 + n
   const rand = (m) => ((seed = (seed * 16807) % 2147483647) / 2147483647) * m
   const oval = (x, y, w, h, c) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
+  if(n>=6 && n<worlds.length)return frontier(n,wide,id,rand)
   const colors = [
     ['#17153e', '#494d95', '#fe9b96', '#475078', '#21243d'],
     ['#102442', '#245472', '#63d9a1', '#24605f', '#122c42'],
@@ -77,7 +78,7 @@ function landscape(n, wide = false) {
         group(rand(3000), rand(300), '<path d="M0 -6L1 -1L6 0L1 1L0 6L-1 1L-6 0L-1 -1Z" fill="#ffffdd"/>'),
       ),
     )
-    art += group(
+    art += '<g class="orbitDepth">' + group(
       1570,
       136,
       point(0, 0, 110, '#ffb79618') +
@@ -86,7 +87,7 @@ function landscape(n, wide = false) {
         point(-190, -46, 20, '#a2edda') +
         point(134, -74, 9, '#ffcb94'),
       kitchen ? 0.74 : 1,
-    )
+    )+'</g>'
   }
   if (wild) {
     art += seq(

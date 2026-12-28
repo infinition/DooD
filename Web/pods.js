@@ -284,6 +284,9 @@ function setupCamera(stage) {
     cam.x = clamp(cam.x, ox, 1 - ox)
     cam.y = clamp(cam.y, oy, 1 - oy)
     stage.style.transform = `translate3d(${w / 2 - cam.x * width}px,${h / 2 - cam.y * height}px,0) scale(${cam.scale})`
+    if(!state.reduce && !lowPowerMode) {
+      stage.style.setProperty('--shift',Math.round((cam.x-.5)*140)+'px')
+    }
     positionSpeech()
     const zoomEl = $('.zoomValue')
     if (zoomEl) {

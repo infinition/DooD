@@ -9,6 +9,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 const positions = new WeakMap()
 function clearLife() {
+  clearTimeout(skyTimer)
   document.querySelector('.objectChoice')?.close()
   duets.clear()
   cancelAnimationFrame(nextFrame)
@@ -44,6 +45,7 @@ function setAppActive(flag) {
   const next = Boolean(flag)
   if (appActive === next) return
   appActive = next
+  setSky()
   document.body.classList.toggle('bgIdle', !appActive && !isWidget && !isPet)
   if (!appActive && !isWidget && !isPet) {
     drag?.abort()
@@ -74,6 +76,7 @@ window.setLowPower = setLowPower
 function setVisible(flag) {
   if (visible === flag) return
   visible = flag
+  setSky()
   if(!flag){drag?.abort();duets.clear()}
   creaturePause(!flag || (!appActive && !isWidget && !isPet))
   if (page === 'timeline') timelineVisibility(flag)
@@ -470,6 +473,7 @@ function addProp(stage, kind, x, y, item, owner = current()) {
   el.className = 'object' + (item ? ' placed' : '') + (obj.on ? ' powered' : '')
   el.dataset.kind = kind
   if (kind === CRT) el.classList.add('crtScreen')
+  if(item?.virtual)el.classList.add('wallMount')
   if (kind === RUG) el.classList.add('floorMat', 'rugItem')
   if (kind === MAT) el.classList.add('floorMat', 'gymMat')
   if (kind === FRIDGE) el.classList.add('fridgeProp')
@@ -636,6 +640,7 @@ function beginDrag(e, actor, object, stage) {
     } else if (object.item) {
       if (object.item.virtual && current().items.length < 48) {
         delete object.item.virtual
+        object.el.classList.remove("wallMount")
         delete current().noScreen
         current().items.push(object.item)
       }
@@ -658,8 +663,12 @@ function startStage(stage) {
   stage.dataset.view = page
   const room = pod ? current().room : state.common
   const list = pod ? [current()] : state.bots
-  addProp(stage, pod ? room * 2 : fixtures[room][0], pod ? 0.342 : 0.322, 0.79)
-  addProp(stage, pod ? room * 2 + 1 : fixtures[room][1], pod ? 0.658 : 0.678, 0.795)
+  setSky()
+  if(pod)for(const o of roomAnchors(room,current()))addProp(stage,o.kind,o.x,o.y)
+  else {
+    addProp(stage,fixtures[room][0],.322,.79)
+    addProp(stage,fixtures[room][1],.678,.795)
+  }
   if (pod) {
     const inv = typeof podInventory === 'function' ? podInventory(current()) : current().items
     for (const item of inv) addProp(stage, item.kind, item.x, item.y, item, current())

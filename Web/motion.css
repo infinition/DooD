@@ -228,3 +228,108 @@ dialog.objectChoice,
     translate: 0 -8px;
   }
 }
+.orbitDepth {
+  transform: translateX(var(--shift, 0px));
+}
+.middleDepth {
+  transform: translateX(calc(var(--shift, 0px) * 0.42));
+}
+.weatherFall {
+  animation: weatherFall 2.4s linear infinite;
+}
+.crane {
+  transform-origin: 0 124px;
+  animation: craneMove 7s ease-in-out infinite alternate;
+}
+@keyframes weatherFall {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  20%,
+  75% {
+    opacity: 0.82;
+  }
+  100% {
+    opacity: 0;
+    translate: -32px 103px;
+  }
+}
+@keyframes craneMove {
+  to {
+    rotate: 12deg;
+    translate: 0 32px;
+  }
+}
+body.lowPower .scenery *,
+body.lowPower .hall *,
+body.lowPower .critter * {
+  animation-play-state: paused !important;
+}
+.miniSky {
+  width: 26px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #fff3;
+  background:
+    radial-gradient(circle at 62% 38%, #ffeaac 0 14%, transparent 16%),
+    linear-gradient(160deg, #353475, var(--color, #f8837e));
+}
+.sky1,
+.sky4,
+.sky9 {
+  --color: #5ce594;
+}
+.sky2,
+.sky7,
+.sky10,
+.sky12 {
+  --color: #55dbf9;
+}
+.sky3,
+.sky8,
+.sky14 {
+  --color: #ffb442;
+}
+.sky5,
+.sky11,
+.sky13 {
+  --color: #ef5caf;
+}
+
+.wallMount:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 82%;
+  left: 44%;
+  width: 12%;
+  height: 72%;
+  background: linear-gradient(90deg, #2c2d44 33%, #535472 33% 65%, #343752 65%);
+  border: 4px solid #17152d;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.wallMount:after {
+  content: '';
+  position: absolute;
+  top: 149%;
+  left: 21%;
+  height: 7%;
+  width: 58%;
+  border: 4px solid #17152d;
+  border-radius: 50%;
+  background: #59577c;
+  z-index: -1;
+  pointer-events: none;
+}
+#stage[data-sky='late'] :is(.scenery, .hall) {
+  filter: brightness(0.77) hue-rotate(10deg);
+}
+#stage[data-sky='sunset'] :is(.scenery, .hall) {
+  filter: sepia(0.13) saturate(1.2) hue-rotate(-8deg);
+}
+#stage[data-sky='dawn'] :is(.scenery, .hall) {
+  filter: brightness(1.09) sepia(0.12);
+}

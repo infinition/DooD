@@ -276,6 +276,7 @@ window.boot = (args) => {
     })
   }
   migrate()
+  state.skyClock ??= true
   let libraryChanged = false
   if (Array.isArray(args.libraryBots)) {
     const grants = new Set(args.libraryBots)
@@ -520,7 +521,7 @@ function popup() {
       .map((k, i) =>
         btn(
           'room:' + i,
-          icon('room') + t(k),
+          (page==='pods'?'<span class="miniSky sky'+i+'"></span>':icon('room')) + t(k),
           k,
           (page === 'home' ? state.common : current().room) === i ? 'active' : '',
         ),
@@ -663,7 +664,7 @@ function popup() {
   </div>`
       : ''
   }
-  ${['auto', 'reduce', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
+  ${['auto', 'reduce', 'skyClock', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
     bridge && state.edge
@@ -1299,7 +1300,8 @@ function action(key) {
     else state.common = i
     menu = ''
   }
-  if (['auto', 'night', 'reduce', 'quietHours', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
+  if (k==='night')state.skyClock=false
+  if (['auto', 'skyClock', 'night', 'reduce', 'quietHours', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
   if (k === 'toggleAI') {
     state.ai.enabled = !state.ai.enabled
     aiTestMessage = ''

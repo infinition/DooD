@@ -333,7 +333,7 @@ const TOOL_CATALOG = {
             },
             world: {
               type: 'string',
-              enum: ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen'],
+              enum: worlds,
               description: 'Optional Pod habitat.',
             },
           },
@@ -3532,7 +3532,7 @@ async function executeAgentTool(name, args, ctx) {
       }
     }
     const moodList = ['curious', 'grumpy', 'speedy', 'dreamy']
-    const worldList = ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen']
+    const worldList = worlds
     const moodIdx = moodList.indexOf(String(args.mood || '').toLowerCase())
     const worldIdx = worldList.indexOf(String(args.world || ''))
     const validPacks = Array.isArray(args.packs)
