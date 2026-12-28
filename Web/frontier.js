@@ -240,11 +240,11 @@ function setSky() {
   }
 }
 function roomAnchors(room, bot) {
-  const used = bot.items.map((o) => o.x)
+  const used = bot.items.filter(o=>!isAnimal(o.kind)&&![22,25].includes(o.kind)).map(o=>o.x)
   const types = podFixtures[room] || podFixtures[0]
   const fixtures = types.map((k, i) => {
-    const spots = i ? [0.658, 0.731, 0.828, 0.936] : [0.342, 0.269, 0.172, 0.064]
-    const x = spots.find((x) => used.every((u) => Math.abs(u - x) > 0.068)) ?? spots[0]
+    const spots = i ? [0.648, 0.731, 0.828, 0.936] : [0.352, 0.269, 0.172, 0.064]
+    const x = spots.find((x) => used.every((u) => Math.abs(u - x) > 0.037)) ?? spots[0]
     return { kind: k, x, y: 0.795 }
   })
   return fixtures.filter((f) => !bot.items.some((o) => o.kind === f.kind))

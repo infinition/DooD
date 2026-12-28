@@ -2,6 +2,7 @@
 const $ = (s) => document.querySelector(s)
 const app = $('#app')
 const icons = {
+  change: 'M3 21l5-1L21 7l-4-4L4 16ZM14 6l4 4',
   nimbo:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M5 11Q-1 16 2 17C7 20 24 11 22 7Q21 5 17 6',
   person: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21a8 6 0 0 1 16 0',
   selectShape: 'M4 3l16 10-7 1-4 7Z',
@@ -510,9 +511,9 @@ if (!bridge)
 function header() {
   if (isEdge)
     return `<header><nav>${['chat', 'home', 'pods'].map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav><div class="tools">${btn('studio', icon('float'), 'studio', 'square')}${ib('close', 'hideEdge')}</div></header>`
-  const pages = state.chatOnly ? ['chat','timeline'] : ['home', 'pods', 'forge', 'chat', 'timeline', 'meet']
+  const pages = state.chatOnly ? ['chat','timeline'] : ['planetNav', 'chat', 'timeline', 'meet']
   return `<header><div class="brand"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></div>
- <nav>${pages.map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
+ <nav>${pages.map((k) => k==='planetNav'?btn('planetNav',icon('nimbo')+t(k),k,['home','pods','forge'].includes(page)?'active':''):btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
  <div class="tools">${platformCaps.desktopWidget ? ib('widget', 'toggleWidget', widgetActive ? 'active' : '') : ''}${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
 }
 function popup() {
@@ -633,6 +634,7 @@ function popup() {
           : `<div class="settingsBody">
   <button type="button" role="switch" aria-checked="${!!state.chatOnly}" data-action="chatOnly">${esc(t('chatOnly'))}<span class="switch ${state.chatOnly?'on':''}"></span></button>
   <small class="permHint">${esc(t('chatOnlyHint'))}</small>
+  ${btn('doodpedia', t('doodpedia')+icon('nimbo'), 'doodpedia')}
   ${bridge ? btn('documentCenter', t('docCenter') + icon('context'), 'docCenter') : ''}
   ${
     !state.chatOnly && platformCaps.desktopWidget
@@ -1079,7 +1081,9 @@ function action(key) {
     return resolveDocumentChoice(threadId(),id,mode)
   }
   if(key.startsWith('docDismiss:') && page==='chat')return resolveDocumentChoice(threadId(),key.slice(11),'dismiss')
-  if(key==='oddAction'){surprises.tick(actors[0],true);return}
+  if(key==='planetNav')return atlas.openMap()
+  if(key==='doodpedia')return atlas.openBook()
+  if(key==='oddAction'){contextOpen=false;refreshContext();surprises.tick(actors[0],true);return}
   if(key==='nimbo')return nimbo.open(current())
   if(key==='myProfile')return openOwnerProfile()
   if(key.startsWith('shareOwner:'))return openOwnerProfile(key.slice(11))

@@ -1,0 +1,215 @@
+'use strict'
+// SVG map and accessible HTML destinations share the same 760 x 420 coordinate system.
+const atlas = (() => {
+  function globe() {
+    const ink = '#141932'
+    const town = seq(7, (i) =>
+      group(
+        i * 19 - 59,
+        0,
+        round(0, -(i % 3) * 15 - 41, 19, 59 + (i % 3) * 15, ['#86aeed', '#e88662', '#ab8ee5'][i % 3], 6) +
+          seq(3, (j) => point(9, -(i % 3) * 15 - 29 + j * 12, 3, '#ffe695')),
+      ),
+    )
+    const science = `<path d="M-25-94H25V-54L63 9Q71 29 47 29H-47Q-71 29-63 9L-25-54Z" fill="#c6f4f3"/><path d="M-40-23Q-12-5 41-24L61 11Q64 25 43 25H-45Q-67 26-61 8Z" fill="#d0fc72"/>${round(-35, -100, 70, 19, '#ffb35a', 7)}${point(-18, 1, 7, '#fff')}${point(16, -9, 4, '#fff')}${point(11, -48, 5, '#c0df48')}`
+    const docks = `${[-1, 0, 1].map((i) => group(i * 41, 0, round(-21, -37, 42, 61, ['#fea06d', '#ff786e', '#ffca77'][i + 1], 18) + round(-14, -24, 28, 21, ink, 9) + point(-2, -14, 6, '#7fe6f2') + round(-8, 12, 16, 15, ink), i ? 0.84 : 1.28)).join('')}`
+    const station = (x, y, picture, color, scale) =>
+      group(
+        x,
+        y,
+        `<g stroke="${ink}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><ellipse cy="28" rx="86" ry="25" fill="#1a2149"/><ellipse cy="19" rx="86" ry="25" fill="${color}"/>${picture}</g>`,
+        scale,
+      )
+    return `<svg class="planetArt" aria-hidden="true" viewBox="0 0 760 420">
+    <defs>
+      <radialGradient id="atlasSea" cx=".28" cy=".21" r=".82"><stop stop-color="#7ff5f4"/><stop offset=".58" stop-color="#359ed0"/><stop offset="1" stop-color="#333977"/></radialGradient>
+      <clipPath id="globeFrame"><circle cx="380" cy="214" r="152"/></clipPath>
+    </defs>
+    ${seq(106, (i) => point((i * 287) % 760, (i * i * 73 + 61 * i) % 420, (i % 3) * 0.45 + 0.55, i % 4 ? '#bce3ff88' : '#fff4cd'))}
+    <circle cx="380" cy="214" r="170" fill="#6078ff1b"/>
+    <ellipse cx="380" cy="214" rx="304" ry="76" transform="rotate(-16 380 214)" stroke="#ceadf3" stroke-width="12" fill="none"/>
+    <circle cx="380" cy="214" r="154" fill="url(#atlasSea)" stroke="#aaddff" stroke-width="5"/>
+    <g clip-path="url(#globeFrame)">
+      <g fill="#72ca82" stroke="#22778d" stroke-width="4">
+        <path d="M199 142Q223 62 350 62Q458 93 432 132Q406 139 386 122Q360 135 337 119Q314 114 312 153Q331 182 269 186L201 183Z"/>
+        <path d="M222 240Q262 172 309 199Q323 220 359 221Q395 228 345 267Q304 284 307 334L259 326Z"/>
+        <path d="M519 130C442 150 451 177 412 201Q381 221 431 236Q452 239 436 263Q387 302 435 325Q485 352 519 272Z"/>
+      </g>
+      <path d="M267 98q27 25 76 2t73 9M255 220q27-29 65 7M469 191l32-28" stroke="#c6ed83" fill="none" stroke-width="12" stroke-linecap="round"/>
+      <path d="M474 67C563 221 385 396 216 284L279 388H550V60Z" fill="#18225555"/>
+      <path d="M270 196Q378 183 378 114M384 134Q386 222 471 238M300 226Q352 292 449 267" stroke="#fff4b6" stroke-dasharray="4 10" stroke-width="3" stroke-linecap="round" fill="none"/>
+    </g>
+    <path d="M88 298C129 381 731 179 670 122" stroke="#e1c4ff" fill="none" stroke-width="13" stroke-linecap="round"/>
+    ${station(377, 99, town, '#8adbb6', 0.82)}
+    ${station(259, 225, docks, '#ffc075', 0.81)}
+    ${station(493, 217, science, '#c0d55c', 0.68)}
+    <g class="satellite">${point(139, 86, 33, '#f3a55a')}${point(128, 78, 26, '#ffdb85')}${point(132, 70, 7, '#edab68')}${point(118, 84, 4, '#edab68')}</g>
+    ${point(649, 308, 21, '#ad84ec')}${point(643, 302, 16, '#cfb0fc')}
+    <g class="tinyShip" stroke="${ink}" stroke-width="3">${point(565, 90, 17, '#92ecff')}${round(533, 88, 64, 16, '#fd7a6a', 10)}${seq(3, (i) => point(551 + i * 14, 96, 4, '#ffea8b'))}</g>
+  </svg>`
+  }
+  function openMap() {
+    if (state.chatOnly) return
+    const keys = ['home', 'pods', 'forge']
+    const d = openSheet(
+      t('planetOpen'),
+      `<section class="atlasMap">${globe()}
+   ${keys.map((k) => `<button type="button" class="landmark lm${k}" data-go="${k}"><span>${icon(k)}${esc(t(k))}</span></button>`).join('')}
+   </section>
+   <div class="tripFoot"><strong>${esc(t('mapHomes'))}</strong><button class="readAtlas" type="button">${icon('nimbo')}${esc(t('doodpedia'))}</button></div>
+   <div class="homeList">${state.bots.map((bot, i) => `<button type="button" data-home="${i}">${thumbnail(bot)}<span>${esc(bot.name)}<small>${esc(t(worlds[bot.room]))}</small></span></button>`).join('')}</div>`,
+    )
+    d.classList.add('atlasSheet')
+    d.querySelector('.readAtlas').onclick = () => {
+      d.close()
+      openBook()
+    }
+    for (const node of d.querySelectorAll('[data-go],[data-home]'))
+      node.onclick = () => {
+        d.close()
+        if (node.hasAttribute('data-home')) {
+          state.selected = +node.dataset.home
+          save()
+        }
+        const k = node.dataset.go || 'pods'
+        if (k === page && k === 'forge') return
+        pageTo(k)
+      }
+  }
+  const sections = ['atlasLore', 'atlasPlaces', 'atlasPets', 'atlasThings', 'atlasFruits', 'atlasNotes']
+  function entries() {
+    const out = []
+    const add = (part, name, body, picture, extra = '') => out.push({ part, name, body, picture, extra })
+    for (const [key, notes] of Object.entries({
+      atlasSky: ['nimboIntro'],
+      atlasHome: ['nimboJourney'],
+      atlasClan: ['nimboCulture'],
+      atlasRule: ['atlasRuleText'],
+      atlasCoin: ['atlasCoinText'],
+      atlasTaste: ['atlasTasteText'],
+      atlasHero: ['atlasHeroText'],
+      atlasPost: ['atlasPostText'],
+      atlasTrade: ['atlasTradeText'],
+      atlasSaying: ['atlasSayingText'],
+      atlasWild: ['atlasWildText'],
+      atlasCustom: Array.from({ length: 9 }, (_, i) => 'nimboStory_shared' + i),
+    }))
+      add(0, t(key), notes.map(t).join('\n\n'))
+    for (const place of ['lab', 'station', 'port', 'garden'])
+      add(
+        0,
+        t('nimboPlace_' + place),
+        Array.from({ length: 5 }, (_, i) => t('nimboStory_' + place + i)).join('\n\n'),
+      )
+    for (const key of ['pet', 'kitchen', 'sport', 'stars'])
+      add(
+        0,
+        t({ pet: 'atlasPets', kitchen: 'kitchen', sport: 'fitness', stars: 'scope' }[key]),
+        t('nimboStory_' + key),
+      )
+    worlds.forEach((key, i) => add(1, t(key), t('nimboStory_room' + i), () => landscape(i), 'vista'))
+    venues.forEach((key, i) =>
+      add(
+        1,
+        t(key),
+        t('atlasPlace' + i),
+        () => commonRoom(i).replace('0 0 3000 560', '900 0 1200 560'),
+        'vista',
+      ),
+    )
+    const tips = {
+      0: 'goMemory',
+      1: 'atlasDev',
+      13: 'goWatch',
+      18: 'atlasScreen',
+      23: 'atlasFood',
+      27: 'atlasGroveText',
+      32: 'readIndex',
+      43: 'atlasRide',
+      52: 'goAgenda',
+      53: 'goInbox',
+      54: 'goInbox',
+      55: 'goInbox',
+      56: 'seeFiles',
+      57: 'goAgenda',
+      68: 'goMemory',
+      69: 'goAgenda',
+      70: 'atlasHoney',
+      72: 'atlasBot',
+    }
+    objects.forEach((key, i) =>
+      add(
+        isAnimal(i) ? 2 : 3,
+        t(key),
+        [t('use' + i), tips[i] && t(tips[i])].filter(Boolean).join('\n'),
+        () => prop(i),
+        'specimen',
+      ),
+    )
+    add(4, t('atlasGrove'), t('atlasGroveText'), () => prop(27), 'specimen')
+    for (let i = 0; i < 12; i++)
+      add(4, t('fruit' + i), t('fruitNote' + i), () => prop(28, false, { fruit: i }), 'specimen')
+    const history = state.bots
+      .flatMap((b) => (state.tales?.[b.id]?.log || []).map((l) => ({ b, l })))
+      .sort((a, b) => b.l.at - a.l.at)
+    for (const { b, l } of history.slice(0, 60)) add(5, b.name + ' · ' + stamp(l.at), nimbo.text(l))
+    return out
+  }
+  function openBook(category = 0) {
+    const d = openSheet(
+      t('doodpedia'),
+      `<div class="atlasSearch"><input type="search" aria-label="${esc(t('atlasSearch'))}" placeholder="${esc(t('atlasSearch'))}"></div><div class="bookTabs">${sections.map((key, i) => `<button data-index="${i}" type="button">${esc(t(key))}</button>`).join('')}</div><div class="bookGrid"></div>`,
+    )
+    d.classList.add('encyclopedia')
+    const input = d.querySelector('input'),
+      grid = d.querySelector('.bookGrid')
+    const all = entries()
+    const normalize = (s) => s.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+    function show() {
+      const query = normalize(input.value.trim())
+      const matches = all.filter((e) =>
+        query ? normalize(e.name + ' ' + e.body).includes(query) : e.part === category,
+      )
+      d.querySelectorAll('[data-index]').forEach((n) =>
+        n.setAttribute('aria-pressed', String(!query && +n.dataset.index === category)),
+      )
+      grid.innerHTML =
+        matches
+          .map(
+            (e, i) =>
+              `<article class="entry ${e.extra}">${e.picture ? `<div data-art="${i}"></div>` : ''}<section><strong>${esc(e.name)}</strong><p>${esc(e.body)}</p></section></article>`,
+          )
+          .join('') || `<p>${esc(t(category === 5 && !query ? 'atlasEmpty' : 'atlasNone'))}</p>`
+      grid.scrollTop = 0
+      observer.disconnect()
+      grid.querySelectorAll('[data-art]').forEach((node) => observer.observe(node))
+      function renderImage(node) {
+        const entry = matches[+node.dataset.art]
+        if (node.isConnected && entry?.picture) node.innerHTML = entry.picture()
+      }
+      grid.paint = renderImage
+    }
+    const observer = new IntersectionObserver(
+      (list) =>
+        list.forEach((e) => {
+          if (e.isIntersecting && grid.contains(e.target)) {
+            grid.paint(e.target)
+            observer.unobserve(e.target)
+          }
+        }),
+      { root: grid, rootMargin: '120px' },
+    )
+    d.addEventListener('close', () => observer.disconnect(), { once: true })
+    input.oninput = show
+    d.querySelectorAll('[data-index]').forEach(
+      (node) =>
+        (node.onclick = () => {
+          input.value = ''
+          category = +node.dataset.index
+          show()
+        }),
+    )
+    show()
+  }
+  return { openMap, openBook, entries, globe }
+})()

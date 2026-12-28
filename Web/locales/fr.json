@@ -751,7 +751,7 @@
   "filesCount": "{n} fichiers",
   "openFolder": "Ouvrir le dossier",
   "nimboLiveAI": "Chronique vivante (1 courte anecdote IA par jour, zéro donnée privée)",
-  "nimboImagine": "Nouvelle entrée",
+  "nimboImagine": "Écrire avec le modèle",
   "nimboWriting": "Rédaction…",
   "callingMCP": "{name} a utilisé MCP ({tool})",
   "fallbackProvider": "Fournisseur de secours",
@@ -1437,5 +1437,11 @@
   "fruitNote8": "Les taches changent de place quand on cligne des yeux.",
   "fruitNote9": "Un velours rose qui sent le pain chaud.",
   "fruitNote10": "Sur Plo, on en fait des petites lampes.",
-  "fruitNote11": "Fond dans la main, gèle dans le thé."
+  "fruitNote11": "Fond dans la main, gèle dans le thé.",
+  "atlasDev": "Avec un dossier de projet, cet établi donne accès aux branches de travail.",
+  "atlasScreen": "Les missions passent avant les nouvelles de Nimbo.",
+  "atlasFood": "Place aussi une table pour prolonger la pause goûter.",
+  "atlasRide": "Un compagnon peut monter à bord. Attention aux virages.",
+  "atlasHoney": "Récolte le miel et laisse les abeilles remplir les rayons.",
+  "atlasBot": "Essaie de lui faire suivre la lumière, puis propose une recharge."
 }

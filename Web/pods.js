@@ -151,7 +151,7 @@ function refreshContext() {
   const card = $('.contextCard')
   if (!card) return
   card.hidden = !contextOpen
-  if (contextOpen) card.innerHTML = contextCard() + btn('oddAction',icon('play')+t('oddAction'),'oddAction','nimboLink') + btn('nimbo', icon('nimbo') + t('nimboTitle'), 'nimboTitle', 'nimboLink')
+  if (contextOpen) card.innerHTML = contextCard() + btn('doodpedia', icon('nimbo')+t('doodpedia'),'doodpedia','nimboLink') + btn('oddAction',icon('play')+t('oddAction'),'oddAction','nimboLink') + btn('nimbo', icon('nimbo') + t('nimboTitle'), 'nimboTitle', 'nimboLink')
 }
 function podTools(pod = true) {
   return `<div class="camera">

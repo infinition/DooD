@@ -1,0 +1,299 @@
+.sessionSheet:is(.atlasSheet, .encyclopedia) {
+  width: min(792px, 94vw);
+  padding: 16px;
+  background: #15151b;
+  color: #f8f7ff;
+  max-height: 91dvh;
+  overscroll-behavior: contain;
+}
+.sessionSheet:is(.atlasSheet, .encyclopedia) > header {
+  position: static;
+  background: none;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 3px 4px;
+  min-height: 36px;
+  height: auto;
+  box-shadow: none;
+  border: 0;
+}
+.atlasMap {
+  position: relative;
+  isolation: isolate;
+  border-radius: 16px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 64%, #353460 0, #171732 59%, #0b1021);
+  border: 1px solid #ffffff0f;
+}
+.planetArt {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.satellite {
+  animation: mapMoon 8s ease-in-out infinite alternate;
+}
+.tinyShip {
+  animation: mapShip 11s ease-in-out infinite alternate;
+}
+@keyframes mapMoon {
+  to {
+    translate: -8px 14px;
+  }
+}
+@keyframes mapShip {
+  to {
+    translate: 53px -19px;
+    rotate: -2deg;
+  }
+}
+.atlasMap .landmark {
+  position: absolute;
+  height: 34%;
+  width: 30%;
+  border: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+}
+.landmark span,
+.readAtlas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 40px;
+  padding: 9px 16px;
+  font-weight: 650;
+  font-size: 14px;
+  color: #fff;
+  background: #101222f7;
+  border: 1px solid #ffffff42;
+  box-shadow: 0 4px 12px #08071866;
+  transition: scale 0.22s;
+}
+.landmark:is(:hover, :focus-visible) span,
+.readAtlas:hover {
+  color: #151724;
+  background: #d3fb95;
+  scale: 1.04;
+}
+.landmark svg,
+.readAtlas svg {
+  width: 17px;
+  height: 17px;
+}
+.lmhome {
+  left: 50%;
+  top: 23%;
+}
+.lmpods {
+  left: 30%;
+  top: 56%;
+}
+.lmforge {
+  left: 69%;
+  top: 56%;
+}
+.tripFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 15px 3px 10px;
+  font-size: 14px;
+}
+.readAtlas {
+  font-size: 13px;
+  border-color: #fff1;
+  background: #292932;
+  box-shadow: none;
+  color: #d4fc9b;
+}
+.homeList,
+.bookTabs {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  padding: 2px 0 7px;
+}
+.homeList button {
+  padding: 9px;
+  min-width: 152px;
+  text-align: left;
+  background: #23232b;
+  border-radius: 14px;
+  height: auto;
+  justify-content: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.homeList button:hover {
+  background: #32323e;
+}
+.homeList .avatar {
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+.homeList span {
+  min-width: 0;
+  font-size: 14px;
+}
+.homeList small {
+  max-width: 148px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.encyclopedia[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(790px, 91dvh);
+}
+.atlasSearch input {
+  width: 100%;
+  border: 1px solid #fff2;
+  border-radius: 13px;
+  padding: 12px 14px;
+  background: #22222b;
+  font-size: 15px;
+  color: inherit;
+}
+.bookTabs {
+  flex: none;
+  padding: 11px 1px;
+}
+.bookTabs button {
+  flex: none;
+  background: none;
+  border: 0;
+  color: #c7c7d4;
+  padding: 6px 12px;
+  font-size: 13px;
+  min-height: 34px;
+}
+.bookTabs button[aria-pressed='true'] {
+  background: #c9f793;
+  color: #182315;
+  border-radius: 30px;
+}
+.bookGrid {
+  display: grid;
+  grid-auto-rows: max-content;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  padding: 1px 3px 18px 0;
+}
+.entry {
+  background: #22222a;
+  border-radius: 15px;
+  overflow: hidden;
+  color: #f7f8ff;
+  text-align: left;
+}
+.entry section {
+  padding: 15px;
+  min-width: 0;
+}
+.entry p {
+  margin: 6px 0 0;
+  color: #c6c6d0;
+  line-height: 1.5;
+  font-size: 14px;
+  white-space: pre-line;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.entry strong {
+  font-size: 15px;
+}
+.entry [data-art] {
+  position: relative;
+  overflow: hidden;
+}
+.entry [data-art] svg {
+  position: static;
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform: none;
+}
+.entry [data-art] * {
+  animation-play-state: paused !important;
+}
+.entry.vista [data-art] {
+  aspect-ratio: 1200/560;
+}
+.entry.specimen {
+  display: flex;
+  align-items: center;
+}
+.entry.specimen [data-art] {
+  width: 88px;
+  height: 88px;
+  flex: none;
+  margin-left: 12px;
+}
+.entry:not(.specimen, .vista):has(p) {
+  grid-column: 1/-1;
+}
+@media (max-width: 620px) {
+  .bookGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atlasSheet .landmark span {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  .atlasSheet .landmark svg {
+    display: none;
+  }
+  .atlasSheet .landmark {
+    height: 40%;
+  }
+  .atlasSheet .lmhome {
+    top: 26%;
+  }
+  .atlasSheet .lmpods,
+  .atlasSheet .lmforge {
+    top: 62%;
+  }
+  .sessionSheet:is(.atlasSheet, .encyclopedia) {
+    padding: 12px;
+  }
+  .homeList {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .homeList small {
+    max-width: 205px;
+  }
+}
+
+.chatStart:has(.quickstartCard) {
+  width: min(100%, 480px);
+  max-width: 480px;
+  flex-shrink: 0;
+}
+.quickstartSteps li {
+  flex-wrap: wrap;
+}
+.quickstartStepLabel {
+  flex: 1 1 190px;
+  overflow-wrap: anywhere;
+}
+.quickstartSteps .chipBtn {
+  white-space: normal;
+  height: auto;
+}

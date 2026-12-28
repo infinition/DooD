@@ -331,6 +331,7 @@ const nimbo = (() => {
         <div class="nimboQuote"></div>
         <div class="nimboBar"><button type="button" class="nimboMore">${t('nimboMore')}</button>
         ${typeof isLiveAI === 'function' && isLiveAI(bot) ? `<button type="button" class="nimboImagine">${t('nimboImagine')}</button>` : ''}
+        <button type="button" class="encyclopediaLink">${t("doodpedia")}</button>
         <button type="button" class="nimboArchive">${t('nimboArchive')}</button></div>
         <div class="nimboLog" hidden></div>
         <label class="nimboMode">${t('nimboMode')}<select>${['off', 'rare', 'often'].map((k) => `<option value="${k}" ${book.mode === k ? 'selected' : ''}>${t('nimboMode_' + k)}</option>`).join('')}</select></label>
@@ -381,6 +382,7 @@ const nimbo = (() => {
     find('.nimboArchive').onclick = () => {
       log.hidden = !log.hidden
     }
+    find('.encyclopediaLink').onclick=()=>atlas.openBook()
     find('.nimboMore').onclick = () => {
       selected = next(bot)
       log.hidden = true

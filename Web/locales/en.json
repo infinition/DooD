@@ -751,7 +751,7 @@
   "filesCount": "{n} files",
   "openFolder": "Reveal folder",
   "nimboLiveAI": "Living chronicle (1 short AI anecdote per day, zero private data)",
-  "nimboImagine": "Write new entry",
+  "nimboImagine": "Write with the model",
   "nimboWriting": "Writing…",
   "callingMCP": "{name} used MCP ({tool})",
   "fallbackProvider": "Fallback provider",
@@ -1437,5 +1437,11 @@
   "fruitNote8": "Its spots move whenever you blink.",
   "fruitNote9": "Pink velvet with the scent of warm bread.",
   "fruitNote10": "On Plo they are used as small lamps.",
-  "fruitNote11": "Melts in your hand, freezes in tea."
+  "fruitNote11": "Melts in your hand, freezes in tea.",
+  "atlasDev": "Set a project folder to access worktrees here.",
+  "atlasScreen": "Missions take priority over news from Nimbo.",
+  "atlasFood": "Add a table to give your Dood a spot for a snack.",
+  "atlasRide": "A companion can hitch a ride. Watch those corners.",
+  "atlasHoney": "Gather honey and give the bees time to refill the comb.",
+  "atlasBot": "Try a game of chase the light, then offer a recharge."
 }

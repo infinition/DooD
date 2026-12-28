@@ -178,7 +178,11 @@ const surprises = (() => {
                   point(28, 29, 25, '#dbedff') + point(73, 29, 24, '#dbedff') + point(50, 61, 28, '#393349'),
                 )
               : prop(76, false, { coat: 0, collar: 0 })
-        const ox = z?.x ?? x,
+        const ox = clamp(
+            z?.x ?? x,
+            (lens?.x ?? 0.5) - (lens?.view ?? 0.4) * 0.37,
+            (lens?.x ?? 0.5) + (lens?.view ?? 0.4) * 0.37,
+          ),
           oy = (z?.y ?? y) - 0.15
         const node = make(a, bug, k === 38 ? 17 : k === 10 ? 23 : 47, ox, oy)
         animate(
