@@ -35,6 +35,8 @@ function petSleep(p, nap) {
   petLater(p)
 }
 function releasePet(p) {
+  for(const ride of p.ride||[])ride.cancel()
+  p.ride=null
   p.base = null
   p.el.classList.remove('perched')
   clearTimeout(p.timer)
@@ -169,7 +171,7 @@ function landing(a, x, y, small = false) {
 }
 function nearPosition(actor, p) {
   const side = p.x < actor.x ? 1 : -1
-  const gap = isAnimal(p.kind) ? 0.062 : 0.08
+  const gap = isAnimal(p.kind) ? 0.062 : clamp((actor.el.offsetWidth*.405+p.el.offsetWidth*.405)/actor.stage.clientWidth,.049,.107)
   const x = p.x + side * gap
   return { x: x < 0.046 || x > 0.954 ? p.x - side * gap : x, y: clamp(p.y - 0.01, 0.79, 0.9) }
 }

@@ -513,27 +513,8 @@ function activate(obj, direct = false) {
     else enterChat(state.selected)
     return
   }
-  if (page === 'pods' && obj.on && [0, 1, 13].includes(obj.kind)) {
-    const owner = obj.owner || current()
-    const idx = state.bots.indexOf(owner)
-    if (obj.kind === 0 && typeof enterChat === 'function') {
-      detailView = 'memory'
-      agendaOpen = true
-      if (typeof requestMemories === 'function') requestMemories(owner.id)
-      enterChat(idx >= 0 ? idx : state.selected)
-      return
-    }
-    if (obj.kind === 13 && typeof enterChat === 'function') {
-      detailView = 'activity'
-      agendaOpen = true
-      enterChat(idx >= 0 ? idx : state.selected)
-      return
-    }
-    if (obj.kind === 1 && owner.workspace && bridge && typeof openWorktreeSheet === 'function') {
-      openWorktreeSheet(owner.id)
-      return
-    }
-  }
+  if (page==='pods' && obj.on && obj.kind===1 && current().workspace && bridge && typeof openWorktreeSheet==='function')
+    return openWorktreeSheet(current().id)
   const a=actors.find(a=>a.bot===current())
   if(!a || daily.working(a))return
   const dog=staged.find(p=>p.kind===16&&!p.locked)

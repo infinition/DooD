@@ -19,8 +19,8 @@ function orchardArt(n, on) {
 }
 
 // Heights refer to the painted shelf, measured up from its floor contact in stage pixels.
-const shelfHeights = { 5: 82, 6: 66, 9: 144, 23: 143, 24: 94, 30: 140, 31: 167, 32: 146, 33: 132 }
-const canRest = (k) => [7, 8, 10, 11, 18, 28, 29, 34, 38].includes(k) || isAnimal(k)
+const shelfHeights = { 5: 82, 6: 66, 9: 144, 23: 143, 24: 94, 30: 140, 31: 167, 32: 146, 33: 132, 40: 82, 42: 145, 43: 56, 68: 145 }
+const canRest = (k) => [7, 8, 10, 11, 18, 28, 29, 34, 38, 49, 55, 69].includes(k) || isAnimal(k)
 function surfaceHeightFor(z) {
   if (!z) return 0
   const custom = Number(z.item?.surfaceHeight)
@@ -119,7 +119,11 @@ function liftPet(p, base) {
       position(p)
       p.el.classList.add('perched')
       if (actor) animate(base, 'pet', t('onShoulder'))
-      else p.el.classList.add('dozing')
+      else if(base.kind===43&&!state.reduce){
+        const d=base.x>.5?-118:118
+        const ride=[{translate:'0px'},{translate:d+'px'},{translate:'0px'}]
+        p.ride=[base,p].map(z=>z.el.animate(ride,{duration:3400,easing:'ease-in-out'}))
+      }else p.el.classList.add('dozing')
       p.timer = setTimeout(
         () => {
           if (!staged.includes(p)) return
@@ -220,7 +224,7 @@ function objectChoices(obj) {
   const freePets = staged.filter((z) => isAnimal(z.kind) && !z.locked)
   const pet = freePets.length > 0
   const hasSurface = surfaceHeightFor(obj) > 0
-  const choices = {
+  let choices = {
     [TREE]: [obj.on ? 'waterTree' : 'harvest', 'shakeTree'],
     [PEAR]: ['eatPear'],
     [BOWL]: obj.on ? (pet ? ['feedPet'] : []) : ['fillBowl'],
@@ -232,8 +236,10 @@ function objectChoices(obj) {
     23: pet ? ['climb'] : [],
     24: pet ? ['climb'] : [],
   }[obj.kind] || (hasSurface && pet ? ['climb'] : null)
+  const shortcut={0:'goMemory',13:'goWatch',32:bridge&&!isEdge?'readIndex':'seeFiles',52:'goAgenda',53:'goInbox',54:'goInbox',55:'goInbox',56:'seeFiles',57:'goAgenda',68:'goMemory',69:'goAgenda'}[obj.kind]
+  if(shortcut)choices=['useObject',shortcut,...(choices||[])]
   if (!choices?.length) return false
-  if ([5, 6, 9, 23, 24].includes(obj.kind)) choices.unshift('useObject')
+  if (!shortcut && ![TREE,PEAR,BOWL].includes(obj.kind)) choices.unshift('useObject')
   const buttons = []
   for (const k of choices) {
     if ((k === 'climb' || k === 'feedPet') && freePets.length > 1) {
@@ -260,6 +266,18 @@ function objectChoices(obj) {
     if (!k && e.target !== dialog) return
     dialog.close()
     if (!staged.includes(obj) || !k || k === 'close') return
+    if(k===shortcut){
+      if(k==='readIndex')return openDocuments(current())
+      if(k==='goAgenda')return pageTo('timeline')
+      if(k==='goInbox')return enterChat()
+      detailView=k==='goMemory'?'memory':k==='goWatch'?'activity':'library'
+      recipients=[current().id]
+      searchText=''
+      compose='conversation'
+      agendaOpen=true
+      if(k==='goMemory')requestMemories(current().id)
+      return pageTo('chat')
+    }
     if (k === 'useObject') activate(obj, true)
     else interactOrchard(obj, k, petIdx >= 0 ? freePets[petIdx] : null)
   }

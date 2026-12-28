@@ -6,14 +6,16 @@ let lens = null,
   petIndex = -1,
   contextOpen = false
 const lenses = new WeakMap()
-const categories = ['basics', 'kitchen', 'fitness', 'outdoor', 'animals', 'science']
+const categories = ['basics', 'kitchen', 'fitness', 'outdoor', 'animals', 'science', 'labGear', 'officeGear']
 const groups = [
-  [18, 30, 32, 36, 37, 35, 22, 6, 7, 8, 9, 10, 11],
+  [40, 41, 42, 43, 44, 45, 69, 18, 30, 32, 36, 37, 35, 22, 6, 7, 8, 9, 10, 11],
   [23, 24, 34, 28, 29, 30, 12, 11],
   [25, 26, 39, 10, 14],
   [27, 28, 39, 12, 13, 14, 2, 3, 5],
-  [15, 16, 29, 31, 33, 17, 19, 20, 21],
+  [15, 16, 29, 31, 33, 17, 19, 20, 21, 58, 59, 60, 61, 62, 63, 64, 65],
   [0, 1, 38, 35, 2, 3, 4, 5, 18],
+  [46,47,48,49,50,51,66,67],
+  [52,53,54,55,56,57,68,32,1,18],
 ]
 const coats = [
   '#f7a353',
@@ -29,7 +31,7 @@ const coats = [
 ]
 const patterns = ['solid', 'patch', 'stripe']
 const collars = ['plain', 'scarf', 'bow', 'bell']
-const isAnimal = (k) => (k >= 15 && k <= 17) || (k >= 19 && k <= 21)
+const isAnimal = (k) => (k >= 15 && k <= 17) || (k >= 19 && k <= 21) || (k >= 58 && k <= 65)
 function animalSVG(k, config = {}, active = false) {
   const cat = k === 15,
     dog = k === 16,
@@ -49,6 +51,7 @@ function animalSVG(k, config = {}, active = false) {
     '<path d="M79 107L52 94V122L79 112L105 122V95Z" fill="#fe6caf"/>' + point(79, 106, 7, '#ffadd0'),
     '<path d="M54 100H109" stroke="#66ceff" stroke-width="9"/>' + point(80, 113, 11, '#ffd869'),
   ][config.collar ?? 3]
+  if (k>=58) return visitorArt(k,c,p,eye,accessory)
   if (k >= 19 && k <= 21 && typeof companionArt === 'function') {
     return companionArt(k, c, p, eye, accessory)
   }
@@ -81,6 +84,8 @@ function animalSVG(k, config = {}, active = false) {
  </g>${accessory}`
 }
 function extras(n, on, config) {
+  if (n >= 58 && n <= 65)return animalSVG(n,config,on)
+  if (n >= 40)return inventionArt(n,on)
   if (n >= 32 && typeof furnitureArt === 'function') return furnitureArt(n, on)
   if (n >= 27) return orchardArt(n,on)
   if (isAnimal(n)) return animalSVG(n, config, on)

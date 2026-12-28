@@ -17,7 +17,7 @@ const nimbo = (() => {
     const common = Array.from({ length: 9 }, (_, i) => 'shared' + ((i + seed(bot)) % 9))
     const local = new Set()
     for (const { kind } of bot.items || []) {
-      if ([15, 16, 17, 19, 20, 21].includes(kind)) local.add('pet')
+      if ([15, 16, 17, 19, 20, 21].includes(kind) || (kind>=58 && kind<=65)) local.add('pet')
       if ([23, 24].includes(kind)) local.add('kitchen')
       if ([25, 26].includes(kind)) local.add('sport')
       if (kind === 13) local.add('stars')

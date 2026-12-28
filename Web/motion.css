@@ -178,3 +178,53 @@ dialog.objectChoice,
     transition: none !important;
   }
 }
+.contactHand {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.contactHand svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.object:is([data-kind='40'], [data-kind='45']) {
+  width: 270px;
+  height: 214px;
+}
+.object:is([data-kind='49'], [data-kind='55'], [data-kind='69']) {
+  width: 106px;
+  height: 106px;
+}
+.object:is([data-kind='46'], [data-kind='51'], [data-kind='41']) {
+  width: 232px;
+  height: 232px;
+}
+.object:is([data-kind='7'], [data-kind='8'], [data-kind='10'], [data-kind='11']) {
+  width: 116px;
+  height: 116px;
+}
+.gearTurn,
+.spinWash {
+  transform-origin: 80px 77px;
+  animation: swish 3s ease-in-out 2;
+}
+.spinWash {
+  transform-origin: 80px 95px;
+  animation-duration: 1s;
+}
+.beamLight {
+  animation: lightBeam 0.6s ease-in-out 4 alternate;
+}
+@keyframes swish {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes lightBeam {
+  to {
+    opacity: 0.34;
+    translate: 0 -8px;
+  }
+}

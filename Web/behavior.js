@@ -270,7 +270,7 @@ const daily = (() => {
         if (!state.reduce) aim(a.pupils, box.x + box.width / 2, box.y + box.height * 0.52, 5)
         const k = obj.kind
         gesture(a, carried !== null && (sit || k === 30) ? 'eat' : poseFor(k), side)
-        if (k === 26 || k === 10 || k === 13) environmentFX(obj)
+
         if (k === 26)
           play(
             s,
@@ -312,7 +312,7 @@ const daily = (() => {
           if (pet) feedPet(pet, obj)
         }
         if (manual && i === 0 && ![18, 27, 28, 29, 30, 31].includes(k)) toggleProp(obj, true, true)
-        else if (!obj.on && ![18, 27, 28, 29, 30, 31].includes(k)) {
+        else if (!state.reduce && !obj.on && ![18, 27, 28, 29, 30, 31].includes(k)) {
           const svg = obj.el.querySelector('svg')
           const lit = document.createElement('span')
           lit.className = 'propMoment'
@@ -320,6 +320,27 @@ const daily = (() => {
           obj.el.append(lit)
           s.nodes.push(lit)
           play(s, svg, [{ opacity: 0 }, { opacity: 0 }], 2340)
+        }
+        if ([26, 10, 13].includes(k)) environmentFX(obj)
+        if (!state.reduce && !sit && ![25, 39, 46, 49, 51].includes(k)) reach(a, obj, s, side)
+        if (k === 39 && !state.reduce) {
+          const d = obj.x > 0.5 ? -140 : 140
+          const dx = (obj.x - a.x) * a.stage.clientWidth
+          const dy = (obj.y - a.y) * a.stage.clientHeight - obj.el.offsetHeight * 0.24
+          play(
+            s,
+            a.el.querySelector('.bounce'),
+            [
+              {},
+              { translate: dx + 'px ' + (dy - 48) + 'px', offset: 0.19 },
+              { translate: dx + 'px ' + dy + 'px', offset: 0.27 },
+              { translate: dx + d + 'px ' + dy + 'px', offset: 0.56 },
+              { translate: dx + 'px ' + dy + 'px', offset: 0.82 },
+              { translate: '0 0' },
+            ],
+            2040,
+          )
+          play(s, obj.el, [{ translate: '0px' }, { translate: d + 'px' }, { translate: '0px' }], 1122, 551)
         }
         if ([23, 27, 34, 24, 28, 12].includes(k)) {
           carried = k === 34 ? 34 : k === 24 || k === 12 ? 11 : 28
@@ -356,12 +377,52 @@ const daily = (() => {
     go(0)
     return true
   }
+  function reach(a, obj, s, side) {
+    if (a.bot.rig?.[side < 0 ? 'leftArm' : 'rightArm']?.piece) return
+    const node = document.createElement('span')
+    node.className = 'contactHand'
+    const unit = 200 / a.el.offsetWidth
+    const x = 100 + side * (Math.abs(obj.x - a.x) * a.stage.clientWidth - obj.el.offsetWidth * 0.19) * unit
+    const y = 200 + ((obj.y - a.y) * a.stage.clientHeight - obj.el.offsetHeight * 0.43) * unit
+    const from = 100 + side * (a.bot.form >= 7 ? 24 : 48)
+    node.innerHTML = `<svg viewBox="0 0 200 200" stroke="#18162d" stroke-width="6" stroke-linecap="round"><path fill="none" d="M${from} 129Q${(x + from) / 2} ${y + 12} ${x} ${y}"/><ellipse cx="${x}" cy="${y}" rx="10" ry="9" fill="${inkColor(colors[a.bot.color], '#fff4cf')}"/></svg>`
+    a.el.append(node)
+    s.nodes.push(node)
+    const hand = a.el.querySelector('[data-rig="' + (side === 1 ? 'right' : 'left') + 'Arm"] .arm')
+    const duration = obj.kind === 26 ? 430 : 980
+    const count = obj.kind === 26 ? 2 : 1
+    play(
+      s,
+      hand,
+      [{ opacity: 1 }, { opacity: 0, offset: 0.21 }, { opacity: 0, offset: 0.74 }, { opacity: 1 }],
+      duration,
+      0,
+      count,
+    )
+    node.style.transformOrigin = from / 2 + '% 65%'
+    play(
+      s,
+      node,
+      [
+        { scale: '.1', opacity: 0 },
+        { scale: '1', opacity: 1, offset: 0.35 },
+        { scale: '.93', opacity: 1, offset: 0.68 },
+        { scale: '.1', opacity: 0 },
+      ],
+      duration,
+      0,
+      count,
+    )
+  }
   function carry(a, s, k, side) {
     s.held?.remove()
     const node = document.createElement('span')
     node.className = 'heldArt'
     node.style.left = side < 0 ? '4%' : '72%'
-    node.innerHTML = prop(k, true)
+    node.innerHTML =
+      k === 34
+        ? '<svg viewBox="0 0 64 64" stroke="#18162d" stroke-width="4"><circle cx="49" cy="33" r="11" fill="none"/><rect x="7" y="13" width="38" height="41" rx="9" fill="#ffefe0"/><ellipse cx="26" cy="16" rx="18" ry="5" fill="#834838"/></svg>'
+        : prop(k, true)
     a.el.querySelector('.bounce').append(node)
     s.held = node
     s.nodes.push(node)
