@@ -14,6 +14,8 @@ final class ComputerOverlay: @unchecked Sendable {
 
   private let stateLock = NSLock()
   private var abortedFlag = false
+  private var visibleFlag = false
+  private var latestThought = ""
   private var hotkeyInstalled = false
   private var globalMonitor: Any?
   private var localMonitor: Any?
@@ -28,14 +30,21 @@ final class ComputerOverlay: @unchecked Sendable {
   private var cursorBadgeLabel: NSTextField?
   private var hudPanel: NSPanel?
   private var hudTitleLabel: NSTextField?
+  private var hudThoughtBox: NSView?
+  private var hudThoughtLabel: NSTextField?
   private var hudActionLabel: NSTextField?
   private var hudDotView: NSView?
+  private var hudStopButton: NSButton?
   private var hideWorkItem: DispatchWorkItem?
   private var currentAccent: NSColor = NSColor(srgbRed: 0.631, green: 0.976, blue: 0.267, alpha: 1)
 
   private init() {}
 
   // MARK: - Abort State & Global Hotkey
+
+  func isVisible() -> Bool {
+    stateLock.withLock { visibleFlag }
+  }
 
   func isAborted() -> Bool {
     stateLock.withLock { abortedFlag }
@@ -87,6 +96,10 @@ final class ComputerOverlay: @unchecked Sendable {
     glow: Bool = true
   ) {
     ensureHotkeyRegistered()
+    if glow {
+      stateLock.withLock { visibleFlag = true }
+      BrowserTools.syncChromeOverlaySuppression(hudHidden: true, cursorHidden: false)
+    }
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       self.currentAccent = Self.color(fromHex: accentHex)
@@ -104,8 +117,42 @@ final class ComputerOverlay: @unchecked Sendable {
     }
   }
 
+  func updateThought(doodName: String, accentHex: String, text: String) {
+    let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let visible = stateLock.withLock { () -> Bool in
+      latestThought = clean
+      return visibleFlag
+    }
+    guard visible else { return }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.hudPanel?.isVisible == true else { return }
+      if !accentHex.isEmpty {
+        self.currentAccent = Self.color(fromHex: accentHex)
+      }
+      self.hudTitleLabel?.stringValue = "\(doodName) · Dood"
+      self.applyThoughtLayout(clean)
+      self.scheduleAutoHide()
+    }
+  }
+
+  func updateActionOnly(_ actionText: String) {
+    guard isVisible() else { return }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.hudPanel?.isVisible == true else { return }
+      self.hudActionLabel?.stringValue = actionText
+      self.scheduleAutoHide()
+    }
+  }
+
+  func hideCursorOnly() {
+    DispatchQueue.main.async { [weak self] in
+      self?.cursorPanel?.orderOut(nil)
+    }
+  }
+
   func moveCursorHalo(toGlobalCGPoint pt: CGPoint, doodName: String, accentHex: String, glow: Bool) {
     guard glow else { return }
+    BrowserTools.syncChromeOverlaySuppression(hudHidden: true, cursorHidden: true)
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       self.currentAccent = Self.color(fromHex: accentHex)
@@ -206,11 +253,13 @@ final class ComputerOverlay: @unchecked Sendable {
   }
 
   private func hideImmediatelyOnMain() {
+    stateLock.withLock { visibleFlag = false }
     hideWorkItem?.cancel()
     hideWorkItem = nil
     framePanel?.orderOut(nil)
     cursorPanel?.orderOut(nil)
     hudPanel?.orderOut(nil)
+    BrowserTools.syncChromeOverlaySuppression(hudHidden: false, cursorHidden: false)
   }
 
   private func scheduleAutoHide() {
@@ -376,9 +425,9 @@ final class ComputerOverlay: @unchecked Sendable {
   }
 
   private func ensureHudPanel(on screen: NSScreen, doodName: String, actionText: String) {
+    let width: CGFloat = 376
     if hudPanel == nil {
-      let width: CGFloat = 356
-      let height: CGFloat = 60
+      let height: CGFloat = 64
       let origin = NSPoint(x: screen.visibleFrame.minX + 18, y: screen.visibleFrame.minY + 18)
       let panel = NSPanel(
         contentRect: NSRect(origin: origin, size: NSSize(width: width, height: height)),
@@ -400,37 +449,54 @@ final class ComputerOverlay: @unchecked Sendable {
       blur.layer?.borderWidth = 1.2
       blur.layer?.masksToBounds = true
 
-      let dot = NSView(frame: NSRect(x: 14, y: 25, width: 10, height: 10))
+      let dot = NSView(frame: NSRect(x: 14, y: 38, width: 9, height: 9))
       dot.wantsLayer = true
-      dot.layer?.cornerRadius = 5
+      dot.layer?.cornerRadius = 4.5
       blur.addSubview(dot)
 
       let title = NSTextField(labelWithString: "\(doodName) · Dood")
-      title.frame = NSRect(x: 32, y: 32, width: 225, height: 18)
+      title.frame = NSRect(x: 30, y: 34, width: 244, height: 18)
       title.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
       title.textColor = .white
       title.lineBreakMode = .byTruncatingTail
       blur.addSubview(title)
 
+      let thoughtBox = NSView(frame: NSRect(x: 12, y: 30, width: width - 24, height: 52))
+      thoughtBox.wantsLayer = true
+      thoughtBox.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.06).cgColor
+      thoughtBox.layer?.cornerRadius = 8
+      thoughtBox.layer?.borderWidth = 1
+      thoughtBox.layer?.borderColor = NSColor(white: 1.0, alpha: 0.09).cgColor
+      thoughtBox.isHidden = true
+
+      let thought = NSTextField(wrappingLabelWithString: "")
+      thought.frame = NSRect(x: 9, y: 5, width: width - 42, height: 42)
+      thought.font = NSFont.systemFont(ofSize: 11.5, weight: .regular)
+      thought.textColor = NSColor(white: 0.94, alpha: 1)
+      thought.maximumNumberOfLines = 3
+      thought.lineBreakMode = .byTruncatingTail
+      thoughtBox.addSubview(thought)
+      blur.addSubview(thoughtBox)
+
       let action = NSTextField(labelWithString: actionText)
-      action.frame = NSRect(x: 32, y: 11, width: 225, height: 16)
+      action.frame = NSRect(x: 14, y: 10, width: width - 28, height: 16)
       action.font = NSFont.monospacedSystemFont(ofSize: 10.5, weight: .regular)
-      action.textColor = NSColor(white: 0.78, alpha: 1)
+      action.textColor = NSColor(white: 0.76, alpha: 1)
       action.lineBreakMode = .byTruncatingTail
       blur.addSubview(action)
 
       let stop = NSButton(title: "Stop", target: self, action: #selector(stopButtonPressed))
-      stop.frame = NSRect(x: width - 86, y: 15, width: 74, height: 30)
+      stop.frame = NSRect(x: width - 86, y: 30, width: 74, height: 24)
       stop.bezelStyle = .rounded
       stop.isBordered = false
       stop.wantsLayer = true
       stop.layer?.backgroundColor = NSColor(srgbRed: 0.898, green: 0.282, blue: 0.302, alpha: 1).cgColor
-      stop.layer?.cornerRadius = 9
+      stop.layer?.cornerRadius = 8
       stop.attributedTitle = NSAttributedString(
         string: "Stop ⌃⌥⇧H",
         attributes: [
           .foregroundColor: NSColor.white,
-          .font: NSFont.systemFont(ofSize: 10.5, weight: .semibold),
+          .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
         ])
       stop.toolTip = "Ctrl+Option+Shift+H"
       blur.addSubview(stop)
@@ -438,17 +504,45 @@ final class ComputerOverlay: @unchecked Sendable {
       panel.contentView = blur
       hudPanel = panel
       hudTitleLabel = title
+      hudThoughtBox = thoughtBox
+      hudThoughtLabel = thought
       hudActionLabel = action
       hudDotView = dot
+      hudStopButton = stop
     }
 
     hudTitleLabel?.stringValue = "\(doodName) · Dood"
     hudActionLabel?.stringValue = actionText
     hudDotView?.layer?.backgroundColor = currentAccent.cgColor
     hudPanel?.contentView?.layer?.borderColor = currentAccent.withAlphaComponent(0.55).cgColor
+    let thought = stateLock.withLock { latestThought }
+    applyThoughtLayout(thought)
     hudPanel?.alphaValue = 1
     if hudPanel?.isVisible != true {
       hudPanel?.orderFrontRegardless()
+    }
+  }
+
+  private func applyThoughtLayout(_ thought: String) {
+    guard let panel = hudPanel, let blur = panel.contentView else { return }
+    let width = panel.frame.width
+    let hasThought = !thought.isEmpty
+    let targetHeight: CGFloat = hasThought ? 124 : 64
+    if abs(panel.frame.height - targetHeight) > 0.5 {
+      let cur = panel.frame
+      panel.setFrame(NSRect(x: cur.origin.x, y: cur.origin.y, width: width, height: targetHeight), display: true)
+      blur.frame = NSRect(x: 0, y: 0, width: width, height: targetHeight)
+    }
+    hudDotView?.frame = NSRect(x: 14, y: targetHeight - 23, width: 9, height: 9)
+    hudTitleLabel?.frame = NSRect(x: 30, y: targetHeight - 28, width: width - 124, height: 18)
+    hudStopButton?.frame = NSRect(x: width - 86, y: targetHeight - 31, width: 74, height: 24)
+    hudActionLabel?.frame = NSRect(x: 14, y: 10, width: width - 28, height: 16)
+    hudThoughtBox?.isHidden = !hasThought
+    if hasThought {
+      hudThoughtBox?.frame = NSRect(x: 12, y: 31, width: width - 24, height: 54)
+      hudThoughtBox?.layer?.borderColor = currentAccent.withAlphaComponent(0.32).cgColor
+      hudThoughtLabel?.frame = NSRect(x: 9, y: 5, width: width - 42, height: 44)
+      hudThoughtLabel?.stringValue = thought
     }
   }
 

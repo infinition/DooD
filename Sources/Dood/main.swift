@@ -537,6 +537,16 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       let pb = NSPasteboard.general
       pb.clearContents()
       pb.setString(value, forType: .string)
+    case "hudThought":
+      guard capture == nil,
+        let data = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+      else { return }
+      let botName = (obj["bot"] as? String ?? "Dood").trimmingCharacters(in: .whitespacesAndNewlines)
+      let text = (obj["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let accent = BrowserTools.accentHex(for: obj["color"] as? Int)
+      ComputerOverlay.shared.updateThought(doodName: botName, accentHex: accent, text: text)
+      BrowserTools.updateThought(doodName: botName, text: text)
     case "ownerPhoto":
       guard capture == nil, message.webView === main else { return }
       let picker = NSOpenPanel()

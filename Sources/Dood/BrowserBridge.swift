@@ -74,6 +74,10 @@ final class BrowserBridge: @unchecked Sendable {
     }
   }
 
+  var isConnected: Bool {
+    queue.sync { activeSession != nil }
+  }
+
   func status() -> [String: Any] {
     queue.sync { statusLocked() }
   }

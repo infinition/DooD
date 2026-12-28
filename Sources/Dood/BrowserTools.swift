@@ -4,6 +4,34 @@ import Foundation
 enum BrowserTools {
   private static let hudLock = NSLock()
   private static var hudHistory: [[String: String]] = []
+  private static var latestThought: String = ""
+
+  static func updateThought(doodName: String, text: String) {
+    let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    hudLock.lock()
+    latestThought = clean
+    hudLock.unlock()
+    guard !clean.isEmpty, BrowserBridge.shared.isConnected else { return }
+    let expr = "window.__doodThought && window.__doodThought(\(jsString(clean)))"
+    Task {
+      _ = await BrowserBridge.shared.send(
+        action: "eval", params: ["script": expr, "doodName": doodName], timeout: 5)
+    }
+  }
+
+  static func syncChromeOverlaySuppression(hudHidden: Bool, cursorHidden: Bool) {
+    guard BrowserBridge.shared.isConnected else { return }
+    let expr = "window.__doodSetSuppressed && window.__doodSetSuppressed(\(hudHidden ? "true" : "false"), \(cursorHidden ? "true" : "false"))"
+    Task {
+      _ = await BrowserBridge.shared.send(action: "eval", params: ["script": expr], timeout: 4)
+    }
+  }
+
+  private static func currentThought() -> String {
+    hudLock.lock()
+    defer { hudLock.unlock() }
+    return latestThought
+  }
 
   private static func appendHudEntry(_ msg: String) -> [[String: String]] {
     let df = DateFormatter()
@@ -179,6 +207,7 @@ enum BrowserTools {
         _ = await dispatchMouse(type: "mouseMoved", x: x, y: y, button: "none", clickCount: 0)
         _ = await dispatchMouse(type: "mousePressed", x: x, y: y, button: "left", clickCount: 1)
         _ = await dispatchMouse(type: "mouseReleased", x: x, y: y, button: "left", clickCount: 1)
+        try? await Task.sleep(nanoseconds: 35_000_000)
         _ = await dispatchMouse(type: "mousePressed", x: x, y: y, button: "left", clickCount: 2)
         _ = await dispatchMouse(type: "mouseReleased", x: x, y: y, button: "left", clickCount: 2)
       } else if action == "right_click" {
@@ -617,6 +646,7 @@ enum BrowserTools {
   }
 
   private static func ensureVisualOverlay(doodName: String, accent: String, speed: Double) async {
+    ComputerOverlay.shared.hideCursorOnly()
     let script = glowScript(doodName: doodName, accent: accent, speed: speed)
     _ = await BrowserBridge.shared.send(
       action: "glow", params: ["on": true, "script": script, "doodName": doodName])
@@ -628,6 +658,15 @@ enum BrowserTools {
       _ = await BrowserBridge.shared.send(
         action: "eval", params: ["script": "window.__doodHudRestore && window.__doodHudRestore(\(json))"])
     }
+    let thought = currentThought()
+    if !thought.isEmpty {
+      _ = await BrowserBridge.shared.send(
+        action: "eval", params: ["script": "window.__doodThought && window.__doodThought(\(jsString(thought)))"])
+    }
+    let suppressHud = ComputerOverlay.shared.isVisible()
+    _ = await BrowserBridge.shared.send(
+      action: "eval",
+      params: ["script": "window.__doodSetSuppressed && window.__doodSetSuppressed(\(suppressHud ? "true" : "false"), false)"])
   }
 
   private static func ensureTapRecorder() async {
@@ -636,6 +675,9 @@ enum BrowserTools {
 
   private static func pushHudLog(_ text: String) async {
     _ = appendHudEntry(text)
+    if ComputerOverlay.shared.isVisible() {
+      ComputerOverlay.shared.updateActionOnly(text)
+    }
     let expr = "window.__doodHud && window.__doodHud(\(jsString(text)))"
     _ = await BrowserBridge.shared.send(action: "eval", params: ["script": expr])
   }
@@ -909,7 +951,7 @@ enum BrowserTools {
           }
           .cursor.down .ring { animation:d-press .48s ease-out; }
           .hud {
-            position:fixed; left:14px; bottom:14px; width:310px; max-height:320px;
+            position:fixed; left:14px; bottom:14px; width:332px; max-height:360px;
             display:flex; flex-direction:column; pointer-events:auto;
             background:rgba(17,19,24,0.9); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
             border:1px solid color-mix(in srgb, var(--accent) 38%, rgba(255,255,255,0.12));
@@ -917,7 +959,18 @@ enum BrowserTools {
             color:#eef2f7; overflow:hidden;
             font:12px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
           }
-          .hud.min .log, .hud.min .io { display:none; }
+          .hud.suppressed { display:none !important; }
+          .cursor.suppressed { opacity:0 !important; }
+          .hud.min .thought, .hud.min .log, .hud.min .io { display:none; }
+          .hud .thought {
+            display:none; padding:7px 10px;
+            border-bottom:1px solid rgba(255,255,255,0.08);
+            border-left:2.5px solid var(--accent);
+            background:color-mix(in srgb, var(--accent) 10%, rgba(255,255,255,0.03));
+            color:#f3f6fb; font:12px/1.42 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+            max-height:84px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere;
+          }
+          .hud .thought.show { display:block; }
           .hud .hd {
             display:flex; align-items:center; gap:7px; padding:8px 10px; cursor:grab; user-select:none;
             background:rgba(255,255,255,0.04); border-bottom:1px solid rgba(255,255,255,0.08);
@@ -972,6 +1025,7 @@ enum BrowserTools {
             <button type="button" class="mn" id="dood-hud-mn">-</button>
             <button type="button" class="stp" id="dood-hud-stop">Stop</button>
           </div>
+          <div class="thought" id="dood-hud-thought"></div>
           <div class="log" id="dood-hud-log"></div>
           <div class="io">
             <input type="text" id="dood-hud-in" placeholder="Message ${DOOD_NAME}..." />
@@ -1081,6 +1135,27 @@ enum BrowserTools {
         window.__doodHudLog = rows.slice(0, 30);
         touch();
         renderLog();
+      };
+
+      window.__doodThought = (msg) => {
+        const s = shadow();
+        const box = s && s.getElementById('dood-hud-thought');
+        const clean = String(msg || '').trim();
+        window.__doodLastThought = clean;
+        if (!box) return;
+        box.textContent = clean;
+        box.classList.toggle('show', !!clean);
+        if (clean) box.scrollTop = box.scrollHeight;
+        touch();
+      };
+
+      window.__doodSetSuppressed = (hudHidden, cursorHidden) => {
+        const s = shadow();
+        if (!s) return;
+        const hud = s.getElementById('dood-hud');
+        if (hud) hud.classList.toggle('suppressed', !!hudHidden);
+        const cur = s.getElementById('dood-cur');
+        if (cur) cur.classList.toggle('suppressed', !!cursorHidden);
       };
 
       window.__doodMoveTo = async (x, y, ms = 520) => {

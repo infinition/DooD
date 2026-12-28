@@ -211,6 +211,31 @@ function disconnect() {
 
 /* ---------------------------------------------------------- Tab & CDP */
 
+async function groupTabInDood(tabId) {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    const title = chrome.i18n.getMessage('group_title') || 'Dood';
+    let targetGroupId = null;
+    if (chrome.tabGroups?.query) {
+      const existing = await chrome.tabGroups.query({ windowId: tab.windowId, title });
+      if (existing.length > 0) targetGroupId = existing[0].id;
+    }
+    if (targetGroupId !== null) {
+      if (tab.groupId !== targetGroupId) {
+        await chrome.tabs.group({ tabIds: [tabId], groupId: targetGroupId });
+      }
+      groupId = targetGroupId;
+      return groupId;
+    }
+    const created = await chrome.tabs.group({ tabIds: [tabId] });
+    await chrome.tabGroups.update(created, { title, color: 'green', collapsed: false });
+    groupId = created;
+    return groupId;
+  } catch {
+    return null;
+  }
+}
+
 async function ensureDrivenTab() {
   if (drivenTabId !== null) {
     try {
@@ -223,16 +248,7 @@ async function ensureDrivenTab() {
   }
   const tab = await chrome.tabs.create({ url: 'about:blank', active: true });
   drivenTabId = tab.id;
-  try {
-    groupId = await chrome.tabs.group({ tabIds: [drivenTabId] });
-    await chrome.tabGroups.update(groupId, {
-      title: chrome.i18n.getMessage('group_title') || 'Dood',
-      color: 'green',
-      collapsed: false,
-    });
-  } catch {
-    // Tab groups unavailable in some window types
-  }
+  await groupTabInDood(drivenTabId);
   return drivenTabId;
 }
 
@@ -549,18 +565,7 @@ async function executeCommand(action, params) {
       await detach();
       const tab = await chrome.tabs.create({ url: targetUrl, active: true });
       drivenTabId = tab.id;
-      try {
-        if (groupId !== null) {
-          await chrome.tabs.group({ tabIds: [drivenTabId], groupId });
-        } else {
-          groupId = await chrome.tabs.group({ tabIds: [drivenTabId] });
-          await chrome.tabGroups.update(groupId, {
-            title: chrome.i18n.getMessage('group_title') || 'Dood',
-            color: 'green',
-            collapsed: false,
-          });
-        }
-      } catch {}
+      await groupTabInDood(drivenTabId);
       await attach();
       if (targetUrl !== 'about:blank') await waitForLoad();
       if (glowScript) await evaluateInPage(glowScript).catch(() => {});
@@ -585,15 +590,7 @@ async function executeCommand(action, params) {
       await detach();
       drivenTabId = target;
       adoptedTab = { id: target, originalGroup: tab.groupId };
-      try {
-        const g = await chrome.tabs.group({ tabIds: [target] });
-        await chrome.tabGroups.update(g, {
-          title: chrome.i18n.getMessage('group_title') || 'Dood',
-          color: 'green',
-          collapsed: false,
-        });
-        groupId = g;
-      } catch {}
+      await groupTabInDood(target);
       await attach();
       if (glowScript) await evaluateInPage(glowScript).catch(() => {});
       await chrome.tabs.update(target, { active: true });

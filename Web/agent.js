@@ -2711,6 +2711,34 @@ function renderMessageHTML(text) {
   return typeof renderMarkdown === 'function' ? renderMarkdown(text) : `<p>${esc(text)}</p>`
 }
 
+let lastHudThoughtAt = 0
+let lastHudThoughtText = ''
+
+function formatHudThought(raw) {
+  const clean = String(raw || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_`#>~]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!clean) return ''
+  if (clean.length <= 240) return clean
+  return '…' + clean.slice(-236).replace(/^\S*\s+/, '')
+}
+
+function pushHudThought(bot, rawText, force = false) {
+  if (!bridge || !bot) return
+  const packs = Array.isArray(bot.toolPacks) ? bot.toolPacks : []
+  if (!force && !packs.includes('web') && !packs.includes('mac')) return
+  const text = formatHudThought(rawText)
+  if (!text) return
+  const now = Date.now()
+  if (!force && (text === lastHudThoughtText || now - lastHudThoughtAt < 220)) return
+  lastHudThoughtAt = now
+  lastHudThoughtText = text
+  post('hudThought', JSON.stringify({ bot: bot.name || 'Dood', color: bot.color, text }))
+}
+
 function streamIntoThread(threadObj, key, bot, streamId, delta) {
   inFlightThreads.get(threadObj)?.streams.add(streamId)
   let line = threadObj.lines.findLast((l) => l.stream === streamId && l.from === bot.id)
@@ -2720,6 +2748,7 @@ function streamIntoThread(threadObj, key, bot, streamId, delta) {
     if (page === 'chat' && threadId() === key) refreshInbox()
   }
   line.text += delta
+  pushHudThought(bot, line.text, false)
   if (page === 'chat' && threadId() === key) {
     const bubble = document.querySelector(`[data-stream="${streamId}"]`)
     const body = bubble?.querySelector('.mdBody')
@@ -3139,6 +3168,9 @@ async function performTurn({
         callIds.add(id)
         return { ...call, id }
       })
+      if (text && calls.some((c) => c.name === 'browser' || c.name === 'computer')) {
+        pushHudThought(bot, text, true)
+      }
       frame = await transition(turn, 'respond', {
         text: text || null,
         calls,
