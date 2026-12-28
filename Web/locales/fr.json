@@ -439,6 +439,7 @@
   "toolDeniedNote": "Autorisation refusée pour {tool}.",
   "autoApprove": "Auto-valider les actions Mac",
   "copied": "Copié",
+  "copyMessage": "Copier le message",
   "setupAIHint": "Configure une clé API ou un modèle local dans Réglages pour discuter avec tes Doods.",
   "openAISettings": "Configurer le modèle IA",
   "liveMeet": "DoodMeet en direct",

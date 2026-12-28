@@ -1067,6 +1067,62 @@ details.activityGroup.live .agDot {
 .lineHead small {
   margin: 0 !important;
 }
+.lineHeadRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+button.copyBubbleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  gap: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #8f96b0;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.14s ease,
+    background-color 0.14s ease,
+    color 0.14s ease,
+    border-color 0.14s ease;
+}
+button.copyBubbleBtn .icon {
+  width: 13px;
+  height: 13px;
+}
+.line:hover button.copyBubbleBtn,
+.line:focus-within button.copyBubbleBtn,
+.answerRow:hover button.copyBubbleBtn,
+.ownerRow:hover button.copyBubbleBtn,
+button.copyBubbleBtn.copied {
+  opacity: 1;
+  pointer-events: auto;
+}
+button.copyBubbleBtn:hover {
+  background: #ffffff14;
+  border-color: #ffffff1f;
+  color: #f0f2f7;
+}
+button.copyBubbleBtn.copied {
+  color: #b7f55a;
+  background: #b7f55a18;
+  border-color: #b7f55a38;
+}
+@media (hover: none) {
+  button.copyBubbleBtn {
+    opacity: 0.55;
+    pointer-events: auto;
+  }
+}
 .metaBadge {
   font-size: 10px;
   font-variant-numeric: tabular-nums;

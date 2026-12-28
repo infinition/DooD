@@ -532,6 +532,11 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       {
         NSWorkspace.shared.open(url)
       }
+    case "copyText":
+      guard capture == nil else { return }
+      let pb = NSPasteboard.general
+      pb.clearContents()
+      pb.setString(value, forType: .string)
     case "ownerPhoto":
       guard capture == nil, message.webView === main else { return }
       let picker = NSOpenPanel()

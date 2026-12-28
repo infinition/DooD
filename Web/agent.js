@@ -2721,9 +2721,12 @@ function streamIntoThread(threadObj, key, bot, streamId, delta) {
   }
   line.text += delta
   if (page === 'chat' && threadId() === key) {
-    const body = document.querySelector(`[data-stream="${streamId}"] .mdBody`)
+    const bubble = document.querySelector(`[data-stream="${streamId}"]`)
+    const body = bubble?.querySelector('.mdBody')
     if (body) {
       body.innerHTML = renderMessageHTML(line.text)
+      const copyEl = bubble.querySelector('[data-copy-bubble]')
+      if (copyEl) copyEl.dataset.copyText = line.text
       const log = $('.scrollLog')
       if (log) log.scrollTop = log.scrollHeight
     } else {

@@ -60,11 +60,42 @@ const icons = {
   widget: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM4 13h16M11 13v6',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5Z',
   unlock: 'M7 11V8a5 5 0 0 1 9.5-2M5 11h14v9H5Z',
+  copy: 'M9 9h11v11H9ZM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
 }
 const icon = (k) =>
   `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`
 const esc = (s) =>
   String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+function copyToClipboard(text) {
+  const value = String(text ?? '')
+  if (!value) return
+  if (bridge) {
+    post('copyText', value)
+    return
+  }
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(value).catch(() => fallbackCopyText(value))
+    return
+  }
+  fallbackCopyText(value)
+}
+function fallbackCopyText(value) {
+  const ta = document.createElement('textarea')
+  ta.value = value
+  ta.setAttribute('readonly', '')
+  ta.style.position = 'fixed'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  try {
+    document.execCommand('copy')
+  } catch {}
+  ta.remove()
+}
+function copyBubbleButton(text) {
+  const label = esc(t('copyMessage'))
+  return `<button type="button" class="copyBubbleBtn" data-copy-bubble="1" data-copy-text="${esc(text || '')}" title="${label}" aria-label="${label}">${icon('copy')}</button>`
+}
 let state,
   locales,
   isPet = false,
@@ -815,8 +846,8 @@ function meet() {
      ? historyLog
          .map((entry) => {
            const sender = entry.id ? byID(entry.id) : null
-           if (entry.mine) return ownerRow(`<div class="line mine"><div class="lineHead"><small>${esc(state.owner?.name||t('me'))} · ${esc(formatTime(entry.at))}</small></div><div class="mdBody">${formatBody(entry.text)}</div></div>`,entry.at)
-           return `<div class="answerRow">${sender ? thumbnail(sender) : ''}<div class="line ${entry.mine ? 'mine' : ''}"><div class="lineHead"><small>${esc(entry.name || t('me'))}${entry.at ? ' · ' + esc(formatTime(entry.at)) : ''}</small>${formatMeta(entry)}</div><div class="mdBody">${formatBody(entry.text)}</div></div></div>`
+           if (entry.mine) return ownerRow(`<div class="line mine"><div class="lineHead"><small>${esc(state.owner?.name||t('me'))} · ${esc(formatTime(entry.at))}</small><span class="lineHeadRight">${copyBubbleButton(entry.text)}</span></div><div class="mdBody">${formatBody(entry.text)}</div></div>`,entry.at)
+           return `<div class="answerRow">${sender ? thumbnail(sender) : ''}<div class="line ${entry.mine ? 'mine' : ''}"><div class="lineHead"><small>${esc(entry.name || t('me'))}${entry.at ? ' · ' + esc(formatTime(entry.at)) : ''}</small><span class="lineHeadRight">${formatMeta(entry)}${copyBubbleButton(entry.text)}</span></div><div class="mdBody">${formatBody(entry.text)}</div></div></div>`
          })
          .join('')
      : !isLiveAI()
@@ -1038,7 +1069,7 @@ function action(key) {
     return
   }
   if (k === 'copyChromeExtUrl') {
-    navigator.clipboard?.writeText('chrome://extensions').catch(() => {})
+    copyToClipboard('chrome://extensions')
     toast(t('chromeUrlCopied'))
     return
   }
@@ -1771,12 +1802,29 @@ app.onclick = (e) => {
     else window.open(url, '_blank', 'noopener,noreferrer')
     return
   }
+  const copyBubble = e.target.closest('[data-copy-bubble]')
+  if (copyBubble) {
+    const raw = copyBubble.dataset.copyText || copyBubble.closest('.line')?.querySelector('.mdBody')?.innerText || ''
+    copyToClipboard(raw)
+    copyBubble.classList.add('copied')
+    copyBubble.innerHTML = icon('save')
+    const doneLabel = t('copied')
+    copyBubble.title = doneLabel
+    copyBubble.setAttribute('aria-label', doneLabel)
+    clearTimeout(copyBubble._copyTimer)
+    copyBubble._copyTimer = setTimeout(() => {
+      copyBubble.classList.remove('copied')
+      copyBubble.innerHTML = icon('copy')
+      const baseLabel = t('copyMessage')
+      copyBubble.title = baseLabel
+      copyBubble.setAttribute('aria-label', baseLabel)
+    }, 1400)
+    return
+  }
   const copyBtn = e.target.closest('[data-copy-code]')
   if (copyBtn) {
     const code = copyBtn.closest('.mdCode')?.querySelector('pre code')?.textContent || ''
-    if (code && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(code).catch(() => {})
-    }
+    if (code) copyToClipboard(code)
     copyBtn.textContent = t('copied')
     setTimeout(() => (copyBtn.textContent = t('copy')), 1300)
     return
