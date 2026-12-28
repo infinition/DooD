@@ -1,0 +1,288 @@
+import Accelerate
+import Foundation
+import NaturalLanguage
+import SQLite3
+
+struct Passage: Sendable {
+  let locator: String
+  let text: String
+  static func split(_ input: String, at locator: String) -> [Passage] {
+    var result = [Passage]()
+    var remaining = input[...]
+    while !remaining.isEmpty {
+      var slice = remaining.prefix(850)
+      if slice.endIndex != remaining.endIndex, slice.count == 850,
+        let end = slice.dropFirst(540).lastIndex(where: { $0.isWhitespace })
+      {
+        slice = slice[..<end]
+      }
+      let text = slice.trimmingCharacters(in: .whitespacesAndNewlines)
+      if !text.isEmpty { result.append(Passage(locator: locator, text: text)) }
+      if slice.endIndex == remaining.endIndex { break }
+      remaining = remaining[slice.dropLast(110).endIndex...]
+    }
+    return result
+  }
+}
+
+private let indexTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+enum IndexError: Error { case database, invalid }
+final class DocumentIndex {
+  private let db: OpaquePointer
+  private let models: [String: NLEmbedding]
+  init(url: URL, semantic: Bool = true) throws {
+    try FileManager.default.createDirectory(
+      at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+      attributes: [.posixPermissions: 0o700])
+    var handle: OpaquePointer?
+    guard sqlite3_open(url.path, &handle) == SQLITE_OK, let handle else {
+      sqlite3_close(handle)
+      throw IndexError.database
+    }
+    db = handle
+    models =
+      semantic
+      ? [
+        "fr": NLEmbedding.sentenceEmbedding(for: .french),
+        "en": NLEmbedding.sentenceEmbedding(for: .english),
+      ].compactMapValues { $0 } : [:]
+    sqlite3_busy_timeout(db, 3000)
+    try sql(
+      """
+        PRAGMA journal_mode=WAL;
+        PRAGMA foreign_keys=ON;
+        PRAGMA secure_delete=ON;
+        CREATE TABLE IF NOT EXISTS roots(id INTEGER PRIMARY KEY AUTOINCREMENT,path TEXT UNIQUE NOT NULL);
+        CREATE TABLE IF NOT EXISTS access(bot TEXT,root INTEGER REFERENCES roots ON DELETE CASCADE,PRIMARY KEY(bot,root));
+        CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY AUTOINCREMENT,root INTEGER REFERENCES roots ON DELETE CASCADE,path TEXT,stamp TEXT,UNIQUE(root,path));
+        CREATE TABLE IF NOT EXISTS parts(id INTEGER PRIMARY KEY,doc INTEGER REFERENCES docs ON DELETE CASCADE,ord INTEGER,loc TEXT,body TEXT,UNIQUE(doc,ord));
+        CREATE TABLE IF NOT EXISTS vectors(part INTEGER PRIMARY KEY REFERENCES parts ON DELETE CASCADE,root INTEGER,model TEXT,vec BLOB);
+        CREATE INDEX IF NOT EXISTS vectors_root ON vectors(root);
+        CREATE VIRTUAL TABLE IF NOT EXISTS terms USING fts5(name,body,tokenize='unicode61 remove_diacritics 2');
+        CREATE TRIGGER IF NOT EXISTS forget AFTER DELETE ON parts BEGIN DELETE FROM terms WHERE rowid=old.id; END;
+      """)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+  }
+  deinit { sqlite3_close(db) }
+  private func sql(_ s: String) throws {
+    guard sqlite3_exec(db, s, nil, nil, nil) == SQLITE_OK else { throw IndexError.database }
+  }
+  private func query(_ s: String, _ values: [Any] = [], row: (OpaquePointer) -> Void = { _ in })
+    throws
+  {
+    var stmt: OpaquePointer?
+    guard sqlite3_prepare_v2(db, s, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+      throw IndexError.database
+    }
+    defer { sqlite3_finalize(stmt) }
+    for (offset, v) in values.enumerated() {
+      let i = Int32(offset + 1)
+      switch v {
+      case let text as String: sqlite3_bind_text(stmt, i, text, -1, indexTransient)
+      case let n as Int: sqlite3_bind_int64(stmt, i, Int64(n))
+      case let data as Data:
+        _ = data.withUnsafeBytes {
+          sqlite3_bind_blob(stmt, i, $0.baseAddress, Int32($0.count), indexTransient)
+        }
+      default: throw IndexError.invalid
+      }
+    }
+    while true {
+      switch sqlite3_step(stmt) {
+      case SQLITE_ROW: row(stmt)
+      case SQLITE_DONE: return
+      default: throw IndexError.database
+      }
+    }
+  }
+  private func transaction(_ work: () throws -> Void) throws {
+    try sql("BEGIN IMMEDIATE")
+    do {
+      try work()
+      try sql("COMMIT")
+    } catch {
+      try? sql("ROLLBACK")
+      throw error
+    }
+  }
+  private func number(_ r: OpaquePointer, _ i: Int32 = 0) -> Int { Int(sqlite3_column_int64(r, i)) }
+  private func str(_ r: OpaquePointer, _ i: Int32) -> String {
+    String(cString: sqlite3_column_text(r, i))
+  }
+  func grant(_ root: URL, bot: String) throws -> Int {
+    var id = 0
+    try transaction {
+      try query("INSERT OR IGNORE INTO roots(path) VALUES(?)", [root.path])
+      try query("SELECT id FROM roots WHERE path=?", [root.path]) { id = number($0) }
+      try query("INSERT OR IGNORE INTO access VALUES(?,?)", [bot, id])
+    }
+    return id
+  }
+  func revoke(_ root: Int, bot: String) throws {
+    try transaction {
+      try query("DELETE FROM access WHERE bot=? AND root=?", [bot, root])
+      try query(
+        "DELETE FROM roots WHERE id=? AND NOT EXISTS(SELECT 1 FROM access WHERE root=?)",
+        [root, root])
+    }
+    try sql("PRAGMA wal_checkpoint(PASSIVE)")
+  }
+  func exists(_ id: Int) throws -> Bool {
+    var exists = false
+    try query("SELECT 1 FROM roots WHERE id=?", [id]) { _ in exists = true }
+    return exists
+  }
+  func folders(bot: String) throws -> [Int: URL] {
+    var roots = [Int: URL]()
+    try query("SELECT id,path FROM roots JOIN access ON root=id WHERE bot=?", [bot]) {
+      roots[number($0)] = URL(fileURLWithPath: str($0, 1), isDirectory: true)
+    }
+    return roots
+  }
+  func stamps(_ root: Int) throws -> [String: String] {
+    var found = [String: String]()
+    try query("SELECT path,stamp FROM docs WHERE root=?", [root]) { found[str($0, 0)] = str($0, 1) }
+    return found
+  }
+  func counts(_ root: Int) throws -> [String: Int] {
+    var result = [String: Int]()
+    try query(
+      "SELECT COUNT(DISTINCT docs.id),COUNT(parts.id),COUNT(vectors.part) FROM docs JOIN parts ON parts.doc=docs.id LEFT JOIN vectors ON part=parts.id WHERE docs.root=?",
+      [root]
+    ) { result = ["files": number($0), "parts": number($0, 1), "vectors": number($0, 2)] }
+    return result
+  }
+  private func unit(_ model: NLEmbedding, _ text: String) -> [Float]? {
+    guard let v = model.vector(for: text), v.count == model.dimension else { return nil }
+    let length = sqrt(v.reduce(0) { $0 + $1 * $1 })
+    guard length > 0 else { return nil }
+    return v.map { Float($0 / length) }
+  }
+  func replace(_ root: Int, path: String, stamp: String, parts: [Passage]) throws {
+    try transaction {
+      try query("DELETE FROM docs WHERE root=? AND path=?", [root, path])
+      guard !parts.isEmpty else { return }
+      try query("INSERT INTO docs(root,path,stamp) VALUES(?,?,?)", [root, path, stamp])
+      let doc = Int(sqlite3_last_insert_rowid(db))
+      for (ord, item) in parts.enumerated() {
+        try Task.checkCancellation()
+        try query(
+          "INSERT INTO parts(doc,ord,loc,body) VALUES(?,?,?,?)",
+          [doc, ord, item.locator, item.text])
+        let part = Int(sqlite3_last_insert_rowid(db))
+        try query(
+          "INSERT INTO terms(rowid,name,body) VALUES(?,?,?)",
+          [part, (path as NSString).lastPathComponent, item.text])
+        if models.isEmpty { continue }
+        let language =
+          NLLanguageRecognizer.dominantLanguage(for: item.text) == .english ? "en" : "fr"
+        if let model = models[language], let vec = unit(model, item.text) {
+          try query(
+            "INSERT INTO vectors VALUES(?,?,?,?)",
+            [part, root, language + String(model.revision), vec.withUnsafeBytes { Data($0) }])
+        }
+      }
+    }
+  }
+  static func stamp(_ file: URL) -> String? {
+    guard
+      let a = try? URL(fileURLWithPath: file.path).resourceValues(forKeys: [
+        .contentModificationDateKey, .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey,
+      ]), a.isRegularFile == true, a.isSymbolicLink != true
+    else { return nil }
+    return "\(a.contentModificationDate?.timeIntervalSince1970 ?? 0):\(a.fileSize ?? 0)"
+  }
+  func source(bot: String, id: Int) throws -> URL? {
+    var url: URL?
+    try query(
+      "SELECT roots.path,d.path,d.stamp FROM roots JOIN access ON access.root=roots.id JOIN docs d ON d.root=roots.id WHERE bot=? AND d.id=?",
+      [bot, id]
+    ) { r in
+      let root = URL(fileURLWithPath: str(r, 0), isDirectory: true)
+      let file = root.appendingPathComponent(str(r, 1))
+      if ToolAccess.inside(file, root: root), Self.stamp(file) == str(r, 2) { url = file }
+    }
+    return url
+  }
+  func search(bot: String, text: String, limit: Int = 5) throws -> [[String: Any]] {
+    let q = String(text.prefix(600)).trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !q.isEmpty, try !folders(bot: bot).isEmpty else { return [] }
+    let stop = Set(
+      "the for with where when how and that was you are is our an too can my to at in of from on by your do did have me what about it dans avec mon des les une est que qui sur quel quelle pour mes peux trouve donne cherche ce cet ces de du un en la le ma au aux et ou se sa tu je moi par ont son ses me il ton ta as plus elle pas ai puis pourvoir fait"
+        .split(separator: " "))
+    let tokens = q.lowercased().split { !$0.isNumber && !$0.isLetter }.filter {
+      $0.count >= 2 && !stop.contains($0)
+    }.prefix(12)
+    var ranks = [Int: Double]()
+    if !tokens.isEmpty {
+      let expr = tokens.map { "\"\($0)\"" }.joined(separator: " OR ")
+      try query(
+        """
+        SELECT terms.rowid FROM terms JOIN parts p ON p.id=terms.rowid JOIN docs d ON p.doc=d.id
+        JOIN access a ON a.root=d.root WHERE a.bot=? AND terms MATCH ? ORDER BY bm25(terms,2,1) LIMIT 60
+        """, [bot, expr]
+      ) { r in ranks[number(r)] = 1.25 / (12 + Double(ranks.count)) }
+    }
+    var probes = [String: [Float]]()
+    for (lang, m) in models { probes[lang + String(m.revision)] = unit(m, q) }
+    if !probes.isEmpty {
+      var near = [(id: Int, score: Float)]()
+      try query("SELECT part,model,vec FROM vectors JOIN access USING(root) WHERE bot=?", [bot]) {
+        r in
+        guard let v = probes[str(r, 1)], sqlite3_column_bytes(r, 2) == v.count * 4,
+          let blob = sqlite3_column_blob(r, 2)
+        else { return }
+        var similarity: Float = 0
+        vDSP_dotpr(
+          v, 1, blob.assumingMemoryBound(to: Float.self), 1, &similarity, vDSP_Length(v.count))
+        guard similarity > 0.31 && (near.count < 32 || similarity > near.last!.score) else {
+          return
+        }
+        near.append((number(r), similarity))
+        near.sort { $0.score > $1.score }
+        if near.count > 32 { near.removeLast() }
+      }
+      for (i, pair) in near.enumerated() {
+        ranks[pair.id, default: 0] += Double(pair.score) / (12 + Double(i))
+      }
+    }
+    var output = [[String: Any]]()
+    var seen = [Int: Int]()
+    for (id, score) in ranks.sorted(by: { $0.value > $1.value }) {
+      if output.count >= limit { break }
+      var doc = 0
+      var ord = 0
+      var loc = ""
+      var body = ""
+      var name = ""
+      try query(
+        "SELECT doc,ord,loc,body,path FROM parts JOIN docs ON docs.id=doc WHERE parts.id=?", [id]
+      ) { r in
+        doc = number(r)
+        ord = number(r, 1)
+        loc = str(r, 2)
+        body = str(r, 3)
+        name = (str(r, 4) as NSString).lastPathComponent
+      }
+      guard seen[doc, default: 0] < 2, try source(bot: bot, id: doc) != nil else { continue }
+      seen[doc, default: 0] += 1
+      var before = ""
+      var after = ""
+      try query(
+        "SELECT ord,body FROM parts WHERE doc=? AND ord IN (?,?) AND loc=?",
+        [doc, ord - 1, ord + 1, loc]
+      ) { r in
+        if number(r, 0) < ord {
+          before = String(str(r, 1).suffix(230))
+        } else {
+          after = String(str(r, 1).prefix(230))
+        }
+      }
+      output.append([
+        "doc": doc, "name": name, "locator": loc, "text": body, "before": before, "after": after,
+        "score": score,
+      ])
+    }
+    return output
+  }
+}

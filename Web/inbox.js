@@ -307,6 +307,7 @@ function profile(tasks, watchersHTML = '') {
  <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
  <h3>${esc(compactName(recipients))}</h3>
  <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
+ ${detailView==='library' && bots.length===1 && bridge && !isEdge ? btn('documents',icon('plan')+t('docTitle'),'docTitle','roomLink'):''}
  ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}${singleCaps}`}
  ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
@@ -425,6 +426,9 @@ function refreshInbox() {
             const line = block.line
             if (line.at) prevAt = line.at
             if (line.activity) {
+              if (line.kind==='sources' && Array.isArray(line.sources)) {
+                return divider+`<div class="docSources">${line.sources.map(h=>btn('source:'+Number(h.doc),esc(h.name+' '+h.locator),'docReveal','chipBtn')).join('')}</div>`
+              }
               if (line.kind === 'todo' && Array.isArray(line.items)) {
                 const marks = { done: '✓', in_progress: '◔', pending: '○' }
                 const itemsHTML = line.items
@@ -685,6 +689,10 @@ function inboxAction(k, v) {
       break
     case 'stopStream':
       if (typeof stopActiveTurn === 'function') stopActiveTurn()
+      return true
+    case 'documents': openDocuments(byID(recipients[0])); return true
+    case 'source':
+      documentRequest(byID(recipients[0]),'reveal',Number(v)).then(r=>{if(!r.ok)toast(t('docError'))})
       return true
     case 'watchEdit': openWatchForm(v); return true
     case 'checkWatcher':

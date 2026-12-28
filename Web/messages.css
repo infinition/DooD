@@ -2048,3 +2048,23 @@ details.activityPill.handoffLine summary:hover {
 .memoryOptions select{max-width:100%}
 .sessionSheet section details summary{cursor:pointer;padding:9px 0;border-top:1px solid #ffffff14}
 .sessionSheet .memItem p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.docBody,.docOptions,.docList,.docResults{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
+.docBody article{border:1px solid #ffffff14;border-radius:14px;padding:12px;background:#ffffff05}
+.docBody article div,.docSources,.watcherOps{display:flex;flex-wrap:wrap;gap:6px}
+.docBody :is(article,details) button,.docBody .docAdd{display:inline-flex;align-items:center;text-align:left;gap:6px;font-size:13px;border-radius:16px;background:#ffffff0d;color:#d9d9d9;min-height:34px;padding:7px 12px;margin:6px 0}
+.docBody .docAdd{justify-self:start;color:#c5ed97;margin:0}
+.docBody button:hover{background:#ffffff1a}
+.docBody button[data-remove]{color:#ffb1a3}
+.docBody summary{font-size:13px;color:#ccc;cursor:pointer}
+.docBody form{margin:0}
+.docBody :is(label,summary),.watchForm label{font-size:13px;line-height:1.55}
+.docBody label{display:flex;gap:9px;align-items:flex-start}
+.docBody label input{flex:none;accent-color:#c5ed97}
+.docBody [role=alert],.watchForm [role=alert]{color:#ffb1a3}
+.docBody :is(.docList,.docResults,[role=alert]):empty{display:none}
+.docSources{margin:10px 0}
+.docSources button{max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.watchForm input[type=number]{max-width:45%}
+.watchForm :is(select,input){width:100%;max-width:100%}
+.sessionSheet{overscroll-behavior:contain}

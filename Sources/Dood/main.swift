@@ -395,6 +395,41 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       {
         NSWorkspace.shared.open(url)
       }
+    case "documents":
+      guard capture == nil, let target = message.webView,
+        let request = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],
+        let id = request["id"] as? String, let bot = request["bot"] as? String,
+        let operation = request["operation"] as? String else { return }
+      func reply(_ result: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: ["id": id, "result": result]),
+          let payload = String(data: data, encoding: .utf8) else { return }
+        target.callAsyncJavaScript(
+          "window.onToolResult?.(val)", arguments: ["val": payload], in: nil, in: .page)
+      }
+      guard storedBot(bot) != nil, target === main || ["search", "reveal"].contains(operation) else {
+        reply(["ok": false])
+        return
+      }
+      func perform(_ url: URL? = nil) {
+        Task { @MainActor in
+          let output = await DocumentLibrary.shared.request(
+            bot: bot, action: operation, root: request["root"] as? Int ?? 0,
+            url: url, text: request["text"] as? String ?? "")
+          reply(output)
+        }
+      }
+      if operation == "add" || operation == "model" {
+        let picker = NSOpenPanel()
+        picker.canChooseFiles = operation == "model"
+        picker.canChooseDirectories = operation == "add"
+        picker.allowsMultipleSelection = false
+        picker.beginSheetModal(for: window) { answer in
+          if answer == .OK, let url = picker.url { perform(url) }
+          else { reply(["cancelled": true]) }
+        }
+      } else {
+        perform()
+      }
     case "runTool":
       let targetView = message.webView
       if let data = value.data(using: .utf8),
