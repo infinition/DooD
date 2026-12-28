@@ -1,6 +1,32 @@
+import AppKit
 import Foundation
 
 enum BrowserTools {
+  private static let hudLock = NSLock()
+  private static var hudHistory: [[String: String]] = []
+
+  private static func appendHudEntry(_ msg: String) -> [[String: String]] {
+    let df = DateFormatter()
+    df.dateFormat = "HH:mm:ss"
+    let entry = ["t": df.string(from: Date()), "m": String(msg.prefix(90))]
+    hudLock.lock()
+    defer { hudLock.unlock() }
+    hudHistory.insert(entry, at: 0)
+    if hudHistory.count > 30 { hudHistory = Array(hudHistory.prefix(30)) }
+    return hudHistory
+  }
+
+  private static func currentHudEntries() -> [[String: String]] {
+    hudLock.lock()
+    defer { hudLock.unlock() }
+    return hudHistory
+  }
+
+  private static func clearHudEntries() {
+    hudLock.lock()
+    defer { hudLock.unlock() }
+    hudHistory.removeAll()
+  }
   static func run(args: [String: Any], bot: [String: Any] = [:]) async -> [String: Any] {
     let action = (args["action"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       .lowercased()
@@ -26,10 +52,27 @@ enum BrowserTools {
 
     case "close":
       let closeTab = args["close_tab"] as? Bool ?? false
+      clearHudEntries()
       let res = await BrowserBridge.shared.send(
         action: "close", params: ["closeTab": closeTab, "doodName": doodName])
       guard res["ok"] as? Bool == true else { return res }
       return ["ok": true, "action": "close", "closed": true]
+
+    case "open_tab":
+      let rawURL = (args["url"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      if !rawURL.isEmpty {
+        guard let parsed = URL(string: rawURL), ["http", "https"].contains(parsed.scheme?.lowercased())
+        else { return ["ok": false, "error": "Valid http:// or https:// url is required"] }
+      }
+      let res = await BrowserBridge.shared.send(
+        action: "open_tab", params: ["url": rawURL, "doodName": doodName], timeout: 30)
+      guard res["ok"] as? Bool == true else { return res }
+      if useGlow {
+        await ensureVisualOverlay(doodName: doodName, accent: accent, speed: speed)
+        await pushHudLog("open_tab \(rawURL.isEmpty ? "blank" : rawURL)")
+      }
+      await ensureTapRecorder()
+      return await attachSteering(["ok": true, "action": "open_tab", "tab": res["result"] ?? [:]])
 
     case "select":
       guard let tabId = intArg(args["tab_id"]) else {
@@ -110,7 +153,7 @@ enum BrowserTools {
       let val = (res["result"] as? [String: Any])?["value"] as? [String: Any] ?? [:]
       return await attachSteering(["ok": true, "action": "overlays", "result": val])
 
-    case "click", "double_click", "right_click", "hover":
+    case "click", "double_click", "right_click", "middle_click", "hover":
       guard let refNum = intArg(args["ref"]), refNum > 0 else {
         return ["ok": false, "error": "Positive integer ref (from read/find) is required"]
       }
@@ -142,6 +185,10 @@ enum BrowserTools {
         _ = await dispatchMouse(type: "mouseMoved", x: x, y: y, button: "none", clickCount: 0)
         _ = await dispatchMouse(type: "mousePressed", x: x, y: y, button: "right", clickCount: 1)
         _ = await dispatchMouse(type: "mouseReleased", x: x, y: y, button: "right", clickCount: 1)
+      } else if action == "middle_click" {
+        _ = await dispatchMouse(type: "mouseMoved", x: x, y: y, button: "none", clickCount: 0)
+        _ = await dispatchMouse(type: "mousePressed", x: x, y: y, button: "middle", clickCount: 1)
+        _ = await dispatchMouse(type: "mouseReleased", x: x, y: y, button: "middle", clickCount: 1)
       } else if action == "hover" {
         _ = await dispatchMouse(type: "mouseMoved", x: x, y: y, button: "none", clickCount: 0)
       }
@@ -154,6 +201,118 @@ enum BrowserTools {
         "label": info["label"] as? String ?? "",
         "url": after?["url"] ?? "",
         "title": after?["title"] ?? "",
+      ])
+
+    case "drag":
+      guard let fromRef = intArg(args["ref"]), fromRef > 0,
+        let toRef = intArg(args["to_ref"]), toRef > 0
+      else {
+        return ["ok": false, "error": "drag requires positive integer ref and to_ref from read"]
+      }
+      if useGlow {
+        await ensureVisualOverlay(doodName: doodName, accent: accent, speed: speed)
+        await pushHudLog("drag ref_\(fromRef) -> ref_\(toRef)")
+      }
+      let p1 = await BrowserBridge.shared.send(
+        action: "eval",
+        params: ["script": prepareTargetScript(ref: fromRef, action: "hover", animate: animate), "doodName": doodName])
+      guard p1["ok"] as? Bool == true,
+        let i1 = (p1["result"] as? [String: Any])?["value"] as? [String: Any],
+        i1["ok"] as? Bool == true
+      else { return ["ok": false, "error": "No element ref_\(fromRef) on this page. Run read again."] }
+      let p2 = await BrowserBridge.shared.send(
+        action: "eval",
+        params: ["script": prepareTargetScript(ref: toRef, action: "hover", animate: false), "doodName": doodName])
+      guard p2["ok"] as? Bool == true,
+        let i2 = (p2["result"] as? [String: Any])?["value"] as? [String: Any],
+        i2["ok"] as? Bool == true
+      else { return ["ok": false, "error": "No element ref_\(toRef) on this page. Run read again."] }
+      let x1 = (i1["x"] as? Double) ?? 0
+      let y1 = (i1["y"] as? Double) ?? 0
+      let x2 = (i2["x"] as? Double) ?? 0
+      let y2 = (i2["y"] as? Double) ?? 0
+      _ = await dispatchMouse(type: "mouseMoved", x: x1, y: y1, button: "none", clickCount: 0)
+      _ = await dispatchMouse(type: "mousePressed", x: x1, y: y1, button: "left", clickCount: 1)
+      let steps = 8
+      for s in 1...steps {
+        let t = Double(s) / Double(steps)
+        let cx = x1 + (x2 - x1) * t
+        let cy = y1 + (y2 - y1) * t
+        _ = await dispatchMouse(type: "mouseMoved", x: cx, y: cy, button: "left", clickCount: 0)
+        if animate {
+          _ = await BrowserBridge.shared.send(
+            action: "eval", params: ["script": "window.__doodMoveTo && window.__doodMoveTo(\(cx), \(cy), 45)"])
+        }
+        try? await Task.sleep(nanoseconds: 35_000_000)
+      }
+      _ = await dispatchMouse(type: "mouseReleased", x: x2, y: y2, button: "left", clickCount: 1)
+      return await attachSteering(["ok": true, "action": "drag", "ref": fromRef, "to_ref": toRef])
+
+    case "upload":
+      guard let refNum = intArg(args["ref"]), refNum > 0 else {
+        return ["ok": false, "error": "Positive integer ref is required for upload"]
+      }
+      let rawPath = (args["path"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let filePath = (rawPath as NSString).expandingTildeInPath
+      guard filePath.hasPrefix("/"), FileManager.default.fileExists(atPath: filePath) else {
+        return ["ok": false, "error": "Existing absolute file path is required for upload"]
+      }
+      if useGlow {
+        await ensureVisualOverlay(doodName: doodName, accent: accent, speed: speed)
+        await pushHudLog("upload to ref_\(refNum)")
+      }
+      let handleRes = await BrowserBridge.shared.send(
+        action: "cdp",
+        params: [
+          "method": "Runtime.evaluate",
+          "params": ["expression": "window.__doodRefs && window.__doodRefs[\(refNum)]", "returnByValue": false],
+          "doodName": doodName,
+        ])
+      guard handleRes["ok"] as? Bool == true,
+        let evalObj = (handleRes["result"] as? [String: Any])?["result"] as? [String: Any],
+        let objectId = evalObj["objectId"] as? String, !objectId.isEmpty
+      else {
+        return ["ok": false, "error": "No element ref_\(refNum) on this page. Run read again."]
+      }
+      let setRes = await BrowserBridge.shared.send(
+        action: "cdp",
+        params: [
+          "method": "DOM.setFileInputFiles",
+          "params": ["files": [filePath], "objectId": objectId],
+          "doodName": doodName,
+        ])
+      guard setRes["ok"] as? Bool == true else { return setRes }
+      return await attachSteering(["ok": true, "action": "upload", "ref": refNum, "path": filePath])
+
+    case "resize":
+      let preset = (args["preset"] as? String ?? "").lowercased()
+      let dims: (w: Int, h: Int, mobile: Bool)
+      switch preset {
+      case "mobile": dims = (390, 844, true)
+      case "tablet": dims = (820, 1180, true)
+      case "desktop": dims = (1440, 900, false)
+      case "":
+        dims = (intArg(args["width"]) ?? 0, intArg(args["height"]) ?? 0, args["mobile"] as? Bool ?? false)
+      default:
+        return ["ok": false, "error": "Unknown preset '\(preset)'. Use mobile, tablet, desktop or width/height."]
+      }
+      guard dims.w >= 200, dims.h >= 200 else {
+        return ["ok": false, "error": "resize requires preset (mobile/tablet/desktop) or width/height >= 200"]
+      }
+      let res = await BrowserBridge.shared.send(
+        action: "cdp",
+        params: [
+          "method": "Emulation.setDeviceMetricsOverride",
+          "params": ["width": dims.w, "height": dims.h, "deviceScaleFactor": 0, "mobile": dims.mobile],
+          "doodName": doodName,
+        ])
+      guard res["ok"] as? Bool == true else { return res }
+      if useGlow {
+        await ensureVisualOverlay(doodName: doodName, accent: accent, speed: speed)
+        await pushHudLog("resize \(dims.w)x\(dims.h)")
+      }
+      return await attachSteering([
+        "ok": true, "action": "resize", "width": dims.w, "height": dims.h, "mobile": dims.mobile,
       ])
 
     case "fill":
@@ -303,14 +462,18 @@ enum BrowserTools {
       let file = dir.appendingPathComponent("dood-shot-\(Int(Date().timeIntervalSince1970)).png")
       try? png.write(to: file)
       let after = await evalJSON("({ url: location.href, title: document.title })") as? [String: Any]
-      return await attachSteering([
+      var out: [String: Any] = [
         "ok": true,
         "action": "screenshot",
         "path": file.path,
         "bytes": png.count,
         "url": after?["url"] ?? "",
         "title": after?["title"] ?? "",
-      ])
+      ]
+      if let preview = makeJPEGPreviewDataURL(pngData: png, maxWidth: 920) {
+        out["preview"] = preview
+      }
+      return await attachSteering(out)
 
     case "console":
       let level = (args["level"] as? String ?? "").lowercased()
@@ -392,6 +555,14 @@ enum BrowserTools {
     let script = glowScript(doodName: doodName, accent: accent, speed: speed)
     _ = await BrowserBridge.shared.send(
       action: "glow", params: ["on": true, "script": script, "doodName": doodName])
+    let history = currentHudEntries()
+    if !history.isEmpty,
+      let data = try? JSONSerialization.data(withJSONObject: history),
+      let json = String(data: data, encoding: .utf8)
+    {
+      _ = await BrowserBridge.shared.send(
+        action: "eval", params: ["script": "window.__doodHudRestore && window.__doodHudRestore(\(json))"])
+    }
   }
 
   private static func ensureTapRecorder() async {
@@ -399,8 +570,36 @@ enum BrowserTools {
   }
 
   private static func pushHudLog(_ text: String) async {
+    _ = appendHudEntry(text)
     let expr = "window.__doodHud && window.__doodHud(\(jsString(text)))"
     _ = await BrowserBridge.shared.send(action: "eval", params: ["script": expr])
+  }
+
+  private static func makeJPEGPreviewDataURL(pngData: Data, maxWidth: CGFloat) -> String? {
+    guard let img = NSImage(data: pngData),
+      let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    else { return nil }
+    let srcW = CGFloat(cg.width)
+    let srcH = CGFloat(cg.height)
+    guard srcW > 0, srcH > 0 else { return nil }
+    let scale = min(1.0, maxWidth / srcW)
+    let dstW = max(1, Int((srcW * scale).rounded()))
+    let dstH = max(1, Int((srcH * scale).rounded()))
+    guard
+      let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: dstW, pixelsHigh: dstH, bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+        bytesPerRow: 0, bitsPerPixel: 0)
+    else { return nil }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    NSGraphicsContext.current?.imageInterpolation = .high
+    img.draw(in: NSRect(x: 0, y: 0, width: dstW, height: dstH))
+    NSGraphicsContext.restoreGraphicsState()
+    guard let jpeg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.72]) else {
+      return nil
+    }
+    return "data:image/jpeg;base64,\(jpeg.base64EncodedString())"
   }
 
   private static func attachSteering(_ payload: [String: Any]) async -> [String: Any] {
@@ -444,7 +643,7 @@ enum BrowserTools {
   private static func dispatchKeyChord(_ chord: String) async -> [String: Any] {
     let parts = chord.split(separator: "+").map { String($0).trimmingCharacters(in: .whitespaces) }
     var modifiers = 0
-    var mainKey = parts.last ?? chord
+    let mainKey = parts.last ?? chord
     for part in parts.dropLast() {
       switch part.lowercased() {
       case "alt", "option": modifiers |= 1
@@ -804,6 +1003,13 @@ enum BrowserTools {
         const now = new Date();
         const t = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
         window.__doodHudLog = [{ t, m: String(msg) }, ...(window.__doodHudLog || [])].slice(0, 30);
+        touch();
+        renderLog();
+      };
+
+      window.__doodHudRestore = (rows) => {
+        if (!Array.isArray(rows) || !rows.length) return;
+        window.__doodHudLog = rows.slice(0, 30);
         touch();
         renderLog();
       };

@@ -1600,7 +1600,7 @@ const TOOL_CATALOG = {
       function: {
         name: 'browser',
         description:
-          'Drive Google Chrome visually through the Dood Browser extension with an animated Dood cursor, neon frame and live HUD. Actions: navigate, read, find, overlays, click, double_click, right_click, hover, fill, key, scroll, wait, back, forward, tabs, select, eval, screenshot, console, network, cookies, close. Use read/find to obtain numbered refs (ref_1, ref_2...) before click/fill. Never accept cookie banners blindly or bypass CAPTCHAs.',
+          'Drive Google Chrome visually through the Dood Browser extension with an animated Dood cursor, neon frame and live HUD. Actions: navigate, read, find, overlays, click, double_click, right_click, middle_click, drag, fill, upload, key, hover, scroll, wait, back, forward, tabs, open_tab, select, resize, eval, screenshot, console, network, cookies, close. Use read/find to obtain numbered refs (ref_1, ref_2...) before click/fill/drag/upload. Never accept cookie banners blindly or bypass CAPTCHAs.',
         parameters: {
           type: 'object',
           properties: {
@@ -1608,15 +1608,21 @@ const TOOL_CATALOG = {
               type: 'string',
               enum: [
                 'navigate', 'read', 'find', 'overlays',
-                'click', 'double_click', 'right_click', 'hover',
-                'fill', 'key', 'scroll', 'wait', 'back', 'forward',
-                'tabs', 'select', 'eval', 'screenshot',
+                'click', 'double_click', 'right_click', 'middle_click', 'drag', 'hover',
+                'fill', 'upload', 'key', 'scroll', 'wait', 'back', 'forward',
+                'tabs', 'open_tab', 'select', 'resize', 'eval', 'screenshot',
                 'console', 'network', 'cookies', 'close',
               ],
               description: 'Browser action to perform.',
             },
-            url: { type: 'string', description: 'URL for action=navigate.' },
-            ref: { type: 'integer', description: 'Element ref number from latest read/find (for click, fill, hover, key, scroll).' },
+            url: { type: 'string', description: 'URL for action=navigate or open_tab.' },
+            ref: { type: 'integer', description: 'Element ref number from latest read/find (for click, fill, drag, upload, hover, key, scroll).' },
+            to_ref: { type: 'integer', description: 'Target drop element ref for action=drag.' },
+            path: { type: 'string', description: 'Absolute local file path for action=upload.' },
+            preset: { type: 'string', enum: ['mobile', 'tablet', 'desktop'], description: 'Viewport preset for action=resize.' },
+            width: { type: 'integer', description: 'Custom viewport width (>=200) for action=resize.' },
+            height: { type: 'integer', description: 'Custom viewport height (>=200) for action=resize.' },
+            mobile: { type: 'boolean', description: 'Enable touch emulation for custom action=resize.' },
             text: { type: 'string', description: 'Text to type (fill), search (find/wait/network).' },
             key: { type: 'string', description: 'Key or chord for action=key (e.g. Enter, Tab, Escape, Control+a, Meta+k).' },
             direction: { type: 'string', enum: ['down', 'up', 'top', 'bottom'], description: 'Scroll direction.' },
@@ -1757,7 +1763,7 @@ function shouldRequireApproval(bot, toolName, args = {}) {
   if (toolName === 'create_dood') return false
   if (toolName === 'browser') {
     const act = String(args.action || '').toLowerCase()
-    return act === 'eval'
+    return act === 'eval' || act === 'upload'
   }
   if (toolName === 'mcp_call') return true
   return true
@@ -3263,6 +3269,18 @@ async function executeAgentTool(name, args, ctx) {
     }
     if (res?.ok && (name === 'write_file' || name === 'edit_file')) {
       recordBotCreation(bot, res.path || args.path || '')
+    }
+    if (res?.ok && name === 'browser' && args.action === 'screenshot' && typeof res.preview === 'string' && res.preview.startsWith('data:image/jpeg;base64,')) {
+      threadObj.lines.push({
+        activity: true,
+        kind: 'screenshot',
+        preview: res.preview,
+        title: String(res.title || res.url || 'Chrome').slice(0, 120),
+        url: String(res.url || ''),
+        text: t('drivingBrowser').replace('{name}', bot.name).replace('{action}', 'screenshot'),
+        at: Date.now(),
+      })
+      delete res.preview
     }
     if (typeof reactToAgentTool === 'function') reactToAgentTool(bot.id, name, res?.ok !== false)
     if (pill) {

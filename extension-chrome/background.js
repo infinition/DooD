@@ -34,6 +34,8 @@ let groupId = null;
 let attachedTabId = null;
 let adoptedTab = null; // { id, originalGroup }
 let glowScript = null;
+let glowScriptId = null;
+let lastGlowSource = null;
 let tapScript = null;
 let tapRegistered = false;
 let reconnectMs = RECONNECT_MIN_MS;
@@ -236,6 +238,8 @@ async function attach() {
   await chrome.debugger.attach({ tabId: id }, CDP_PROTOCOL);
   attachedTabId = id;
   tapRegistered = false;
+  glowScriptId = null;
+  lastGlowSource = null;
   await cdp('Page.enable', {});
   await cdp('Runtime.enable', {});
   updateBadge();
@@ -247,6 +251,9 @@ async function detach() {
   if (attachedTabId === null) return;
   const id = attachedTabId;
   attachedTabId = null;
+  glowScriptId = null;
+  lastGlowSource = null;
+  tapRegistered = false;
   activeDoodName = '';
   updateBadge();
   broadcastState();
@@ -412,17 +419,30 @@ async function executeCommand(action, params) {
         glowScript = params.script || glowScript;
         await attach();
         if (glowScript) {
-          const cursorFlag = `window.__doodUseMascotCursor = ${s.doodCursor ? 'true' : 'false'};`;
-          try {
-            await cdp('Page.addScriptToEvaluateOnNewDocument', { source: cursorFlag + '\n' + glowScript });
-          } catch {}
-          await evaluateInPage(cursorFlag + '\n' + glowScript).catch(() => {});
+          const fullSource = `window.__doodUseMascotCursor = ${s.doodCursor ? 'true' : 'false'};\n` + glowScript;
+          if (fullSource !== lastGlowSource) {
+            if (glowScriptId) {
+              await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: glowScriptId }).catch(() => {});
+              glowScriptId = null;
+            }
+            try {
+              const added = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: fullSource });
+              glowScriptId = added && added.identifier ? added.identifier : null;
+              lastGlowSource = fullSource;
+            } catch {}
+          }
+          await evaluateInPage(fullSource).catch(() => {});
         }
       } else {
         if (attachedTabId !== null) {
+          if (glowScriptId) {
+            await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: glowScriptId }).catch(() => {});
+            glowScriptId = null;
+          }
           await evaluateInPage('window.__doodGlowOff && window.__doodGlowOff()').catch(() => {});
         }
         glowScript = null;
+        lastGlowSource = null;
       }
       return { on: !!params.on, doodCursor: !!s.doodCursor };
     }
@@ -481,6 +501,30 @@ async function executeCommand(action, params) {
         })),
         driving: drivenTabId,
       };
+    }
+
+    case 'open_tab': {
+      const targetUrl = typeof params.url === 'string' && params.url ? params.url : 'about:blank';
+      await restoreAdoptedTab();
+      await detach();
+      const tab = await chrome.tabs.create({ url: targetUrl, active: true });
+      drivenTabId = tab.id;
+      try {
+        if (groupId !== null) {
+          await chrome.tabs.group({ tabIds: [drivenTabId], groupId });
+        } else {
+          groupId = await chrome.tabs.group({ tabIds: [drivenTabId] });
+          await chrome.tabGroups.update(groupId, {
+            title: chrome.i18n.getMessage('group_title') || 'Dood',
+            color: 'green',
+            collapsed: false,
+          });
+        }
+      } catch {}
+      await attach();
+      if (targetUrl !== 'about:blank') await waitForLoad();
+      if (glowScript) await evaluateInPage(glowScript).catch(() => {});
+      return { tabId: drivenTabId, url: await tabUrl(drivenTabId) || targetUrl };
     }
 
     case 'select': {

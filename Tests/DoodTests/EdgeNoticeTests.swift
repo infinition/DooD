@@ -211,6 +211,7 @@ final class EdgeNoticeTests: XCTestCase {
 
     let glow = BrowserTools.glowScript(doodName: "Ooze", accent: "#a1f944", speed: 1.0)
     XCTAssertTrue(glow.contains("__dood_glow__"))
+    XCTAssertTrue(glow.contains("__doodHudRestore"))
     XCTAssertTrue(glow.contains("Ooze"))
     XCTAssertTrue(glow.contains("dood-hud-stop"))
 
@@ -221,5 +222,73 @@ final class EdgeNoticeTests: XCTestCase {
     XCTAssertNotNil(granted)
     XCTAssertEqual(granted?.args["_bot_name"] as? String, "Ooze")
     XCTAssertEqual(granted?.args["_bot_color"] as? Int, 2)
+  }
+
+  func testBrowserBridgeLiveWebSocketHandshakeAndRPC() async throws {
+    let port: UInt16 = 18519
+    let bridge = BrowserBridge()
+    bridge.start(port: port)
+    defer { bridge.stop() }
+
+    // Wait for listener ready
+    for _ in 0..<25 {
+      if bridge.status()["running"] as? Bool == true { break }
+      try await Task.sleep(nanoseconds: 40_000_000)
+    }
+    XCTAssertEqual(bridge.status()["running"] as? Bool, true)
+
+    // 1. Wrong Origin must be rejected promptly and must NOT mark bridge connected
+    let cfg = URLSessionConfiguration.ephemeral
+    cfg.timeoutIntervalForRequest = 3
+    let session = URLSession(configuration: cfg)
+    defer { session.invalidateAndCancel() }
+
+    var badReq = URLRequest(url: URL(string: "ws://127.0.0.1:\(port)/ws/browser")!)
+    badReq.setValue("https://evil.example", forHTTPHeaderField: "Origin")
+    let badTask = session.webSocketTask(with: badReq)
+    badTask.resume()
+    do {
+      _ = try await badTask.receive()
+      XCTFail("Expected unauthorized origin to be rejected")
+    } catch {
+      // Expected handshake rejection
+    }
+    badTask.cancel()
+    XCTAssertEqual(bridge.status()["connected"] as? Bool, false)
+
+    // 2. Valid Chrome extension Origin connects, sends hello, and answers a live RPC command
+    var goodReq = URLRequest(url: URL(string: "ws://127.0.0.1:\(port)/ws/browser")!)
+    goodReq.setValue("chrome-extension://\(BrowserBridge.defaultExtensionId)", forHTTPHeaderField: "Origin")
+    let goodTask = session.webSocketTask(with: goodReq)
+    goodTask.resume()
+    defer { goodTask.cancel(with: .normalClosure, reason: nil) }
+
+    try await goodTask.send(.string(#"{"type":"hello","version":"0.1.0"}"#))
+    for _ in 0..<25 {
+      if bridge.status()["connected"] as? Bool == true { break }
+      try await Task.sleep(nanoseconds: 40_000_000)
+    }
+    XCTAssertEqual(bridge.status()["connected"] as? Bool, true)
+    XCTAssertEqual(bridge.status()["extensionVersion"] as? String, "0.1.0")
+
+    // Responder simulating Chrome extension background.js
+    let responder = Task {
+      let incoming = try await goodTask.receive()
+      if case .string(let txt) = incoming,
+        let data = txt.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let id = obj["id"] as? Int
+      {
+        let reply = #"{"id":\#(id),"ok":true,"result":{"tabs":[{"tabId":42,"title":"Example"}]}}"#
+        try await goodTask.send(.string(reply))
+      }
+    }
+
+    let rpc = await bridge.send(action: "tabs", params: ["doodName": "Ooze"], timeout: 5)
+    _ = try await responder.value
+    XCTAssertEqual(rpc["ok"] as? Bool, true)
+    let result = rpc["result"] as? [String: Any]
+    let tabs = result?["tabs"] as? [[String: Any]]
+    XCTAssertEqual(tabs?.first?["tabId"] as? Int, 42)
   }
 }

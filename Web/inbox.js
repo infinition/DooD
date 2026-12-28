@@ -542,6 +542,12 @@ function refreshInbox() {
                   .join('')
                 return `${divider}<div class="todoCard">${line.title ? `<strong>${esc(line.title)}</strong>` : ''}<ul>${itemsHTML}</ul></div>`
               }
+              if (line.kind === 'screenshot' && line.preview && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(line.preview)) {
+                const cap = line.url && /^https?:\/\//i.test(line.url)
+                  ? `<a class="mdLink" href="${esc(line.url)}" data-url="${esc(line.url)}">${esc(line.title || line.url)}</a>`
+                  : `<span>${esc(line.title || '')}</span>`
+                return `${divider}<div class="mediaCard"><img src="${line.preview}" alt="${esc(line.title || 'Screenshot')}" loading="lazy">${cap}</div>`
+              }
               if (line.kind === 'media' && line.url && /^https:\/\//i.test(line.url)) {
                 const isImg = /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(line.url) || line.url.includes('wikimedia.org')
                 const preview = isImg ? `<img src="${esc(line.url)}" alt="${esc(line.title || '')}" loading="lazy">` : ''

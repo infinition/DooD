@@ -1264,6 +1264,9 @@ test('browser tool loads lazily under web pack and enforces ask vs auto approval
   assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'tabs' }), false)
   assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'read' }), false)
   assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'click', ref: 2 }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'drag', ref: 1, to_ref: 2 }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'resize', preset: 'mobile' }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'upload', ref: 3, path: '/tmp/a.txt' }), true)
   assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'eval', script: 'return 1' }), true)
 
   ctx.setPermissionMode('ask')
