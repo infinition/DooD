@@ -2,7 +2,7 @@
 // Keep catalogue indices stable for existing Pods.
 const CRT=18,RUG=22,FRIDGE=23,STOVE=24,MAT=25,BAG=26
 const BOOKSHELF=32,AQUARIUM=33,COFFEE=34,SYNTH=35,BEANBAG=36,JUKEBOX=37,GLOBE=38,SKATEBOARD=39
-const petColors={15:0,16:4,17:6,19:9,20:5,21:6,58:5,59:2,60:1,61:9,62:0,63:9,64:6,65:0}
+const petColors={15:0,16:4,17:6,19:9,20:5,21:6,58:5,59:2,60:1,61:9,62:0,63:9,64:6,65:0,72:6,73:0,74:4,75:2,76:0,77:5,78:9}
 
 function companionArt(k,c,p,eye,accessory){
   const marks=p===0?'':p===1?point(57,68,22,'#17143635'):`<path d="M66 41l4 9m9-14v13m14-10-4 9" opacity=".45" fill="none"/>`

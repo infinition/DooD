@@ -17,7 +17,7 @@ const nimbo = (() => {
     const common = Array.from({ length: 9 }, (_, i) => 'shared' + ((i + seed(bot)) % 9))
     const local = new Set()
     for (const { kind } of bot.items || []) {
-      if ([15, 16, 17, 19, 20, 21].includes(kind) || (kind>=58 && kind<=65)) local.add('pet')
+      if ([15, 16, 17, 19, 20, 21].includes(kind) || (kind>=58 && kind<=65) || (kind>=72 && kind<=78)) local.add('pet')
       if ([23, 24].includes(kind)) local.add('kitchen')
       if ([25, 26].includes(kind)) local.add('sport')
       if (kind === 13) local.add('stars')
@@ -55,6 +55,7 @@ const nimbo = (() => {
     return entry
   }
   function text(entry) {
+    if(entry?.episode)return surprises.describe(entry.episode)
     if (!entry) return ''
     return entry.custom && entry.text ? entry.text : t('nimboStory_' + entry.key)
   }
@@ -90,6 +91,7 @@ const nimbo = (() => {
         const story = locales[state.lang]?.['nimboStory_' + key]
         if (story) lines.push(story)
       }
+      for(const entry of entries.filter(e=>e.episode).slice(0,2))lines.push(text(entry))
       for (const entry of entries.filter((e) => e.custom && e.text).slice(0, 2)) {
         lines.push(entry.text)
       }
@@ -243,15 +245,8 @@ const nimbo = (() => {
       generating.delete(bot.id)
     }
   }
-  function maybeRefreshDaily(bot) {
-    const book = state.tales?.[bot?.id]
-    if (!book?.liveAI || !ambient(bot)) return
-    if (Date.now() - (book.lastGeneratedAt || 0) < 20 * 3600000) return
-    generateFresh(bot, false).catch(() => {})
-  }
   function afterChat(bot, thread, request) {
     if (state.chatOnly || request.kind !== 'conversation' || request.members.length !== 1 || !bot || !thread) return
-    maybeRefreshDaily(bot)
     if (
       !/^(?:salut|coucou|bonjour|hey|hello|hi|ça va|comment tu vas|how are you)[ !?.]*$/i.test(
         request.text || '',
@@ -295,7 +290,6 @@ const nimbo = (() => {
     const bounds = frame.getBoundingClientRect(),
       r = a.el.getBoundingClientRect()
     if (r.left < bounds.left || r.right > bounds.right) return false
-    maybeRefreshDaily(a.bot)
     const entry = next(a.bot)
     state.lastTaleAt = entry.at
     const node = document.createElement('button')
@@ -340,7 +334,7 @@ const nimbo = (() => {
         <button type="button" class="nimboArchive">${t('nimboArchive')}</button></div>
         <div class="nimboLog" hidden></div>
         <label class="nimboMode">${t('nimboMode')}<select>${['off', 'rare', 'often'].map((k) => `<option value="${k}" ${book.mode === k ? 'selected' : ''}>${t('nimboMode_' + k)}</option>`).join('')}</select></label>
-        ${typeof isLiveAI === 'function' && isLiveAI(bot) ? `<label class="nimboLiveToggle"><input type="checkbox" class="nimboLiveCheck" ${book.liveAI ? 'checked' : ''}><span>${t('nimboLiveAI')}</span></label>` : ''}
+        <small>${esc(t("nimboLocal"))}</small>
         <small>${t('nimboHint')}</small>
       </section>`,
     )
@@ -393,13 +387,6 @@ const nimbo = (() => {
       paint()
       save()
     }
-    const liveCheck = find('.nimboLiveCheck')
-    if (liveCheck) {
-      liveCheck.onchange = (e) => {
-        book.liveAI = e.target.checked
-        save()
-      }
-    }
     const imagineBtn = find('.nimboImagine')
     if (imagineBtn) {
       imagineBtn.onclick = async () => {
@@ -450,6 +437,7 @@ const nimbo = (() => {
     </svg>`
   }
   return {
+    record,
     context,
     aboutNimbo,
     next,

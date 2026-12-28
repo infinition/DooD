@@ -17,6 +17,7 @@ const podFixtures = [
   [13, 50],
   [53, 68],
   [39, 52],
+  [70,27],
 ]
 function frontier(n, wide, id, rand) {
   const [top, halo, low, deck, trim, light] = [

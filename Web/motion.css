@@ -352,3 +352,111 @@ body.lowPower .critter * {
   animation: none !important;
   transition: none !important;
 }
+.cameo,
+.laserDot {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3250;
+  transform: translate(-50%, -100%);
+  transform-origin: center bottom;
+}
+.cameo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.cameo.ghost {
+  filter: drop-shadow(0 0 16px #75ffff);
+  mix-blend-mode: screen;
+}
+.ghost svg {
+  opacity: 0.54;
+}
+.cameo.silk {
+  height: 300px !important;
+  transform-origin: center top;
+  background: #fff9;
+}
+.cameo.eclipse {
+  width: 3000px !important;
+  height: 560px !important;
+  background: #100d3d;
+  z-index: 2;
+}
+.laserDot {
+  width: 10px;
+  height: 7px;
+  box-shadow: 0 0 12px 4px #f0403b;
+  border-radius: 50%;
+  background: #ffead0;
+  transition:
+    left 0.35s ease-out,
+    top 0.25s ease-out;
+}
+.object[data-kind='70'] {
+  width: 212px;
+  height: 212px;
+}
+.object[data-kind='71'] {
+  width: 88px;
+  height: 88px;
+}
+.object.species-honeyBear {
+  width: 163px;
+  height: 163px;
+}
+.object.species-bumble {
+  width: 75px;
+  height: 75px;
+}
+.gazette {
+  position: absolute;
+  inset: 0;
+  background: #0b2833;
+  color: #b8f5de;
+  white-space: normal !important;
+  line-height: 1.26;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3px;
+  font-size: 10px !important;
+}
+.gazette b {
+  color: #ffd084;
+  margin-bottom: 3px;
+}
+.fireflies {
+  animation: lightdance 9s ease-in-out infinite alternate;
+}
+@keyframes lightdance {
+  0% {
+    translate: -17px 7px;
+    opacity: 0.5;
+  }
+  52% {
+    translate: 21px -9px;
+    opacity: 1;
+  }
+  100% {
+    translate: 39px 12px;
+    opacity: 0.68;
+  }
+}
+.trotting .diode {
+  animation: blink 0.87s linear infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.critter.species-bumble .wings {
+  animation: flap 0.15s ease-in-out infinite alternate;
+}
+.critter.species-ribbonSnake.trotting .petHead {
+  animation: bodyStep 0.57s ease infinite;
+  --roll: 8deg;
+  --rise: 5px;
+}
+.chatOnly [data-action='traces'] {
+  display: none !important;
+}

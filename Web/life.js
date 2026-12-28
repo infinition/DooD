@@ -282,7 +282,8 @@ function routine(a) {
     schedule(a)
     return
   }
-  if (nimbo.inPod(a)) return
+  if (surprises.tick(a))return
+  if (!isWidget && nimbo.inPod(a)) return
   if (actors.length>1 && Math.random()<0.42 && duets.start(a)) return
   const pets = staged.filter(
     (p) => isAnimal(p.kind) && !p.locked && !p.napping && !p.ball && drag?.object !== p,
@@ -486,7 +487,7 @@ function addProp(stage, kind, x, y, item, owner = current()) {
     el.dataset.label = item.name
     el.dataset.sleep = t('sleepSymbol')
   }
-  el.title = item?.name || t(objects[kind])
+  el.title = item?.name || (kind===28 ? t('fruit'+(item?.fruit||0)) : t(objects[kind]))
   el.setAttribute('aria-label', el.title)
   stage.append(el)
   staged.push(obj)

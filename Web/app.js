@@ -277,6 +277,7 @@ window.boot = (args) => {
   }
   migrate()
   state.skyClock ??= true
+  state.traces ??= true
   let libraryChanged = false
   if (Array.isArray(args.libraryBots)) {
     const grants = new Set(args.libraryBots)
@@ -667,7 +668,7 @@ function popup() {
   </div>`
       : ''
   }
-  ${['auto', 'reduce', 'skyClock', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
+  ${['auto', 'reduce', 'skyClock', 'traces', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
     bridge && !state.chatOnly && state.edge
@@ -1078,6 +1079,7 @@ function action(key) {
     return resolveDocumentChoice(threadId(),id,mode)
   }
   if(key.startsWith('docDismiss:') && page==='chat')return resolveDocumentChoice(threadId(),key.slice(11),'dismiss')
+  if(key==='oddAction'){surprises.tick(actors[0],true);return}
   if(key==='nimbo')return nimbo.open(current())
   if(key==='myProfile')return openOwnerProfile()
   if(key.startsWith('shareOwner:'))return openOwnerProfile(key.slice(11))
@@ -1314,7 +1316,7 @@ function action(key) {
     menu = ''
   }
   if (k==='night')state.skyClock=false
-  if (['auto', 'skyClock', 'night', 'reduce', 'quietHours', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
+  if (['auto', 'skyClock', 'traces', 'night', 'reduce', 'quietHours', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
   if (k === 'toggleAI') {
     state.ai.enabled = !state.ai.enabled
     aiTestMessage = ''

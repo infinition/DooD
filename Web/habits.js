@@ -87,6 +87,10 @@ function trot(p, x, y, done) {
   }
 }
 function petStep(p) {
+  if([21,72].includes(p.kind)&&!p.napping&&actors[0]&&p.turn===2&&Math.random()<.54){
+    p.turn++
+    return chaseLight(p,actors[0])
+  }
   if (p.napping) {
     petSleep(p, false)
     p.turn = 0
@@ -180,7 +184,7 @@ function petActions(p) {
   const overlay = document.createElement('div')
   overlay.className = 'petActions'
   overlay.innerHTML = `<div class="shade"></div><aside class="popup"><h3>${esc(p.item.name)}</h3>
- ${['petting', 'fetch', 'onDood', p.napping ? 'wake' : 'nap', 'run', 'change', 'close'].map((k) => btn('animal:' + k, t(k), k)).join('')}</aside>`
+ ${['petting', 'fetch', ...([21,72].includes(p.kind)?['plugIn','chase']:[]), 'onDood', p.napping ? 'wake' : 'nap', 'run', 'change', 'close'].map((k) => btn('animal:' + k, t(k), k)).join('')}</aside>`
   document.body.append(overlay)
   const priorNap = p.napping
   releasePet(p)
@@ -204,6 +208,15 @@ function petActions(p) {
       return
     }
     const a = actors[0]
+    if(k==='plugIn'){
+      const station=staged.find(o=>[1,18,47].includes(o.kind))
+      trot(p,clamp((station?.x||a.x)+.05,.05,.95),.89,()=>{
+        if(!state.reduce)sparkle(p.el,'power')
+        petSleep(p,true)
+      })
+      return
+    }
+    if(k==='chase')return chaseLight(p,a)
     if (k === 'onDood') {
       wake(a)
       liftPet(p,a)
@@ -342,4 +355,29 @@ function followActor(a) {
     trackingFrame = requestAnimationFrame(tick)
   }
   trackingFrame = requestAnimationFrame(tick)
+}
+
+function chaseLight(p,a){
+  releasePet(p)
+  if(state.reduce)return trot(p,clamp(a.x+.07,.04,.96),.91)
+  const dot=document.createElement('span')
+  dot.className='laserDot'
+  a.stage.append(dot)
+  p.ball=dot
+  let i=0
+  function go(){
+    if(!dot.isConnected || p.ball!==dot)return
+    if(++i>4){
+      dot.remove()
+      p.ball=null
+      sparkle(p.el,'power')
+      return
+    }
+    const x=clamp(a.x+(i%2?.084:-.084)+Math.random()*.04,.045,.955)
+    const y=.83+Math.random()*.11
+    dot.style.left=x*100+'%'
+    dot.style.top=(y-.016)*100+'%'
+    trot(p,x,y,go)
+  }
+  go()
 }

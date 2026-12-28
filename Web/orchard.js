@@ -4,8 +4,8 @@ const TREE = 27,
   BOWL = 29,
   TABLE = 30,
   PERCH = 31
-function orchardArt(n, on) {
-  const pear = `<path d="M75 41Q68 16 92 10" fill="none" stroke="#624138" stroke-width="8"/><path d="M80 34Q90 2 128 23Q115 54 80 34" fill="#9bdd51"/><path d="M80 38C125 36 96 65 127 85C172 145 38 173 24 117C18 88 47 80 52 62Q57 33 80 38" fill="#ff7469"/><path d="M38 109Q40 99 53 94" stroke="#ffe0ab" stroke-width="9"/>`
+function orchardArt(n, on, item={}) {
+  const pear = item.fruit ? fruitDrawing(item.fruit) : `<path d="M75 41Q68 16 92 10" fill="none" stroke="#624138" stroke-width="8"/><path d="M80 34Q90 2 128 23Q115 54 80 34" fill="#9bdd51"/><path d="M80 38C125 36 96 65 127 85C172 145 38 173 24 117C18 88 47 80 52 62Q57 33 80 38" fill="#ff7469"/><path d="M38 109Q40 99 53 94" stroke="#ffe0ab" stroke-width="9"/>`
   if (n === PEAR) return pear
   if (n === TREE)
     return `<path d="M57 146Q84 108 37 64L48 55L76 85L99 38L116 45L93 96L104 148Z" fill="#875153"/><path d="M77 128L82 112" stroke="#e9a364"/>${round(37, 131, 84, 20, '#686092', 9)}<g class="env-swaySlow">${point(43, 63, 36, '#1c9579')}${point(114, 58, 39, '#238464')}${point(80, 40, 36, '#73cc63')}${point(78, 69, 32, '#43b379')}${on ? point(39, 51, 7, '#fff2b0') + point(99, 73, 6, '#ffb8ed') : group(14, 32, pear, 0.31) + group(61, 1, pear, 0.28) + group(98, 47, pear, 0.32)}</g>`
@@ -20,7 +20,7 @@ function orchardArt(n, on) {
 
 // Heights refer to the painted shelf, measured up from its floor contact in stage pixels.
 const shelfHeights = { 5: 82, 6: 66, 9: 144, 23: 143, 24: 94, 30: 140, 31: 167, 32: 146, 33: 132, 40: 82, 42: 145, 43: 56, 68: 145 }
-const canRest = (k) => [7, 8, 10, 11, 18, 28, 29, 34, 38, 49, 55, 69].includes(k) || isAnimal(k)
+const canRest = (k) => [7, 8, 10, 11, 18, 28, 29, 34, 38, 49, 55, 69, 71].includes(k) || isAnimal(k)
 function surfaceHeightFor(z) {
   if (!z) return 0
   const custom = Number(z.item?.surfaceHeight)
@@ -164,6 +164,7 @@ function feedPet(p, bowl) {
 function interactOrchard(obj, choice, targetPet = null) {
   const a = actors[0]
   if (!a) return
+  if(choice==='watchBees')return surprises.play(a,14,obj)
   if (choice === 'climb') {
     liftPet(
       targetPet || staged.find((z) => isAnimal(z.kind) && !z.locked),
@@ -189,26 +190,30 @@ function interactOrchard(obj, choice, targetPet = null) {
         [{ transform: 'rotate(0)' }, { transform: 'rotate(-73deg)' }, { transform: 'rotate(0)' }],
         { duration: 730 },
       )
-    if (choice === 'harvest') {
+    if (choice === 'harvest'||choice==='gatherHoney') {
       if (current().items.length >= 48) {
         toast(t('limit'))
         return
       }
       if (obj.on) return
       const item = {
-        kind: PEAR,
+        kind: obj.kind===70?71:PEAR,
+        pickedAt:Date.now(),fruit:obj.item?.fruit||0,
         x: clamp(obj.x + (obj.x > a.x ? -0.039 : 0.039), 0.035, 0.965),
         y: obj.y - 0.29,
       }
       current().items.push(item)
-      addProp(a.stage, PEAR, item.x, item.y, item)
+      addProp(a.stage, item.kind, item.x, item.y, item)
       fallToFloor(staged.at(-1), false)
+      if(obj.item)obj.item.bloomAt=Date.now()+1000*(75+Math.floor(Math.random()*105))
+      else obj.bloomAt=Date.now()+90000
       toggleProp(obj)
-    } else if (choice === 'eatPear') {
+    } else if (choice === 'eatPear'||choice==='tasteHoney') {
       current().items = current().items.filter((i) => i !== obj.item)
       staged.splice(staged.indexOf(obj), 1)
       obj.el.remove()
     } else if (choice === 'waterTree' || choice === 'fillBowl') {
+      if(choice==='waterTree'&&obj.item){obj.item.fruit=surprises.fruit(obj.item.fruit);delete obj.item.bloomAt}
       if (obj.on === (choice === 'waterTree')) toggleProp(obj)
     } else if (choice === 'shakeTree' && !state.reduce) {
       obj.el.animate([{ rotate: '0deg' }, { rotate: '-6deg' }, { rotate: '5deg' }, { rotate: '0deg' }], {
@@ -227,6 +232,8 @@ function objectChoices(obj) {
   let choices = {
     [TREE]: [obj.on ? 'waterTree' : 'harvest', 'shakeTree'],
     [PEAR]: ['eatPear'],
+    70:obj.on?['watchBees']:['watchBees','gatherHoney'],
+    71:['tasteHoney'],
     [BOWL]: obj.on ? (pet ? ['feedPet'] : []) : ['fillBowl'],
     [TABLE]: pet ? ['climb'] : [],
     [PERCH]: pet ? ['climb'] : [],
@@ -239,7 +246,7 @@ function objectChoices(obj) {
   const shortcut={0:'goMemory',13:'goWatch',32:bridge&&!isEdge?'readIndex':'seeFiles',52:'goAgenda',53:'goInbox',54:'goInbox',55:'goInbox',56:'seeFiles',57:'goAgenda',68:'goMemory',69:'goAgenda'}[obj.kind]
   if(shortcut)choices=['useObject',shortcut,...(choices||[])]
   if (!choices?.length) return false
-  if (!shortcut && ![TREE,PEAR,BOWL].includes(obj.kind)) choices.unshift('useObject')
+  if (!shortcut && ![TREE,PEAR,BOWL,70,71].includes(obj.kind)) choices.unshift('useObject')
   const buttons = []
   for (const k of choices) {
     if ((k === 'climb' || k === 'feedPet') && freePets.length > 1) {

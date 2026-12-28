@@ -235,6 +235,7 @@ const daily = (() => {
       cancel(o.reserved)
     }
     if (manual) wake(a)
+    if (o.kind === 43 && !isWidget && !isEdge) return surprises.play(a, 20, o, manual)
     const chain = pathFor(o, staged)
     let carried = null
     const go = (i) => {
@@ -311,8 +312,8 @@ const daily = (() => {
           const pet = staged.find((p) => isAnimal(p.kind) && !p.locked)
           if (pet) feedPet(pet, obj)
         }
-        if (manual && i === 0 && ![18, 27, 28, 29, 30, 31].includes(k)) toggleProp(obj, true, true)
-        else if (!state.reduce && !obj.on && ![18, 27, 28, 29, 30, 31].includes(k)) {
+        if (manual && i === 0 && ![18, 27, 28, 29, 30, 31, 70, 71].includes(k)) toggleProp(obj, true, true)
+        else if (!state.reduce && !obj.on && ![18, 27, 28, 29, 30, 31, 70, 71].includes(k)) {
           const svg = obj.el.querySelector('svg')
           const lit = document.createElement('span')
           lit.className = 'propMoment'
@@ -463,6 +464,9 @@ const daily = (() => {
     walk(a, goal.x, goal.y)
   }
   return {
+    begin,
+    play,
+    gesture,
     seed,
     traits,
     trait,

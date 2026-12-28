@@ -1,5 +1,5 @@
 'use strict'
-const worlds = ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen', 'skyFlat', 'starship', 'scrapYard', 'alienHouse', 'polarBase', 'spaceMotel', 'reefHome', 'moonDeck', 'paperOffice', 'turboGarage']
+const worlds = ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen', 'skyFlat', 'starship', 'scrapYard', 'alienHouse', 'polarBase', 'spaceMotel', 'reefHome', 'moonDeck', 'paperOffice', 'turboGarage', 'honeyWood']
 const objects = [
   'vat',
   'terminal',
@@ -31,6 +31,7 @@ const objects = [
   'moonTree', 'moonPear', 'petBowl', 'podTable', 'petTower',
   'bookshelf', 'aquarium', 'coffee', 'synth', 'beanbag', 'jukebox', 'globe', 'skateboard',
   'dreamBed', 'mistBath', 'sockWash', 'floorBot', 'prism', 'swing', 'rift', 'molecule', 'twinVat', 'zeroG', 'timeLoop', 'beamPad', 'planBoard', 'keyMill', 'postBox', 'dialPod', 'paperPod', 'dayWheel', 'octo', 'triclops', 'puff', 'tinyRex', 'shellTown', 'sproutling', 'bubbleFish', 'crumb', 'microCity', 'thinkVend', 'filesPod', 'sleepClock',
+  'apiary','honeyJar','circuitPup','copperSquirrel','honeyBear','nightOwl','bumble','webster','ribbonSnake',
 ]
 function gradient(id, ...stops) {
   return `<linearGradient id="${id}" x2="0" y2="1">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`
@@ -52,6 +53,7 @@ function landscape(n, wide = false) {
   let seed = 173 + n
   const rand = (m) => ((seed = (seed * 16807) % 2147483647) / 2147483647) * m
   const oval = (x, y, w, h, c) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
+  if(n===16)return forestSky(wide,id,rand)
   if(n>=6 && n<worlds.length)return frontier(n,wide,id,rand)
   const colors = [
     ['#17153e', '#494d95', '#fe9b96', '#475078', '#21243d'],

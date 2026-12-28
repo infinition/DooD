@@ -41,7 +41,7 @@ function loadDecorContext() {
   ctx.locales = { en, fr }
   ctx.t = (k) => (ctx.locales[ctx.state.lang] && ctx.locales[ctx.state.lang][k]) || k
   const vmCtx = vm.createContext(ctx)
-  for (const file of ['frontier.js','inventions.js','behavior.js','worlds.js', 'decor.js', 'pods.js', 'vector.js', 'exchange.js', 'life.js', 'orchard.js']) {
+  for (const file of ['woods.js','surprises.js','frontier.js','inventions.js','behavior.js','worlds.js', 'decor.js', 'pods.js', 'vector.js', 'exchange.js', 'life.js', 'orchard.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../Web', file), 'utf8'), vmCtx)
   }
   vmCtx._objects = [...vm.runInContext('objects', vmCtx)]
@@ -200,7 +200,7 @@ test('furnitureArt renders CRT, rug, fridge, stove, mat and punching bag cleanly
 test('new pod worlds 3..5 and presence levels work cleanly without shifting 0..2', () => {
   const ctx = loadDecorContext()
   const worlds = [...vm.runInContext('worlds', ctx)]
-  assert.equal(worlds.length,16)
+  assert.equal(worlds.length,17)
   assert.deepEqual(worlds.slice(0,6), ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen'])
   for (let i = 0; i < worlds.length; i++) {
     assert.match(ctx.landscape(i), /<svg class="scenery"/)
