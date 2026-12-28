@@ -252,30 +252,99 @@ function capabilityControls(bot, targetKey) {
   </div>`
 }
 let expandedBotOptions = null
+let editingAboutBotId = ''
+function groupBotCreations(bot) {
+  const list = Array.isArray(bot?.creations) ? bot.creations.filter((c) => c?.path) : []
+  if (!list.length) return []
+  const byFolder = new Map()
+  const singles = []
+  for (const item of list) {
+    const slash = item.path.indexOf('/')
+    if (slash > 0) {
+      const folder = item.path.slice(0, slash)
+      if (!byFolder.has(folder)) byFolder.set(folder, [])
+      byFolder.get(folder).push(item)
+    } else {
+      singles.push(item)
+    }
+  }
+  const out = []
+  for (const [folder, items] of byFolder.entries()) {
+    if (items.length >= 3) {
+      const rank = (p) =>
+        /(?:^|\/)(?:readme|index|main|app)\./i.test(p) ? 0 : /\.(?:html|md|py|js|ts|swift|rs)$/i.test(p) ? 1 : 2
+      const keyFiles = items
+        .slice()
+        .sort((a, b) => rank(a.path) - rank(b.path) || (b.at || 0) - (a.at || 0))
+        .slice(0, 6)
+      out.push({ kind: 'project', folder, count: items.length, at: items[0]?.at || 0, keyFiles })
+    } else {
+      for (const it of items) singles.push(it)
+    }
+  }
+  for (const it of singles) out.push({ kind: 'file', path: it.path, at: it.at || 0 })
+  return out.sort((a, b) => (b.at || 0) - (a.at || 0))
+}
+function renderCreationsSection(bot) {
+  const grouped = groupBotCreations(bot)
+  if (!grouped.length) return ''
+  const rows = grouped
+    .map((entry) => {
+      if (entry.kind === 'project') {
+        const sub = entry.keyFiles
+          .map(
+            (f) =>
+              `<li><span title="${esc(f.path)}">${esc(f.path.slice(entry.folder.length + 1))}</span>${bridge ? btn('revealFile:' + bot.id + ':' + encodeURIComponent(f.path), t('open'), 'open', 'chipBtn') : ''}</li>`,
+          )
+          .join('')
+        return `<details class="creationProject"><summary><span class="creationProjHead"><strong>${esc(entry.folder)}/</strong><small>${esc(t('filesCount').replace('{n}', entry.count.toLocaleString(state.lang)))}</small></span>${bridge ? btn('revealFile:' + bot.id + ':' + encodeURIComponent(entry.folder), t('openFolder'), 'openFolder', 'chipBtn') : ''}</summary><ul class="creationSubList">${sub}</ul></details>`
+      }
+      return `<div class="creationItem"><span title="${esc(entry.path)}">${esc(entry.path)}</span>${bridge ? btn('revealFile:' + bot.id + ':' + encodeURIComponent(entry.path), t('open'), 'open', 'chipBtn') : ''}</div>`
+    })
+    .join('')
+  return `<h4>${t('creationsTitle')} ${btn('clearCreations:' + bot.id, t('clearKey'), 'clearKey', 'chipBtn')}</h4><div class="creationsList">${rows}</div>`
+}
+function renderPodThumbList(c) {
+  const rows = []
+  for (const a of c.animals) {
+    const thumb = typeof prop === 'function' && a.kind !== undefined ? prop(a.kind, false, a.config) : ''
+    rows.push(
+      `<li><span class="podMiniThumb">${thumb}</span><span class="podMiniLabel"><strong>${esc(a.name)}</strong><small>${esc(a.species)}</small></span></li>`,
+    )
+  }
+  for (const it of c.items) {
+    const thumb = typeof prop === 'function' && it.kind !== undefined ? prop(it.kind, false) : ''
+    rows.push(
+      `<li><span class="podMiniThumb">${thumb}</span><span class="podMiniLabel"><span>${esc(it.name)}</span><small class="podMiniCount">× ${it.count.toLocaleString(state.lang)}</small></span></li>`,
+    )
+  }
+  return rows.length ? `<ul class="podThumbList">${rows.join('')}</ul>` : `<p>${esc(t('emptyRoom'))}</p>`
+}
 function profile(tasks, watchersHTML = '') {
   const bots = recipients.map(byID)
   const contexts = bots.map(podContext)
+  const singleBot = bots.length === 1 ? bots[0] : null
+  const isEditingAbout = Boolean(singleBot && editingAboutBotId === singleBot.id)
   const list = contexts
     .map((c, i) => {
       const bot = bots[i]
+      if (detailView === 'library') {
+        return `<article class="about">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}${renderPodThumbList(c)}</article>`
+      }
+      if (isEditingAbout && i === 0) {
+        return `<div class="aboutEditCard" data-bot="${esc(bot.id)}">
+         <label>${t('name')}<input id="inlineBotName" maxlength="24" value="${esc(bot.name)}"></label>
+         <label>${t('doodRole')}<input id="inlineBotRole" maxlength="60" value="${esc(bot.role || '')}" placeholder="${esc(typeof defaultRole === 'function' ? defaultRole(bot) : '')}"></label>
+         <label>${t('doodPrompt')}<textarea id="inlineBotPrompt" rows="4" maxlength="2000" placeholder="${esc(t('promptPlaceholder'))}">${esc(bot.prompt || bot.soul?.identity || '')}</textarea></label>
+         <div class="aiActions">${btn('saveAbout:' + bot.id, t('save'), 'save', 'primary')}${btn('cancelAbout', t('cancel'), 'cancel')}</div>
+        </div>`
+      }
       const role = typeof defaultRole === 'function' ? defaultRole(bot) : ''
-      const items =
-        detailView === 'activity'
-          ? [role, c.personality, c.habitat, ...c.animals.map((a) => a.name)].filter(Boolean).join(' · ')
-          : [
-              ...c.animals.map((a) => a.name + ' · ' + a.species),
-              ...c.items.map((it) => it.name + ' × ' + it.count.toLocaleString(state.lang)),
-            ].join('\n') || t('emptyRoom')
+      const items = [role, c.personality, c.habitat, ...c.animals.map((a) => a.name)].filter(Boolean).join(' · ')
       const soul = typeof botSoul === 'function' ? botSoul(bot) : null
-      const soulPieces =
-        detailView === 'activity'
-          ? [soul?.identity, soul?.style, soul?.rules, bot.prompt?.trim()].filter(Boolean)
-          : []
-      const promptNote =
-        soulPieces.length
-          ? `<small class="promptSnippet">${esc(soulPieces.join('\n'))}</small>`
-          : ''
-      return `<article class="about ${detailView === 'activity' ? 'briefAbout' : ''}">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p>${promptNote}</article>`
+      const soulPieces = [soul?.identity, soul?.style, soul?.rules, bot.prompt?.trim()].filter(Boolean)
+      const promptNote = soulPieces.length ? `<small class="promptSnippet">${esc(soulPieces.join('\n'))}</small>` : ''
+      return `<article class="about briefAbout">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p>${promptNote}</article>`
     })
     .join('')
   const singleCaps =
@@ -305,15 +374,17 @@ function profile(tasks, watchersHTML = '') {
           return `<h4>${t('memory')}</h4><div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps"><select id="memScope" aria-label="${t('memScope')}" class="chipToggle"><option value="private">${t('memPrivate')}</option>${b.workspace?`<option value="project">${t('memProject')}</option>`:''}<option value="shared">${t('memShared')}</option></select>${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}`
         })()
       : ''
+  const creationsHTML = detailView === 'library' && singleBot ? renderCreationsSection(singleBot) : ''
   const isArchived = !!state.threads[threadId()]?.archived
   return `<div class="detailTop"><div class="detailLeftOps">${btn('archiveThread:' + threadId(), icon('archive'), isArchived ? 'unarchiveThread' : 'archiveThread', 'square')}${ib('erase', 'clearThread')}</div>${ib('close', 'plan')}</div>
  <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
- <h3>${esc(compactName(recipients))}</h3>
+ <div class="profileNameRow"><h3>${esc(compactName(recipients))}</h3>${singleBot ? btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</div>
  <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
  ${detailView==='memory' && bots.length===1 && !isEdge ? btn('shareOwner:'+bots[0].id,icon('person')+t('ownerAccess'),'ownerAccess','roomLink'):''}
  ${detailView==='library' && bots.length===1 && !isEdge ? btn('nimboBook',icon('nimbo')+t('nimboTitle'),'nimboTitle','roomLink'):''}
  ${detailView==='library' && bots.length===1 && bridge && !isEdge ? btn('documents',icon('plan')+t('docTitle'),'docTitle','roomLink'):''}
- ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}`}
+ ${creationsHTML}
+ ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}${detailView === 'activity' && singleBot && !isEditingAbout ? ' ' + btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</h4>${list}`}
  ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML}${singleCaps}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
 }

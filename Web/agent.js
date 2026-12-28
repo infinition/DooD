@@ -2224,6 +2224,19 @@ function streamIntoThread(threadObj, key, bot, streamId, delta) {
   }
 }
 
+function recordBotCreation(bot, rawPath) {
+  if (!bot || !rawPath) return
+  const ws = String(bot.workspace || '').replace(/\/+$/, '')
+  let rel = String(rawPath).trim()
+  if (ws && rel.startsWith(ws + '/')) rel = rel.slice(ws.length + 1)
+  rel = rel.replace(/^\.\//, '').replace(/^\/+/, '')
+  if (!rel || /(?:^|\/)(?:\.venv|node_modules|__pycache__|\.git|\.pytest_cache|\.DS_Store)(?:\/|$)/.test(rel)) return
+  bot.creations = [
+    { path: rel, at: Date.now() },
+    ...(Array.isArray(bot.creations) ? bot.creations.filter((c) => c?.path && c.path !== rel) : []),
+  ].slice(0, 80)
+}
+
 function summarizeToolActivity(bot, name, args) {
   if (name === 'web_search') return t('webSearching').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || '', 64))
   if (name === 'web_fetch') return t('webFetching').replace('{name}', bot.name).replace('{url}', shortSpeech(args.url || '', 64))
@@ -2788,6 +2801,9 @@ async function executeAgentTool(name, args, ctx) {
     if(res?.ok && name==='forget_memory')excludeFactSource(args.id)
     if (name === 'remember_fact' || name === 'forget_memory') {
       requestMemories(bot.id)
+    }
+    if (res?.ok && (name === 'write_file' || name === 'edit_file')) {
+      recordBotCreation(bot, res.path || args.path || '')
     }
     if (typeof reactToAgentTool === 'function') reactToAgentTool(bot.id, name, res?.ok !== false)
     if (pill) {

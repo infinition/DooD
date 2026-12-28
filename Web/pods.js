@@ -109,10 +109,13 @@ function podContext(bot) {
         coat: coats[item.coat],
         pattern: t(patterns[item.pattern]),
         accessory: t(collars[item.collar]),
+        kind: item.kind,
+        config: item,
       })
     } else {
       const key = t(objects[item.kind])
-      things.set(key, (things.get(key) || 0) + 1)
+      const prev = things.get(key)
+      things.set(key, { kind: item.kind, count: (prev?.count || 0) + 1 })
     }
   }
   return {
@@ -120,7 +123,7 @@ function podContext(bot) {
     personality: t(moods[bot.mood]),
     habitat: t(worlds[bot.room]),
     animals,
-    items: [...things].map(([name, count]) => ({ name, count })),
+    items: [...things].map(([name, info]) => ({ name, count: info.count, kind: info.kind })),
     active: inv.filter((item) => item.on && !isAnimal(item.kind)).map((item) => t(objects[item.kind])),
   }
 }

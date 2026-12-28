@@ -288,6 +288,21 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       present()
       main.callAsyncJavaScript(
         "window.openFromWidget?.(val)", arguments: ["val": value], in: nil, in: .page)
+    case "revealFile":
+      guard capture == nil,
+        let d = value.data(using: .utf8),
+        let req = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+        let botId = req["botId"] as? String,
+        let rawPath = req["path"] as? String,
+        let bot = storedBot(botId),
+        let ws = bot["workspace"] as? String, ws.hasPrefix("/")
+      else { return }
+      let root = URL(fileURLWithPath: ws).resolvingSymlinksInPath().standardizedFileURL
+      let target = URL(fileURLWithPath: ToolRunner.resolvePath(rawPath, workspace: root.path))
+        .resolvingSymlinksInPath().standardizedFileURL
+      if ToolAccess.inside(target, root: root), FileManager.default.fileExists(atPath: target.path) {
+        NSWorkspace.shared.activateFileViewerSelecting([target])
+      }
     case "lang":
       if locale != value, locales[value] != nil {
         locale = value
@@ -930,10 +945,6 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       }
       return
     }
-    if !window.isVisible {
-      present()
-      return
-    }
     let anchor = sender.window?.frame ?? NSRect(
       x: NSEvent.mouseLocation.x - 14, y: (NSScreen.main?.visibleFrame.maxY ?? 800), width: 28,
       height: 24)
@@ -944,11 +955,21 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     edge.toggleMenuBar(anchor: anchor, on: display)
   }
 
+  @objc private func toggleWidgetFromMenu() {
+    main?.evaluateJavaScript("action('toggleWidget')")
+  }
+
   private func buildStatusMenu() -> NSMenu? {
     guard let dict = locales[locale] else { return nil }
     let menu = NSMenu()
     let open = menu.addItem(withTitle: dict["open"]!, action: #selector(present), keyEquivalent: "")
     open.target = self
+    if let widgetTitle = dict["toggleWidget"] {
+      let wItem = menu.addItem(
+        withTitle: widgetTitle, action: #selector(toggleWidgetFromMenu), keyEquivalent: "")
+      wItem.target = self
+      wItem.state = desktopWidget.isVisible ? .on : .off
+    }
     let float = menu.addItem(
       withTitle: dict["float"]!, action: #selector(togglePet), keyEquivalent: "")
     float.target = self

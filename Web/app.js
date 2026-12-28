@@ -1036,6 +1036,59 @@ function action(key) {
     render()
     return
   }
+  if (k === 'editAbout') {
+    detailView = 'activity'
+    editingAboutBotId = editingAboutBotId === arg ? '' : arg
+    if (page === 'chat') {
+      refreshInbox()
+      $('#inlineBotName')?.focus()
+    }
+    return
+  }
+  if (k === 'cancelAbout') {
+    editingAboutBotId = ''
+    if (page === 'chat') refreshInbox()
+    return
+  }
+  if (k === 'saveAbout') {
+    const target = byID(arg)
+    if (target) {
+      const nextName = ($('#inlineBotName')?.value || '').trim().slice(0, 24)
+      const nextRole = ($('#inlineBotRole')?.value || '').trim().slice(0, 60)
+      const nextPrompt = ($('#inlineBotPrompt')?.value || '').trim().slice(0, 2000)
+      if (nextName) target.name = nextName
+      target.role = nextRole
+      target.prompt = nextPrompt
+      if (target.soul) {
+        target.soul.role = nextRole
+        target.soul.prompt = nextPrompt
+        delete target.soul.identity
+      }
+      editingAboutBotId = ''
+      save()
+      if (page === 'chat') render()
+      else refreshInbox()
+    }
+    return
+  }
+  if (k === 'revealFile') {
+    const sep2 = arg.indexOf(':')
+    if (sep2 > 0) {
+      const botId = arg.slice(0, sep2)
+      const rel = decodeURIComponent(arg.slice(sep2 + 1))
+      post('revealFile', JSON.stringify({ botId, path: rel }))
+    }
+    return
+  }
+  if (k === 'clearCreations') {
+    const target = byID(arg)
+    if (target) {
+      target.creations = []
+      save()
+      if (page === 'chat') refreshInbox()
+    }
+    return
+  }
   if (['follow', 'resetZoom', 'fit', 'focus', 'zoomIn', 'zoomOut', 'panLeft', 'panRight'].includes(k)) {
     lens.command(k)
     return

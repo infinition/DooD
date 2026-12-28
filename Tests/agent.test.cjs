@@ -1185,3 +1185,34 @@ test('RAG sources deduplicate across multi-step library_search, move under final
     assert.equal(ctx.personalDocumentRequest(phrase), true, `Expected match: ${phrase}`)
   }
 })
+
+test('recordBotCreation ignores build/venv noise and nimbo.generateFresh stays opt-in and tool-less', async () => {
+  const seen = []
+  const { ctx, state } = sandbox((req) => {
+    seen.push(req)
+    return { text: 'Ce matin sur Nimbo \u2014 les nuages avaient le goût de menthe.' }
+  })
+  const bot = state.bots[0]
+  bot.workspace = '/Users/test/dev'
+  ctx.recordBotCreation(bot, '/Users/test/dev/http-log-report/logreport/cli.py')
+  ctx.recordBotCreation(bot, '/Users/test/dev/http-log-report/.venv/lib/site.py')
+  ctx.recordBotCreation(bot, '/Users/test/dev/http-log-report/node_modules/pkg/index.js')
+  ctx.recordBotCreation(bot, '/Users/test/dev/rapport.html')
+  assert.deepEqual(
+    [...bot.creations.map((c) => c.path)],
+    ['rapport.html', 'http-log-report/logreport/cli.py'],
+  )
+
+  const lore = runInNewContext('nimbo', ctx)
+  // Opt-in: without liveAI enabled, non-forced call does nothing (zero tokens)
+  assert.equal(await lore.generateFresh(bot, false), null)
+  assert.equal(seen.length, 0)
+
+  // Forced call writes one clean custom entry with zero tools and zero em dashes
+  const entry = await lore.generateFresh(bot, true)
+  assert.equal(seen.length, 1)
+  assert.deepEqual(seen[0].tools, [])
+  assert.equal(entry.custom, true)
+  assert.ok(!entry.text.includes('\u2014'))
+  assert.equal(lore.text(entry), entry.text)
+})
