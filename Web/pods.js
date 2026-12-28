@@ -183,10 +183,11 @@ function makeAnimal(kind, index = -1) {
  ${[
    ['pattern', patterns],
    ['collar', collars],
+   ['temper', ['temperAuto', ...daily.traits.map(x=>'temper_'+x)]],
  ]
    .map(
      ([key, values]) =>
-       `<label>${t(key)}<select name="${key}">${values.map((v, i) => `<option value="${i}" ${i === petDraft[key] ? 'selected' : ''}>${t(v)}</option>`).join('')}</select></label>`,
+       `<label>${t(key)}<select name="${key}">${values.map((v, i) => `<option value="${i}" ${i === (key==='temper'?(petDraft.temper??-1)+1:petDraft[key]) ? 'selected' : ''}>${t(v)}</option>`).join('')}</select></label>`,
    )
    .join('')}
  <div class="bottom"><button class="cancel">${t('cancel')}</button><button class="primary">${t(index < 0 ? 'adopt' : 'save')}</button></div></aside>`
@@ -209,7 +210,7 @@ function makeAnimal(kind, index = -1) {
   overlay.querySelectorAll('select').forEach(
     (el) =>
       (el.onchange = () => {
-        petDraft[el.name] = +el.value
+        petDraft[el.name] = +el.value - (el.name==='temper'?1:0)
         preview()
       }),
   )
@@ -374,7 +375,7 @@ function setupCamera(stage) {
     cam.y = origin.y - dy / (560 * cam.scale)
     apply()
   })
-  stage.onpointerup = stage.onpointercancel = () => (origin = null)
+  stage.onlostpointercapture = stage.onpointerup = stage.onpointercancel = (e) => {if(e.target===stage) origin=null}
   stage.addEventListener(
     'click',
     (e) => {

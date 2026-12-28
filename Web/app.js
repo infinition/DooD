@@ -1240,7 +1240,7 @@ function action(key) {
     return
   }
   if (['follow', 'resetZoom', 'fit', 'focus', 'zoomIn', 'zoomOut', 'panLeft', 'panRight'].includes(k)) {
-    lens.command(k)
+    lens?.command(k)
     return
   }
   if(visitAction(k))return
@@ -1721,6 +1721,7 @@ function action(key) {
   }
   if (['pet', 'play', 'sleep', 'wake'].includes(k)) {
     const a = actors.find((a) => a.bot === current())
+    if(!a?.el.isConnected)return
     if (k === 'sleep') {
       stop(a)
       a.nap = false
@@ -2013,3 +2014,5 @@ window.showDrawer = (selection, fromMenuBar = false, threadKey = '') => {
     openThread(JSON.stringify({ recipients: threadKey.split('_') }))
   else enterChat(selection)
 }
+
+window.addEventListener('blur',()=>drag?.abort())

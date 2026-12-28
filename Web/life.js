@@ -11,6 +11,9 @@ const positions = new WeakMap()
 function clearLife() {
   document.querySelector('.objectChoice')?.close()
   duets.clear()
+  cancelAnimationFrame(nextFrame)
+  nextFrame=0
+  document.querySelector('.petEditor')?.remove()
   clearTimeline()
   clearVisit()
   portraitObserver?.disconnect()
@@ -21,6 +24,8 @@ function clearLife() {
   cameraObserver?.disconnect()
   for (const a of actors) {
     clearTimeout(a.timer)
+    a.finishReach?.()
+    daily.release(a)
     clearTimeout(a.reaction)
     if (!a.guest && !a.social && !a.busy && a.stage.dataset.view) {
       const xy = positions.get(a.bot) || {}
@@ -41,8 +46,11 @@ function setAppActive(flag) {
   appActive = next
   document.body.classList.toggle('bgIdle', !appActive && !isWidget && !isPet)
   if (!appActive && !isWidget && !isPet) {
+    drag?.abort()
+    duets.clear()
     creaturePause(true)
     for (const a of actors) {
+      daily.cancel(a)
       clearTimeout(a.timer)
       a.motion?.pause()
     }
@@ -66,7 +74,7 @@ window.setLowPower = setLowPower
 function setVisible(flag) {
   if (visible === flag) return
   visible = flag
-  if(!flag)duets.clear()
+  if(!flag){drag?.abort();duets.clear()}
   creaturePause(!flag || (!appActive && !isWidget && !isPet))
   if (page === 'timeline') timelineVisibility(flag)
   if(flag&&groupForScene()&&($('.visitBar')||$('.miniRoom')))playReplies(groupForScene(),250)
@@ -77,6 +85,7 @@ function setVisible(flag) {
       followActor(a)
       if (!a.motion) schedule(a)
     } else {
+      daily.cancel(a)
       clearTimeout(a.timer)
       a.motion?.pause()
     }
@@ -87,7 +96,7 @@ function presenceFactor() {
 }
 function schedule(a, delay) {
   clearTimeout(a.timer)
-  if (!visible || !state.auto || a.duet || a.social || a.busy || a.bot.sleep || !actors.includes(a) || a === drag?.actor) return
+  if (!daily.enabled() || !state.auto || a.scene || daily.working(a) || a.motion || a.duet || a.social || a.busy || a.bot.sleep || !actors.includes(a) || a === drag?.actor) return
   const base = a.nap
     ? 15000 + Math.random() * 18000
     : [4300, 8900, 3300, 7400][a.bot.mood] + Math.random() * 5700
@@ -106,6 +115,9 @@ function updateSleep(a) {
   a.el.classList.remove('walking')
 }
 function stop(a) {
+  if(!a)return
+  daily.release(a)
+  a.finishReach?.()
   if (a.bot) detachShelf(a)
   if(a.duet)duets.end(a.duet)
   if (a.partner) {
@@ -117,8 +129,8 @@ function stop(a) {
   if (a.motion) {
     const r = a.el.getBoundingClientRect(),
       box = a.stage.getBoundingClientRect()
-    a.x = (r.left + r.width / 2 - box.left) / box.width
-    a.y = (r.bottom - box.top) / box.height
+    a.x = (r.left + r.width / 2 - box.left) / (box.width || 1)
+    a.y = (r.bottom - box.top) / (box.height || 1)
     a.motion.onfinish = null
     a.motion.cancel()
     a.motion = null
@@ -221,6 +233,7 @@ function walk(a, x, y, arrive, maxTime = 4900) {
   )
   followActor(a)
   a.motion.onfinish = () => {
+    if(!a.el.isConnected || !actors.includes(a))return
     a.x = x
     a.y = y
     position(a)
@@ -240,6 +253,7 @@ function available(a, x, y) {
   })
 }
 function routine(a) {
+  if(!daily.enabled()||!actors.includes(a)||a.scene||a.duet||daily.working(a)||!state.auto||a.social||a.bot.sleep||a.motion)return
   if (a.nap) {
     a.nap = false
     a.steps = 0
@@ -250,13 +264,13 @@ function routine(a) {
   }
   a.steps++
   if (a.steps >= [7, 5, 9, 4][a.bot.mood] || (state.night && a.steps >= 2)) {
-    const sofa = staged.find((p) => p.kind === 6 || p.kind === 14)
+    const sofa = staged.find((p) => daily.restKinds.includes(p.kind) && !p.reserved)
     const rest = () => {
       a.nap = true
       updateSleep(a)
       schedule(a)
     }
-    if (sofa) walk(a, sofa.x, Math.max(0.63, sofa.y - 0.045), rest)
+    if (sofa) walk(a, sofa.x, clamp(sofa.y + .012,.73,.96), rest)
     else rest()
     return
   }
@@ -266,7 +280,7 @@ function routine(a) {
     return
   }
   if (nimbo.inPod(a)) return
-  if (page==='home' && Math.random()<0.34 && duets.start(a)) return
+  if (actors.length>1 && Math.random()<0.42 && duets.start(a)) return
   const pets = staged.filter(
     (p) => isAnimal(p.kind) && !p.locked && !p.napping && !p.ball && drag?.object !== p,
   )
@@ -277,36 +291,21 @@ function routine(a) {
     a.steps = turns
     return
   }
-  const obj = pick(
-    staged.filter(
-      (p) => p.kind < 27 && !isAnimal(p.kind) && p !== drag?.object && p !== a.last && Math.abs(a.x - p.x) < 0.32,
-    ),
-  )
-  if (obj && a.steps % 2 === 0) {
-    a.last = obj
-    interactWithProp(a, obj, false)
-  } else {
-    const goal = landing(
-      a,
-      clamp(a.x + (Math.random() < 0.5 ? 1 : -1) * (0.08 + Math.random() * 0.15), 0.066, 0.934),
-      0.79 + Math.random() * 0.15,
-    )
-    walk(a, goal.x, goal.y)
-  }
+  daily.routine(a)
 }
 function reactToAgentTool(botId, toolName, ok = true) {
   if (state.reduce || (page !== 'home' && page !== 'pods')) return
   const actor = actors.find((a) => a.bot.id === botId)
-  if (!actor || actor.drag || actor.bot.sleep) return
+  if (!actor || actor===drag?.actor || actor.bot.sleep) return
   if(actor.duet)duets.end(actor.duet)
-  const preferred =
+  const preferred = {library_search:[32,0,CRT],ask_dood:[55,52,CRT],schedule_mission:[57,52,CRT],write_file:[53,56,1],read_extract:[32,1,CRT],run_shell:[1,53,CRT]}[toolName] || (
     toolName === 'web_search' || toolName === 'web_fetch'
       ? [13, 1, CRT]
       : toolName === 'recall_memory' || toolName === 'remember_fact' || toolName === 'forget_memory'
         ? [0, CRT, 1]
-        : [1, CRT, 9]
+        : [1, CRT, 9])
   const target = preferred
-    .map((k) => staged.find((p) => p.kind === k && !p.drag))
+    .map((k) => staged.find((p) => p.kind === k && p!==drag?.object))
     .find(Boolean)
   if (target) {
     walk(actor, clamp(target.x + (actor.x < target.x ? -0.055 : 0.055), 0.07, 0.93), clamp(target.y + 0.02, 0.62, 0.94))
@@ -438,13 +437,13 @@ function environmentFX(obj) {
   }
   setTimeout(() => fx.remove(), 2450)
 }
-function toggleProp(obj, persist = true) {
+function toggleProp(obj, persist = true, subtle = false) {
   obj.on = !obj.on
   const owner = obj.owner || current()
   obj.el.innerHTML =
     prop(obj.kind, obj.on, obj.item) + (obj.kind === CRT && typeof tubeDisplay === 'function' ? tubeDisplay(owner) : '')
   obj.el.classList.toggle('powered', obj.on)
-  if (!state.reduce) {
+  if (!state.reduce && !subtle) {
     const svg = obj.el.querySelector('svg')
     if (svg && obj.kind !== FRIDGE && obj.kind !== RUG && obj.kind !== MAT && obj.kind !== BAG) {
       svg.animate(
@@ -464,72 +463,6 @@ function toggleProp(obj, persist = true) {
     refreshContext()
     save()
   }
-}
-function interactWithProp(a, obj, manual = false) {
-  if (!a || !obj || !staged.includes(obj)) return
-  const cue = () => (typeof objectCue === 'function' ? objectCue(obj.kind) : t('use' + obj.kind))
-  if (obj.kind === MAT) {
-    walk(a, obj.x, clamp(obj.y - 0.015, 0.72, 0.94), () => {
-      if (!staged.includes(obj) || obj === drag?.object) return
-      toggleProp(obj, manual)
-      animate(a, 'play', cue())
-    })
-    return
-  }
-  if (obj.kind === BAG) {
-    const punchX = clamp(obj.x - 0.048, 0.05, 0.94)
-    walk(a, punchX, clamp(obj.y - 0.005, 0.75, 0.95), () => {
-      if (!staged.includes(obj) || obj === drag?.object) return
-      a.el.classList.remove('left')
-      if (!state.reduce) {
-        const hand = a.el.querySelector('[data-rig="rightArm"] .arm,[data-rig="rightArm"] .handmade')
-        hand?.animate(
-          [
-            { transform: 'translate(0,0) rotate(0deg)' },
-            { transform: 'translate(14px,-6px) rotate(-32deg)', offset: 0.35 },
-            { transform: 'translate(0,0) rotate(0deg)' },
-          ],
-          { duration: 360, easing: 'ease-out' },
-        )
-      }
-      setTimeout(() => {
-        if (staged.includes(obj)) toggleProp(obj, manual)
-      }, state.reduce ? 0 : 120)
-      animate(a, 'play', cue())
-    })
-    return
-  }
-  if (obj.kind === FRIDGE) {
-    const near = nearPosition(a, obj),
-      spot = landing(a, near.x, near.y)
-    walk(a, spot.x, spot.y, () => {
-      if (!staged.includes(obj) || obj === drag?.object) return
-      toggleProp(obj, manual)
-      animate(a, 'pet', cue())
-      const stove = staged.find((p) => p.kind === STOVE && p !== drag?.object)
-      if (stove && !manual) {
-        setTimeout(() => {
-          if (!actors.includes(a) || !staged.includes(stove) || a.motion) return
-          const stoveSpot = nearPosition(a, stove)
-          walk(a, stoveSpot.x, stoveSpot.y, () => {
-            if (staged.includes(stove)) {
-              toggleProp(stove, false)
-              animate(a, 'play', typeof objectCue === 'function' ? objectCue(STOVE) : t('use' + STOVE))
-            }
-          })
-        }, 1250)
-      }
-    })
-    return
-  }
-  const near = nearPosition(a, obj),
-    spot = landing(a, near.x, near.y)
-  walk(a, spot.x, spot.y, () => {
-    if (staged.includes(obj) && obj !== drag?.object && Math.abs(obj.x - a.x) < 0.17) {
-      if (!manual) toggleProp(obj, false)
-      animate(a, 'play', cue())
-    }
-  })
 }
 function addProp(stage, kind, x, y, item, owner = current()) {
   const el = document.createElement('button')
@@ -562,6 +495,7 @@ function addProp(stage, kind, x, y, item, owner = current()) {
 }
 function activate(obj, direct = false) {
   if (erase && obj.item) {
+    if(obj.reserved)daily.cancel(obj.reserved)
     detachShelf(obj)
     current().items = current().items.filter((p) => p !== obj.item)
     if (obj.kind === CRT) current().noScreen = true
@@ -574,10 +508,6 @@ function activate(obj, direct = false) {
     return
   }
   if (!direct && page === 'pods' && objectChoices(obj)) return
-  if (obj.kind >= 27) {
-    animate(actors[0], 'pet', t('use'+obj.kind))
-    return
-  }
   if (obj.kind === CRT) {
     if (typeof openScreenThread === 'function') openScreenThread(obj.owner || current())
     else enterChat(state.selected)
@@ -604,21 +534,11 @@ function activate(obj, direct = false) {
       return
     }
   }
-  if (obj.kind !== BAG && obj.kind !== MAT && obj.kind !== FRIDGE) {
-    toggleProp(obj)
-  }
-  const a = actors.find((a) => a.bot === current())
-  if (a && !a.bot.sleep) {
-    const dog = staged.find((p) => p.kind === 16)
-    if (dog && obj.kind === 10) {
-      bond(a, dog, 'fetch')
-      return
-    }
-    wake(a)
-    interactWithProp(a, obj, true)
-  } else if (obj.kind === BAG || obj.kind === MAT || obj.kind === FRIDGE) {
-    toggleProp(obj)
-  }
+  const a=actors.find(a=>a.bot===current())
+  if(!a || daily.working(a))return
+  const dog=staged.find(p=>p.kind===16&&!p.locked)
+  if(dog&&obj.kind===10)return bond(a,dog,'fetch')
+  daily.perform(a,obj,true)
 }
 function addActor(stage, bot, x, y) {
   const el = document.createElement('button')
@@ -655,6 +575,7 @@ function beginDrag(e, actor, object, stage) {
   e.preventDefault()
   const node = e.currentTarget
   if (actor) stop(actor)
+  if (object?.reserved)daily.cancel(object.reserved)
   if (object && isAnimal(object.kind)) {
     object.wasSleeping = object.napping
     if (object.base && object.locked) fallToFloor(object,false)
@@ -665,7 +586,9 @@ function beginDrag(e, actor, object, stage) {
     a = actor || object
   const x = a.x,
     y = a.y
-  drag = { actor, object }
+  const base=object?.base
+  const abort=()=>node.onpointercancel?.({type:'pointercancel'})
+  drag = { actor, object, abort }
   let moved = false
   node.onpointermove = (ev) => {
     if (!drag || (!actor && !object.item) || (erase && object)) return
@@ -690,11 +613,25 @@ function beginDrag(e, actor, object, stage) {
     }
     if(sceneSpeech?.actor===a)positionSpeech()
   }
-  node.onpointerup = node.onpointercancel = (ev) => {
-    node.onpointermove = node.onpointerup = node.onpointercancel = null
+  node.onlostpointercapture = node.onpointerup = node.onpointercancel = (ev) => {
+    node.onpointermove = node.onpointerup = node.onpointercancel = node.onlostpointercapture = null
     drag = null
     node.classList.remove('held')
-    if (!moved && ev.type !== 'pointercancel') {
+    if (ev.type!=='pointerup') {
+      a.x=x
+      a.y=y
+      if(object){
+        object.base=base
+        for(const [z,offset] of object.load||[]){
+          if(z.base===object){z.x=x+offset;z.y=restHeight(object);position(z)}
+        }
+        object.load=null
+        if(isAnimal(object.kind))petSleep(object,object.wasSleeping)
+      }else schedule(actor)
+      position(a)
+      return
+    }
+    if (!moved) {
       if (actor) touch(actor)
       else {
         if (isAnimal(object.kind)) object.napping = object.wasSleeping
@@ -709,11 +646,11 @@ function beginDrag(e, actor, object, stage) {
         bond(actor, by, by.kind === 16 ? 'fetch' : 'petting')
         return
       }
+      if(by && daily.perform(a,by,true))return
       const ground = clamp(a.y, 0.74, 0.96)
       const spot = landing(a, a.x, ground)
       walk(a, spot.x, ground, () => {
-        if (by && by.kind < 27) toggleProp(by)
-        animate(a, 'pet', by ? t('use' + by.kind) : '')
+        animate(a, 'pet')
       })
     } else if (object.item) {
       if (object.item.virtual && current().items.length < 48) {
@@ -766,6 +703,7 @@ function startStage(stage) {
   observer = new ResizeObserver(() => {
     const w = stage.clientWidth,
       h = stage.clientHeight
+    if(!stage.isConnected)return
     if (!initial) duets.clear(true)
     if (!initial)
       for (const a of actors)
@@ -791,7 +729,7 @@ function startStage(stage) {
     nextFrame = requestAnimationFrame(() => {
       nextFrame = 0
       for (const a of actors) {
-        if(!a.duet)aim(a.pupils, e.clientX, e.clientY, 5)
+        if(!a.duet&&!a.scene&&!a.nap&&!a.bot.sleep)aim(a.pupils, e.clientX, e.clientY, 5)
       }
     })
   }

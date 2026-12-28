@@ -48,6 +48,7 @@ function portableBot(source, personality = false) {
   bot.items = list(source.items, 48).map((it) => {
     const item = { kind: index(it.kind, objects), x: num(it.x, 0, 1), y: num(it.y, 0, 1), on: it.on === true }
     if (isAnimal(item.kind)) {
+      if(Number.isInteger(it.temper)&&it.temper>=0&&it.temper<7)item.temper=it.temper
       item.name = word(it.name || '', 64)
       item.coat = index(it.coat ?? 0, coats)
       item.pattern = index(it.pattern ?? 1, patterns)

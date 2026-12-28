@@ -13,6 +13,7 @@ const duets = (() => {
       !a.nap &&
       !a.busy &&
       !a.partner &&
+      !a.scene &&
       !a.duet &&
       a !== drag?.actor &&
       !a.el.classList.contains('reaching') &&
@@ -36,6 +37,7 @@ const duets = (() => {
   function end(pair, resume = true) {
     if (!pair || !active.delete(pair)) return
     clearTimeout(pair.timer)
+    clearTimeout(pair.reply)
     for (const animation of pair.animations) animation.cancel()
     for (const node of pair.nodes) node.remove()
     for (const a of pair.actors) {
@@ -215,7 +217,18 @@ const duets = (() => {
       express(a.el, sock ? 'love' : 'laugh')
       express(b.el, sock ? 'love' : 'surprised')
     }
-    pair.timer = setTimeout(() => end(pair), duration)
+    const connection=daily.bondType(a.bot,b.bot)
+    const chat=connection || 5+moves.indexOf(move)
+    const speak=!isWidget && !sceneSpeech && state.tales?.[b.bot.id]?.mode!=='off' &&
+      daily.say(a,t('duetLine'+chat))
+    if(speak){
+      pair.reply=setTimeout(()=>{
+        if(!active.has(pair)||sceneSpeech||!visible||!state.auto)return
+        daily.say(b,t('duetReply'+chat),true)
+        if(connection===3)express(b.el,'surprised')
+      },2450)
+    }
+    pair.timer = setTimeout(() => end(pair), speak?4800:duration)
     return true
   }
   function interrupt(id) {

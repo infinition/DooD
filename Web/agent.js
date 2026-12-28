@@ -1733,12 +1733,18 @@ function setDoodLiveState(botId, mode = 'working', label = '') {
   if (!botId) return
   if(typeof duets!=='undefined')duets.interrupt(botId)
   liveDoodStates.set(botId, { mode, label })
+  if(typeof daily!=='undefined')for(const a of actors.filter(a=>a.bot.id===botId)){
+    daily.cancel(a)
+    if(a.nap){a.nap=false;updateSleep(a)}
+    clearTimeout(a.timer)
+  }
   if (typeof refreshPortraits === 'function') refreshPortraits()
 }
 
 function clearDoodLiveState(botId) {
   if (!botId) return
   liveDoodStates.delete(botId)
+  if(typeof daily!=="undefined")for(const a of actors.filter(a=>a.bot.id===botId))schedule(a)
   if (typeof refreshPortraits === 'function') refreshPortraits()
 }
 
@@ -3476,6 +3482,7 @@ async function executeAgentTool(name, args, ctx) {
         at: Date.now(),
       })
     }
+    if(peerReply && !run.cancelled && typeof daily!=="undefined")daily.collaborated(bot,peer)
     handoffPill.detail = `**${bot.name} -> ${peer.name}**\n\n${question}\n\n---\n\n**${peer.name}**\n\n${peerReply || '(no reply)'}`
     save()
     if (page === 'chat' && (threadId() === threadKey || threadId() === peerKey)) refreshInbox()

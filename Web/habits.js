@@ -24,8 +24,9 @@ function creaturePause(hidden) {
 }
 function petLater(p, ms) {
   clearTimeout(p.timer)
-  if (!visible || !state.auto || !staged.includes(p) || p === drag?.object || p.locked) return
-  p.timer = setTimeout(() => petStep(p), ms ?? (p.napping ? 14000 : 3100 + Math.random() * 4900))
+  if (!daily.enabled() || !state.auto || !staged.includes(p) || p === drag?.object || p.locked) return
+  const pace = {sprint:.66,doze:1.55,shy:1.22}[daily.trait(p.item)] || 1
+  p.timer = setTimeout(() => petStep(p), ms ?? (p.napping ? 14000 : (3100 + Math.random() * 4900)*pace*presenceFactor()))
 }
 function petSleep(p, nap) {
   p.napping = nap
@@ -63,7 +64,7 @@ function trot(p, x, y, done) {
   if (Math.abs(dx) > 4) p.el.classList.toggle('faceRight', dx > 0)
   p.el.classList.add('trotting')
   const speeds = { 17: 0.1, 19: 0.29, 20: 0.15, 21: 0.27 }
-  const speed = speeds[p.kind] || 0.244
+  const speed = (speeds[p.kind] || 0.244)*(daily.trait(p.item)==="sprint"?1.34:1)
   p.goal = { x, y }
   p.motion = p.el.animate(
     groundFrames(p, dx, dy, y),
@@ -80,7 +81,7 @@ function trot(p, x, y, done) {
     p.el.classList.remove('trotting')
     position(p)
     done?.()
-    if (!p.motion) petLater(p)
+    if (!p.motion && !p.locked && !p.napping) petLater(p)
   }
 }
 function petStep(p) {
@@ -90,16 +91,36 @@ function petStep(p) {
     return
   }
   p.turn = (p.turn || 0) + 1
+  const temper=daily.trait(p.item)
+  if(page==='pods' && p.turn===1){
+    const owner=actors[0]
+    const friends=actors.filter(a=>!a.bot.sleep&&!a.motion&&!a.scene&&!a.duet&&!a.busy&&!a.social&&!daily.working(a))
+    const preferred=friends[daily.seed(p.item.name)%Math.max(1,friends.length)]
+    if(temper==='cuddle'&&preferred&&Math.random()<.54)return liftPet(p,preferred)
+    if(temper==='shy'&&owner&&Math.abs(owner.x-p.x)<.11)
+      return trot(p,clamp(p.x+(p.x>owner.x ? .105 : -.105),.035,.965),.78)
+    const favorite={snack:[29],doze:[36,40,6],nosy:[33,32,1,43],mischief:[10,8,7,9,35],sprint:[10,39]}[temper]
+    const obj=favorite?.map(k=>staged.find(z=>z.kind===k&&z!==drag?.object&&!z.reserved)).find(Boolean)
+    if(obj){
+      if(obj.kind===29&&obj.on)return feedPet(p,obj)
+      if(surfaceHeightFor(obj)>0&&['doze','nosy'].includes(temper))return liftPet(p,obj)
+      trot(p,clamp(obj.x+(p.x<obj.x?-.038:.038),.035,.965),.91,()=>{
+        if(!state.reduce&&!obj.reserved&&staged.includes(obj)&&obj!==drag?.object)
+          obj.el.querySelector('svg')?.animate([{rotate:'0deg'},{rotate:'9deg'},{rotate:'-6deg'},{rotate:'0deg'}],570)
+      })
+      return
+    }
+  }
   if (p.turn===2 && page==='pods') {
     const bowl=staged.find(z=>z.kind===BOWL&&z.on&&!z.base&&z!==drag?.object)
     if (bowl) return feedPet(p,bowl)
     const perch=staged.find(z=>z.kind===PERCH&&z!==drag?.object)
     if (perch) return liftPet(p,perch)
     const owner=actors[0]
-    if(owner&&!owner.motion&&!owner.bot.sleep&&!owner.duet&&!owner.busy&&Math.random()<.35)return liftPet(p,owner)
+    if(owner&&!owner.motion&&!owner.bot.sleep&&!owner.duet&&!owner.busy&&!owner.scene&&!daily.working(owner)&&Math.random()<.35)return liftPet(p,owner)
   }
-  if (p.turn >= (state.night ? 2 : 5)) {
-    const couch = staged.find((x) => [6, 14, 22, 25].includes(x.kind) && Math.abs(p.x - x.x) < 0.28)
+  if (p.turn >= (state.night || temper==='doze' ? 2 : temper==='sprint'?7:5)) {
+    const couch = staged.find((x) => [6, 14, 22, 25, 36, 40].includes(x.kind) && Math.abs(p.x - x.x) < 0.28)
     if (couch) {
       const restY = couch.kind === RUG || couch.kind === MAT ? clamp(couch.y - 0.01, 0.72, 0.93) : clamp(couch.y - 0.065, 0.54, 0.88)
       trot(p, couch.x, restY, () => petSleep(p, true))
@@ -108,7 +129,7 @@ function petStep(p) {
   }
   const object = pick(
     staged.filter(
-      (o) => o !== drag?.object && [2, 3, 7, 8, 9, 10, 11, 13, 23, 26].includes(o.kind) && Math.abs(o.x - p.x) < 0.28,
+      (o) => !o.reserved && o !== drag?.object && [2, 3, 7, 8, 9, 10, 11, 13, 23, 26].includes(o.kind) && Math.abs(o.x - p.x) < 0.28,
     ),
   )
   if (object && p.turn % 2 === 0) {
@@ -245,11 +266,14 @@ function bond(a, p, kind) {
             direction: 'alternate',
             duration: 290,
           })
-          setTimeout(() => {
+          a.finishReach=()=>{
+            clearTimeout(a.reachTimer)
+            a.finishReach=null
             reach.remove()
             a.el.classList.remove('reaching')
             if (hand) hand.style.visibility = ''
-          }, 1780)
+          }
+          a.reachTimer=setTimeout(a.finishReach,1780)
           sparkle(p.el, 'pet')
           p.el
             .querySelector('svg')
@@ -306,11 +330,11 @@ function throwBall(a, p) {
   })
 }
 function followActor(a) {
-  if (a?.social || !lens?.follow || !visible || !a || a.bot !== current() || !a.motion || a.guest) return
+  if (a?.social || !lens?.follow || !visible || !daily.enabled() || !a || a.bot !== current() || !a.motion || a.guest) return
   cancelAnimationFrame(trackingFrame)
   const animation = a.motion
   const tick = () => {
-    if (!visible || !lens?.follow || a.motion !== animation || !a.el.isConnected) return
+    if (!daily.enabled() || !lens?.follow || a.motion !== animation || !a.el.isConnected) return
     const progress = animation.effect.getComputedTiming().progress ?? 0
     if (a.goal) lens.track(a.x + (a.goal.x - a.x) * progress)
     trackingFrame = requestAnimationFrame(tick)

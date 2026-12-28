@@ -1,0 +1,422 @@
+'use strict'
+// A scene only owns its current walk, gesture and timer. No agent, network or background clock.
+const daily = (() => {
+  const favorites = [
+    [0, 13, 27, 32, 33, 38, 48, 52, 54],
+    [1, 6, 9, 18, 26, 34, 43, 53, 56],
+    [10, 12, 24, 25, 26, 35, 39, 49, 51],
+    [3, 8, 14, 27, 33, 36, 37, 45, 50],
+  ]
+  const poses = ['inspect', 'tap', 'proud', 'drift']
+  const traits = ['cuddle', 'shy', 'snack', 'sprint', 'doze', 'nosy', 'mischief']
+  function seed(s) {
+    let n = 0
+    for (const c of String(s)) n = (n * 31 + c.charCodeAt(0)) >>> 0
+    return n
+  }
+  function trait(item) {
+    return traits[item.temper] || traits[seed(item.name + item.kind) % traits.length]
+  }
+  function pairKey(a, b) {
+    return JSON.stringify([a.id, b.id].sort())
+  }
+  function bondType(a, b) {
+    const n = state.friendships?.[pairKey(a, b)] || 0
+    return !n ? 0 : n < 3 ? 1 : a.mood === b.mood ? 2 : (a.mood + b.mood) % 2 ? 3 : 4
+  }
+  function collaborated(a, b) {
+    if (!a || !b || a.id === b.id || !state.auto) return
+    const key = pairKey(a, b)
+    const ties = (state.friendships ??= {})
+    ties[key] = Math.min(9, (ties[key] || 0) + 1)
+    for (const k of Object.keys(ties)) {
+      if (!state.bots.some((x) => state.bots.some((y) => pairKey(x, y) === k))) delete ties[k]
+    }
+  }
+  const enabled = () => visible && (appActive || isWidget || isPet)
+  const working = (a) => liveDoodStates.has(a.bot.id) || a.busy
+  const onStage = (a) => enabled() && a.el.isConnected && actors.includes(a)
+  let nextLine = 0
+  function say(a, line, explicit = false) {
+    if (
+      !line ||
+      !onStage(a) ||
+      sceneSpeech ||
+      working(a) ||
+      isWidget ||
+      isPet ||
+      a.bot.sleep ||
+      (!explicit && (state.tales?.[a.bot.id]?.mode === 'off' || Date.now() < nextLine))
+    )
+      return false
+    const node = a.el.querySelector('.speech')
+    if (!node) return false
+    nextLine = Date.now() + Math.round(23000 * presenceFactor())
+    clearTimeout(a.reaction)
+    node.textContent = line
+    a.el.classList.add('talk')
+    a.reaction = setTimeout(
+      () => {
+        node.textContent = ''
+        if (sceneSpeech?.actor !== a) a.el.classList.remove('talk', 'happy')
+      },
+      clamp(line.length * 51, 2400, 4800),
+    )
+    return true
+  }
+  function release(a) {
+    const scene = a.scene
+    if (!scene) return
+    clearTimeout(scene.timer)
+    for (const node of scene.nodes) node.remove()
+    for (const anim of scene.motion) anim.cancel()
+    if (scene.obj?.reserved === a) delete scene.obj.reserved
+    a.scene = null
+    delete a.el.dataset.pose
+  }
+  function cancel(a) {
+    if (!a?.scene) return
+    const walking = a.motion && a.scene.walking
+    release(a)
+    if (walking) stop(a)
+    schedule(a)
+  }
+  function begin(a, manual = false) {
+    release(a)
+    clearTimeout(a.timer)
+    const scene = (a.scene = { motion: [], nodes: [], manual })
+    scene.wait = (ms, fn) => {
+      clearTimeout(scene.timer)
+      scene.timer = setTimeout(() => {
+        if (a.scene !== scene) return
+        if (!onStage(a) || working(a) || drag?.actor === a || a.bot.sleep || (!manual && !state.auto))
+          return cancel(a)
+        fn()
+      }, ms)
+    }
+    scene.end = () => {
+      if (scene === a.scene) {
+        release(a)
+        schedule(a)
+      }
+    }
+    return scene
+  }
+  function play(scene, node, frames, duration, delay = 0, iterations = 1) {
+    if (node && !state.reduce && enabled())
+      scene.motion.push(node.animate(frames, { duration, delay, iterations, easing: 'ease-in-out' }))
+  }
+  function gesture(a, pose, side = 1) {
+    if (state.reduce) return
+    const s = a.scene,
+      el = a.el
+    el.dataset.pose = pose
+    const part = (sel) => el.querySelector(sel)
+    const frames = (...values) => values.map((transform) => ({ transform }))
+    const arm = part('[data-rig="' + (side === 1 ? 'right' : 'left') + 'Arm"] :is(.arm,.handmade)')
+    const behavior = {
+      inspect: [9, -7, 4, 43, 1730],
+      tap: [-4, 2, -1, 18, 1230],
+      proud: [-8, -10, -3, 70, 1370],
+      drift: [-11, 4, -6, 9, 1860],
+      eat: [7, -2, -2, 92, 1550],
+      pour: [10, 5, 4, 58, 1620],
+      type: [5, 3, 2, 47, 510],
+      dance: [-13, -15, 0, 96, 630],
+      sit: [-8, 20, 1, 18, 1930],
+      gravity: [5, -45, -6, 117, 1850],
+      shy: [-6, 9, 6, 37, 1770],
+      startle: [-9, -22, -9, 94, 780],
+    }[pose] || [7, 0, 4, 36, 1420]
+    const [angle, lift, gaze, reach, ms] = behavior
+    const count = pose === 'dance' ? 3 : pose === 'type' ? 4 : 1
+    const lean = angle * side
+    play(
+      s,
+      part('.bounce'),
+      frames(
+        'none',
+        'scale(1.025,.963)',
+        `translateY(${lift}px) rotate(${lean}deg) scaleY(${pose === 'sit' ? 0.84 : 1.02})`,
+        `translateY(${lift * 0.8}px) rotate(${lean * (pose === 'dance' ? -1 : 0.67)}deg)`,
+        'none',
+      ),
+      ms,
+      0,
+      count,
+    )
+    play(
+      s,
+      part('.face'),
+      frames('none', `translate(${side * 6}px,${gaze}px)`, `translate(${side * 4}px,${gaze - 3}px)`, 'none'),
+      ms * 0.86,
+      0,
+      count,
+    )
+    play(
+      s,
+      arm,
+      frames('none', 'rotate(-11deg)', `rotate(${reach}deg)`, `rotate(${reach * 0.8}deg)`, 'none'),
+      ms,
+      45,
+      count,
+    )
+    if (pose === 'tap')
+      play(s, part('.foot'), frames('none', 'rotate(-19deg) translateY(-4px)', 'none'), 300, 80, 4)
+    if (['drift', 'shy', 'sit', 'type'].includes(pose))
+      play(
+        s,
+        part('.eyes'),
+        frames('none', `scaleY(${pose === 'drift' ? 0.13 : 0.67})`, 'scaleY(.7)', 'none'),
+        1420,
+        130,
+      )
+    if (pose === 'startle' || pose === 'gravity') express(el, 'surprised')
+    if (pose === 'proud' || pose === 'dance') express(el, 'laugh')
+    if (pose === 'shy') express(el, 'love')
+  }
+  function idle(a, pose = poses[a.bot.mood]) {
+    const s = begin(a)
+    gesture(a, pose, a.el.classList.contains('left') ? -1 : 1)
+    if (Math.random() < 0.24) say(a, t('idle' + a.bot.mood + '_' + (a.steps % 2)))
+    s.wait(2150, s.end)
+  }
+  function target(a, options, rand = Math.random) {
+    const weights = options.map((o) => {
+      const distance = Math.abs(a.x - o.x)
+      return (
+        ((favorites[a.bot.mood]?.includes(o.kind) ? 3 : 1) * (o === a.last ? 0.28 : 1)) / (1 + distance * 8)
+      )
+    })
+    let score = rand() * weights.reduce((sum, n) => sum + n, 0)
+    return options.find((o, i) => (score -= weights[i]) <= 0)
+  }
+  const restKinds = [6, 14, 36, 40]
+  const poseFor = (k) =>
+    restKinds.includes(k)
+      ? 'sit'
+      : [9, 25, 35, 37, 39].includes(k)
+        ? 'dance'
+        : [1, 18, 42, 53, 55, 56, 57].includes(k)
+          ? 'type'
+          : [11, 28, 34].includes(k)
+            ? 'eat'
+            : [3, 8, 12, 23, 24, 27, 29, 41].includes(k)
+              ? 'pour'
+              : [46, 47, 49, 50, 51].includes(k)
+                ? 'gravity'
+                : 'inspect'
+  function pathFor(o, options) {
+    const next =
+      {
+        23: [24, 12, 30, 6],
+        24: [30, 6],
+        27: [30, 34, 6],
+        34: [1, 32, 36],
+        32: [36, 6, 14],
+        35: [37],
+        13: [38, 32],
+        42: [40],
+        47: [48, 53],
+        55: [56, 57],
+        54: [52],
+        48: [49],
+        46: [51],
+      }[o.kind] || []
+    const second = next.map((k) => options.find((z) => z.kind === k && !z.reserved)).find(Boolean)
+    const seat = second?.kind === 24 && options.find((z) => [30, 6].includes(z.kind) && !z.reserved)
+    return [o, second, seat].filter(Boolean)
+  }
+  // Decorations never mutate inventory, start a tool or consume an actual item on their own.
+  function perform(a, o, manual = false) {
+    if (!a || !staged.includes(o) || working(a) || o === drag?.object) return false
+    if (o.reserved && o.reserved !== a) {
+      if (!manual) return false
+      cancel(o.reserved)
+    }
+    if (manual) wake(a)
+    const chain = pathFor(o, staged)
+    let carried = null
+    const go = (i) => {
+      const obj = chain[i]
+      if (!obj || !staged.includes(obj) || obj.reserved || obj === drag?.object) {
+        schedule(a)
+        return
+      }
+      const start = obj.x,
+        height = obj.y
+      const spot = nearPosition(a, obj)
+      const sit = restKinds.includes(obj.kind)
+      if (sit) {
+        spot.x = obj.x
+        spot.y = clamp(obj.y + 0.012, 0.72, 0.96)
+      }
+      const side = spot.x > obj.x ? -1 : 1
+      walk(a, spot.x, spot.y, () => {
+        if (!a.scene || a.scene.obj !== obj) return
+        const s = a.scene
+        s.walking = false
+        if (
+          !onStage(a) ||
+          working(a) ||
+          !staged.includes(obj) ||
+          obj === drag?.object ||
+          start !== obj.x ||
+          height !== obj.y
+        )
+          return s.end()
+        a.el.classList.toggle('left', side < 0)
+        const box = obj.el.getBoundingClientRect()
+        if (!state.reduce) aim(a.pupils, box.x + box.width / 2, box.y + box.height * 0.52, 5)
+        const k = obj.kind
+        gesture(a, carried !== null && (sit || k === 30) ? 'eat' : poseFor(k), side)
+        if (k === 26 || k === 10 || k === 13) environmentFX(obj)
+        if (k === 26)
+          play(
+            s,
+            a.el.querySelector('.arm'),
+            [{ rotate: '0deg' }, { rotate: '82deg' }, { rotate: '0deg' }],
+            390,
+            0,
+            2,
+          )
+        if (k === 25)
+          play(
+            s,
+            a.el.querySelector('.torso'),
+            [{ scale: '1' }, { scale: '1 .73' }, { scale: '1' }],
+            710,
+            0,
+            3,
+          )
+        if ([2, 3, 8, 27, 33, 38, 44, 45, 52].includes(k))
+          play(
+            s,
+            obj.el.querySelector('svg'),
+            [
+              { rotate: '0deg' },
+              { rotate: '-4deg' },
+              { rotate: '3deg' },
+              { rotate: '-1deg' },
+              { rotate: '0deg' },
+            ],
+            830,
+            210,
+          )
+        if (k === 43) {
+          const rider = staged.find((p) => isAnimal(p.kind) && !p.locked && !p.motion && !p.napping)
+          if (rider) liftPet(rider, obj)
+        }
+        if (k === 29 && obj.on && manual) {
+          const pet = staged.find((p) => isAnimal(p.kind) && !p.locked)
+          if (pet) feedPet(pet, obj)
+        }
+        if (manual && i === 0 && ![18, 27, 28, 29, 30, 31].includes(k)) toggleProp(obj, true, true)
+        else if (!obj.on && ![18, 27, 28, 29, 30, 31].includes(k)) {
+          const svg = obj.el.querySelector('svg')
+          const lit = document.createElement('span')
+          lit.className = 'propMoment'
+          lit.innerHTML = prop(k, true, obj.item)
+          obj.el.append(lit)
+          s.nodes.push(lit)
+          play(s, svg, [{ opacity: 0 }, { opacity: 0 }], 2340)
+        }
+        if ([23, 27, 34, 24, 28, 12].includes(k)) {
+          carried = k === 34 ? 34 : k === 24 || k === 12 ? 11 : 28
+          carry(a, s, carried, side)
+        }
+        if (i === chain.length - 1) {
+          say(a, chain.length > 1 ? t('chain' + o.kind) : objectCue(k), manual)
+          if ((k === 30 || sit) && carried !== null) {
+            const friend = staged.find(
+              (p) => isAnimal(p.kind) && !p.locked && !p.napping && !p.ball && !p.motion,
+            )
+            if (friend) {
+              trot(friend, clamp(a.x + side * 0.063, 0.04, 0.96), 0.93)
+              s.wait(1330, () => {
+                express(a.el, 'love')
+                if (!state.reduce) sparkle(friend.el, 'pet')
+                s.wait(1200, s.end)
+              })
+              return
+            }
+          }
+        }
+        s.wait(state.reduce ? 560 : 2150, () => {
+          release(a)
+          go(i + 1)
+        })
+      })
+      const s = begin(a, manual)
+      s.walking = true
+      s.obj = obj
+      obj.reserved = a
+      if (carried !== null) carry(a, s, carried, side)
+    }
+    go(0)
+    return true
+  }
+  function carry(a, s, k, side) {
+    s.held?.remove()
+    const node = document.createElement('span')
+    node.className = 'heldArt'
+    node.style.left = side < 0 ? '4%' : '72%'
+    node.innerHTML = prop(k, true)
+    a.el.querySelector('.bounce').append(node)
+    s.held = node
+    s.nodes.push(node)
+    play(
+      s,
+      node,
+      [
+        { translate: '0 14%', opacity: 0 },
+        { translate: '0 -16%', opacity: 1 },
+        { translate: '0 0', opacity: 1 },
+      ],
+      400,
+    )
+  }
+  function routine(a) {
+    if (a.steps % 3 === 1 && Math.random() < 0.39) {
+      idle(a)
+      return
+    }
+    const options = staged.filter(
+      (p) =>
+        !isAnimal(p.kind) &&
+        p !== drag?.object &&
+        !p.reserved &&
+        p !== a.last &&
+        (Math.abs(p.x - a.x) < 0.31 || a.steps % 4 === 0),
+    )
+    const obj = target(a, options)
+    if (obj && (a.steps % 2 === 0 || Math.random() < 0.42)) {
+      a.last = obj
+      if (perform(a, obj)) return
+    }
+    const goal = landing(
+      a,
+      clamp(a.x + (Math.random() < 0.5 ? -1 : 1) * (0.055 + Math.random() * 0.1), 0.066, 0.934),
+      0.79 + Math.random() * 0.15,
+    )
+    walk(a, goal.x, goal.y)
+  }
+  return {
+    seed,
+    traits,
+    trait,
+    bondType,
+    collaborated,
+    enabled,
+    working,
+    release,
+    cancel,
+    say,
+    perform,
+    routine,
+    idle,
+    target,
+    pathFor,
+    restKinds,
+  }
+})()

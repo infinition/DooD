@@ -1,0 +1,180 @@
+/* Feet cycle in opposition. Only the torso moves vertically during a stride. */
+.actor {
+  --pace: 0.63s;
+  --rise: 5px;
+  --roll: 3deg;
+  --dir: 1;
+}
+.actor.left {
+  --dir: -1;
+}
+.actor.mood1 {
+  --pace: 0.82s;
+  --rise: 2px;
+  --roll: 5deg;
+}
+.actor.mood2 {
+  --pace: 0.43s;
+  --rise: 8px;
+  --roll: 6deg;
+}
+.actor.mood3 {
+  --pace: 0.97s;
+  --rise: 6px;
+  --roll: 2deg;
+}
+.actor.walking .bounce {
+  animation: none;
+}
+.actor.walking .torso {
+  animation: bodyStep var(--pace) ease-in-out infinite;
+}
+.actor.walking .foot {
+  animation: footStep var(--pace) linear infinite;
+}
+.actor.walking .arm {
+  animation: armStep var(--pace) ease-in-out infinite;
+}
+.actor.walking :is(.legs > g:nth-child(2) .foot, [data-rig='leftArm'] .arm) {
+  animation-delay: calc(var(--pace) * -0.5);
+}
+.actor.walking :is(.hat, .hair, .tailFlip > g > .handmade, [data-rig='antenna'] .handmade) {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: trailStep calc(var(--pace) * 0.5) ease-in-out infinite;
+}
+@keyframes bodyStep {
+  0%,
+  50%,
+  100% {
+    transform: translateY(0) scaleY(0.985);
+  }
+  25% {
+    transform: translateY(calc(-1 * var(--rise))) rotate(var(--roll));
+  }
+  75% {
+    transform: translateY(calc(-1 * var(--rise))) rotate(calc(-1 * var(--roll)));
+  }
+}
+@keyframes footStep {
+  0%,
+  100% {
+    transform: translateX(calc(10px * var(--dir))) rotate(-5deg);
+  }
+  48% {
+    transform: translateX(calc(-10px * var(--dir))) rotate(7deg);
+  }
+  70% {
+    transform: translateY(-8px) rotate(12deg);
+  }
+  91% {
+    transform: translate(calc(9px * var(--dir)), -4px) rotate(-7deg);
+  }
+}
+@keyframes armStep {
+  0%,
+  100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(32deg);
+  }
+}
+@keyframes trailStep {
+  0%,
+  100% {
+    rotate: calc(-1 * var(--roll));
+  }
+  52% {
+    rotate: calc(1.6 * var(--roll));
+  }
+}
+.actor[data-pose] .face {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.actor[data-pose='shy'] .bounce:after {
+  content: '';
+  position: absolute;
+  inset: 55% 20% 35%;
+  background:
+    radial-gradient(ellipse 14% 55% at 15%, #f76981aa, transparent),
+    radial-gradient(ellipse 14% 55% at 85%, #f76981aa, transparent);
+}
+.actor .speech {
+  max-width: 290px;
+  width: max-content;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.28;
+  text-wrap: pretty;
+}
+.propMoment,
+.heldArt {
+  position: absolute;
+  pointer-events: none;
+  display: block;
+}
+.propMoment {
+  inset: 0;
+}
+.heldArt {
+  width: 24%;
+  height: 24%;
+  top: 52%;
+  transform-origin: 50% 70%;
+}
+.heldArt svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.heldArt,
+.propMoment {
+  z-index: 2;
+}
+.actor:not(.walking):not(.asleep) .face {
+  transition: translate 0.18s ease-out;
+}
+.actor:is([data-emotion='laugh'], [data-emotion='cry']):not(.walking):not([data-duet]) .torso {
+  animation: chuckle 0.23s ease-in-out 5 alternate;
+}
+@keyframes chuckle {
+  to {
+    transform: scale(1.035, 0.945) rotate(-3deg);
+  }
+}
+.actor[data-emotion='surprised'] .hat {
+  animation: hatLift 0.62s cubic-bezier(0.27, 0.08, 0.28, 0.97);
+}
+@keyframes hatLift {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  42% {
+    translate: 0 -17px;
+    rotate: -9deg;
+  }
+  76% {
+    translate: 0 3px;
+  }
+}
+.petEditor .popup,
+.petActions .popup,
+dialog.objectChoice,
+.popup.room {
+  max-height: calc(100dvh - 106px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.petEditor .popup {
+  max-height: calc(100dvh - 28px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .actor *,
+  .critter * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
