@@ -696,7 +696,16 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     main?.evaluateJavaScript("window.setDetached?.(\(pet?.isVisible == true))")
   }
 
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard sender === window, capture == nil, statusItem?.button != nil else { return true }
+    sender.orderOut(nil)
+    visibility()
+    NSApp.setActivationPolicy(.accessory)
+    return false
+  }
+
   @objc func present() {
+    if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
     if window.isMiniaturized { window.deminiaturize(nil) }
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
@@ -748,6 +757,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       if let menu = buildStatusMenu() {
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
       }
+      return
+    }
+    if !window.isVisible {
+      present()
       return
     }
     let anchor = sender.window?.frame ?? NSRect(
