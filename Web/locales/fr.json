@@ -988,5 +988,12 @@
   "shakeTree": "Secouer les branches",
   "eatPear": "Croquer la poire",
   "feedPet": "Appeler un compagnon",
-  "fillBowl": "Remplir la gamelle"
+  "fillBowl": "Remplir la gamelle",
+  "inkSmooth": "Lissage",
+  "inkLazy": "Stabilisateur",
+  "inkOff": "Non",
+  "rubber": "Gomme",
+  "rubberSize": "Taille de la gomme",
+  "rubberHint": "Glisse pour couper les traits libres. Un clic retire une forme entière. ⌘Z pour annuler.",
+  "freeHint": "B Crayon · E Gomme · V Sélection · ⌘Z Annuler"
 }

@@ -91,3 +91,16 @@ test('switching from a visor to a middle eye makes its slot visible', () => {
   api.placePiece(b, { kind: 'middleEye', frames: { basePose: [] } })
   assert.match(api.creature(b), /data-rig="middleEye"/)
 })
+
+test('smooth ink, stabilized input and split strokes preserve editable geometry',()=>{
+ const api=sandbox()
+ const s={kind:'free',pts:[[0,0],[20,0]],w:2}
+ const pieces=api.cutInk(s,[10,0],3)
+ assert.equal(pieces.length,2)
+ assert.ok(Math.abs(pieces[0].pts.at(-1)[0]-7)<1e-8)
+ assert.ok(Math.abs(pieces[1].pts[0][0]-13)<1e-8)
+ assert.equal(api.cutInk({...s,closed:true},[10,0],3).length,1)
+ assert.equal(api.lazyPoint([0,0],[20,0],4)[0],16)
+ assert.equal(api.lazyPoint([0,0],[2,0],4)[0],0)
+ assert.match(api.shapePath({...s,pts:[[0,0],[10,10],[20,0]],smooth:true}),/^M0,0 C.*20,0$/)
+})

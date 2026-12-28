@@ -1,9 +1,63 @@
 'use strict'
 const vectorTools = ['selectShape', 'free', 'stick', 'curve', 'oval', 'boxShape', 'triangle']
+const inkTools = [...vectorTools.slice(0, 2), 'rubber', ...vectorTools.slice(2)]
 const poseKeys = ['basePose', 'speaking', 'sleep', 'laugh', 'cry', 'surprised', 'love']
 const faceKey = (k) => k === 'eyes' || k === 'mouth' || k.endsWith('Eye')
 const legacyFrames = (piece) =>
   piece?.frames || { basePose: (piece?.lines || []).map((l) => ({ ...l, kind: 'free' })) }
+// Preserve editable knots. The cubic handles are derived at render time.
+function flowingPath(pts, closed) {
+  const at = (i) => pts[closed ? (i + pts.length) % pts.length : clamp(i, 0, pts.length - 1)]
+  let path = 'M' + pts[0]
+  for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) {
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+    const handle = (p, q, r) => p.map((v, j) => +(v + (q[j] - r[j]) / 6).toFixed(3))
+    path += ' C' + handle(b, c, a) + ' ' + handle(c, b, d) + ' ' + c
+  }
+  return path + (closed ? 'Z' : '')
+}
+function lazyPoint(last, target, radius) {
+  const distance = Math.hypot(target[0] - last[0], target[1] - last[1])
+  if (distance <= radius) return last
+  return target.map((n, i) => n - ((n - last[i]) * radius) / distance)
+}
+// Cut line segments at both intersections, even on sparse strokes.
+function cutInk(s, center, radius) {
+  if (!['free', 'stick'].includes(s.kind) || s.closed || s.skin || (s.fill && s.fill !== 'none')) return [s]
+  const parts = []
+  let run = [],
+    changed = false
+  function end() {
+    if (run.length > 1) parts.push({ ...s, kind: 'free', pts: run })
+    run = []
+  }
+  for (let i = 1; i < s.pts.length; i++) {
+    const a = s.pts[i - 1],
+      b = s.pts[i]
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      x = a[0] - center[0],
+      y = a[1] - center[1]
+    const len = dx * dx + dy * dy
+    if (!len) continue
+    const middle = -(x * dx + y * dy) / len
+    const spread = Math.sqrt(Math.max(0, middle * middle - (x * x + y * y - radius * radius) / len))
+    const lo = Math.max(0, middle - spread),
+      hi = Math.min(1, middle + spread)
+    if (!run.length) run.push(a)
+    if (hi <= lo) {
+      run.push(b)
+      continue
+    }
+    changed = true
+    const hit = (t) => [a[0] + t * dx, a[1] + t * dy]
+    if (lo > 0) run.push(hit(lo))
+    end()
+    if (hi < 1) run.push(hit(hi), b)
+  }
+  end()
+  return changed ? parts : [s]
+}
 function shapePath(s) {
   const [[x, y], [u, v] = [x, y]] = s.pts
   if (s.kind === 'oval') {
@@ -14,6 +68,7 @@ function shapePath(s) {
   }
   if (s.kind === 'boxShape') return `M${x} ${y}H${u}V${v}H${x}Z`
   if (s.kind === 'curve') return `M${x} ${y} Q${u} ${v} ${s.pts[2]}${s.closed ? 'Z' : ''}`
+  if (s.kind === 'free' && s.smooth && s.pts.length > 2) return flowingPath(s.pts, s.closed)
   return 'M' + s.pts.join(' L') + (s.closed || s.kind === 'triangle' ? 'Z' : '')
 }
 function vectorPaths(layers, bot, edit = false) {
@@ -102,12 +157,16 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
   const button = (key, label = key, html = t(label)) =>
     `<button type="button" data-op="${key}" title="${esc(t(label))}" aria-label="${esc(t(label))}">${html}</button>`
   const check = (k) => `<label class="vCheck"><input type="checkbox" id="${k}">${t(k)}</label>`
-  const tools = vectorTools.map((k) => button(k, k, icon(k) + '<span>' + t(k) + '</span>')).join('')
+  const tools = inkTools.map((k) => button(k, k, icon(k) + '<span>' + t(k) + '</span>')).join('')
   dialog.innerHTML = `<div class="vHead"><strong>${t('draw')}</strong><span>${t(kind)}</span>
  <div>${button('undo', 'undo', icon('undo')) + button('redo', 'redo', icon('redo'))}</div>
  ${button('cancel')}${button('keepInk', 'savePart')}</div>
  <div class="vBody"><section class="vArt">
  <div class="vTools">${tools}</div>
+ <div class="inkOptions">
+ <div class="inkFree">${check('inkSmooth')}<label>${t('inkLazy')}<input type="range" min="0" max="36" value="0" id="inkLazy"><span id="lazyAmount"></span></label></div>
+ <div class="inkRubber" hidden><label>${t('rubberSize')}<input type="range" min="2" max="16" value="6" id="rubberSize"></label></div>
+ </div>
  <div class="vSurface"><svg id="inkPad" viewBox="0 0 200 200" tabindex="0" aria-label="${t(kind)}"></svg></div>
  <div class="vZoom">${check('gridSnap')}${check('templateGuide')}${button('zoomOut', 'zoomOut', icon('minus'))}${button('resetZoom', 'resetZoom')}${button('zoomIn', 'zoomIn', icon('add'))}</div>
  <small id="vHint" role="status"></small></section>
@@ -139,6 +198,7 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
   const past = [],
     future = []
   const settings = {
+    smooth: true,
     w: 4,
     c: '#14142b',
     fill: kind === 'bodyPiece' ? colors[draft.color] : null,
@@ -194,7 +254,7 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
         ? `<polyline points="${s.pts.join(' ')}" fill="none" stroke="#61f7ed" stroke-width="${0.45 / zoom}" stroke-dasharray="2 2" pointer-events="none"/>${s.pts.map(([x, y], i) => `<circle data-point="${i}" cx="${x}" cy="${y}" r="${(i === vertex ? 2.45 : 1.9) / zoom}" fill="${i === vertex ? '#bdff62' : 'white'}" stroke="#1b2451" stroke-width="${0.65 / zoom}"/>`).join('')}`
         : ''
     if (!pad.firstChild)
-      pad.innerHTML = `<defs><pattern id="gridV" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" stroke="#cedaff23" stroke-width=".34" fill="none"/></pattern></defs><rect width="200" height="200" fill="url(#gridV)"/><path d="M100 0V200M0 100H200" stroke="#d7ddff44" stroke-width=".36" stroke-dasharray="2 2"/><g class="guide" pointer-events="none" opacity=".23" transform="${projection}">${guide}</g><g class="drawing"></g>`
+      pad.innerHTML = `<defs><pattern id="gridV" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" stroke="#cedaff23" stroke-width=".34" fill="none"/></pattern></defs><rect width="200" height="200" fill="url(#gridV)"/><path d="M100 0V200M0 100H200" stroke="#d7ddff44" stroke-width=".36" stroke-dasharray="2 2"/><g class="guide" pointer-events="none" opacity=".23" transform="${projection}">${guide}</g><g class="drawing"></g><circle pointer-events="none" class="inkMarker" stroke="#fff" vector-effect="non-scaling-stroke" fill="#ffffff1f" r="0"/>`
     get('.guide').style.display = get('#templateGuide').checked ? '' : 'none'
     get('.drawing').innerHTML = vectorPaths(layers(), draft, true) + controls
     cancelAnimationFrame(paintFrame)
@@ -205,7 +265,16 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
     drawCanvas()
     const s = selected(),
       style = s || settings
-    for (const k of vectorTools) op(k).classList.toggle('active', tool === k)
+    for (const k of inkTools) {
+      op(k).classList.toggle('active', tool === k)
+      op(k).setAttribute('aria-pressed', String(tool === k))
+    }
+    get('.inkFree').hidden = tool !== 'free' && s?.kind !== 'free'
+    get('.inkRubber').hidden = tool !== 'rubber'
+    get('#inkSmooth').checked = !!style.smooth
+    get('#inkLazy').disabled = tool !== 'free'
+    showLazy()
+    pad.dataset.tool = tool
     get('#pen').value = style.c
     get('#vFill').value = style.fill || '#96e8f4'
     get('#vFilled').checked = !!(style.fill || style.skin)
@@ -250,7 +319,15 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
       .join('')
     op('layer:' + index)?.classList.add('active')
     get('#vHint').textContent = t(
-      s ? 'moveShapeHint' : ['oval', 'boxShape'].includes(tool) || zoom > 1 ? 'holdCircle' : 'newShapeHint',
+      tool === 'rubber'
+        ? 'rubberHint'
+        : tool === 'free'
+          ? 'freeHint'
+          : s
+            ? 'moveShapeHint'
+            : ['oval', 'boxShape'].includes(tool) || zoom > 1
+              ? 'holdCircle'
+              : 'newShapeHint',
     )
   }
   function pointAt(e) {
@@ -272,6 +349,34 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
       ),
     )
   }
+  function showLazy() {
+    const n = +get('#inkLazy').value
+    get('#lazyAmount').textContent = n ? n.toLocaleString(state.lang) : t('inkOff')
+  }
+  get('#inkLazy').oninput = showLazy
+  get('#inkSmooth').onchange = (e) => {
+    if (selected()?.kind === 'free') {
+      remember()
+      selected().smooth = e.target.checked
+    }
+    settings.smooth = e.target.checked
+    update()
+  }
+  function eraseAt(p) {
+    const radius = +get('#rubberSize').value / zoom
+    const a = dragging.last || p
+    const steps = Math.max(1, Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / radius))
+    for (let i = 1; i <= steps; i++) {
+      const c = p.map((n, j) => a[j] + ((n - a[j]) * i) / steps)
+      const next = layers().flatMap((s) => cutInk(s, c, radius + s.w / 2))
+      if (next.length <= 256 && (next.length !== layers().length || next.some((s, j) => s !== layers()[j]))) {
+        frames[pose] = next
+        dragging.edited = true
+      }
+    }
+    dragging.last = p
+    drawCanvas()
+  }
   pad.onpointerdown = (e) => {
     if (e.button !== 0 || dragging) return
     e.preventDefault()
@@ -279,6 +384,24 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
     pad.setPointerCapture(e.pointerId)
     const start = pointAt(e),
       before = snapshot()
+    if (tool === 'rubber') {
+      dragging = { id: e.pointerId, erase: true, before, edited: false }
+      const i = Number(e.target.dataset.layer)
+      const target = layers()[i]
+      if (
+        target &&
+        (target.closed ||
+          target.skin ||
+          (target.fill && target.fill !== 'none') ||
+          !['free', 'stick'].includes(target.kind))
+      ) {
+        layers().splice(i, 1)
+        dragging.edited = true
+        dragging.whole = true
+        drawCanvas()
+      } else eraseAt(start)
+      return
+    }
     if (
       zoom > 1 &&
       tool === 'selectShape' &&
@@ -318,9 +441,21 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
     dragging = { id: e.pointerId, start, move, handle, before, initial: clone(selected()), edited: false }
     drawCanvas()
   }
+  pad.onpointerleave = () => get('.inkMarker')?.setAttribute('r', 0)
   pad.onpointermove = (e) => {
     const d = dragging
+    if (tool === 'rubber') {
+      const [x, y] = pointAt(e)
+      const marker = get('.inkMarker')
+      marker.setAttribute('cx', x)
+      marker.setAttribute('cy', y)
+      marker.setAttribute('r', +get('#rubberSize').value / zoom)
+    }
     if (!d || d.id !== e.pointerId) return
+    if (d.erase) {
+      if (!d.whole) eraseAt(pointAt(e))
+      return
+    }
     if (d.pan) {
       const ratio = 200 / zoom / pad.clientWidth
       center = [e.clientX, e.clientY].map((n, i) =>
@@ -343,7 +478,9 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
       }
     } else if (tool === 'free') {
       const last = s.pts.at(-1)
-      if (s.pts.length < 640 && Math.hypot(last[0] - p[0], last[1] - p[1]) >= 0.55) s.pts.push(p)
+      const target = lazyPoint(last, p, +get('#inkLazy').value / pad.getScreenCTM().a)
+      if (s.pts.length < 640 && Math.hypot(last[0] - target[0], last[1] - target[1]) >= 0.45 / zoom)
+        s.pts.push(target)
     } else {
       if (e.shiftKey && ['oval', 'boxShape'].includes(tool))
         p[1] = d.start[1] + (Math.sign(dy) || 1) * Math.abs(dx)
@@ -356,15 +493,26 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
     const d = dragging
     dragging = null
     if (d.pan) return
+    if (d.erase) {
+      if (e.type === 'pointercancel') frames[pose] = d.before.frames[pose]
+      else if (d.edited) remember(d.before)
+      update()
+      return
+    }
     if (e.type === 'pointercancel' || !d.edited) {
       if (!d.move) {
         layers().pop()
         index = -1
       } else layers()[index] = d.initial
     } else {
-      if (!d.move && tool === 'free') selected().pts = simplifyStroke(selected().pts, 0.85 / zoom)
+      if (!d.move && tool === 'free') {
+        const s = selected(),
+          end = pointAt(e)
+        if (Math.hypot(...end.map((v, i) => v - s.pts.at(-1)[i])) > 0.2) s.pts.push(end)
+        s.pts = simplifyStroke(s.pts, (s.smooth ? 0.85 : 0.22) / zoom)
+        index = -1
+      } else tool = 'selectShape'
       remember(d.before)
-      tool = 'selectShape'
     }
     update()
   }
@@ -409,7 +557,7 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
       index = +arg
       tool = 'selectShape'
       vertex = 0
-    } else if (vectorTools.includes(k)) {
+    } else if (inkTools.includes(k)) {
       tool = k
       vertex = 0
       if (k !== 'selectShape') index = -1
@@ -461,6 +609,21 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
   }
   dialog.onkeydown = (e) => {
     if (['partName', 'axisX', 'axisY'].includes(e.target.id)) return
+    const quick = {
+      v: 'selectShape',
+      b: 'free',
+      e: 'rubber',
+      l: 'stick',
+      o: 'oval',
+      r: 'boxShape',
+      c: 'curve',
+      t: 'triangle',
+    }[e.key.toLowerCase()]
+    if (quick && !e.metaKey && !e.ctrlKey && !e.altKey && e.target.tagName !== 'SELECT') {
+      e.preventDefault()
+      command(quick)
+      return
+    }
     const s = selected()
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault()

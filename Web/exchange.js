@@ -78,6 +78,7 @@ function portableBot(source, personality = false) {
           c: color(s.c),
           fill: s.fill && s.fill !== 'none' ? color(s.fill) : 'none',
           skin: s.skin === true,
+          smooth: s.smooth === true,
           closed: s.closed === true,
           gaze: s.gaze === true,
         }

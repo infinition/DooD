@@ -5,6 +5,7 @@ const icons = {
   nimbo:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M5 11Q-1 16 2 17C7 20 24 11 22 7Q21 5 17 6',
   person: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21a8 6 0 0 1 16 0',
   selectShape: 'M4 3l16 10-7 1-4 7Z',
+  rubber: 'M3 14L14 3l7 7-11 11H8ZM8 9l7 7m-6 5h12',
   free: 'M3 21l5-1L21 7l-4-4L4 16ZM14 6l4 4',
   stick: 'M4 20L20 4',
   curve: 'M3 19Q6 -4 21 9M3 17h3v3H3ZM18 7h3v3h-3Z',

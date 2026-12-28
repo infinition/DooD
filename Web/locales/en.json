@@ -988,5 +988,12 @@
   "shakeTree": "Shake the branches",
   "eatPear": "Eat the pear",
   "feedPet": "Call a pet",
-  "fillBowl": "Fill the bowl"
+  "fillBowl": "Fill the bowl",
+  "inkSmooth": "Smoothing",
+  "inkLazy": "Stabilizer",
+  "inkOff": "Off",
+  "rubber": "Eraser",
+  "rubberSize": "Eraser size",
+  "rubberHint": "Drag to cut strokes. Click to remove a whole shape. Undo with ⌘Z.",
+  "freeHint": "B Pencil · E Eraser · V Select · ⌘Z Undo"
 }
