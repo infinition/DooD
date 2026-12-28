@@ -308,7 +308,7 @@ function profile(tasks, watchersHTML = '') {
  <h3>${esc(compactName(recipients))}</h3>
  <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
  ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}${singleCaps}`}
- ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
+ ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
 }
 function filterRows() {
@@ -509,7 +509,7 @@ function refreshInbox() {
     .reverse()
     .map(
       (w) =>
-        `<article class="watcherCard"><strong>${esc(w.name)}</strong><p>${esc(w.kind + ' · ' + w.target)}</p><small>${esc(w.lastSummary || t('everyMins').replace('{n}', w.intervalMinutes.toLocaleString(state.lang)))}${w.lastCheck ? ' · ' + stamp(w.lastCheck) : ''}</small><div class="watcherOps">${btn('checkWatcher:' + w.id, t('checkNow'), 'checkNow')}${btn('toggleWatcher:' + w.id, t(w.active ? 'pause' : 'resume'), w.active ? 'pause' : 'resume')}${btn('delWatcher:' + w.id, t('delete'), 'delete', 'danger')}</div></article>`,
+        `<article class="watcherCard"><strong>${esc(w.name)}</strong><p>${esc(w.kind + ' · ' + w.target)}</p><small>${esc(w.lastSummary || t('everyMins').replace('{n}', w.intervalMinutes.toLocaleString(state.lang)))}${w.lastCheck ? ' · ' + stamp(w.lastCheck) : ''}</small><div class="watcherOps">${btn('watchEdit:'+w.id,t('watchEdit'),'watchEdit')}${w.active ? btn('checkWatcher:' + w.id, t('checkNow'), 'checkNow'):''}${btn('toggleWatcher:' + w.id, t(w.active ? 'pause' : 'resume'), w.active ? 'pause' : 'resume')}${btn('delWatcher:' + w.id, t('delete'), 'delete', 'danger')}</div></article>`,
     )
     .join('')
   $('.agenda').innerHTML = profile(
@@ -686,6 +686,7 @@ function inboxAction(k, v) {
     case 'stopStream':
       if (typeof stopActiveTurn === 'function') stopActiveTurn()
       return true
+    case 'watchEdit': openWatchForm(v); return true
     case 'checkWatcher':
       post('checkWatcher', v)
       toast(t('checkingWatcher'))
@@ -725,4 +726,45 @@ window.openThread = (value) => {
   if (data.text || data.due) drafts.set(draftKey(), { text: data.text, due: data.due })
   agendaOpen = false
   pageTo('chat')
+}
+
+function openWatchForm(id) {
+  const w = state.watchers.find(item => item.id === id) || {}
+  const opts = (entries,value) => entries.map(([k,label]) => `<option value="${esc(k)}" ${value===k?'selected':''}>${esc(label)}</option>`).join('')
+  const dialog = openSheet(t(id?'watchEdit':'watchNew'), `<small>${t('watchHelp')}</small>
+    <form class="stack watchForm">
+    <select name="owner" aria-label="Dood">${opts(recipients.map(k=>[k,byID(k).name]),w.botId)}</select>
+    <input required maxlength="100" name="label" placeholder="${t('name')}" value="${esc(w.name||'')}">
+    <select name="kind">${opts([['url',t('watchUrl')],['file',t('watchFile')],['timer',t('watchTimer')]],w.kind)}</select>
+    <input required name="target" value="${esc(w.target||'')}">
+    <select name="rule">${opts(['change','appears','vanishes','health','down','up'].map(k=>[k,t('watchRule'+k)]),w.rule||(w.keyword?'appears':'change'))}</select>
+    <input name="word" maxlength="160" placeholder="${t('watchWord')}" value="${esc(w.keyword||'')}">
+    <label>${t('watchMinutes')} <input type="number" step="0.5" min="0.5" max="1440" name="mins" required value="${w.intervalMinutes||5}"></label>
+    <small role="alert"></small><button>${t('save')}</button></form>`)
+  const form=dialog.querySelector('form')
+  const {kind,target,rule,word,label,owner,mins}=form.elements
+  form.onchange=()=>{
+    target.type=kind.value==='url'?'url':'text'
+    target.placeholder=t('watchHint'+kind.value)
+    rule.hidden=kind.value==='timer'
+    word.required=!rule.hidden && ['appears','vanishes'].includes(rule.value)
+    word.hidden=!word.required
+  }
+  form.onchange()
+  form.onsubmit=e=>{
+    e.preventDefault()
+    if(!label.value.trim()||!target.value.trim()||(word.required&&!word.value.trim())||
+      (kind.value==='url'&&!/^https?:\/\//i.test(target.value))||
+      (kind.value==='file'&&(!byID(owner.value).workspace || target.value.split('/').includes('..') || target.value.startsWith('/')))){
+      form.querySelector('small').textContent=t('watchInvalid')
+      return
+    }
+    const spec={id:w.id||newID(),name:label.value.trim(),botId:owner.value,kind:kind.value,target:target.value.trim(),
+      keyword:word.hidden?'':word.value.trim(),rule:rule.value,intervalMinutes:Number(mins.value),active:w.active!==false,created:Date.now(),lastSummary:'',lastCheck:null}
+    if(w.id)Object.assign(w,spec)
+    else state.watchers.push(spec)
+    save()
+    dialog.close()
+    refreshInbox()
+  }
 }

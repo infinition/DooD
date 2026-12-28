@@ -106,11 +106,11 @@ function edgeRoster() {
 }
 const save = () => {
   planNext()
-  if (typeof syncWatchersNative === 'function') syncWatchersNative()
   if (state?.bots) state.edgeOrder = edgeRoster().map((b) => b.id)
   const json = JSON.stringify(state)
   if (bridge) post('save', json)
   else localStorage.setItem('studio', json)
+  if (typeof syncWatchersNative === 'function') syncWatchersNative()
 }
 function toast(text) {
   $('#toast').textContent = text

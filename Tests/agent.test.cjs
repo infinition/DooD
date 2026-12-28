@@ -514,6 +514,8 @@ test('watchers and completed live missions report their own sender, independentl
   state.selected = 0
   state.watchers = [{ id: 'w', name: 'Check', botId: 'brainy' }]
   await ctx.window.onWatcherFired(JSON.stringify({ id: 'w', summary: 'Updated' }))
+  assert.equal(posted.filter(e => e.action==='llmRequest'||e.action==='runTool').length,0)
+  assert.equal(state.threads.brainy.lines.at(-1).watchEvent,true)
   const mission = { id: 'm', members: ['ooze', 'brainy'], text: 'Review' }
   state.job = { task: mission.id, live: true, finish: Date.now() + 90000 }
   await ctx.runLiveMission(mission)

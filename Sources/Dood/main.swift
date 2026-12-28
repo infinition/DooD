@@ -376,7 +376,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     case "llmCancel":
       llm.cancel(requestId: value)
     case "syncWatchers":
-      if capture == nil { monitor.sync(json: value) }
+      if capture == nil { monitor.sync(json: value, studio:state) }
     case "checkWatcher":
       monitor.checkNow(id: value)
     case "notifyEdge":

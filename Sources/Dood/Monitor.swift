@@ -1,183 +1,207 @@
 import CryptoKit
 import Foundation
 
+private func fingerprint(_ bytes: Data) -> String {
+  SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+}
 struct WatcherSpec: Codable, Equatable {
-  let id: String
-  let botId: String
-  let name: String
-  let kind: String
-  let target: String
+  let id, botId, name, kind, target: String
   let keyword: String?
   let intervalMinutes: Double
   let active: Bool
   var created: Double?
+  var rule: String?
+  var root: String?
+  var key: String {
+    fingerprint(
+      Data(
+        [id, botId, kind, root ?? "", target, keyword ?? "", rule ?? ""].joined(separator: "\0")
+          .utf8))
+  }
+}
+
+struct WatchSample: Codable, Equatable {
+  let ok: Bool
+  let hash: String
+  var hit = false
+  var status = 0
+  func event(after previous: Self?, rule: String) -> String? {
+    guard let previous else { return nil }
+    if !ok { return previous.ok && rule != "up" ? "watchDown" : nil }
+    if rule == "down" { return nil }
+    if !previous.ok { return "watchUp" }
+    switch rule {
+    case "up", "health": return nil
+    case "appears": return hit && !previous.hit ? "watchAppeared" : nil
+    case "vanishes": return !hit && previous.hit ? "watchVanished" : nil
+    default: return hash != previous.hash ? "watchChange" : nil
+    }
+  }
 }
 
 final class WatcherMonitor: @unchecked Sendable {
   private var specs = [String: WatcherSpec]()
   private var timers = [String: DispatchSourceTimer]()
-  private var baselines = [String: String]()
+  private var pending = [String: UUID]()
+  private var baselines = [String: WatchSample]()
   private let queue = DispatchQueue(label: "com.infinition.Dood.watchers", qos: .utility)
   private let onTrigger: ([String: Any]) -> Void
-
-  init(onTrigger: @escaping ([String: Any]) -> Void) {
+  private let store: URL
+  init(
+    store: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("Doodarium/watch.json"), onTrigger: @escaping ([String: Any]) -> Void
+  ) {
+    self.store = store
     self.onTrigger = onTrigger
+    baselines =
+      (try? JSONDecoder().decode([String: WatchSample].self, from: Data(contentsOf: store))) ?? [:]
   }
-
-  func sync(json: String) {
-    guard let data = json.data(using: .utf8),
-      let list = try? JSONDecoder().decode([WatcherSpec].self, from: data)
-    else { return }
-
+  private func persist() {
+    try? FileManager.default.createDirectory(
+      at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try? JSONEncoder().encode(baselines).write(to: store, options: .atomic)
+  }
+  func sync(json: String, studio: String) {
     queue.async { [weak self] in
-      guard let self else { return }
-      let nextActive = Dictionary(
-        uniqueKeysWithValues: list.filter { $0.active }.map { ($0.id, $0) })
-
-      for id in Array(self.timers.keys) {
-        if nextActive[id] != self.specs[id] {
-          self.timers[id]?.cancel()
-          self.timers.removeValue(forKey: id)
+      guard let self,
+        let list = try? JSONDecoder().decode([WatcherSpec].self, from: Data(json.utf8))
+      else { return }
+      var active = [String: WatcherSpec]()
+      if !list.isEmpty {
+        let saved = try? JSONSerialization.jsonObject(with: Data(studio.utf8)) as? [String: Any]
+        let bots = saved?["bots"] as? [[String: Any]] ?? []
+        for var spec in list where spec.active {
+          guard let bot = bots.first(where: { $0["id"] as? String == spec.botId }) else { continue }
+          spec.root = bot["workspace"] as? String
+          active[spec.id] = spec
         }
       }
-      for id in Array(self.baselines.keys) where nextActive[id] == nil {
-        self.baselines.removeValue(forKey: id)
+      for id in Array(timers.keys) where active[id] != specs[id] {
+        timers.removeValue(forKey: id)?.cancel()
+        pending[id] = nil
       }
-
-      self.specs = nextActive
-
-      for (id, spec) in nextActive where self.timers[id] == nil {
-        let interval = max(15.0, spec.intervalMinutes * 60.0)
-        let timer = DispatchSource.makeTimerSource(queue: self.queue)
+      let keys = Set(active.values.map(\.key))
+      if !Set(baselines.keys).isSubset(of: keys) {
+        baselines = baselines.filter { keys.contains($0.key) }
+        persist()
+      }
+      specs = active
+      for (id, spec) in active where timers[id] == nil {
+        let interval = min(86400, max(30, spec.intervalMinutes * 60))
+        let timer = DispatchSource.makeTimerSource(queue: queue)
         let age = Date().timeIntervalSince1970 - (spec.created ?? 0) / 1000
-        let first = spec.created == nil ? interval : interval - max(0, age).truncatingRemainder(dividingBy: interval)
+        let first =
+          spec.created == nil
+          ? interval : interval - max(0, age).truncatingRemainder(dividingBy: interval)
         timer.schedule(deadline: .now() + first, repeating: interval, leeway: .seconds(2))
-        timer.setEventHandler { [weak self] in
-          self?.evaluate(spec: spec, manual: false)
-        }
-        self.timers[id] = timer
+        timer.setEventHandler { [weak self] in self?.evaluate(spec, manual: false) }
+        timers[id] = timer
         timer.resume()
-        if spec.kind != "timer", self.baselines[id] == nil {
-          self.captureBaseline(spec: spec)
-        }
+        if spec.kind != "timer" { evaluate(spec, manual: false) }
       }
     }
   }
-
   func checkNow(id: String) {
     queue.async { [weak self] in
       guard let self, let spec = self.specs[id] else { return }
-      self.evaluate(spec: spec, manual: true)
+      self.evaluate(spec, manual: true)
     }
   }
-
   func stop() {
     queue.async { [weak self] in
-      guard let self else { return }
-      for timer in self.timers.values { timer.cancel() }
-      self.timers.removeAll()
-      self.specs.removeAll()
-      self.baselines.removeAll()
+      self?.timers.values.forEach { $0.cancel() }
+      self?.timers.removeAll()
+      self?.pending.removeAll()
+      self?.specs.removeAll()
     }
   }
-
-  private func captureBaseline(spec: WatcherSpec) {
-    Task { [weak self] in
-      guard let self else { return }
-      let result = await self.runCheck(spec: spec)
-      self.queue.async { [weak self] in
-        self?.baselines[spec.id] = result.fingerprint
-      }
-    }
-  }
-
-  private func evaluate(spec: WatcherSpec, manual: Bool) {
-    Task { [weak self] in
-      guard let self else { return }
-      let result = await self.runCheck(spec: spec)
-      let changed: Bool = self.queue.sync {
-        let previous = self.baselines[spec.id]
-        self.baselines[spec.id] = result.fingerprint
-        if manual { return true }
-        if spec.kind == "timer" { return true }
-        if result.matchedKeyword { return true }
-        guard let previous else { return false }
-        return previous != result.fingerprint
-      }
-      guard changed || manual else { return }
-      let payload: [String: Any] = [
-        "id": spec.id,
-        "botId": spec.botId,
-        "name": spec.name,
-        "kind": spec.kind,
-        "target": spec.target,
-        "manual": manual,
-        "changed": changed,
-        "ok": result.ok,
-        "summary": result.summary,
-        "at": Int64(Date().timeIntervalSince1970 * 1000),
-      ]
-      DispatchQueue.main.async { [weak self] in
-        self?.onTrigger(payload)
+  private func evaluate(_ spec: WatcherSpec, manual: Bool) {
+    guard specs[spec.id] == spec, pending[spec.id] == nil else { return }
+    let ticket = UUID()
+    pending[spec.id] = ticket
+    Task {
+      let result = await Self.check(spec)
+      self.queue.async { [self] in
+        guard pending[spec.id] == ticket, specs[spec.id] == spec else { return }
+        pending[spec.id] = nil
+        var event: String?
+        if spec.kind == "timer" {
+          event = "watchTick"
+        } else {
+          let previous = baselines[spec.key]
+          let rule = spec.rule ?? ((spec.keyword ?? "").isEmpty ? "change" : "appears")
+          event = result.event(after: previous, rule: rule)
+          if previous != result && (!manual || previous == nil) {
+            baselines[spec.key] = result
+            persist()
+          }
+        }
+        guard manual || event != nil else { return }
+        let reason =
+          manual && spec.kind != "timer"
+          ? (result.ok ? "watchOK" : "watchDown") : event ?? "watchOK"
+        let payload: [String: Any] = [
+          "id": spec.id, "reason": reason, "ok": result.ok, "manual": manual,
+          "status": result.status, "hit": result.hit,
+          "at": Int64(Date().timeIntervalSince1970 * 1000),
+        ]
+        DispatchQueue.main.async { [weak self] in self?.onTrigger(payload) }
       }
     }
   }
-
-  private func runCheck(spec: WatcherSpec) async -> (
-    ok: Bool, fingerprint: String, summary: String, matchedKeyword: Bool
-  ) {
-    switch spec.kind {
-    case "url":
-      guard let url = URL(string: spec.target), ["http", "https"].contains(url.scheme?.lowercased())
-      else {
-        return (false, "invalid-url", "Invalid URL: \(spec.target)", false)
-      }
-      var req = URLRequest(url: url)
-      req.timeoutInterval = 12
-      req.setValue("Dood-Watcher/0.2", forHTTPHeaderField: "User-Agent")
-      do {
-        let (data, response) = try await URLSession.shared.data(for: req)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let text = String(data: data.prefix(40000), encoding: .utf8) ?? ""
-        let kw = spec.keyword?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let hit = !kw.isEmpty && text.localizedCaseInsensitiveContains(kw)
-        let summary =
-          "HTTP \(status), \(data.count) bytes"
-          + (kw.isEmpty ? "" : hit ? ", keyword '\(kw)' matched" : ", keyword '\(kw)' not found")
-        return (status >= 200 && status < 400, "\(status):\(digest)", summary, hit)
-      } catch {
-        return (false, "err:\(error.localizedDescription)", "Fetch error: \(error.localizedDescription)", false)
-      }
-
-    case "file":
-      let expanded = (spec.target as NSString).expandingTildeInPath
-      let fm = FileManager.default
-      var isDir: ObjCBool = false
-      guard fm.fileExists(atPath: expanded, isDirectory: &isDir) else {
-        return (false, "missing", "Path not found: \(expanded)", false)
-      }
-      if isDir.boolValue {
-        let items = (try? fm.contentsOfDirectory(atPath: expanded))?.sorted() ?? []
-        let fingerprint = "dir:\(items.count):\(items.prefix(40).joined(separator: ","))"
-        return (true, fingerprint, "Directory (\(items.count) items)", false)
-      }
-      let attrs = try? fm.attributesOfItem(atPath: expanded)
-      let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
-      let mod = (attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-      let kw = spec.keyword?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-      var hit = false
-      if !kw.isEmpty, let content = try? String(contentsOfFile: expanded, encoding: .utf8) {
-        hit = content.localizedCaseInsensitiveContains(kw)
-      }
-      let summary =
-        "File exists (\(size) bytes, updated \(Int(mod)))"
-        + (kw.isEmpty ? "" : hit ? ", keyword '\(kw)' matched" : ", keyword '\(kw)' not found")
-      return (true, "file:\(size):\(Int(mod))", summary, hit)
-
-    default:
-      let note = spec.target.isEmpty ? spec.name : spec.target
-      return (true, "tick:\(Int(Date().timeIntervalSince1970))", "Check-in reminder: \(note)", false)
+  static func check(_ spec: WatcherSpec) async -> WatchSample {
+    let bad = WatchSample(ok: false, hash: "invalid")
+    let keyword = spec.keyword?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let cap = 2 * 1024 * 1024
+    func sample(_ data: Data, _ status: Int = 0, _ suffix: String = "") -> WatchSample {
+      let hit =
+        !keyword.isEmpty
+        && String(decoding: data, as: UTF8.self).localizedCaseInsensitiveContains(keyword)
+      return WatchSample(
+        ok: status == 0 || (200..<400).contains(status),
+        hash: fingerprint(data) + suffix + String(status), hit: hit, status: status)
     }
+    do {
+      switch spec.kind {
+      case "url":
+        guard let url = URL(string: spec.target),
+          ["http", "https"].contains(url.scheme?.lowercased()), url.user == nil, url.password == nil
+        else { return bad }
+        var request = URLRequest(
+          url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        request.httpShouldHandleCookies = false
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        var data = Data()
+        for try await b in bytes {
+          data.append(b)
+          if data.count >= cap { break }
+        }
+        return sample(data, (response as? HTTPURLResponse)?.statusCode ?? 500)
+      case "file":
+        guard let path = spec.root, path.hasPrefix("/"), path != "/" else { return bad }
+        let root = URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
+          .standardizedFileURL
+        let url = URL(fileURLWithPath: spec.target, relativeTo: root).standardizedFileURL
+        guard root.path != "/", ToolAccess.inside(url, root: root) else { return bad }
+        let attrs = try url.resourceValues(forKeys: [
+          .isDirectoryKey, .isRegularFileKey, .contentModificationDateKey, .fileSizeKey,
+        ])
+        if attrs.isDirectory == true {
+          let entries = try FileManager.default.contentsOfDirectory(atPath: url.path).sorted()
+          return sample(Data(entries.joined(separator: "\n").utf8))
+        }
+        guard attrs.isRegularFile == true else { return bad }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        if (attrs.fileSize ?? 0) > cap {
+          try file.seek(toOffset: UInt64((attrs.fileSize ?? cap) - cap))
+        }
+        return sample(
+          try file.read(upToCount: cap) ?? Data(), 0,
+          String(attrs.contentModificationDate?.timeIntervalSince1970 ?? 0))
+      case "timer": return WatchSample(ok: true, hash: "timer")
+      default: return bad
+      }
+    } catch { return bad }
   }
 }

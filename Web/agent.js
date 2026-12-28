@@ -378,7 +378,8 @@ const TOOL_CATALOG = {
               description: 'Monitor type: url, file, or timer.',
             },
             target: { type: 'string', description: 'URL, local file path, or reminder note.' },
-            keyword: { type: 'string', description: 'Optional keyword to match.' },
+            rule: { type:'string',enum:['change','appears','vanishes','down','up','health'] },
+            keyword: { type: 'string', description: 'Required for appears or vanishes. File paths are relative to the workspace.' },
             interval_minutes: { type: 'number', description: 'Check interval in minutes (minimum 0.5, default 5).' },
             bot_name: {
               type: 'string',
@@ -2874,7 +2875,10 @@ async function executeAgentTool(name, args, ctx) {
       owner = found
     }
     const intervalMinutes = clamp(Number(args.interval_minutes) || 5, 0.5, 1440)
+    if (kind==='file' && !owner.workspace) return {ok:false,error:'toolScopeDenied'}
+    if (['appears','vanishes'].includes(args.rule) && !String(args.keyword||'').trim()) return {ok:false,error:'keyword_required'}
     const watcher = {
+      rule: args.rule || (args.keyword ? 'appears':'change'),
       id: newID(),
       botId: owner.id,
       name: label,
@@ -3250,43 +3254,17 @@ window.onWatcherFired = async (raw) => {
     return
   }
   const watcher = (state.watchers || []).find((w) => w.id === ev.id)
-  if (!watcher) return
-  watcher.lastCheck = ev.at || Date.now()
-  watcher.lastSummary = ev.summary || ''
-  const bot = byID(watcher.botId) || state.bots[0]
+  if (!watcher || watcher.active === false || (ev.at && ev.at <= watcher.lastCheck)) return
+  const bot = byID(watcher.botId)
   if (!bot) return
+  watcher.lastCheck = ev.at || Date.now()
+  watcher.lastSummary = [ev.summary || t(ev.reason || 'watchOK'), ev.status ? `HTTP ${ev.status}` : '',
+    watcher.kind === 'timer' ? watcher.target : watcher.keyword ? t(ev.hit ? 'watchPresent':'watchAbsent') : ''].filter(Boolean).join(' · ')
   const key = bot.id
   const threadObj = (state.threads[key] ??= { id: newID(), lines: [] })
-  pushActivityLine(
-    threadObj,
-    key,
-    t('watcherAlertNote')
-      .replace('{name}', watcher.name)
-      .replace('{summary}', shortSpeech(ev.summary || '', 80)),
-  )
+  threadObj.lines.push({from:key,watchEvent:true, text:t('watcherAlertNote').replace('{name}',watcher.name).replace('{summary}',watcher.lastSummary),at:watcher.lastCheck})
   save()
-  if (isLiveAI()) {
-    const run = { requestIds: new Set(), cancelled: false, status: '' }
-    try {
-      await runDoodTurn({
-        bot,
-        threadObj,
-        threadKey: key,
-        groupIds: [bot.id],
-        extraNote: `Your background watcher "${watcher.name}" (${watcher.kind}: ${watcher.target}) just triggered with observation: "${ev.summary}". Report this update clearly and concisely to the user.`,
-        hop: 1,
-        run,
-      })
-    } catch {}
-  } else {
-    threadObj.lines.push({
-      from: bot.id,
-      text: `${watcher.name}: ${ev.summary}`,
-      at: Date.now(),
-    })
-    save()
-  }
-  notifyReply(bot.id, key)
+  if(!ev.manual) notifyReply(key,key)
   if (page === 'chat' && threadId() === key) refreshInbox()
   else if (page === 'chat') render()
 }
