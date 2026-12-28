@@ -33,6 +33,7 @@ final class EdgeController {
   private var local: Any?
   private var popoverMonitors = [Any]()
   private var hideTask: DispatchWorkItem?
+  private var hoverTask: DispatchWorkItem?
   private var panel: NSPanel?
   private var screen: NSScreen?
   private var enabled = false
@@ -49,7 +50,10 @@ final class EdgeController {
   private(set) var view: WKWebView?
   private let create: (NSWindow) -> WKWebView
   private let onVisibility: () -> Void
-  private let margin: CGFloat = 20
+  static let triggerMargin: CGFloat = 3
+  static let triggerDwellSeconds: TimeInterval = 0.30
+  private let margin: CGFloat = EdgeController.triggerMargin
+  private let dwellDelay: TimeInterval = EdgeController.triggerDwellSeconds
 
   init(create: @escaping (NSWindow) -> WKWebView, onVisibility: @escaping () -> Void) {
     self.create = create
@@ -135,7 +139,13 @@ final class EdgeController {
     }
   }
 
+  private func cancelHover() {
+    hoverTask?.cancel()
+    hoverTask = nil
+  }
+
   private func stopEdgeMonitors() {
+    cancelHover()
     notificationTask?.cancel()
     previewTask?.cancel()
     preview = nil
@@ -212,9 +222,9 @@ final class EdgeController {
       return
     }
     guard enabled else { return }
-    if panel?.isVisible != true || passive {
+    if (panel?.isVisible != true || passive) && hoverTask == nil {
       let now = ProcessInfo.processInfo.systemUptime
-      if now - lastProbe < 0.05 { return }
+      if now - lastProbe < 0.04 { return }
       lastProbe = now
     }
     move(to: p)
@@ -246,17 +256,46 @@ final class EdgeController {
       }
       return
     }
-    guard let display = displays.first(where: { $0.frame.contains(p) }) else { return }
+    guard let display = displays.first(where: { $0.frame.contains(p) }) else {
+      cancelHover()
+      return
+    }
     let onNotice = passive && panel?.frame.contains(p) == true
     let distance = abs(p.x - (left ? display.frame.minX : display.frame.maxX))
     let layout = EdgeLayout(visible: display.visibleFrame, count: count)
     guard onNotice || (distance <= margin && layout.triggers(at: p.y)) else {
+      cancelHover()
       suppressed = false
       return
     }
-    guard onNotice || !suppressed else { return }
-    screen = display
-    show(on: display, expanded: false)
+    guard onNotice || !suppressed else {
+      cancelHover()
+      return
+    }
+    if onNotice {
+      cancelHover()
+      screen = display
+      show(on: display, expanded: false)
+      return
+    }
+    guard hoverTask == nil else { return }
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.hoverTask = nil
+      guard self.enabled, !self.drawer, !self.suppressed,
+        self.panel?.isVisible != true || self.passive
+      else { return }
+      let live = NSEvent.mouseLocation
+      guard let currentDisplay = self.displays.first(where: { $0.frame.contains(live) }) else { return }
+      let liveDist = abs(live.x - (self.left ? currentDisplay.frame.minX : currentDisplay.frame.maxX))
+      let liveLayout = EdgeLayout(visible: currentDisplay.visibleFrame, count: self.count)
+      guard liveDist <= self.margin, liveLayout.triggers(at: live.y) else { return }
+      self.cursor = live
+      self.screen = currentDisplay
+      self.show(on: currentDisplay, expanded: false)
+    }
+    hoverTask = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + dwellDelay, execute: work)
   }
 
   func screensChanged() {
@@ -370,6 +409,7 @@ final class EdgeController {
   }
 
   private func show(on display: NSScreen, expanded: Bool, notice: Bool = false) {
+    cancelHover()
     hideTask?.cancel()
     hideTask = nil
     menuBarOpen = false
@@ -408,6 +448,7 @@ final class EdgeController {
       dismiss()
       return
     }
+    cancelHover()
     hideTask?.cancel()
     hideTask = nil
     screen = display
@@ -449,6 +490,7 @@ final class EdgeController {
   }
 
   func dismiss(restore: Bool = true) {
+    cancelHover()
     hideTask?.cancel()
     hideTask = nil
     clearPopoverMonitors()

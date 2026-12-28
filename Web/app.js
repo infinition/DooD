@@ -1888,6 +1888,44 @@ window.markAlerts = (senders) => {
     head.classList.toggle('hasNotice', senders.includes(head.dataset.botId || state.bots[i]?.id))
   })
 }
+function doodariumHandleArt() {
+  return `<svg class="doodariumOrb" viewBox="0 0 76 70" aria-hidden="true">
+   <defs>
+    <linearGradient id="doodDomeGlass" x1="0" y1="0" x2="0" y2="1">
+     <stop offset="0%" stop-color="#20394d"/>
+     <stop offset="55%" stop-color="#142b33"/>
+     <stop offset="100%" stop-color="#193b2f"/>
+    </linearGradient>
+    <clipPath id="doodDomeClip"><path d="M14 45 C14 20 22 10 38 10 C54 10 62 20 62 45 Z"/></clipPath>
+   </defs>
+   <g class="orbBody">
+    <path d="M14 45 C14 20 22 10 38 10 C54 10 62 20 62 45 Z" fill="url(#doodDomeGlass)" stroke="#0b0c12" stroke-width="3.2" stroke-linejoin="round"/>
+    <g clip-path="url(#doodDomeClip)">
+     <circle class="orbStar s1" cx="27" cy="21" r="1.8" fill="#b7f55a"/>
+     <circle class="orbStar s2" cx="49" cy="19" r="2.2" fill="#7be8ff"/>
+     <circle class="orbStar s3" cx="41" cy="28" r="1.4" fill="#ffe680"/>
+     <path d="M12 46 Q25 36 39 40 Q52 35 64 46 Z" fill="#2c9c5d" stroke="#0b0c12" stroke-width="2.2"/>
+     <g class="orbPlant">
+      <path d="M38 42 Q37 31 40 24" fill="none" stroke="#a8f542" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M39 32 Q31 28 29 22 Q36 22 39 29 Z" fill="#b7f55a" stroke="#0b0c12" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M39 30 Q47 26 50 21 Q44 20 40 27 Z" fill="#92eb45" stroke="#0b0c12" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="40.5" cy="22.5" r="3.4" fill="#ffe066" stroke="#0b0c12" stroke-width="1.7"/>
+     </g>
+     <g class="orbShroom">
+      <path d="M25 42 L25 36" stroke="#f5ecd7" stroke-width="3" stroke-linecap="round"/>
+      <path d="M20 37 Q25 30 30 37 Z" fill="#ff73b3" stroke="#0b0c12" stroke-width="1.7" stroke-linejoin="round"/>
+     </g>
+     <path d="M21 21 Q25 14 34 14" fill="none" stroke="#ffffff75" stroke-width="2.6" stroke-linecap="round"/>
+     <circle cx="19" cy="26" r="1.5" fill="#ffffff65"/>
+    </g>
+    <rect x="10" y="44" width="56" height="14" rx="7" fill="#2a2d36" stroke="#0b0c12" stroke-width="3.2"/>
+    <path d="M16 48 H60" stroke="#ffffff26" stroke-width="1.6" stroke-linecap="round"/>
+    <circle class="orbLed l1" cx="23" cy="51.5" r="2.7" fill="#b7f55a" stroke="#0b0c12" stroke-width="1.4"/>
+    <circle class="orbLed l2" cx="32" cy="51.5" r="2.2" fill="#7be8ff" stroke="#0b0c12" stroke-width="1.4"/>
+    <rect x="44" y="49.5" width="13" height="4" rx="2" fill="#17191f" stroke="#0b0c12" stroke-width="1.2"/>
+   </g>
+  </svg>`
+}
 window.showPeek = (firstX, firstY, senders = edgeSenders) => {
   clearLife()
   document.documentElement.lang = state.lang
@@ -1905,7 +1943,7 @@ window.showPeek = (firstX, firstY, senders = edgeSenders) => {
       )
     })
     .join('')}</div>
- ${btn('expand:-1', icon('home') + icon(state.leftEdge ? 'right' : 'left'), 'home', 'pull')}`
+ ${btn('expand:-1', `<span class="caption"><strong>${esc(t('home'))}</strong>${esc(t('open'))}</span><span class="orbWrap">${doodariumHandleArt()}</span>`, 'home', 'pull')}`
   const heads = document.querySelectorAll('.head')
   heads.forEach((head, i) => {
     head.dataset.botId = roster[i].id
