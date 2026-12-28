@@ -347,12 +347,10 @@ window.reactPet = () => {
 }
 let widgetSig = ''
 window.setWidgetPaused = (p) => {
-  visible = !p
-  document.body.classList.toggle('paused', !!p)
+  setVisible(!p)
   if (!isWidget) return
-  if (p) clearLife()
-  else if ($('#stage')) {
-    buildStage()
+  if (!p && $('#stage') && !actors.length) {
+    startStage($('#stage'))
     cueActivity()
   }
 }
@@ -402,19 +400,31 @@ window.syncWidget = (json) => {
    </div>
    ${
      !w.locked
-       ? `<div class="widgetEdgeResize edgeR" data-edge="r"></div>
+       ? `<div class="widgetEdgeResize edgeT" data-edge="t"></div>
+          <div class="widgetEdgeResize edgeR" data-edge="r"></div>
           <div class="widgetEdgeResize edgeB" data-edge="b"></div>
           <div class="widgetEdgeResize edgeL" data-edge="l"></div>
+          <div class="widgetCornerResize cornerTL" data-edge="tl"></div>
+          <div class="widgetCornerResize cornerTR" data-edge="tr"></div>
           <div class="widgetCornerResize cornerBL" data-edge="bl"></div>
           <div class="widgetCornerResize cornerBR" data-edge="br" title="${esc(t('widgetResizeHint'))}"></div>`
        : ''
    }
   </section>`
-  if (visible) buildStage()
+  const stageEl = $('#stage')
+  if (stageEl) {
+    startStage(stageEl)
+    cueActivity()
+  }
   const wireDrag = (el) => {
     if (!el || w.locked) return
     el.onpointerdown = (e) => {
       if (e.button !== 0 || e.target.closest('button, .widgetEdgeResize, .widgetCornerResize')) return
+      if (bridge) {
+        e.preventDefault()
+        post('widgetStartDrag')
+        return
+      }
       let startX = e.screenX, startY = e.screenY, lastX = e.screenX, lastY = e.screenY, moved = false
       el.setPointerCapture(e.pointerId)
       el.onpointermove = (ev) => {
@@ -442,6 +452,11 @@ window.syncWidget = (json) => {
       if (e.button !== 0 || w.locked) return
       e.stopPropagation()
       const edge = handle.dataset.edge || 'br'
+      if (bridge) {
+        e.preventDefault()
+        post('widgetStartResize', edge)
+        return
+      }
       let lastX = e.screenX, lastY = e.screenY
       handle.setPointerCapture(e.pointerId)
       handle.onpointermove = (ev) => {

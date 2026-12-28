@@ -95,9 +95,9 @@ final class EdgeNoticeTests: XCTestCase {
     let clamped = DesktopWidgetPlacement.clampOrigin(NSPoint(x: -500, y: 9999), size: dims, visible: visible)
     XCTAssertEqual(clamped.x, visible.minX + 12)
     XCTAssertEqual(clamped.y, visible.maxY - 12 - dims.height)
-    // Near left edge snaps magnetically to visible.minX + 16
-    let snapped = DesktopWidgetPlacement.snappedOrigin(NSPoint(x: 22, y: 200), size: dims, visible: visible)
-    XCTAssertEqual(snapped.x, visible.minX + 16)
+    // Near left edge snaps magnetically to visible.minX + 12
+    let snapped = DesktopWidgetPlacement.snappedOrigin(NSPoint(x: 20, y: 200), size: dims, visible: visible)
+    XCTAssertEqual(snapped.x, visible.minX + 12)
   }
 
   func testParallelTwoDoodWorktreesReviewMergeAndCleanup() async throws {
@@ -174,7 +174,7 @@ final class EdgeNoticeTests: XCTestCase {
 
     let huge = DesktopWidgetPlacement.clampSize(
       CGSize(width: 2400, height: 1800),
-      visible: CGRect(x: 0, y: 0, width: 1440, height: 900))
+      visible: CGRect(x: 0, y: 0, width: 1600, height: 1000))
     XCTAssertEqual(huge, DesktopWidgetPlacement.maxSize)
 
     let smallScreen = DesktopWidgetPlacement.clampSize(

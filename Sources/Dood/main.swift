@@ -321,6 +321,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         mini?.callAsyncJavaScript(
           "window.syncPet(value)", arguments: ["value": state], in: nil, in: .page)
       } catch { main.evaluateJavaScript("window.saveError()") }
+    case "widgetStartDrag":
+      desktopWidget.beginNativeDrag()
+    case "widgetStartResize":
+      desktopWidget.beginNativeResize(edge: value.isEmpty ? "br" : value)
     case "widgetMove":
       if let d = value.data(using: .utf8),
         let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],

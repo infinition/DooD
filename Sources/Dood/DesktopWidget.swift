@@ -19,8 +19,8 @@ enum DesktopWidgetSize: String, CaseIterable {
 }
 
 struct DesktopWidgetPlacement {
-  static let minSize = CGSize(width: 220, height: 150)
-  static let maxSize = CGSize(width: 1080, height: 720)
+  static let minSize = CGSize(width: 200, height: 130)
+  static let maxSize = CGSize(width: 1400, height: 900)
 
   static func clampSize(_ size: CGSize, visible: CGRect? = nil) -> CGSize {
     let capW = visible.map { min(maxSize.width, max(minSize.width, $0.width - 24)) } ?? maxSize.width
@@ -44,12 +44,12 @@ struct DesktopWidgetPlacement {
   }
 
   static func snappedOrigin(
-    _ origin: NSPoint, size: NSSize, visible: CGRect, gridStep: CGFloat = 16
+    _ origin: NSPoint, size: NSSize, visible: CGRect, gridStep: CGFloat = 0
   ) -> NSPoint {
-    let area = visible.insetBy(dx: 16, dy: 16)
+    let area = visible.insetBy(dx: 12, dy: 12)
     var x = origin.x
     var y = origin.y
-    let edgeSnap: CGFloat = 20
+    let edgeSnap: CGFloat = 14
 
     if abs(x - area.minX) < edgeSnap {
       x = area.minX
@@ -238,16 +238,123 @@ final class DesktopWidgetController {
     onBoundsSaved(panel.frame, sizePreset == .custom)
   }
 
+  func beginNativeDrag() {
+    guard !locked, let panel, (NSEvent.pressedMouseButtons & 1) != 0 else { return }
+    let startMouse = NSEvent.mouseLocation
+    let startOrigin = panel.frame.origin
+    let screens = NSScreen.screens
+    var moved = false
+
+    panel.trackEvents(
+      matching: [.leftMouseDragged, .leftMouseUp],
+      timeout: 30,
+      mode: .eventTracking
+    ) { event, stop in
+      guard let event else {
+        stop.pointee = true
+        return
+      }
+      if event.type == .leftMouseUp {
+        stop.pointee = true
+        return
+      }
+      let cur = NSEvent.mouseLocation
+      let dx = cur.x - startMouse.x
+      let dy = cur.y - startMouse.y
+      if !moved && hypot(dx, dy) < 2 { return }
+      moved = true
+      let next = NSPoint(x: startOrigin.x + dx, y: startOrigin.y + dy)
+      let probe = CGRect(origin: next, size: panel.frame.size)
+      let finalOrigin: NSPoint
+      if screens.count > 1 {
+        let touchesAny = screens.contains { scr in
+          let inter = scr.visibleFrame.intersection(probe)
+          return !inter.isNull && inter.width >= 60 && inter.height >= 60
+        }
+        if touchesAny {
+          finalOrigin = next
+        } else if let fallback = self.screenContaining(probe) {
+          finalOrigin = DesktopWidgetPlacement.clampOrigin(
+            next, size: panel.frame.size, visible: fallback.visibleFrame)
+        } else {
+          finalOrigin = next
+        }
+      } else if let single = screens.first ?? panel.screen ?? NSScreen.main {
+        finalOrigin = DesktopWidgetPlacement.clampOrigin(
+          next, size: panel.frame.size, visible: single.visibleFrame)
+      } else {
+        finalOrigin = next
+      }
+      panel.setFrameOrigin(finalOrigin)
+      self.savedOrigin = finalOrigin
+    }
+
+    if moved {
+      snapCurrentPosition()
+    }
+  }
+
+  func beginNativeResize(edge: String) {
+    guard !locked, let panel, (NSEvent.pressedMouseButtons & 1) != 0 else { return }
+    let startMouse = NSEvent.mouseLocation
+    let startFrame = panel.frame
+    let targetScreen = screenContaining(startFrame)
+
+    panel.trackEvents(
+      matching: [.leftMouseDragged, .leftMouseUp],
+      timeout: 30,
+      mode: .eventTracking
+    ) { event, stop in
+      guard let event else {
+        stop.pointee = true
+        return
+      }
+      if event.type == .leftMouseUp {
+        stop.pointee = true
+        return
+      }
+      let cur = NSEvent.mouseLocation
+      let dx = cur.x - startMouse.x
+      let dy = cur.y - startMouse.y
+
+      let wantW = edge.contains("l")
+        ? startFrame.width - dx
+        : (edge.contains("r") ? startFrame.width + dx : startFrame.width)
+      let wantH = edge.contains("t")
+        ? startFrame.height + dy
+        : (edge.contains("b") ? startFrame.height - dy : startFrame.height)
+
+      let clamped = DesktopWidgetPlacement.clampSize(
+        CGSize(width: wantW, height: wantH), visible: targetScreen?.visibleFrame)
+
+      let newX = edge.contains("l") ? startFrame.maxX - clamped.width : startFrame.minX
+      let newY = edge.contains("b") ? startFrame.maxY - clamped.height : startFrame.minY
+      let origin =
+        targetScreen.map {
+          DesktopWidgetPlacement.clampOrigin(
+            NSPoint(x: newX, y: newY), size: clamped, visible: $0.visibleFrame)
+        } ?? NSPoint(x: newX, y: newY)
+
+      let nextFrame = NSRect(origin: origin, size: clamped)
+      panel.setFrame(nextFrame, display: true, animate: false)
+      self.sizePreset = .custom
+      self.customSize = clamped
+      self.savedOrigin = origin
+    }
+
+    finishResize()
+  }
+
   func resizeBy(dw: CGFloat, dh: CGFloat, edge: String) {
     guard !locked, let panel else { return }
     let old = panel.frame
     let targetScreen = screenContaining(old)
     let wantW = edge.contains("l") ? old.width - dw : (edge.contains("r") ? old.width + dw : old.width)
-    let wantH = edge.contains("b") ? old.height + dh : old.height
+    let wantH = edge.contains("t") ? old.height - dh : (edge.contains("b") ? old.height + dh : old.height)
     let clamped = DesktopWidgetPlacement.clampSize(
       CGSize(width: wantW, height: wantH), visible: targetScreen?.visibleFrame)
     let newX = edge.contains("l") ? old.maxX - clamped.width : old.minX
-    let newY = old.maxY - clamped.height
+    let newY = edge.contains("b") ? old.maxY - clamped.height : old.minY
     let origin =
       targetScreen.map {
         DesktopWidgetPlacement.clampOrigin(

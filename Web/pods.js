@@ -257,14 +257,18 @@ function setupCamera(stage) {
     moved = false,
     previous = 1
   const metrics = () => {
-    const w = frame.clientWidth,
-      h = frame.clientHeight
+    const w = frame.clientWidth || 360,
+      h = frame.clientHeight || 210
+    if (isWidget) {
+      const base = Math.max(h / 560, w / 3000)
+      return { w, h, base, min: Math.min(w / 3000, h / 560) / base }
+    }
     const base = Math.min(h / 560, Math.max(w / 960, h / 740))
     return { w, h, base, min: Math.min(w / 3000, h / 560) / base }
   }
   function apply() {
     const { w, h, base, min } = metrics()
-    cam.zoom = cam.overview ? min : clamp(cam.zoom, min, 2.2)
+    cam.zoom = isWidget ? 1 : cam.overview ? min : clamp(cam.zoom, min, 2.2)
     cam.scale = cam.zoom * base
     const width = 3000 * cam.scale,
       height = 560 * cam.scale
@@ -275,10 +279,13 @@ function setupCamera(stage) {
     cam.y = clamp(cam.y, oy, 1 - oy)
     stage.style.transform = `translate3d(${w / 2 - cam.x * width}px,${h / 2 - cam.y * height}px,0) scale(${cam.scale})`
     positionSpeech()
-    $('.zoomValue').textContent = new Intl.NumberFormat(state.lang, {
-      style: 'percent',
-      maximumFractionDigits: 0,
-    }).format(cam.zoom)
+    const zoomEl = $('.zoomValue')
+    if (zoomEl) {
+      zoomEl.textContent = new Intl.NumberFormat(state.lang, {
+        style: 'percent',
+        maximumFractionDigits: 0,
+      }).format(cam.zoom)
+    }
   }
   function zoom(z, cx, cy) {
     const { w, h, base, min } = metrics()
@@ -337,6 +344,17 @@ function setupCamera(stage) {
   cameraObserver = new ResizeObserver(apply)
   cameraObserver.observe(frame)
   apply()
+  if (isWidget) {
+    if (page === 'pods') {
+      const a = actors.find((x) => x.bot === current()) || actors[0]
+      cam.x = a?.x ?? 0.5
+    } else {
+      cam.x = 0.5
+    }
+    cam.y = 0.5
+    apply()
+    return
+  }
   refreshContext()
   if (page === 'pods') wireShelf()
   stage.onpointerdown = (e) => {
