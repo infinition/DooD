@@ -223,7 +223,7 @@ function header() {
   if (isEdge)
     return `<header><nav>${['chat', 'home', 'pods'].map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav><div class="tools">${btn('studio', icon('float'), 'studio', 'square')}${ib('close', 'hideEdge')}</div></header>`
   const pages = ['home', 'pods', 'forge', 'chat', 'timeline', 'meet']
-  return `<header><div class="brand"><img src="icon.png" alt="">${t('brand')}</div>
+  return `<header><div class="brand"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></div>
  <nav>${pages.map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
  <div class="tools">${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
 }
