@@ -12,6 +12,10 @@ function releasePets() {
 function creaturePause(hidden) {
   for (const p of staged.filter((o) => isAnimal(o.kind))) {
     if (hidden) {
+      if (p.base && p.locked) {
+        releasePet(p)
+        fallToFloor(p, false)
+      }
       clearTimeout(p.timer)
       p.motion?.pause()
     } else if (p.motion) p.motion.play()
@@ -30,6 +34,8 @@ function petSleep(p, nap) {
   petLater(p)
 }
 function releasePet(p) {
+  p.base = null
+  p.el.classList.remove('perched')
   clearTimeout(p.timer)
   if (p.motion) {
     const r = p.el.getBoundingClientRect(),
@@ -49,6 +55,7 @@ function releasePet(p) {
   p.el.classList.remove('dozing', 'trotting')
 }
 function trot(p, x, y, done) {
+  p.base = null
   clearTimeout(p.timer)
   if (!staged.includes(p)) return
   const dx = (x - p.x) * 3000,
@@ -83,6 +90,14 @@ function petStep(p) {
     return
   }
   p.turn = (p.turn || 0) + 1
+  if (p.turn===2 && page==='pods') {
+    const bowl=staged.find(z=>z.kind===BOWL&&z.on&&!z.base&&z!==drag?.object)
+    if (bowl) return feedPet(p,bowl)
+    const perch=staged.find(z=>z.kind===PERCH&&z!==drag?.object)
+    if (perch) return liftPet(p,perch)
+    const owner=actors[0]
+    if(owner&&!owner.motion&&!owner.bot.sleep&&!owner.duet&&!owner.busy&&Math.random()<.35)return liftPet(p,owner)
+  }
   if (p.turn >= (state.night ? 2 : 5)) {
     const couch = staged.find((x) => [6, 14, 22, 25].includes(x.kind) && Math.abs(p.x - x.x) < 0.28)
     if (couch) {
@@ -142,7 +157,7 @@ function petActions(p) {
   const overlay = document.createElement('div')
   overlay.className = 'petActions'
   overlay.innerHTML = `<div class="shade"></div><aside class="popup"><h3>${esc(p.item.name)}</h3>
- ${['petting', 'fetch', p.napping ? 'wake' : 'nap', 'run', 'change', 'close'].map((k) => btn('animal:' + k, t(k), k)).join('')}</aside>`
+ ${['petting', 'fetch', 'onDood', p.napping ? 'wake' : 'nap', 'run', 'change', 'close'].map((k) => btn('animal:' + k, t(k), k)).join('')}</aside>`
   document.body.append(overlay)
   const priorNap = p.napping
   releasePet(p)
@@ -166,6 +181,11 @@ function petActions(p) {
       return
     }
     const a = actors[0]
+    if (k === 'onDood') {
+      wake(a)
+      liftPet(p,a)
+      return
+    }
     if (k === 'run') {
       trot(p, clamp(a.x + (a.x > 0.5 ? -0.072 : 0.072), 0.03, 0.97), 0.9)
       return

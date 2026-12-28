@@ -1145,3 +1145,16 @@
 @keyframes podSpin {to{transform:rotate(360deg)}}
 @keyframes podSteam {0%{opacity:0}30%{opacity:.86}100%{opacity:0;transform:translate(16px,-51px)}}
 @media (prefers-reduced-motion: reduce) {.scenery * {animation:none!important}}
+
+.object[data-kind="27"] {width:264px;height:264px}
+.object[data-kind="28"] {width:70px;height:70px}
+.object[data-kind="29"] {width:106px;height:106px}
+.object[data-kind="30"] {width:224px;height:224px}
+.object[data-kind="31"] {width:198px;height:198px}
+.object.perched .wag {animation-duration:.42s}
+dialog.objectChoice {position:fixed;inset:auto;margin:0;padding:7px;min-width:min(186px,90vw);max-width:92vw;max-height:82dvh;overflow:auto;overscroll-behavior:contain;color:#f5f5f5;background:#1a1922f7;border:1px solid #ffffff30;border-radius:16px;box-shadow:0 12px 30px #0005}
+.objectChoice::backdrop {background:#12122522}
+.objectChoice strong {display:block;font-size:12px;padding:8px 10px;color:#c7c4d2}
+.objectChoice button {width:100%;padding:0 10px;justify-content:flex-start;min-height:37px;font-size:13px;border-radius:9px}
+.objectChoice button:hover {background:#ffffff14}
+.objectChoice button:last-child {color:#b4b1bd}

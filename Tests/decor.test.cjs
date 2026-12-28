@@ -41,7 +41,7 @@ function loadDecorContext() {
   ctx.locales = { en, fr }
   ctx.t = (k) => (ctx.locales[ctx.state.lang] && ctx.locales[ctx.state.lang][k]) || k
   const vmCtx = vm.createContext(ctx)
-  for (const file of ['worlds.js', 'decor.js', 'pods.js', 'vector.js', 'exchange.js', 'life.js']) {
+  for (const file of ['worlds.js', 'decor.js', 'pods.js', 'vector.js', 'exchange.js', 'life.js', 'orchard.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../Web', file), 'utf8'), vmCtx)
   }
   vmCtx._objects = [...vm.runInContext('objects', vmCtx)]
@@ -212,4 +212,27 @@ test('new Forge hats and backs preserve existing indices', () => {
   assert.match(vmCtx.hatArtwork(8, '#a1f944'), /<ellipse/)
   assert.match(vmCtx.wingArtwork(4, '#a1f944'), /<rect/)
   assert.match(vmCtx.wingArtwork(5, '#a1f944'), /<path/)
+})
+
+test('panoramas share one floor, props rest on a table and fall on removal', () => {
+  const ctx=loadDecorContext()
+  for(let n=0;n<6;n++){
+    const art=ctx.landscape(n,true)
+    assert.match(art,/viewBox="0 0 3000 560"/)
+    assert.equal(art.match(/<svg /g).length,1)
+  }
+  ctx.state.reduce=true
+  const result=vm.runInContext(`
+    const base={kind:TABLE,x:.4,y:.9}
+    const fruit={kind:PEAR,x:.41,y:.58,item:{},el:{style:{}}}
+    staged=[base,fruit]
+    fallToFloor(fruit)
+    const landed=fruit.item.y
+    const above=floorDepth(fruit)>floorDepth(base)
+    detachShelf(base)
+    ;[landed,above,fruit.item.y]
+  `,ctx)
+  assert.equal(result[0],.65)
+  assert.equal(result[1],true)
+  assert.ok(result[2]>.73)
 })

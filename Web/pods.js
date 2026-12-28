@@ -8,11 +8,11 @@ let lens = null,
 const lenses = new WeakMap()
 const categories = ['basics', 'kitchen', 'fitness', 'outdoor', 'animals', 'science']
 const groups = [
-  [18, 22, 6, 7, 8, 9, 10, 11],
-  [23, 24, 12, 11],
+  [18, 30, 22, 6, 7, 8, 9, 10, 11],
+  [23, 24, 28, 29, 30, 12, 11],
   [25, 26, 10, 14],
-  [12, 13, 14, 2, 3, 5],
-  [15, 16, 17, 19, 20, 21],
+  [27, 28, 12, 13, 14, 2, 3, 5],
+  [15, 16, 29, 31, 17, 19, 20, 21],
   [0, 1, 2, 3, 4, 5, 18],
 ]
 const coats = [
@@ -81,6 +81,7 @@ function animalSVG(k, config = {}, active = false) {
  </g>${accessory}`
 }
 function extras(n, on, config) {
+  if (n >= 27) return orchardArt(n,on)
   if (isAnimal(n)) return animalSVG(n, config, on)
   if (n >= 18 && typeof furnitureArt === 'function') return furnitureArt(n, on)
   if (n === 12)
@@ -226,12 +227,12 @@ function placeObject(item) {
   const x = lens?.x ?? 0.5
   const spread = Math.min(0.09, 0.28 * (lens?.view ?? 0.32))
   let spot
-  const rows = item.kind === RUG || item.kind === MAT ? [0.9, 0.82, 0.74] : [0.88, 0.69, 0.49, 0.34]
+  const rows = item.kind === RUG || item.kind === MAT ? [0.9, 0.82, 0.74] : [0.88, 0.73, 0.96]
   for (const y of rows) {
-    for (const delta of [-1, 1, -1.7, 1.7, 0, -2.5, 2.5]) {
+    for (const delta of [1, -1, 1.7, -1.7, -2.5, 2.5, -3.4, 3.4, -4.4, 4.4, -5.3, 5.3]) {
       spot = { x: clamp(x + spread * delta, 0.036, 0.964), y }
       if (
-        ![...bag, ...staged.filter((p) => !p.item)].some(
+        ![...bag, ...staged.filter((p) => !p.item || p.item.virtual), ...actors].some(
           (p) => Math.abs(p.x - spot.x) < 0.049 && Math.abs(p.y - y) < 0.17,
         )
       ) {

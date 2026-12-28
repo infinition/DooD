@@ -9,6 +9,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 const positions = new WeakMap()
 function clearLife() {
+  document.querySelector('.objectChoice')?.close()
   duets.clear()
   clearTimeline()
   clearVisit()
@@ -75,6 +76,7 @@ function updateSleep(a) {
   a.el.classList.remove('walking')
 }
 function stop(a) {
+  if (a.bot) detachShelf(a)
   if(a.duet)duets.end(a.duet)
   if (a.partner) {
     a.partner.locked = false
@@ -97,6 +99,7 @@ function stop(a) {
 }
 // Ground contact is the bottom centre of the sprite. Floor mats stay below feet; equal depths keep pets reachable.
 function floorDepth(entity, y = entity.y) {
+  if (entity.base) return floorDepth(entity.base) + 4
   if (!entity.bot && entity.kind === RUG) return 5
   if (!entity.bot && entity.kind === MAT) return 6
   return 10 + 3 * Math.round(y * 1000) + (entity.bot ? 1 : isAnimal(entity.kind) ? 2 : 0)
@@ -246,7 +249,7 @@ function routine(a) {
   }
   const obj = pick(
     staged.filter(
-      (p) => !isAnimal(p.kind) && p !== drag?.object && p !== a.last && Math.abs(a.x - p.x) < 0.32,
+      (p) => p.kind < 27 && !isAnimal(p.kind) && p !== drag?.object && p !== a.last && Math.abs(a.x - p.x) < 0.32,
     ),
   )
   if (obj && a.steps % 2 === 0) {
@@ -502,6 +505,7 @@ function addProp(stage, kind, x, y, item, owner = current()) {
   const el = document.createElement('button')
   const obj = { el, kind, x, y, item, owner, on: item?.on || false }
   el.className = 'object' + (item ? ' placed' : '') + (obj.on ? ' powered' : '')
+  el.dataset.kind = kind
   if (kind === CRT) el.classList.add('crtScreen')
   if (kind === RUG) el.classList.add('floorMat', 'rugItem')
   if (kind === MAT) el.classList.add('floorMat', 'gymMat')
@@ -526,8 +530,9 @@ function addProp(stage, kind, x, y, item, owner = current()) {
     if (!e.detail) activate(obj)
   }
 }
-function activate(obj) {
+function activate(obj, direct = false) {
   if (erase && obj.item) {
+    detachShelf(obj)
     current().items = current().items.filter((p) => p !== obj.item)
     if (obj.kind === CRT) current().noScreen = true
     render()
@@ -536,6 +541,11 @@ function activate(obj) {
   }
   if (isAnimal(obj.kind)) {
     petActions(obj)
+    return
+  }
+  if (!direct && page === 'pods' && objectChoices(obj)) return
+  if (obj.kind >= 27) {
+    animate(actors[0], 'pet', t('use'+obj.kind))
     return
   }
   if (obj.kind === CRT) {
@@ -617,6 +627,7 @@ function beginDrag(e, actor, object, stage) {
   if (actor) stop(actor)
   if (object && isAnimal(object.kind)) {
     object.wasSleeping = object.napping
+    if (object.base && object.locked) fallToFloor(object,false)
     releasePet(object)
   }
   node.setPointerCapture(e.pointerId)
@@ -631,11 +642,22 @@ function beginDrag(e, actor, object, stage) {
     let dx = ev.clientX - e.clientX,
       dy = ev.clientY - e.clientY
     if (!moved && Math.hypot(dx, dy) < 5) return
+    if (!moved && object) {
+      object.drop?.cancel()
+      object.base = null
+      object.load = staged.filter(z => z.base === object).map(z => [z,z.x-x])
+    }
     moved = true
     node.classList.add('held')
     a.x = clamp(x + dx / r.width, page === 'pods' ? 0.032 : 0.09, page === 'pods' ? 0.968 : 0.91)
     a.y = clamp(y + dy / r.height, Math.min(0.67, node.offsetHeight / stage.clientHeight + 0.05), 0.98)
     position(a)
+    for (const [z,offset] of object?.load || []) {
+      if (z.base !== object) continue
+      z.x = a.x + offset
+      z.y = restHeight(a)
+      position(z)
+    }
     if(sceneSpeech?.actor===a)positionSpeech()
   }
   node.onpointerup = node.onpointercancel = (ev) => {
@@ -660,7 +682,7 @@ function beginDrag(e, actor, object, stage) {
       const ground = clamp(a.y, 0.74, 0.96)
       const spot = landing(a, a.x, ground)
       walk(a, spot.x, ground, () => {
-        if (by) toggleProp(by)
+        if (by && by.kind < 27) toggleProp(by)
         animate(a, 'pet', by ? t('use' + by.kind) : '')
       })
     } else if (object.item) {
@@ -669,6 +691,14 @@ function beginDrag(e, actor, object, stage) {
         delete current().noScreen
         current().items.push(object.item)
       }
+      fallToFloor(object)
+      for (const [z,offset] of object.load || []) {
+        if (z.base !== object) continue
+        z.x = a.x + offset
+        z.y = restHeight(a)
+        savePosition(z)
+      }
+      object.load = null
       Object.assign(object.item, { x: a.x, y: a.y })
       if (isAnimal(object.kind)) petLater(object)
       save()
@@ -685,6 +715,11 @@ function startStage(stage) {
   if (pod) {
     const inv = typeof podInventory === 'function' ? podInventory(current()) : current().items
     for (const item of inv) addProp(stage, item.kind, item.x, item.y, item, current())
+  }
+  if (pod) for (const o of staged) {
+    if (!o.item) continue
+    o.base = supportAt(o)
+    position(o)
   }
   list.forEach((bot, i) => {
     const cols = Math.min(4, list.length),
