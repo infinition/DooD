@@ -107,9 +107,15 @@ async function openDocuments(bot) {
               .replace('{parts}', n(f.counts.parts))
               .replace('{vectors}', n(f.counts.vectors))
         return `<article><strong>${esc(f.name)}</strong><small>${stats}${f.skipped ? ' · ' + t('docSkipped').replace('{n}', n(f.skipped)) : ''}${f.failed ? ' · ' + t('docError') : ''}</small>
+      <label class="docSync"><input type="checkbox" data-sync="${f.id}" ${f.automatic?'checked':''}>${t('docSync')}</label>
       <div>${f.running ? '' : `<button data-update="${f.id}">${t('docUpdate')}</button>`}<button data-remove="${f.id}">${t('docRemove')}</button></div></article>`
       })
       .join('')
+    for(const input of dialog.querySelectorAll('[data-sync]'))input.onchange=async()=>{
+      input.disabled=true
+      await update(input.checked?'enable':'disable',Number(input.dataset.sync))
+      if(input.isConnected){input.disabled=false;input.checked=!input.checked}
+    }
     for (const button of dialog.querySelectorAll('[data-update]'))
       button.onclick = () => update('refresh', Number(button.dataset.update))
     for (const button of dialog.querySelectorAll('[data-remove]'))

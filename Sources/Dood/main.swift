@@ -94,6 +94,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     if capture == nil {
       window.setFrameAutosaveName("studio")
       setupStatusItem()
+      Task { await DocumentLibrary.shared.restore() }
       DispatchQueue.global(qos: .utility).async {
         _ = MemoryStore.shared.consolidate()
         _ = CheckpointStore.shared.prune()

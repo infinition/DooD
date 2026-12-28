@@ -53,6 +53,7 @@ final class DocumentIndex {
         PRAGMA foreign_keys=ON;
         PRAGMA secure_delete=ON;
         CREATE TABLE IF NOT EXISTS roots(id INTEGER PRIMARY KEY AUTOINCREMENT,path TEXT UNIQUE NOT NULL);
+        CREATE TABLE IF NOT EXISTS automatic(root INTEGER PRIMARY KEY REFERENCES roots ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS access(bot TEXT,root INTEGER REFERENCES roots ON DELETE CASCADE,PRIMARY KEY(bot,root));
         CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY AUTOINCREMENT,root INTEGER REFERENCES roots ON DELETE CASCADE,path TEXT,stamp TEXT,UNIQUE(root,path));
         CREATE TABLE IF NOT EXISTS parts(id INTEGER PRIMARY KEY,doc INTEGER REFERENCES docs ON DELETE CASCADE,ord INTEGER,loc TEXT,body TEXT,UNIQUE(doc,ord));
@@ -117,6 +118,23 @@ final class DocumentIndex {
       try query("INSERT OR IGNORE INTO access VALUES(?,?)", [bot, id])
     }
     return id
+  }
+  func automaticFolders() throws -> [Int: URL] {
+    var roots = [Int: URL]()
+    try query("SELECT id,path FROM roots JOIN automatic ON root=id") {
+      roots[number($0)] = URL(fileURLWithPath: str($0, 1), isDirectory: true)
+    }
+    return roots
+  }
+  func setAutomatic(_ id: Int, enabled: Bool) throws {
+    try query(
+      enabled ? "INSERT OR IGNORE INTO automatic VALUES(?)" : "DELETE FROM automatic WHERE root=?",
+      [id])
+  }
+  func version(_ id: Int, path: String) throws -> String? {
+    var stamp: String?
+    try query("SELECT stamp FROM docs WHERE root=? AND path=?", [id, path]) { stamp = str($0, 0) }
+    return stamp
   }
   func revoke(_ root: Int, bot: String) throws {
     try transaction {

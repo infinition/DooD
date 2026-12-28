@@ -99,20 +99,79 @@ final class DocumentTests: XCTestCase {
     let parts = await DocumentReader.extract(url, model: nil)
     XCTAssertEqual(parts.first(where: { $0.text.contains("ZQ9027") })?.locator, "p. 2")
   }
+  func testFolderEventsAndRestart() async throws {
+    let dir = try sample()
+    let root = dir.appendingPathComponent("books", isDirectory: true)
+    let sub = root.appendingPathComponent("box", isDirectory: true)
+    try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+    let index = dir.appendingPathComponent("library.sqlite")
+    var library = DocumentLibrary(location: index)
+    func folder(_ action: String) async throws -> [String: Any] {
+      let reply = await library.request(bot: "a", action: action, root: 1, url: root)
+      return try XCTUnwrap((reply["folders"] as? [[String: Any]])?.first)
+    }
+    func expectFiles(_ n: Int) async throws {
+      for _ in 0..<90 {
+        let report = try await folder("status")
+        if report["running"] as? Bool == false, (report["counts"] as? [String: Int])?["files"] == n
+        {
+          return
+        }
+        try await Task.sleep(nanoseconds: 100_000_000)
+      }
+      XCTFail("files \(n)")
+    }
+    let initial = try await folder("add")
+    XCTAssertEqual(initial["automatic"] as? Bool, false)
+    try await expectFiles(0)
+    let denied = await library.request(bot: "b", action: "enable", root: 1)
+    XCTAssertEqual(denied["ok"] as? Bool, false)
+    let enabled = try await folder("enable")
+    XCTAssertEqual(enabled["automatic"] as? Bool, true)
+    try await expectFiles(0)
+    let file = sub.appendingPathComponent("nested.txt")
+    try "fixture QX496".write(to: file, atomically: true, encoding: .utf8)
+    try await expectFiles(1)
+    try FileManager.default.removeItem(at: file)
+    try await expectFiles(0)
+    library = DocumentLibrary(location: index)
+    try "offline change".write(to: file, atomically: true, encoding: .utf8)
+    await library.restore()
+    try await expectFiles(1)
+    let stopped = try await folder("disable")
+    XCTAssertEqual(stopped["automatic"] as? Bool, false)
+    let db = try DocumentIndex(url: index)
+    XCTAssertTrue(try db.automaticFolders().isEmpty)
+  }
   func testTenThousandDocuments() throws {
     let root = try sample()
-    let db = try DocumentIndex(url: root.appendingPathComponent("test.sqlite"), semantic: false)
+    let measure = ProcessInfo.processInfo.environment["DOOD_BENCH_DOCUMENTS"] == "1"
+    let db = try DocumentIndex(url: root.appendingPathComponent("test.sqlite"), semantic: measure)
     let id = try db.grant(root, bot: "scale")
-    let file = root.appendingPathComponent("9999.txt")
-    try "test".write(to: file, atomically: true, encoding: .utf8)
-    let stamp = try XCTUnwrap(DocumentIndex.stamp(file))
+    let started = Date()
     for n in 0..<10000 {
+      let file = root.appendingPathComponent("\(n).txt")
+      let text =
+        "Facture pour la location d’une voiture en septembre. Référence REF\(n). Montant \(n+18) euros."
+      try text.write(to: file, atomically: false, encoding: .utf8)
+      let stamp = try XCTUnwrap(DocumentIndex.stamp(file))
       try db.replace(
-        id, path: "\(n).txt", stamp: stamp,
-        parts: [Passage(locator: "p. 1", text: "Référence facture REF\(n)")])
+        id, path: file.lastPathComponent, stamp: stamp,
+        parts: [Passage(locator: "p. 1", text: text)])
     }
-    XCTAssertEqual(try db.counts(id)["files"], 10000)
-    XCTAssertEqual(
-      try db.search(bot: "scale", text: "REF9999").first?["name"] as? String, "9999.txt")
+    let counts = try db.counts(id)
+    XCTAssertEqual(counts["files"], 10000)
+    let indexed = Date()
+    let lookups = measure ? 10 : 1
+    for i in 0..<lookups {
+      let ref = 9999 - i * 701
+      XCTAssertEqual(
+        try db.search(bot: "scale", text: "REF\(ref)").first?["name"] as? String, "\(ref).txt")
+    }
+    if measure {
+      print(
+        "documents=\(counts) index_s=\(indexed.timeIntervalSince(started)) query_ms=\(Date().timeIntervalSince(indexed)*1000/Double(lookups))"
+      )
+    }
   }
 }

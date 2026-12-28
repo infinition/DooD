@@ -826,7 +826,7 @@
   "docAuto": "Automatically look up questions about my documents",
   "docLocal": "Excerpts stay on this Mac with the local model.",
   "docConsent": "Allow this Dood to send excerpts to {model}",
-  "docPrivacy": "Search works in private chats. Answers and source names stay in the thread. Refresh the folder after changes.",
+  "docPrivacy": "Search works in private chats. Answers and source names stay in the thread. Automatic updates apply to all Doods with access to the same folder.",
   "docError": "Unavailable or incomplete index. Check the folder and permissions.",
   "docModel": "Select local model",
   "docRunning": "Indexing · files checked {n}",
@@ -918,5 +918,6 @@
   "nimboStory_room2": "On Nimbo the deep-sea fish fear only one thing. Fishermen who sing out of tune.",
   "nimboStory_room3": "In my first workshop on Nimbo, the screws escaped single file under the door.",
   "nimboStory_room4": "The first time I saw Plo from an observatory, I recognised the crater where I lost a tooth.",
-  "nimboStory_room5": "At Nimbo’s all-night diner, the coffee arrives before you order it. It knows."
+  "nimboStory_room5": "At Nimbo’s all-night diner, the coffee arrives before you order it. It knows.",
+  "docSync": "Refresh this folder when it changes"
 }

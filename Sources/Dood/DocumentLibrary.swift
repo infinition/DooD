@@ -6,6 +6,10 @@ actor DocumentLibrary {
   private var index: DocumentIndex?
   private let location: URL
   private var jobs = [Int: Task<Void, Never>]()
+  private var streams = [Int: DocumentEvents]()
+  private var debounce = [Int: Task<Void, Never>]()
+  private var pending = [Int: Set<String>]()
+  private var fullScan = Set<Int>()
   private var reports = [Int: Report]()
   private struct Report {
     var read = 0, skipped = 0, failed = false
@@ -23,6 +27,56 @@ actor DocumentLibrary {
     let db = try DocumentIndex(url: location)
     index = db
     return db
+  }
+  func restore() {
+    guard FileManager.default.fileExists(atPath: location.path),
+      let folders = try? database().automaticFolders()
+    else { return }
+    for (id, folder) in folders where streams[id] == nil {
+      do {
+        try listen(id, folder)
+        start(id, folder)
+      } catch { reports[id] = Report(failed: true) }
+    }
+  }
+  private func listen(_ id: Int, _ folder: URL) throws {
+    guard streams[id] == nil else { return }
+    guard !ToolAccess.inside(location, root: folder),
+      let stream = DocumentEvents(
+        folder: folder,
+        notify: { [weak self] changes in
+          Task { await self?.changed(id, folder, changes) }
+        })
+    else { throw IndexError.invalid }
+    streams[id] = stream
+  }
+  private func detach(_ id: Int) {
+    streams[id] = nil
+    debounce.removeValue(forKey: id)?.cancel()
+    pending[id] = nil
+    fullScan.remove(id)
+  }
+  private func changed(_ id: Int, _ folder: URL, _ paths: [String]?) {
+    guard streams[id] != nil else { return }
+    if let paths, !fullScan.contains(id), (pending[id]?.count ?? 0) + paths.count <= 512 {
+      pending[id, default: []].formUnion(paths)
+    } else {
+      pending[id] = nil
+      fullScan.insert(id)
+    }
+    debounce[id]?.cancel()
+    debounce[id] = Task { [weak self] in
+      do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return }
+      guard !Task.isCancelled else { return }
+      await self?.flush(id, folder)
+    }
+  }
+  private func flush(_ id: Int, _ folder: URL) {
+    debounce[id] = nil
+    guard streams[id] != nil, jobs[id] == nil else { return }
+    let paths = pending.removeValue(forKey: id)
+    let full = fullScan.remove(id) != nil
+    if full || paths != nil { start(id, folder, paths: full ? nil : paths) }
   }
   func request(bot: String, action: String, root: Int = 0, url: URL? = nil, text: String = "") async
     -> [String: Any]
@@ -48,7 +102,19 @@ actor DocumentLibrary {
       case "remove":
         guard roots[root] != nil else { return ["ok": false] }
         try db.revoke(root, bot: bot)
-        if try !db.exists(root) { jobs[root]?.cancel() }
+        if try !db.exists(root) {
+          detach(root)
+          jobs[root]?.cancel()
+        }
+      case "enable", "disable":
+        guard let folder = roots[root] else { return ["ok": false] }
+        let enabled = action == "enable"
+        if enabled { try listen(root, folder) }
+        do { try db.setAutomatic(root, enabled: enabled) } catch {
+          detach(root)
+          throw error
+        }
+        if enabled { start(root, folder) } else { detach(root) }
       case "refresh":
         guard let folder = roots[root] else { return ["ok": false] }
         start(root, folder)
@@ -66,7 +132,8 @@ actor DocumentLibrary {
           reports[id] = info
         }
         list.append([
-          "id": id, "name": folder.lastPathComponent, "running": jobs[id] != nil, "read": info.read,
+          "automatic": streams[id] != nil, "id": id, "name": folder.lastPathComponent,
+          "running": jobs[id] != nil, "read": info.read,
           "skipped": info.skipped, "failed": info.failed, "counts": info.counts,
         ])
       }
@@ -77,7 +144,7 @@ actor DocumentLibrary {
       ]
     } catch { return ["ok": false] }
   }
-  private func start(_ id: Int, _ folder: URL) {
+  private func start(_ id: Int, _ folder: URL, paths: Set<String>? = nil) {
     guard jobs[id] == nil else { return }
     reports[id] = Report()
     let model = UserDefaults.standard.string(forKey: "localTranscriptionModel").map {
@@ -86,15 +153,72 @@ actor DocumentLibrary {
     jobs[id] = Task.detached(priority: .utility) { [weak self] in
       guard let self else { return }
       do {
-        try await self.scan(id, folder, model)
-        await self.finish(id, false)
-      } catch { await self.finish(id, true) }
+        if let paths {
+          try await self.incremental(id, folder, model, paths)
+        } else {
+          try await self.scan(id, folder, model)
+        }
+        await self.finish(id, folder, false)
+      } catch { await self.finish(id, folder, true) }
     }
   }
-  private func finish(_ id: Int, _ failed: Bool) {
+  private func finish(_ id: Int, _ folder: URL, _ failed: Bool) {
     jobs[id] = nil
     reports[id]?.failed = failed
     reports[id]?.counts = [:]
+    if debounce[id] == nil { flush(id, folder) }
+  }
+  private func incremental(_ id: Int, _ folder: URL, _ model: URL?, _ paths: Set<String>)
+    async throws
+  {
+    let db = try database()
+    let prefix = folder.path + "/"
+    for path in paths {
+      try Task.checkCancellation()
+      // macOS may report /private/var for a root granted as /var.
+      let url = URL(fileURLWithPath: path).standardizedFileURL
+      let file = url.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(
+        url.lastPathComponent)
+      guard file.path.hasPrefix(prefix), ToolAccess.inside(file, root: folder) else { continue }
+      let relative = String(file.path.dropFirst(prefix.count))
+      let parts = relative.split(separator: "/")
+      guard
+        !parts.contains(where: {
+          $0.hasPrefix(".") || DocumentReader.ignored.contains($0.lowercased())
+        })
+      else { continue }
+      var parent = folder
+      var skip = false
+      for dir in parts.dropLast() {
+        parent.appendPathComponent(String(dir), isDirectory: true)
+        if let a = try? parent.resourceValues(forKeys: [
+          .isPackageKey, .isHiddenKey, .isSymbolicLinkKey,
+        ]),
+          a.isPackage == true || a.isHidden == true || a.isSymbolicLink == true
+        {
+          skip = true
+          break
+        }
+      }
+      if skip { continue }
+      reports[id]?.read += 1
+      guard let stamp = DocumentIndex.stamp(file) else {
+        try db.replace(id, path: relative, stamp: "", parts: [])
+        continue
+      }
+      if try db.version(id, path: relative) == stamp { continue }
+      try await indexFile(id, file, relative, stamp, folder, model)
+    }
+  }
+  private func indexFile(
+    _ id: Int, _ file: URL, _ relative: String, _ stamp: String, _ folder: URL, _ model: URL?
+  ) async throws {
+    let parts = await DocumentReader.extract(file, model: model)
+    try Task.checkCancellation()
+    guard stamp == DocumentIndex.stamp(file), ToolAccess.inside(file, root: folder) else { return }
+    if parts.isEmpty { reports[id]?.skipped += 1 }
+    try database().replace(id, path: relative, stamp: stamp, parts: parts)
+    await Task.yield()
   }
   private func scan(_ id: Int, _ folder: URL, _ model: URL?) async throws {
     let db = try database()
@@ -135,14 +259,7 @@ actor DocumentLibrary {
       let relative = file.pathComponents.suffix(files.level).joined(separator: "/")
       reports[id]?.read += 1
       guard old.removeValue(forKey: relative) != stamp else { continue }
-      let parts = await DocumentReader.extract(file, model: model)
-      try Task.checkCancellation()
-      guard stamp == DocumentIndex.stamp(file), ToolAccess.inside(file, root: folder) else {
-        continue
-      }
-      if parts.isEmpty { reports[id]?.skipped += 1 }
-      try db.replace(id, path: relative, stamp: stamp, parts: parts)
-      await Task.yield()
+      try await indexFile(id, file, relative, stamp, folder, model)
     }
     guard !incomplete else { throw IndexError.invalid }
     for path in old.keys {

@@ -958,4 +958,3 @@ test('Nimbo uses a separate journal with no calls, no group interception or memo
   const res=await ctx.executeAgentTool('session_search',{query:'nimboStory'},{bot,groupIds:[bot.id],threadKey:'ooze',threadObj:th,hop:0})
   assert.equal(res.matches.length,0)
 })
-
