@@ -335,6 +335,11 @@ const nimbo = (() => {
         <button type="button" class="nimboArchive">${t('nimboArchive')}</button></div>
         <div class="nimboLog" hidden></div>
         <label class="nimboMode">${t('nimboMode')}<select>${['off', 'rare', 'often'].map((k) => `<option value="${k}" ${book.mode === k ? 'selected' : ''}>${t('nimboMode_' + k)}</option>`).join('')}</select></label>
+        <details class="ownHabits">
+          <summary>${esc(t('ownHabits'))}</summary>
+          <label><input type="checkbox" class="letLearn" ${book.learn===false?'':'checked'}> ${esc(t('letLearn'))}</label>
+          <p class="habitsText"></p>
+        </details>
         <small>${esc(t("nimboLocal"))}</small>
         <small>${t('nimboHint')}</small>
       </section>`,
@@ -375,6 +380,17 @@ const nimbo = (() => {
       find('.nimboArchive').textContent =
         t('nimboArchive') + ' · ' + book.log.length.toLocaleString(state.lang)
     }
+    function preferences(){
+      const fmt=new Intl.ListFormat(state.lang)
+      const friends=state.bots.filter(b=>b!==bot&&daily.bondType(b,bot)).map(b=>b.name)
+      const items=(book.favorites||[]).filter(k=>objects[k]).map(k=>t(objects[k]))
+      const bits=[]
+      if(items.length)bits.push(t('cherished').replace('{list}',()=>fmt.format(items)))
+      if(friends.length)bits.push(t('companions').replace('{list}',()=>fmt.format(friends)))
+      find('.habitsText').textContent=book.learn===false?t('pausedHabits'):bits.join(' ')||t('newHabits')
+    }
+    preferences()
+    find('.letLearn').onchange=e=>{book.learn=e.target.checked;preferences();save()}
     find('select').onchange = (e) => {
       book.mode = e.target.value
       save()

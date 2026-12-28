@@ -23,12 +23,24 @@ const daily = (() => {
   function pairKey(a, b) {
     return JSON.stringify([a.id, b.id].sort())
   }
+  const learns = (b) => state.tales?.[b.id]?.learn !== false
+  function fondOf(b, k) {
+    return learns(b) && state.tales?.[b.id]?.favorites?.includes(k)
+  }
+  function rememberUse(b, k) {
+    if (!learns(b) || isWidget || isPet || isEdge || page !== 'pods') return
+    const book = nimbo.record(b)
+    if (book.favorites?.[0] === k) return
+    book.favorites = [k, ...(book.favorites || []).filter((n) => n !== k)].slice(0, 3)
+    save()
+  }
   function bondType(a, b) {
+    if (!learns(a) || !learns(b)) return 0
     const n = state.friendships?.[pairKey(a, b)] || 0
     return !n ? 0 : n < 3 ? 1 : a.mood === b.mood ? 2 : (a.mood + b.mood) % 2 ? 3 : 4
   }
   function collaborated(a, b) {
-    if (!a || !b || a.id === b.id || !state.auto) return
+    if (!a || !b || a.id === b.id || !state.auto || state.chatOnly || !learns(a) || !learns(b)) return
     const key = pairKey(a, b)
     const ties = (state.friendships ??= {})
     ties[key] = Math.min(9, (ties[key] || 0) + 1)
@@ -267,7 +279,9 @@ const daily = (() => {
     const weights = options.map((o) => {
       const distance = Math.abs(a.x - o.x)
       return (
-        ((favorites[a.bot.mood]?.includes(o.kind) ? 3 : 1) * (o === a.last ? 0.28 : 1)) / (1 + distance * 8)
+        ((fondOf(a.bot, o.kind) ? 4 : favorites[a.bot.mood]?.includes(o.kind) ? 3 : 1) *
+          (o === a.last ? 0.28 : 1)) /
+        (1 + distance * 8)
       )
     })
     let score = rand() * weights.reduce((sum, n) => sum + n, 0)
@@ -352,6 +366,7 @@ const daily = (() => {
         const box = obj.el.getBoundingClientRect()
         if (!state.reduce) aim(a.pupils, box.x + box.width / 2, box.y + box.height * 0.52, 5)
         const k = obj.kind
+        if (manual && i === 0) rememberUse(a.bot, k)
         gesture(a, carried !== null && (sit || k === 30) ? 'eat' : poseFor(k), side)
 
         if (k === 26)
@@ -552,6 +567,8 @@ const daily = (() => {
     seed,
     traits,
     trait,
+    learns,
+    fondOf,
     bondType,
     collaborated,
     enabled,

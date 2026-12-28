@@ -1447,5 +1447,19 @@
   "peerSent": "I played a trick on {name}. {line}",
   "hugbug": "Hugbug",
   "animal79": "Velcro",
-  "use79": "This little parasite feeds on cuddles. Its suckers tickle."
+  "use79": "This little parasite feeds on cuddles. Its suckers tickle.",
+  "ownHabits": "Habits and friendships",
+  "letLearn": "Adapt to objects used and Doods met",
+  "cherished": "Favorite objects include {list}.",
+  "companions": "Often seen with {list}.",
+  "pausedHabits": "Habits paused. Previous habits stay on this Mac.",
+  "newHabits": "Use an object or pair two Doods for a task to start a habit.",
+  "localPost0": "I found your parcel. It’s asking me for directions.",
+  "localPost1": "I’ll give your Tuesday back tomorrow.",
+  "localPost2": "If you see my moon, stop watering it.",
+  "localPost3": "I saved two seats in the last carriage. It runs backwards.",
+  "localPost4": "My mug asked for coffee. What do I do?",
+  "localPost5": "Meet at the station before yesterday?",
+  "localPost6": "The postman delivered himself. Do you have the receipt?",
+  "localPost7": "I taught your fridge to whistle. Sorry."
 }

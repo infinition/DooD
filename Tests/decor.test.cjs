@@ -277,6 +277,7 @@ test('panoramas share one floor, props rest on a table and fall on removal', () 
 function nimboWorld(){
   const ctx=loadDecorContext()
   for (const script of ['commons','tales','atlas','duets'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../Web',script+'.js'),'utf8'),ctx)
+  ctx.pick=xs=>xs[0]
   ctx.byID=id=>ctx.state.bots.find(b=>b.id===id)
   return ctx
 }
@@ -333,6 +334,10 @@ test('a prank survives a reload, resolves once and leaves the conversation uncha
   duets.remember(b,a,'socks',true)
   assert.equal(duets.pending(b,a),null)
   assert.equal(duets.pending(a,b),null)
+  assert.equal(surprises.record(a,32).author,b.id)
+  nimbo.record(b).learn=false
+  assert.equal(daily.bondType(a,b),0)
+  assert.equal(surprises.record(a,32).author,undefined)
   for(let i=0;i<80;i++)surprises.record(a,i%40)
   assert.equal(nimbo.record(a).log.length,40)
   assert.deepEqual(ctx.state.threads,{})

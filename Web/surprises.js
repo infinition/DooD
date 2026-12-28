@@ -51,6 +51,13 @@ const surprises = (() => {
       [prev],
     )
   function describe(e) {
+    if (e.note != null) {
+      const friend = byID(e.author)
+      return [
+        friend ? t('podWhisper').replace('{name}', () => friend.name) : t('chronicle'),
+        t('localPost' + e.note),
+      ].join(' · ')
+    }
     const place = t(worlds[e.room] || 'lab')
     const what = e.kind === 22 ? t('fruitNews').replace('{fruit}', t('fruit' + e.fruit)) : t('odd' + e.kind)
     const result = t('report' + e.intro)
@@ -84,6 +91,21 @@ const surprises = (() => {
     const book = nimbo.record(bot)
     const at = Date.now()
     const episode = entry(bot, kind, book.log.map((l) => l.episode).filter(Boolean), at, variant)
+    if ([2, 32, 35, 37].includes(kind)) {
+      const friends = state.bots.filter(
+        (b) => b !== bot && daily.bondType(bot, b) && state.tales?.[b.id]?.mode !== 'off',
+      )
+      if (friends.length) {
+        episode.author = pick(friends).id
+        episode.note = choose(
+          Array.from({ length: 8 }, (_, i) => i),
+          book.log
+            .filter((e) => e.episode?.note != null)
+            .slice(0, 4)
+            .map((e) => e.episode.note),
+        )
+      }
+    }
     book.log = [{ key: 'local_' + at, at, episode }, ...book.log].slice(0, 40)
     book.recent = [kind, ...(book.recent || []).filter((n) => n !== kind)].slice(0, 9)
     book.nextOdd =
@@ -297,7 +319,7 @@ const surprises = (() => {
           ],
           2410,
         )
-      pop(art(28, 92, tree?.x ?? x, 0.48))
+      pop(make(a, prop(28, false, { fruit: tree?.item?.fruit || 0 }), 92, tree?.x ?? x, 0.48))
     } else if (k === 0 || k === 6) {
       animate(
         a.el.querySelector('.bounce'),
@@ -371,13 +393,28 @@ const surprises = (() => {
               : 'inspect',
       )
     }
-    daily.say(a, k === 22 ? t('fruitNews').replace('{fruit}', t('fruit' + ep.fruit)) : t('odd' + k), true)
+    daily.say(
+      a,
+      ep.note != null
+        ? t('localPost' + ep.note)
+        : k === 22
+          ? t('fruitNews').replace('{fruit}', t('fruit' + ep.fruit))
+          : t('odd' + k),
+      true,
+    )
     if (!state.reduce && [7, 14, 21, 22, 31].includes(k)) express(a.el, 'laugh')
     const tube = staged.find((z) => z.kind === 18)?.el.querySelector('.tube')
     if (tube && !summaryTaskFor(a.bot) && !state.job) {
       const bulletin = document.createElement('span')
       bulletin.className = 'gazette'
-      bulletin.innerHTML = `<b>${esc(t('bulletin'))}</b>${esc(t('odd' + k))}`
+      const author = ep.author && byID(ep.author)
+      const title = author ? t('podWhisper').replace('{name}', () => author.name) : t('bulletin')
+      const news = author
+        ? t('localPost' + ep.note)
+        : k === 22
+          ? t('fruitNews').replace('{fruit}', t('fruit' + ep.fruit))
+          : t('odd' + k)
+      bulletin.innerHTML = `<b>${esc(title)}</b>${esc(news)}`
       tube.append(bulletin)
       s.nodes.push(bulletin)
     }

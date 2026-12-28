@@ -119,7 +119,7 @@ function liftPet(p, base) {
       position(p)
       p.el.classList.add('perched')
       if (actor) {
-        if(!isWidget&&!isPet&&!isEdge&&base.guest&&p.item.pal!==base.bot.id){
+        if(!isWidget&&!isPet&&!isEdge&&base.guest&&daily.learns(current())&&daily.learns(base.bot)&&p.item.pal!==base.bot.id){
           p.item.pal=base.bot.id
           save()
         }

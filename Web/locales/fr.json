@@ -1447,5 +1447,19 @@
   "peerSent": "J’ai joué un tour à {name}. {line}",
   "hugbug": "Parasite câlin",
   "animal79": "Velcro",
-  "use79": "Ce parasite de Nimbo se nourrit de câlins. Ses ventouses chatouillent."
+  "use79": "Ce parasite de Nimbo se nourrit de câlins. Ses ventouses chatouillent.",
+  "ownHabits": "Habitudes et affinités",
+  "letLearn": "Tenir compte des objets utilisés et des rencontres",
+  "cherished": "Un faible pour {list}.",
+  "companions": "En bonne compagnie avec {list}.",
+  "pausedHabits": "Habitudes en pause. Les précédentes sont conservées sur ce Mac.",
+  "newHabits": "Utilise un objet ou fais travailler deux Doods ensemble pour créer une habitude.",
+  "localPost0": "J’ai trouvé ton colis. Il me demande son chemin.",
+  "localPost1": "Je te rends ton mardi demain.",
+  "localPost2": "Si tu vois ma lune, ne l’arrose plus.",
+  "localPost3": "J’ai gardé deux places au wagon du fond. Il roule à l’envers.",
+  "localPost4": "Ma tasse a demandé un café. Je fais quoi ?",
+  "localPost5": "On se retrouve à la gare avant hier ?",
+  "localPost6": "Le facteur s’est livré lui-même. Tu as le reçu ?",
+  "localPost7": "J’ai appris à ton frigo à siffler. Désolé."
 }

@@ -101,7 +101,7 @@ function petStep(p) {
   if(page==='pods' && p.turn===1){
     const owner=actors[0]
     const friends=actors.filter(a=>!a.bot.sleep&&!a.motion&&!a.scene&&!a.duet&&!a.busy&&!a.social&&!daily.working(a))
-    const familiar=friends.filter(z=>p.item.pal===z.bot.id||z.guest&&daily.bondType(z.bot,owner.bot)>1)
+    const familiar=daily.learns(owner.bot)?friends.filter(z=>p.item.pal===z.bot.id||z.guest&&daily.bondType(z.bot,owner.bot)>1):[]
     const circle=familiar.length?familiar:friends
     const preferred=circle[daily.seed(p.item.name)%Math.max(1,circle.length)]
     if(temper==='cuddle'&&preferred&&Math.random()<.54)return liftPet(p,preferred)

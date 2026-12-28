@@ -163,7 +163,7 @@ const duets = (() => {
       !state.job &&
       !liveDoodStates.size &&
       (manual || !inQuietHours()) &&
-      [a, b].every((actor) => state.tales?.[actor.bot.id]?.mode !== 'off')
+      [a, b].every((actor) => state.tales?.[actor.bot.id]?.mode !== 'off' && daily.learns(actor.bot))
     if (local && pending(b.bot, a.bot)) [a, b] = [b, a]
     const counter = local && pending(a.bot, b.bot)
     stop(a)
