@@ -2432,7 +2432,7 @@ async function performTurn({
           }
         }
         return await callNativeLLM({
-          providerId: resolved.id, kind: resolved.kind, authMode: resolved.authMode,
+          turn, providerId: resolved.id, kind: resolved.kind, authMode: resolved.authMode,
           baseURL: resolved.baseURL, model: resolved.model, messages: msgs, tools,
           temperature: soul.temperature, reasoning: soul.reasoning,
           maxTokens: Math.min(stepMaxTokens(resolved), Math.floor(room / 4)),
@@ -2653,6 +2653,7 @@ async function performTurn({
     }
     return ''
   } finally {
+    post('llmEndTurn',turn)
     if (frame && ['model', 'tools'].includes(frame.action)) await transition(turn, 'cancel').catch(() => {})
     clearDoodLiveState(bot.id)
   }

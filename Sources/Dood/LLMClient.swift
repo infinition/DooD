@@ -55,6 +55,21 @@ enum LLMURLBuilder {
 final class LLMClient: @unchecked Sendable {
   private var tasks = [String: Task<Void, Never>]()
   private let lock = NSLock()
+  private let session: URLSession
+  init(session: URLSession = .shared) { self.session = session }
+
+  // Provider-owned continuation fields never cross the WebKit bridge or enter the journal.
+  private struct Batch: Hashable {
+    let endpoint: URL
+    let provider: String
+    let model: String
+    let ids: [String]
+  }
+  private var continuations = [String: [Batch: String]]()
+
+  func endTurn(_ id: String) {
+    lock.withLock { _ = continuations.removeValue(forKey: id) }
+  }
 
   func cancel(requestId: String) {
     let task = lock.withLock { tasks.removeValue(forKey: requestId) }
@@ -65,6 +80,7 @@ final class LLMClient: @unchecked Sendable {
     let all = lock.withLock {
       let values = Array(tasks.values)
       tasks.removeAll()
+      continuations.removeAll()
       return values
     }
     for t in all { t.cancel() }
@@ -166,9 +182,24 @@ final class LLMClient: @unchecked Sendable {
       return
     }
 
+    let turn = payload["turn"] as? String ?? ""
+    let provider = payload["providerId"] as? String ?? ""
+    func batch(_ calls: [[String: Any]]) -> Batch {
+      Batch(endpoint: url, provider: provider, model: model,
+            ids: calls.compactMap { $0["id"] as? String })
+    }
+    var messages = payload["messages"] as? [[String:Any]] ?? []
+    if !turn.isEmpty {
+      let fields = lock.withLock { continuations[turn] ?? [:] }
+      for i in messages.indices where messages[i]["role"] as? String == "assistant" {
+        guard let calls = messages[i]["tool_calls"] as? [[String:Any]], !calls.isEmpty,
+              let value = fields[batch(calls)] else { continue }
+        messages[i]["reasoning_content"] = value
+      }
+    }
     var body: [String: Any] = [
       "model": model,
-      "messages": payload["messages"] ?? [],
+      "messages": messages,
       "stream": true,
     ]
     if !baseURL.contains("generativelanguage.googleapis.com") {
@@ -208,7 +239,7 @@ final class LLMClient: @unchecked Sendable {
     }
 
     do {
-      let (bytes, response) = try await URLSession.shared.bytes(for: request)
+      let (bytes, response) = try await session.bytes(for: request)
       guard let http = response as? HTTPURLResponse else {
         onEvent(["id": requestId, "type": "error", "error": "No HTTP response"])
         return
@@ -221,6 +252,7 @@ final class LLMClient: @unchecked Sendable {
 
       var fullText = ""
       var toolCalls = [Int: LLMToolCallDelta]()
+      var continuation: String?
       var usage: [String: Any]?
       var finishReason: String?
       let startedAt = Date()
@@ -251,6 +283,10 @@ final class LLMClient: @unchecked Sendable {
         }
 
         if let delta = first["delta"] as? [String: Any] {
+          if let chunk = delta["reasoning_content"] as? String, !turn.isEmpty {
+            if continuation == nil { continuation = "" }
+            continuation?.append(chunk)
+          }
           if let content = delta["content"] as? String, !content.isEmpty {
             fullText += content
             onEvent(["id": requestId, "type": "token", "text": content])
@@ -284,6 +320,13 @@ final class LLMClient: @unchecked Sendable {
         ]
       }
 
+      if let continuation, !sortedTools.isEmpty, !turn.isEmpty {
+        let key = batch(sortedTools)
+        lock.withLock {
+          guard !Task.isCancelled else { return }
+          continuations[turn, default: [:]][key] = continuation
+        }
+      }
       var donePayload: [String: Any] = [
         "id": requestId,
         "type": "done",
@@ -426,7 +469,7 @@ final class LLMClient: @unchecked Sendable {
     request.setValue("Dood/0.3", forHTTPHeaderField: "User-Agent")
 
     do {
-      let (bytes, response) = try await URLSession.shared.bytes(for: request)
+      let (bytes, response) = try await session.bytes(for: request)
       guard let http = response as? HTTPURLResponse else {
         onEvent(["id": requestId, "type": "error", "error": "No HTTP response"])
         return
@@ -637,7 +680,7 @@ final class LLMClient: @unchecked Sendable {
     }
 
     do {
-      let (bytes, response) = try await URLSession.shared.bytes(for: request)
+      let (bytes, response) = try await session.bytes(for: request)
       guard let http = response as? HTTPURLResponse else {
         onEvent(["id": requestId, "type": "error", "error": "No HTTP response"])
         return

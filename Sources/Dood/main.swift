@@ -400,6 +400,8 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           }
         }
       }
+    case "llmEndTurn":
+      llm.endTurn(value)
     case "llmCancel":
       llm.cancel(requestId: value)
     case "syncWatchers":

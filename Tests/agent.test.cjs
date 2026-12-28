@@ -1054,3 +1054,19 @@ test('document approval is bound to the current Dood, model, excerpt and reply',
   assert.equal(models.length,3)
   assert.equal(ctx.documentProvider(state.bots[1]).mode,'ask')
 })
+test('a mission keeps its provider turn through tool batches and releases it on completion',async()=>{
+  const requests=[]
+  const {ctx,state,posted}=sandbox(req=>{
+    requests.push(req)
+    return requests.length<=2 ? {toolCalls:[{id:'batch-'+requests.length,name:'session_search',arguments:JSON.stringify({query:'fixture'+requests.length})}]} : {text:'finished'}
+  })
+  const task={id:'fixture',members:['ooze'],text:'Review the record'}
+  state.job={task:task.id,live:true,finish:Date.now()+90000}
+  await ctx.runLiveMission(task)
+  assert.equal(requests.length,3)
+  assert.ok(requests[0].turn)
+  assert.ok(requests.every(req=>req.turn===requests[0].turn))
+  assert.equal(requests[2].messages.filter(m=>m.tool_calls).length,2)
+  assert.ok(posted.some(e=>e.action==='llmEndTurn' && e.value===requests[0].turn))
+  assert.ok(state.threads.ooze.lines.some(l=>l.text==='finished'))
+})
