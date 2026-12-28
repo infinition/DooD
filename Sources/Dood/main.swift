@@ -119,6 +119,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     present()
     if capture == nil {
       edge.configure(json: state)
+      if edge.chatOnly { menu() }
       desktopWidget.configure(json: state)
       let savedPort = configuredBrowserPort()
       BrowserBridge.shared.onStatusChanged = { [weak self] st in
@@ -312,7 +313,13 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try value.write(to: file, atomically: true, encoding: .utf8)
         state = value
+        let wasChatOnly = edge.chatOnly
         edge.configure(json: value)
+        if edge.chatOnly != wasChatOnly {
+          if edge.chatOnly { pet?.orderOut(nil) }
+          menu()
+          visibility()
+        }
         desktopWidget.configure(json: value)
         for view in [main, edge.view].compactMap({ $0 }) where view !== message.webView {
           view.callAsyncJavaScript(
@@ -922,6 +929,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
 
   @objc func togglePet() {
+    guard !edge.chatOnly else { return }
     if let pet {
       if pet.isVisible { pet.orderOut(nil) } else { pet.orderFrontRegardless() }
     } else {
@@ -1063,15 +1071,17 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     let menu = NSMenu()
     let open = menu.addItem(withTitle: dict["open"]!, action: #selector(present), keyEquivalent: "")
     open.target = self
-    if let widgetTitle = dict["toggleWidget"] {
+    if !edge.chatOnly, let widgetTitle = dict["toggleWidget"] {
       let wItem = menu.addItem(
         withTitle: widgetTitle, action: #selector(toggleWidgetFromMenu), keyEquivalent: "")
       wItem.target = self
       wItem.state = desktopWidget.isVisible ? .on : .off
     }
-    let float = menu.addItem(
-      withTitle: dict["float"]!, action: #selector(togglePet), keyEquivalent: "")
-    float.target = self
+    if !edge.chatOnly {
+      let float = menu.addItem(
+        withTitle: dict["float"]!, action: #selector(togglePet), keyEquivalent: "")
+      float.target = self
+    }
     menu.addItem(.separator())
     menu.addItem(
       withTitle: dict["quit"]!, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -1091,8 +1101,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     let app = group("Dood")
     app.addItem(withTitle: dict["open"]!, action: #selector(present), keyEquivalent: "0").target =
       self
-    app.addItem(withTitle: dict["float"]!, action: #selector(togglePet), keyEquivalent: "d")
-      .target = self
+    if !edge.chatOnly {
+      app.addItem(withTitle: dict["float"]!, action: #selector(togglePet), keyEquivalent: "d")
+        .target = self
+    }
     app.addItem(.separator())
     app.addItem(
       withTitle: dict["hide"]!, action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")

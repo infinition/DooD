@@ -333,3 +333,22 @@ body.lowPower .critter * {
 #stage[data-sky='dawn'] :is(.scenery, .hall) {
   filter: brightness(1.09) sepia(0.12);
 }
+.chatOnly
+  :is(
+    [data-action='visit'],
+    [data-action='toggleWidget'],
+    [data-action='float'],
+    [data-action='auto'],
+    [data-action='edge'],
+    [data-action='leftEdge'],
+    [data-action='eyesOnly'],
+    [data-action='edgeRecent'],
+    [data-action='skyClock'],
+    label:has(#presenceLevel)
+  ) {
+  display: none !important;
+}
+.chatOnly .avatar * {
+  animation: none !important;
+  transition: none !important;
+}

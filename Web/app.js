@@ -332,6 +332,7 @@ window.boot = (args) => {
 window.syncPet = (json) => {
   const incoming = JSON.parse(json)
   const signature = (s) => JSON.stringify([s.bots[s.selected], s.auto, s.night, s.reduce])
+  if(incoming.chatOnly){clearLife();app.replaceChildren();return}
   if (actors.length && signature(state) === signature(incoming)) return
   clearLife()
   state = incoming
@@ -508,7 +509,7 @@ if (!bridge)
 function header() {
   if (isEdge)
     return `<header><nav>${['chat', 'home', 'pods'].map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav><div class="tools">${btn('studio', icon('float'), 'studio', 'square')}${ib('close', 'hideEdge')}</div></header>`
-  const pages = ['home', 'pods', 'forge', 'chat', 'timeline', 'meet']
+  const pages = state.chatOnly ? ['chat','timeline'] : ['home', 'pods', 'forge', 'chat', 'timeline', 'meet']
   return `<header><div class="brand"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></div>
  <nav>${pages.map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
  <div class="tools">${platformCaps.desktopWidget ? ib('widget', 'toggleWidget', widgetActive ? 'active' : '') : ''}${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
@@ -629,9 +630,11 @@ function popup() {
   ${mcpTestStatus ? `<small role="status">${esc(mcpTestStatus)}</small>` : ''}
  </div>`
           : `<div class="settingsBody">
+  <button type="button" role="switch" aria-checked="${!!state.chatOnly}" data-action="chatOnly">${esc(t('chatOnly'))}<span class="switch ${state.chatOnly?'on':''}"></span></button>
+  <small class="permHint">${esc(t('chatOnlyHint'))}</small>
   ${bridge ? btn('documentCenter', t('docCenter') + icon('context'), 'docCenter') : ''}
   ${
-    platformCaps.desktopWidget
+    !state.chatOnly && platformCaps.desktopWidget
       ? (() => {
           const w = ensureWidgetConfig()
           return `<div class="edgePicker">
@@ -667,7 +670,7 @@ function popup() {
   ${['auto', 'reduce', 'skyClock', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
-    bridge && state.edge
+    bridge && !state.chatOnly && state.edge
       ? `<div class="edgePicker">
    <span class="capLabel">${t('edgeRosterLabel')} (${edgeRoster().length}/${state.bots.length})</span>
    <div class="chipGroup">${state.bots
@@ -688,8 +691,8 @@ function popup() {
   <label>${t('presenceLevel')}<select id="presenceLevel">${['calm', 'balanced', 'lively'].map((k) => `<option value="${k}" ${(state.presence || 'balanced') === k ? 'selected' : ''}>${esc(t('presence_' + k))}</option>`).join('')}</select></label>
   <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
   <div class="settingsDivider"></div>
-  ${bridge && state.edge ? btn('previewEdge', icon('follow') + t('previewEdge'), 'previewEdge') : ''}
-  <p>${t('edgeHint')}</p><p>${t('desktopHint')}</p>
+  ${!state.chatOnly && bridge && state.edge ? btn('previewEdge', icon('follow') + t('previewEdge'), 'previewEdge') : ''}
+  ${state.chatOnly?'':'<p>'+t('edgeHint')+'</p><p>'+t('desktopHint')+'</p>'}
  </div>`
     html = `<div class="modalHead"><h3>${t('settings')}</h3>${ib('close', 'dismiss')}</div>
  <div class="settingsTabs">${tabs.map((tb) => btn('settingsTab:' + tb, t('settingsTab_' + tb), 'settingsTab_' + tb, curTab === tb ? 'active' : '')).join('')}</div>
@@ -927,6 +930,8 @@ function submit() {
   runLiveMeet(s, audience, meetInvited, meetTopic)
 }
 function render() {
+  if(state.chatOnly && ['home','pods','meet'].includes(page))page='chat'
+  document.body.classList.toggle('chatOnly',!!state.chatOnly)
   clearLife()
   document.documentElement.lang = state.lang
   document.title = t('brand')
@@ -1087,6 +1092,14 @@ function action(key) {
   const arg = sep < 0 ? '' : key.slice(sep + 1)
   const v = arg.split(':')[0]
   const i = +v
+  if(k==='chatOnly'){
+    state.chatOnly=!state.chatOnly
+    if(state.chatOnly){page='chat';delete state.social}
+    save()
+    render()
+    return
+  }
+  if(state.chatOnly && ['visit','toggleWidget','float','previewEdge'].includes(k))return
   if (k === 'toggleWidget') {
     const w = ensureWidgetConfig()
     w.enabled = !w.enabled

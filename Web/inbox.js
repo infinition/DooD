@@ -330,6 +330,7 @@ function profile(tasks, watchersHTML = '') {
     .map((c, i) => {
       const bot = bots[i]
       if (detailView === 'library') {
+        if(state.chatOnly)return ''
         return `<article class="about">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}${renderPodThumbList(c)}</article>`
       }
       if (isEditingAbout && i === 0) {
@@ -341,7 +342,7 @@ function profile(tasks, watchersHTML = '') {
         </div>`
       }
       const role = typeof defaultRole === 'function' ? defaultRole(bot) : ''
-      const items = [role, c.personality, c.habitat, ...c.animals.map((a) => a.name)].filter(Boolean).join(' · ')
+      const items = (state.chatOnly?[role,c.personality]:[role, c.personality, c.habitat, ...c.animals.map((a) => a.name)]).filter(Boolean).join(' · ')
       const soul = typeof botSoul === 'function' ? botSoul(bot) : null
       const soulPieces = [soul?.identity, soul?.style, soul?.rules, bot.prompt?.trim()].filter(Boolean)
       const promptNote = soulPieces.length ? `<small class="promptSnippet">${esc(soulPieces.join('\n'))}</small>` : ''
@@ -382,10 +383,10 @@ function profile(tasks, watchersHTML = '') {
  <div class="profileNameRow"><h3>${esc(compactName(recipients))}</h3>${singleBot ? btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</div>
  <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
  ${detailView==='memory' && bots.length===1 && !isEdge ? btn('shareOwner:'+bots[0].id,icon('person')+t('ownerAccess'),'ownerAccess','roomLink'):''}
- ${detailView==='library' && bots.length===1 && !isEdge ? btn('nimboBook',icon('nimbo')+t('nimboTitle'),'nimboTitle','roomLink'):''}
+ ${detailView==='library' && !state.chatOnly && bots.length===1 && !isEdge ? btn('nimboBook',icon('nimbo')+t('nimboTitle'),'nimboTitle','roomLink'):''}
  ${detailView==='library' && bots.length===1 && bridge && !isEdge ? btn('documents',icon('plan')+t('docTitle'),'docTitle','roomLink'):''}
  ${creationsHTML}
- ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}${detailView === 'activity' && singleBot && !isEditingAbout ? ' ' + btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</h4>${list}`}
+ ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : state.chatOnly?'library':'pods')}${detailView === 'activity' && singleBot && !isEditingAbout ? ' ' + btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</h4>${list}`}
  ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML}${singleCaps}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
 }

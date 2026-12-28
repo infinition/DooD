@@ -250,7 +250,7 @@ const nimbo = (() => {
     generateFresh(bot, false).catch(() => {})
   }
   function afterChat(bot, thread, request) {
-    if (request.kind !== 'conversation' || request.members.length !== 1 || !bot || !thread) return
+    if (state.chatOnly || request.kind !== 'conversation' || request.members.length !== 1 || !bot || !thread) return
     maybeRefreshDaily(bot)
     if (
       !/^(?:salut|coucou|bonjour|hey|hello|hi|ça va|comment tu vas|how are you)[ !?.]*$/i.test(

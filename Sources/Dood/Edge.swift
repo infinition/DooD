@@ -36,6 +36,7 @@ final class EdgeController {
   private var hoverTask: DispatchWorkItem?
   private var panel: NSPanel?
   private var screen: NSScreen?
+  private(set) var chatOnly = false
   private var enabled = false
   private var left = false
   private var eyesOnly = false
@@ -62,7 +63,8 @@ final class EdgeController {
 
   func configure(json: String) {
     let settings = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
-    let nextEnabled = settings?["edge"] as? Bool ?? true
+    chatOnly = settings?["chatOnly"] as? Bool ?? false
+    let nextEnabled = !chatOnly && (settings?["edge"] as? Bool ?? true)
     let nextLeft = settings?["leftEdge"] as? Bool ?? false
     let previousStyle = eyesOnly
     eyesOnly = settings?["eyesOnly"] as? Bool ?? false

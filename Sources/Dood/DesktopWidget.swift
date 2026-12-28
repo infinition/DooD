@@ -252,7 +252,7 @@ final class DesktopWidgetController {
     lastJSON = json
     let root = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
     let cfg = root?["widget"] as? [String: Any]
-    let nextEnabled = cfg?["enabled"] as? Bool ?? false
+    let nextEnabled = root?["chatOnly"] as? Bool != true && (cfg?["enabled"] as? Bool ?? false)
     let nextSize = DesktopWidgetSize(rawValue: cfg?["size"] as? String ?? "") ?? .medium
     let nextFloating = cfg?["floating"] as? Bool ?? false
     let nextLocked = cfg?["locked"] as? Bool ?? false
