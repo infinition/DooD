@@ -34,6 +34,15 @@ fn is_mutating_tool(name: &str) -> bool {
             | "clipboard_write"
             | "calendar_add"
             | "mac_notify"
+            | "reminders_add"
+            | "reminders_complete"
+            | "notes_create"
+            | "mail_draft"
+            | "mail_send"
+            | "mail_organize"
+            | "shortcuts_run"
+            | "shortcuts_create"
+            | "home_control"
     )
 }
 fn text(v: &V) -> &str {

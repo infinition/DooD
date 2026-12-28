@@ -20,7 +20,13 @@ struct ToolAccess {
     case "web_search", "web_fetch", "web_discover", "web_deep", "image_search":
       guard packs.contains("web") else { return nil }
     case "open_mac", "clipboard_read", "clipboard_write", "list_windows", "mac_notify",
-      "calendar_list", "calendar_add":
+      "calendar_list", "calendar_add",
+      "list_installed_apps",
+      "reminders_list", "reminders_add", "reminders_complete",
+      "notes_search", "notes_create",
+      "mail_search", "mail_draft", "mail_send", "mail_organize",
+      "shortcuts_list", "shortcuts_run", "shortcuts_create",
+      "home_control":
       guard packs.contains("mac") else { return nil }
     case "load_skill":
       let disabled = bot["disabledSkills"] as? [String] ?? []

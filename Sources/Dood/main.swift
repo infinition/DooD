@@ -50,10 +50,14 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     onVisibility: { [weak self] in self?.visibility() })
   private lazy var desktopWidget = DesktopWidgetController(
     createView: { [unowned self] in self.makeWeb($0) },
-    onPositionSaved: { [weak self] origin in
+    onBoundsSaved: { [weak self] rect, isCustom in
       self?.main?.callAsyncJavaScript(
-        "window.onWidgetMoved?.(x, y)",
-        arguments: ["x": Double(origin.x), "y": Double(origin.y)], in: nil, in: .page)
+        "window.onWidgetBounds?.(x, y, w, h, isCustom)",
+        arguments: [
+          "x": Double(rect.origin.x), "y": Double(rect.origin.y),
+          "w": Double(rect.size.width), "h": Double(rect.size.height),
+          "isCustom": isCustom,
+        ], in: nil, in: .page)
     },
     onVisibility: { [weak self] in self?.visibility() })
   private var locale = "en"
@@ -284,6 +288,15 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       }
     case "widgetSnap":
       desktopWidget.snapCurrentPosition()
+    case "widgetResize":
+      if let d = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+        let dw = obj["dw"] as? Double, let dh = obj["dh"] as? Double, dw.isFinite, dh.isFinite
+      {
+        desktopWidget.resizeBy(dw: CGFloat(dw), dh: CGFloat(dh), edge: (obj["edge"] as? String) ?? "br")
+      }
+    case "widgetResizeEnd":
+      desktopWidget.finishResize()
     case "openFromWidget":
       present()
       main.callAsyncJavaScript(

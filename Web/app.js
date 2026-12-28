@@ -140,12 +140,18 @@ function ensureWidgetConfig() {
   state.widget ??= { enabled: false, view: 'home', botId: '', size: 'medium', floating: false, locked: false }
   return state.widget
 }
-window.onWidgetMoved = (x, y) => {
-  const w = ensureWidgetConfig()
-  w.x = Math.round(x)
-  w.y = Math.round(y)
+window.onWidgetBounds = (x, y, w, h, isCustom) => {
+  const cfg = ensureWidgetConfig()
+  cfg.x = Math.round(x)
+  cfg.y = Math.round(y)
+  if (isCustom && w >= 220 && h >= 150) {
+    cfg.size = 'custom'
+    cfg.width = Math.round(w)
+    cfg.height = Math.round(h)
+  }
   save()
 }
+window.onWidgetMoved = (x, y) => window.onWidgetBounds(x, y, 0, 0, false)
 window.openFromWidget = (raw) => {
   try {
     const info = JSON.parse(raw || '{}')
@@ -339,7 +345,7 @@ window.syncWidget = (json) => {
   document.documentElement.lang = state.lang
   document.body.className = 'widgetMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused')
   const title = pod ? `${t('pods')} · ${bot?.name || ''}` : t('home')
-  const sizeBadge = w.size === 'wide' ? 'XL' : w.size === 'large' ? 'L' : 'M'
+  const sizeBadge = w.size === 'custom' ? '↔' : w.size === 'wide' ? 'XL' : w.size === 'large' ? 'L' : 'M'
   app.innerHTML = `<section class="frame panorama widgetFrame ${pod ? 'privateRoom' : 'publicRoom'} ${state.night ? 'night' : ''} ${w.locked ? 'locked' : ''}">
    <div id="stage">${pod ? landscape(room, true) : commonRoom(room)}</div>
    <div class="widgetHud">
@@ -354,28 +360,64 @@ window.syncWidget = (json) => {
      ${btn('widgetHide', icon('close'), 'close')}
     </div>
    </div>
+   ${
+     !w.locked
+       ? `<div class="widgetEdgeResize edgeR" data-edge="r"></div>
+          <div class="widgetEdgeResize edgeB" data-edge="b"></div>
+          <div class="widgetEdgeResize edgeL" data-edge="l"></div>
+          <div class="widgetCornerResize cornerBL" data-edge="bl"></div>
+          <div class="widgetCornerResize cornerBR" data-edge="br" title="${esc(t('widgetResizeHint'))}"></div>`
+       : ''
+   }
   </section>`
   if (visible) buildStage()
-  const grip = $('.widgetDrag')
-  if (grip && !w.locked) {
-    grip.onpointerdown = (e) => {
-      if (e.button !== 0) return
-      let lastX = e.screenX, lastY = e.screenY
-      grip.setPointerCapture(e.pointerId)
-      grip.onpointermove = (ev) => {
+  const wireDrag = (el) => {
+    if (!el || w.locked) return
+    el.onpointerdown = (e) => {
+      if (e.button !== 0 || e.target.closest('button, .widgetEdgeResize, .widgetCornerResize')) return
+      let startX = e.screenX, startY = e.screenY, lastX = e.screenX, lastY = e.screenY, moved = false
+      el.setPointerCapture(e.pointerId)
+      el.onpointermove = (ev) => {
+        if (!moved && Math.hypot(ev.screenX - startX, ev.screenY - startY) < 4) return
+        moved = true
         const dx = ev.screenX - lastX, dy = ev.screenY - lastY
         lastX = ev.screenX
         lastY = ev.screenY
         if (dx || dy) post('widgetMove', JSON.stringify({ dx, dy }))
       }
       const stopDrag = () => {
-        grip.onpointermove = null
-        grip.onpointerup = null
-        grip.onpointercancel = null
-        post('widgetSnap')
+        el.onpointermove = null
+        el.onpointerup = null
+        el.onpointercancel = null
+        if (moved) post('widgetSnap')
       }
-      grip.onpointerup = stopDrag
-      grip.onpointercancel = stopDrag
+      el.onpointerup = stopDrag
+      el.onpointercancel = stopDrag
+    }
+  }
+  wireDrag($('.widgetDrag'))
+  wireDrag($('#stage'))
+  for (const handle of document.querySelectorAll('.widgetEdgeResize, .widgetCornerResize')) {
+    handle.onpointerdown = (e) => {
+      if (e.button !== 0 || w.locked) return
+      e.stopPropagation()
+      const edge = handle.dataset.edge || 'br'
+      let lastX = e.screenX, lastY = e.screenY
+      handle.setPointerCapture(e.pointerId)
+      handle.onpointermove = (ev) => {
+        const dw = ev.screenX - lastX, dh = ev.screenY - lastY
+        lastX = ev.screenX
+        lastY = ev.screenY
+        if (dw || dh) post('widgetResize', JSON.stringify({ dw, dh, edge }))
+      }
+      const stopResize = () => {
+        handle.onpointermove = null
+        handle.onpointerup = null
+        handle.onpointercancel = null
+        post('widgetResizeEnd')
+      }
+      handle.onpointerup = stopResize
+      handle.onpointercancel = stopResize
     }
   }
   $('#stage').ondblclick = () =>
@@ -528,7 +570,7 @@ function popup() {
      <option value="home" ${w.view !== 'pods' ? 'selected' : ''}>${esc(t('home'))}</option>
      ${state.bots.map((b) => `<option value="pod:${esc(b.id)}" ${w.view === 'pods' && w.botId === b.id ? 'selected' : ''}>${esc(t('pods') + ' · ' + b.name)}</option>`).join('')}
     </select></label>
-    <label>${t('widgetSize')}<select id="widgetSize">${['medium', 'large', 'wide'].map((sz) => `<option value="${sz}" ${(w.size || 'medium') === sz ? 'selected' : ''}>${esc(t('widgetSize_' + sz))}</option>`).join('')}</select></label>
+    <label>${t('widgetSize')}<select id="widgetSize">${['medium', 'large', 'wide', ...(w.size === 'custom' ? ['custom'] : [])].map((sz) => `<option value="${sz}" ${(w.size || 'medium') === sz ? 'selected' : ''}>${esc(sz === 'custom' ? t('widgetSize_custom').replace('{w}', String(Math.round(w.width || 400))).replace('{h}', String(Math.round(w.height || 240))) : t('widgetSize_' + sz))}</option>`).join('')}</select></label>
     <button type="button" role="switch" aria-checked="${!!w.floating}" data-action="widgetToggleFloat">${esc(t('widgetFloating'))}<span class="switch ${w.floating ? 'on' : ''}"></span></button>
     <button type="button" role="switch" aria-checked="${!!w.locked}" data-action="widgetToggleLock">${esc(t('widgetLocked'))}<span class="switch ${w.locked ? 'on' : ''}"></span></button>`
        : `<small class="permHint">${t('widgetHint')}</small>`

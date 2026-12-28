@@ -6,17 +6,31 @@ enum DesktopWidgetSize: String, CaseIterable {
   case medium
   case large
   case wide
+  case custom
 
   var dimensions: CGSize {
     switch self {
     case .medium: return CGSize(width: 364, height: 212)
     case .large: return CGSize(width: 460, height: 278)
     case .wide: return CGSize(width: 600, height: 332)
+    case .custom: return CGSize(width: 420, height: 256)
     }
   }
 }
 
 struct DesktopWidgetPlacement {
+  static let minSize = CGSize(width: 220, height: 150)
+  static let maxSize = CGSize(width: 1080, height: 720)
+
+  static func clampSize(_ size: CGSize, visible: CGRect? = nil) -> CGSize {
+    let capW = visible.map { min(maxSize.width, max(minSize.width, $0.width - 24)) } ?? maxSize.width
+    let capH = visible.map { min(maxSize.height, max(minSize.height, $0.height - 24)) } ?? maxSize.height
+    return CGSize(
+      width: min(max(size.width, minSize.width), capW).rounded(),
+      height: min(max(size.height, minSize.height), capH).rounded()
+    )
+  }
+
   static func clampOrigin(_ origin: NSPoint, size: NSSize, visible: CGRect) -> NSPoint {
     let area = visible.insetBy(dx: 12, dy: 12)
     let minX = area.minX
@@ -110,22 +124,23 @@ final class DesktopWidgetController {
   private var observers: [NSObjectProtocol] = []
   private var enabled = false
   private var sizePreset: DesktopWidgetSize = .medium
+  private var customSize: CGSize?
   private var floating = false
   private var locked = false
   private var savedOrigin: NSPoint?
   private var paused = false
   private var lastJSON = ""
   private let createView: (NSWindow) -> WKWebView
-  private let onPositionSaved: (NSPoint) -> Void
+  private let onBoundsSaved: (CGRect, Bool) -> Void
   private let onVisibility: () -> Void
 
   init(
     createView: @escaping (NSWindow) -> WKWebView,
-    onPositionSaved: @escaping (NSPoint) -> Void,
+    onBoundsSaved: @escaping (CGRect, Bool) -> Void,
     onVisibility: @escaping () -> Void
   ) {
     self.createView = createView
-    self.onPositionSaved = onPositionSaved
+    self.onBoundsSaved = onBoundsSaved
     self.onVisibility = onVisibility
   }
 
@@ -141,6 +156,13 @@ final class DesktopWidgetController {
     let nextLocked = cfg?["locked"] as? Bool ?? false
     if let x = cfg?["x"] as? Double, let y = cfg?["y"] as? Double, x.isFinite, y.isFinite {
       savedOrigin = NSPoint(x: x, y: y)
+    }
+    if nextSize == .custom,
+      let w = cfg?["width"] as? Double, let h = cfg?["height"] as? Double, w.isFinite, h.isFinite
+    {
+      customSize = DesktopWidgetPlacement.clampSize(CGSize(width: w, height: h))
+    } else if nextSize != .custom {
+      customSize = nil
     }
 
     sizePreset = nextSize
@@ -166,35 +188,88 @@ final class DesktopWidgetController {
     updatePauseState()
   }
 
+  private func screenContaining(_ rect: CGRect) -> NSScreen? {
+    let mid = NSPoint(x: rect.midX, y: rect.midY)
+    return NSScreen.screens.first(where: { $0.frame.contains(mid) })
+      ?? panel?.screen
+      ?? NSScreen.main
+  }
+
   func moveBy(dx: CGFloat, dy: CGFloat) {
     guard !locked, let panel else { return }
-    let screen = panel.screen ?? NSScreen.main
     let next = NSPoint(x: panel.frame.origin.x + dx, y: panel.frame.origin.y - dy)
-    let clamped =
-      screen.map {
-        DesktopWidgetPlacement.clampOrigin(next, size: panel.frame.size, visible: $0.visibleFrame)
-      } ?? next
-    panel.setFrameOrigin(clamped)
-    savedOrigin = clamped
+    let probe = CGRect(origin: next, size: panel.frame.size)
+    let screens = NSScreen.screens
+    let finalOrigin: NSPoint
+    if screens.count > 1 {
+      // Allow dragging freely across monitors while keeping at least 60px visible on some display.
+      let touchesAny = screens.contains { scr in
+        let inter = scr.visibleFrame.intersection(probe)
+        return !inter.isNull && inter.width >= 60 && inter.height >= 60
+      }
+      if touchesAny {
+        finalOrigin = next
+      } else if let fallback = screenContaining(probe) {
+        finalOrigin = DesktopWidgetPlacement.clampOrigin(
+          next, size: panel.frame.size, visible: fallback.visibleFrame)
+      } else {
+        finalOrigin = next
+      }
+    } else if let single = screens.first ?? panel.screen ?? NSScreen.main {
+      finalOrigin = DesktopWidgetPlacement.clampOrigin(
+        next, size: panel.frame.size, visible: single.visibleFrame)
+    } else {
+      finalOrigin = next
+    }
+    panel.setFrameOrigin(finalOrigin)
+    savedOrigin = finalOrigin
   }
 
   func snapCurrentPosition() {
     guard !locked, let panel else { return }
-    let screen = panel.screen ?? NSScreen.main
+    let targetScreen = screenContaining(panel.frame)
     let snapped =
-      screen.map {
+      targetScreen.map {
         DesktopWidgetPlacement.snappedOrigin(
           panel.frame.origin, size: panel.frame.size, visible: $0.visibleFrame)
       } ?? panel.frame.origin
     panel.setFrameOrigin(snapped)
     savedOrigin = snapped
-    onPositionSaved(snapped)
+    onBoundsSaved(panel.frame, sizePreset == .custom)
+  }
+
+  func resizeBy(dw: CGFloat, dh: CGFloat, edge: String) {
+    guard !locked, let panel else { return }
+    let old = panel.frame
+    let targetScreen = screenContaining(old)
+    let wantW = edge.contains("l") ? old.width - dw : (edge.contains("r") ? old.width + dw : old.width)
+    let wantH = edge.contains("b") ? old.height + dh : old.height
+    let clamped = DesktopWidgetPlacement.clampSize(
+      CGSize(width: wantW, height: wantH), visible: targetScreen?.visibleFrame)
+    let newX = edge.contains("l") ? old.maxX - clamped.width : old.minX
+    let newY = old.maxY - clamped.height
+    let origin =
+      targetScreen.map {
+        DesktopWidgetPlacement.clampOrigin(
+          NSPoint(x: newX, y: newY), size: clamped, visible: $0.visibleFrame)
+      } ?? NSPoint(x: newX, y: newY)
+    let nextFrame = NSRect(origin: origin, size: clamped)
+    panel.setFrame(nextFrame, display: true, animate: false)
+    panel.invalidateShadow()
+    sizePreset = .custom
+    customSize = clamped
+    savedOrigin = origin
+  }
+
+  func finishResize() {
+    guard !locked, let panel else { return }
+    panel.invalidateShadow()
+    onBoundsSaved(panel.frame, true)
   }
 
   func screensChanged() {
     guard enabled, let panel else { return }
-    let screen = panel.screen ?? NSScreen.main
-    guard let screen else { return }
+    guard let screen = screenContaining(panel.frame) else { return }
     let clamped = DesktopWidgetPlacement.clampOrigin(
       panel.frame.origin, size: panel.frame.size, visible: screen.visibleFrame)
     panel.setFrameOrigin(clamped)
@@ -206,12 +281,16 @@ final class DesktopWidgetController {
   }
 
   private func showOrUpdate() {
-    let screen = panel?.screen ?? NSScreen.main
-    let dims = sizePreset.dimensions
+    let rawDims = sizePreset == .custom ? (customSize ?? sizePreset.dimensions) : sizePreset.dimensions
+    let probeScreen =
+      savedOrigin.flatMap { origin in
+        screenContaining(CGRect(origin: origin, size: rawDims))
+      } ?? panel?.screen ?? NSScreen.main
+    let dims = DesktopWidgetPlacement.clampSize(rawDims, visible: probeScreen?.visibleFrame)
     let origin: NSPoint
-    if let saved = savedOrigin, let screen {
+    if let saved = savedOrigin, let screen = probeScreen {
       origin = DesktopWidgetPlacement.clampOrigin(saved, size: dims, visible: screen.visibleFrame)
-    } else if let screen {
+    } else if let screen = probeScreen {
       origin = DesktopWidgetPlacement.defaultOrigin(for: sizePreset, visible: screen.visibleFrame)
     } else {
       origin = NSPoint(x: 40, y: 40)
@@ -220,7 +299,7 @@ final class DesktopWidgetController {
 
     if let panel {
       panel.applyLayer(floating: floating)
-      if panel.frame.size != frame.size {
+      if abs(panel.frame.width - frame.width) > 0.5 || abs(panel.frame.height - frame.height) > 0.5 {
         panel.setFrame(frame, display: true, animate: false)
         panel.invalidateShadow()
       }

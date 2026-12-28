@@ -864,6 +864,47 @@ body.widgetMode #app {
 body.paused.widgetMode * {
   animation-play-state: paused !important;
 }
+.widgetMode .widgetFrame:not(.locked) #stage {
+  cursor: grab;
+}
+.widgetMode .widgetFrame:not(.locked) #stage:active {
+  cursor: grabbing;
+}
+.widgetEdgeResize {
+  position: absolute;
+  z-index: 4100;
+}
+.widgetEdgeResize.edgeR { top: 24px; right: 0; bottom: 18px; width: 8px; cursor: ew-resize; }
+.widgetEdgeResize.edgeL { top: 24px; left: 0; bottom: 18px; width: 8px; cursor: ew-resize; }
+.widgetEdgeResize.edgeB { left: 18px; right: 18px; bottom: 0; height: 8px; cursor: ns-resize; }
+.widgetCornerResize {
+  position: absolute;
+  z-index: 4200;
+  width: 22px;
+  height: 22px;
+}
+.widgetCornerResize.cornerBL { left: 0; bottom: 0; cursor: nesw-resize; }
+.widgetCornerResize.cornerBR {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.widgetCornerResize.cornerBR::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid rgba(255, 255, 255, 0.7);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.7);
+  border-bottom-right-radius: 4px;
+}
+.widgetFrame:hover .widgetCornerResize.cornerBR {
+  opacity: 0.9;
+}
 .reduced * {
   animation: none !important;
   transition: none !important;

@@ -156,14 +156,17 @@ enum SkillStore {
         """
         ---
         name: Mac Automation
-        description: Use clipboard, Calendar, window listing, desktop notifications and app opening safely.
+        description: Use Calendar, Reminders, Notes, Mail, Shortcuts, Apple Home scenes, installed apps, clipboard and notifications safely.
         ---
         # Mac Automation (Dood)
 
-        1. Check active context first with `system_info` or `list_windows` before taking desktop actions.
-        2. Read clipboard only when asked (`clipboard_read`) and confirm before overwriting (`clipboard_write`).
-        3. Inspect upcoming schedule with `calendar_list` before calling `calendar_add` (`YYYY-MM-DD`, `HH:MM`).
-        4. Use `mac_notify` for concise, actionable alerts and `open_mac` to open verified URLs or local files.
+        1. Check active context first with `system_info`, `list_windows`, or `list_installed_apps`.
+        2. Calendar & Reminders: read first with `calendar_list` or `reminders_list` before creating (`calendar_add`, `reminders_add`) or completing (`reminders_complete`).
+        3. Notes: search existing notes with `notes_search` before adding a note with `notes_create`.
+        4. Mail: search with `mail_search` first. Prefer `mail_draft` when the user wants to review a message; use `mail_send` only when explicitly asked to send. Use `mail_organize` with `message_ids` from `mail_search` (for `mark_read`, `flag`, `move_junk`, `trash`, `move`).
+        5. Shortcuts & Apple Home (Maison): list available shortcuts with `shortcuts_list` or `home_control(action="list")`. Trigger lights, smart plugs or scenes via `home_control(action="run", target="...")`, or create a new signed `.shortcut` with `shortcuts_create`.
+        6. Clipboard & alerts: read clipboard only when asked (`clipboard_read`), confirm before overwriting (`clipboard_write`), and use `mac_notify` for concise alerts.
+        <!-- dood-skill:v2 -->
         """
       ),
       (
@@ -256,6 +259,7 @@ enum SkillStore {
       } else if body.contains("<!-- dood-skill:v2 -->"),
         let cur = existing, !cur.contains("<!-- dood-skill:v2 -->"),
         cur.contains("# Web Research") || cur.contains("# Deep Research Synthesis")
+          || cur.contains("# Mac Automation")
       {
         shouldWrite = true
       } else {

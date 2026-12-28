@@ -1216,3 +1216,36 @@ test('recordBotCreation ignores build/venv noise and nimbo.generateFresh stays o
   assert.ok(!entry.text.includes('\u2014'))
   assert.equal(lore.text(entry), entry.text)
 })
+
+test('mac app tools stay lazy-loaded behind mac pack and strictly require approval for mail/shortcuts/home writes', () => {
+  const { ctx, state } = sandbox(() => ({ text: 'ok' }))
+  const bot = state.bots[0]
+  bot.packs = ['web']
+  assert.equal(ctx.initialLoadedTools(bot, 'Trie mes mails et allume la lumière du salon').has('mail_search'), false)
+  assert.equal(ctx.initialLoadedTools(bot, 'Allume la lumière Maison').has('home_control'), false)
+
+  bot.packs = ['web', 'mac']
+  const mailLoaded = ctx.initialLoadedTools(bot, 'Trie mes mails indésirables et envoie un mail')
+  assert.equal(mailLoaded.has('mail_search'), true)
+  assert.equal(mailLoaded.has('mail_send'), true)
+  assert.equal(mailLoaded.has('mail_organize'), true)
+  assert.equal(mailLoaded.has('reminders_list'), false)
+
+  const homeLoaded = ctx.initialLoadedTools(bot, 'Allume la lumière du salon dans Maison')
+  assert.equal(homeLoaded.has('home_control'), true)
+  assert.equal(homeLoaded.has('shortcuts_list'), true)
+
+  const appsLoaded = ctx.initialLoadedTools(bot, 'Liste mes applications installées')
+  assert.equal(appsLoaded.has('list_installed_apps'), true)
+
+  // Approval gating in auto mode
+  ctx.setPermissionMode('auto')
+  assert.equal(ctx.shouldRequireApproval(bot, 'mail_search', {}), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'list_installed_apps', {}), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'home_control', { action: 'list' }), false)
+  assert.equal(ctx.shouldRequireApproval(bot, 'home_control', { action: 'run', target: 'Salon' }), true)
+  assert.equal(ctx.shouldRequireApproval(bot, 'mail_send', { to: ['a@b.c'], subject: 'Hi', body: 'Test' }), true)
+  assert.equal(ctx.shouldRequireApproval(bot, 'mail_organize', { action: 'move_junk', query: 'promo' }), true)
+  assert.equal(ctx.shouldRequireApproval(bot, 'shortcuts_run', { name: 'Demo' }), true)
+  assert.equal(ctx.shouldRequireApproval(bot, 'shortcuts_create', { name: 'Demo', action_type: 'text', value: 'hi' }), true)
+})

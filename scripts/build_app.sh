@@ -42,6 +42,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSHumanReadableCopyright</key><string>Copyright (c) 2026 infinition</string>
+<key>NSCalendarsUsageDescription</key><string>Dood accesses Calendar only when you enable the Mac &amp; Apps pack and ask a Dood to read or create events.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Dood accesses Calendar only when you enable the Mac &amp; Apps pack and ask a Dood to read or create events.</string>
+<key>NSRemindersUsageDescription</key><string>Dood accesses Reminders only when you enable the Mac &amp; Apps pack and ask a Dood to list, add, or complete reminders.</string>
+<key>NSRemindersFullAccessUsageDescription</key><string>Dood accesses Reminders only when you enable the Mac &amp; Apps pack and ask a Dood to list, add, or complete reminders.</string>
+<key>NSAppleEventsUsageDescription</key><string>Dood automates macOS apps (Mail, Notes, Calendar, Shortcuts) only when you enable the Mac &amp; Apps pack and approve the action.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict></plist>
 PLIST

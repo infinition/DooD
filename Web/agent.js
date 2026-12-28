@@ -214,6 +214,20 @@ const NATIVE_TOOLS = new Set([
   'mac_notify',
   'calendar_list',
   'calendar_add',
+  'list_installed_apps',
+  'reminders_list',
+  'reminders_add',
+  'reminders_complete',
+  'notes_search',
+  'notes_create',
+  'mail_search',
+  'mail_draft',
+  'mail_send',
+  'mail_organize',
+  'shortcuts_list',
+  'shortcuts_run',
+  'shortcuts_create',
+  'home_control',
 ])
 
 const TOOL_CATALOG = {
@@ -1254,6 +1268,327 @@ const TOOL_CATALOG = {
       },
     },
   },
+  list_installed_apps: {
+    pack: 'mac',
+    hot: false,
+    summary: 'List installed macOS applications from /Applications, /System/Applications and ~/Applications.',
+    keywords: 'apps applications installed software mac list find',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'list_installed_apps',
+        description: 'List installed macOS applications with name, bundle_id, version and path.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Optional filter by app name or bundle id.' },
+          },
+        },
+      },
+    },
+  },
+  reminders_list: {
+    pack: 'mac',
+    hot: false,
+    summary: 'List tasks from Apple Reminders (EventKit).',
+    keywords: 'reminders rappels tasks todo apple mac list',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'reminders_list',
+        description: 'List reminders from Apple Reminders.',
+        parameters: {
+          type: 'object',
+          properties: {
+            include_completed: { type: 'boolean', description: 'Include completed reminders (default false).' },
+            list_name: { type: 'string', description: 'Optional reminder list name filter.' },
+          },
+        },
+      },
+    },
+  },
+  reminders_add: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Create a new reminder in Apple Reminders.',
+    keywords: 'reminders rappels add create task due apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'reminders_add',
+        description: 'Create a reminder in Apple Reminders with optional list, due date, notes and priority.',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'Reminder title.' },
+            list_name: { type: 'string', description: 'Optional target list name.' },
+            due_iso: { type: 'string', description: 'Optional due date (YYYY-MM-DD or YYYY-MM-DDTHH:MM).' },
+            notes: { type: 'string', description: 'Optional notes.' },
+            priority: { type: 'integer', description: '0=none, 1=high, 5=medium, 9=low.' },
+          },
+          required: ['title'],
+        },
+      },
+    },
+  },
+  reminders_complete: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Mark an Apple Reminder as completed (or uncompleted).',
+    keywords: 'reminders rappels complete done check finish apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'reminders_complete',
+        description: 'Mark an Apple Reminder completed or uncompleted by id or title.',
+        parameters: {
+          type: 'object',
+          properties: {
+            target: { type: 'string', description: 'Reminder id or title substring.' },
+            completed: { type: 'boolean', description: 'True to complete (default), false to reopen.' },
+          },
+          required: ['target'],
+        },
+      },
+    },
+  },
+  notes_search: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Search and read notes from Apple Notes.',
+    keywords: 'notes apple mac search read memo folder',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'notes_search',
+        description: 'Search notes in Apple Notes by keyword or folder.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Optional keyword matching title or content.' },
+            folder: { type: 'string', description: 'Optional folder name filter.' },
+            limit: { type: 'integer', description: 'Max notes to return (1-25, default 10).' },
+          },
+        },
+      },
+    },
+  },
+  notes_create: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Create a new note in Apple Notes.',
+    keywords: 'notes apple mac create write save memo',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'notes_create',
+        description: 'Create a new note in Apple Notes.',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'Note heading.' },
+            body: { type: 'string', description: 'Plain text note body.' },
+            folder: { type: 'string', description: 'Optional folder name.' },
+          },
+          required: ['title'],
+        },
+      },
+    },
+  },
+  mail_search: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Search emails in Apple Mail (inbox, sent, junk, trash, or custom mailbox).',
+    keywords: 'mail email courriel inbox unread search spam junk apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'mail_search',
+        description: 'Search messages in Apple Mail by keyword, mailbox and unread status. Returns message IDs usable with mail_organize.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Optional keyword matching subject or sender.' },
+            mailbox: { type: 'string', description: 'Mailbox: inbox (default), sent, junk, trash, or custom name.' },
+            unread_only: { type: 'boolean', description: 'Only return unread messages (default false).' },
+            limit: { type: 'integer', description: 'Max messages (1-25, default 12).' },
+          },
+        },
+      },
+    },
+  },
+  mail_draft: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Open a pre-filled email draft in Apple Mail for user review without sending.',
+    keywords: 'mail email courriel draft brouillon compose write apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'mail_draft',
+        description: 'Create and open a visible draft email in Apple Mail without sending it.',
+        parameters: {
+          type: 'object',
+          properties: {
+            to: { type: 'array', items: { type: 'string' }, description: 'Recipient email addresses.' },
+            cc: { type: 'array', items: { type: 'string' }, description: 'Optional CC email addresses.' },
+            subject: { type: 'string', description: 'Email subject.' },
+            body: { type: 'string', description: 'Plain text email body.' },
+          },
+          required: ['to', 'subject', 'body'],
+        },
+      },
+    },
+  },
+  mail_send: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Send an email directly via Apple Mail (always requires user confirmation in ask/auto modes).',
+    keywords: 'mail email courriel send envoyer apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'mail_send',
+        description: 'Send an email through Apple Mail. Use only when the user explicitly asks to send.',
+        parameters: {
+          type: 'object',
+          properties: {
+            to: { type: 'array', items: { type: 'string' }, description: 'Recipient email addresses.' },
+            cc: { type: 'array', items: { type: 'string' }, description: 'Optional CC email addresses.' },
+            subject: { type: 'string', description: 'Email subject.' },
+            body: { type: 'string', description: 'Plain text email body.' },
+          },
+          required: ['to', 'subject', 'body'],
+        },
+      },
+    },
+  },
+  mail_organize: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Sort and organize Apple Mail messages (mark read/unread, flag, move to junk/spam, trash, or move to mailbox).',
+    keywords: 'mail email courriel sort trier spam junk indesirable trash move flag read apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'mail_organize',
+        description: 'Organize up to 25 emails in Apple Mail by message_ids (preferred, from mail_search) or query filter.',
+        parameters: {
+          type: 'object',
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['mark_read', 'mark_unread', 'flag', 'unflag', 'move_junk', 'trash', 'move'],
+              description: 'Organization action to apply.',
+            },
+            message_ids: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Specific message IDs returned by mail_search.',
+            },
+            query: { type: 'string', description: 'Optional subject/sender filter if message_ids are not provided.' },
+            mailbox: { type: 'string', description: 'Source mailbox (default inbox).' },
+            target_mailbox: { type: 'string', description: 'Destination mailbox name (required for action=move).' },
+          },
+          required: ['action'],
+        },
+      },
+    },
+  },
+  shortcuts_list: {
+    pack: 'mac',
+    hot: false,
+    summary: 'List installed Apple Shortcuts on this Mac.',
+    keywords: 'shortcuts raccourcis automation apple mac list',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'shortcuts_list',
+        description: 'List installed Apple Shortcuts available on this Mac.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Optional substring filter on shortcut name.' },
+          },
+        },
+      },
+    },
+  },
+  shortcuts_run: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Execute an Apple Shortcut by name with optional text input.',
+    keywords: 'shortcuts raccourcis run execute trigger automation apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'shortcuts_run',
+        description: 'Run an Apple Shortcut by name and return its text output.',
+        parameters: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Exact name of the Apple Shortcut to run.' },
+            input: { type: 'string', description: 'Optional plain text input passed to the shortcut.' },
+          },
+          required: ['name'],
+        },
+      },
+    },
+  },
+  shortcuts_create: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Build, sign and open a new Apple Shortcut (.shortcut) for native one-click installation.',
+    keywords: 'shortcuts raccourcis create build new automation apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'shortcuts_create',
+        description:
+          'Generate and cryptographically sign a macOS .shortcut file and open it in Apple Shortcuts so the user can review and add it.',
+        parameters: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Shortcut name.' },
+            action_type: {
+              type: 'string',
+              enum: ['open_url', 'notification', 'open_app', 'shell', 'speak', 'clipboard', 'text'],
+              description: 'Built-in Shortcut action template.',
+            },
+            value: { type: 'string', description: 'Action payload (URL, message, app name, zsh command, or text).' },
+          },
+          required: ['name', 'action_type', 'value'],
+        },
+      },
+    },
+  },
+  home_control: {
+    pack: 'mac',
+    hot: false,
+    summary: 'List or trigger Apple Home / Maison lights, smart plugs and scenes via Apple Shortcuts, or open Home.app.',
+    keywords: 'home maison homekit lumiere light lampe prise plug scene domotique smart apple mac',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'home_control',
+        description:
+          'Control Apple Home / Maison accessories (lights, smart plugs, scenes) via Apple Shortcuts on macOS. Use action="list" first to inspect available Home shortcuts, action="run" with target to trigger one, or action="open" to launch Home.app.',
+        parameters: {
+          type: 'object',
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['list', 'run', 'open'],
+              description: 'list (read-only), run (trigger shortcut/scene), or open (launch Home.app).',
+            },
+            target: { type: 'string', description: 'Shortcut or scene name (required for action=run).' },
+            query: { type: 'string', description: 'Optional filter when action=list.' },
+          },
+          required: ['action'],
+        },
+      },
+    },
+  },
 }
 
 let hasApiKey = false
@@ -1562,7 +1897,20 @@ function isMutatingTool(name, args = {}) {
       'calendar_add',
       'mac_notify',
       'create_dood',
+      'reminders_add',
+      'reminders_complete',
+      'notes_create',
+      'mail_draft',
+      'mail_send',
+      'mail_organize',
+      'shortcuts_run',
+      'shortcuts_create',
     ].includes(name)
+  )
+    return true
+  if (
+    name === 'home_control' &&
+    ['run', 'open'].includes(String(args.action || '').toLowerCase())
   )
     return true
   if (
@@ -1628,8 +1976,32 @@ function initialLoadedTools(bot, userText = '', allowAskDood = true, readOnly = 
     if (allowedSet.has('recall_memory')) loaded.add('recall_memory')
     if (allowedSet.has('forget_memory')) loaded.add('forget_memory')
   }
-  if (/\b(open|ouvr|finder|safari|browser|navigateur|app)\b/i.test(text)) {
+  if (/\b(open|ouvr|finder|safari|browser|navigateur|apps?|applications?|logiciels?|install[ée]e?s?)\b/i.test(text)) {
     if (allowedSet.has('open_mac')) loaded.add('open_mac')
+    if (allowedSet.has('list_installed_apps')) loaded.add('list_installed_apps')
+  }
+  if (/\b(rappels?|reminders?|to-?do|liste de courses)\b/i.test(text)) {
+    for (const k of ['reminders_list', 'reminders_add', 'reminders_complete']) {
+      if (allowedSet.has(k)) loaded.add(k)
+    }
+  }
+  if (/\b(notes?|apple notes|m[ée]mo)\b/i.test(text)) {
+    if (allowedSet.has('notes_search')) loaded.add('notes_search')
+    if (allowedSet.has('notes_create')) loaded.add('notes_create')
+  }
+  if (/\b(mails?|e-?mails?|courriels?|bo[îi]te de r[ée]ception|inbox|spams?|ind[ée]sirables?|brouillon|envoyer un mail|trier? (?:mes |les )?mails?)\b/i.test(text)) {
+    for (const k of ['mail_search', 'mail_draft', 'mail_send', 'mail_organize']) {
+      if (allowedSet.has(k)) loaded.add(k)
+    }
+  }
+  if (/\b(shortcuts?|raccourcis?|automatis)\b/i.test(text)) {
+    for (const k of ['shortcuts_list', 'shortcuts_run', 'shortcuts_create']) {
+      if (allowedSet.has(k)) loaded.add(k)
+    }
+  }
+  if (/\b(maison|homekit|apple home|lumi[èe]res?|lampes?|lights?|prises?|plugs?|domotique|sc[èe]nes?|allume|étein|etein)\b/i.test(text)) {
+    if (allowedSet.has('home_control')) loaded.add('home_control')
+    if (allowedSet.has('shortcuts_list')) loaded.add('shortcuts_list')
   }
   if (/\b(pdfs?|ocr|docx|xlsx|pptx|rtf|documents?|scans?|factures?|invoices?)\b/i.test(text)) {
     if (allowedSet.has('read_extract')) loaded.add('read_extract')
@@ -2269,6 +2641,23 @@ function summarizeToolActivity(bot, name, args) {
   if (name === 'clipboard_read' || name === 'clipboard_write') return t('usingClipboard').replace('{name}', bot.name)
   if (name === 'calendar_list' || name === 'calendar_add') return t('usingCalendar').replace('{name}', bot.name)
   if (name === 'list_windows') return t('listingWindows').replace('{name}', bot.name)
+  if (name === 'list_installed_apps') return t('listingApps').replace('{name}', bot.name)
+  if (name === 'reminders_list' || name === 'reminders_add' || name === 'reminders_complete')
+    return t('usingReminders').replace('{name}', bot.name)
+  if (name === 'notes_search' || name === 'notes_create')
+    return t('usingNotes').replace('{name}', bot.name)
+  if (name === 'mail_search')
+    return t('searchingMail').replace('{name}', bot.name).replace('{q}', shortSpeech(args.query || args.mailbox || 'inbox', 48))
+  if (name === 'mail_draft')
+    return t('draftingMail').replace('{name}', bot.name).replace('{subject}', shortSpeech(args.subject || '', 48))
+  if (name === 'mail_send')
+    return t('sendingMail').replace('{name}', bot.name).replace('{subject}', shortSpeech(args.subject || '', 48))
+  if (name === 'mail_organize')
+    return t('organizingMail').replace('{name}', bot.name).replace('{action}', String(args.action || ''))
+  if (name === 'shortcuts_list' || name === 'shortcuts_run' || name === 'shortcuts_create')
+    return t('usingShortcuts').replace('{name}', bot.name).replace('{target}', shortSpeech(args.name || args.query || '', 48))
+  if (name === 'home_control')
+    return t('controllingHome').replace('{name}', bot.name).replace('{target}', shortSpeech(args.target || args.action || '', 48))
   if (name === 'mac_notify') return t('sendingNotify').replace('{name}', bot.name)
   if (name === 'system_info') return t('checkingSystem').replace('{name}', bot.name)
   if (name === 'evaluatingMath') return `${bot.name}: ${name}`

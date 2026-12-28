@@ -167,4 +167,39 @@ final class EdgeNoticeTests: XCTestCase {
     XCTAssertEqual(rmA["ok"] as? Bool, true)
     XCTAssertEqual(rmB["ok"] as? Bool, true)
   }
+
+  func testDesktopWidgetClampSizeBounds() {
+    let tiny = DesktopWidgetPlacement.clampSize(CGSize(width: 80, height: 40))
+    XCTAssertEqual(tiny, DesktopWidgetPlacement.minSize)
+
+    let huge = DesktopWidgetPlacement.clampSize(
+      CGSize(width: 2400, height: 1800),
+      visible: CGRect(x: 0, y: 0, width: 1440, height: 900))
+    XCTAssertEqual(huge, DesktopWidgetPlacement.maxSize)
+
+    let smallScreen = DesktopWidgetPlacement.clampSize(
+      CGSize(width: 900, height: 600),
+      visible: CGRect(x: 0, y: 0, width: 640, height: 480))
+    XCTAssertEqual(smallScreen, CGSize(width: 616, height: 456))
+  }
+
+  func testMacAppToolsInstalledAppsAndShortcutPlistAndGating() {
+    let listed = MacAppTools.listInstalledApps(query: "Safari")
+    XCTAssertEqual(listed["ok"] as? Bool, true)
+    let apps = listed["apps"] as? [[String: Any]] ?? []
+    XCTAssertTrue(apps.contains { ($0["name"] as? String)?.localizedCaseInsensitiveContains("Safari") == true })
+
+    let plist = MacAppTools.buildShortcutPlist(actionType: "open_url", value: "https://example.com", title: "Demo")
+    XCTAssertNotNil(plist)
+    let actions = plist?["WFWorkflowActions"] as? [[String: Any]] ?? []
+    XCTAssertEqual(actions.first?["WFWorkflowActionIdentifier"] as? String, "is.workflow.actions.openurl")
+    XCTAssertNil(MacAppTools.buildShortcutPlist(actionType: "invalid_kind", value: "x"))
+
+    let botNoMac: [String: Any] = ["id": "ooze", "packs": ["dev", "web"]]
+    let botWithMac: [String: Any] = ["id": "ooze", "packs": ["dev", "web", "mac"]]
+    for tool in ["mail_send", "mail_organize", "reminders_list", "notes_search", "shortcuts_create", "home_control", "list_installed_apps"] {
+      XCTAssertNil(ToolAccess(name: tool, args: [:], bot: botNoMac), "\(tool) must require mac pack")
+      XCTAssertNotNil(ToolAccess(name: tool, args: [:], bot: botWithMac), "\(tool) must be allowed with mac pack")
+    }
+  }
 }

@@ -293,6 +293,102 @@ enum ToolRunner {
         durationMinutes: args["duration_minutes"] as? Int ?? 60,
         calendar: args["calendar"] as? String ?? "")
 
+    case "list_installed_apps":
+      return MacAppTools.listInstalledApps(query: args["query"] as? String ?? "")
+
+    case "reminders_list":
+      return await MacAppTools.remindersList(
+        includeCompleted: args["include_completed"] as? Bool ?? false,
+        listName: args["list_name"] as? String ?? "")
+
+    case "reminders_add":
+      return await MacAppTools.remindersAdd(
+        title: args["title"] as? String ?? "",
+        listName: args["list_name"] as? String ?? "",
+        dueISO: args["due_iso"] as? String ?? "",
+        notes: args["notes"] as? String ?? "",
+        priority: args["priority"] as? Int ?? 0)
+
+    case "reminders_complete":
+      return await MacAppTools.remindersComplete(
+        target: (args["target"] as? String) ?? (args["id"] as? String) ?? (args["title"] as? String) ?? "",
+        completed: args["completed"] as? Bool ?? true)
+
+    case "notes_search":
+      return await MacAppTools.notesSearch(
+        query: args["query"] as? String ?? "",
+        folder: args["folder"] as? String ?? "",
+        limit: args["limit"] as? Int ?? 10)
+
+    case "notes_create":
+      return await MacAppTools.notesCreate(
+        title: args["title"] as? String ?? "",
+        body: args["body"] as? String ?? "",
+        folder: args["folder"] as? String ?? "")
+
+    case "mail_search":
+      return await MacAppTools.mailSearch(
+        query: args["query"] as? String ?? "",
+        mailbox: args["mailbox"] as? String ?? "inbox",
+        unreadOnly: args["unread_only"] as? Bool ?? false,
+        limit: args["limit"] as? Int ?? 12)
+
+    case "mail_draft":
+      let toList = (args["to"] as? [String]) ?? ((args["to"] as? String).map { [$0] } ?? [])
+      let ccList = (args["cc"] as? [String]) ?? ((args["cc"] as? String).map { [$0] } ?? [])
+      return await MacAppTools.mailCompose(
+        to: toList,
+        cc: ccList,
+        subject: args["subject"] as? String ?? "",
+        body: args["body"] as? String ?? "",
+        sendImmediately: false)
+
+    case "mail_send":
+      let toList = (args["to"] as? [String]) ?? ((args["to"] as? String).map { [$0] } ?? [])
+      let ccList = (args["cc"] as? [String]) ?? ((args["cc"] as? String).map { [$0] } ?? [])
+      return await MacAppTools.mailCompose(
+        to: toList,
+        cc: ccList,
+        subject: args["subject"] as? String ?? "",
+        body: args["body"] as? String ?? "",
+        sendImmediately: true)
+
+    case "mail_organize":
+      let rawIds: [String]
+      if let strs = args["message_ids"] as? [String] {
+        rawIds = strs
+      } else if let nums = args["message_ids"] as? [Int] {
+        rawIds = nums.map(String.init)
+      } else {
+        rawIds = []
+      }
+      return await MacAppTools.mailOrganize(
+        action: args["action"] as? String ?? "",
+        messageIds: rawIds,
+        query: args["query"] as? String ?? "",
+        mailbox: args["mailbox"] as? String ?? "inbox",
+        targetMailbox: args["target_mailbox"] as? String ?? "")
+
+    case "shortcuts_list":
+      return await MacAppTools.shortcutsList(query: args["query"] as? String ?? "")
+
+    case "shortcuts_run":
+      return await MacAppTools.shortcutsRun(
+        name: args["name"] as? String ?? "",
+        input: args["input"] as? String ?? "")
+
+    case "shortcuts_create":
+      return await MacAppTools.shortcutsCreate(
+        name: args["name"] as? String ?? "",
+        actionType: args["action_type"] as? String ?? "",
+        value: args["value"] as? String ?? "")
+
+    case "home_control":
+      return await MacAppTools.homeControl(
+        action: args["action"] as? String ?? "list",
+        target: args["target"] as? String ?? "",
+        query: args["query"] as? String ?? "")
+
     default:
       return ["ok": false, "error": "Unknown native tool: \(name)"]
     }
