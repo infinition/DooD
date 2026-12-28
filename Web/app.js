@@ -1226,6 +1226,11 @@ function action(key) {
       animate(a, 'sleep')
     } else {
       wake(a)
+      if(k==='play' && duets.start(a,true)){
+        save()
+        controls()
+        return
+      }
       animate(a, k)
       express(a.el, k === 'play' ? 'laugh' : 'love')
       schedule(a)

@@ -9,6 +9,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 const positions = new WeakMap()
 function clearLife() {
+  duets.clear()
   clearTimeline()
   clearVisit()
   portraitObserver?.disconnect()
@@ -34,6 +35,7 @@ function clearLife() {
 function setVisible(flag) {
   if (visible === flag) return
   visible = flag
+  if(!flag)duets.clear()
   creaturePause(!flag)
   if (page === 'timeline') timelineVisibility(flag)
   if(flag&&groupForScene()&&($('.visitBar')||$('.miniRoom')))playReplies(groupForScene(),250)
@@ -54,7 +56,7 @@ function presenceFactor() {
 }
 function schedule(a, delay) {
   clearTimeout(a.timer)
-  if (!visible || !state.auto || a.social || a.busy || a.bot.sleep || !actors.includes(a) || a === drag?.actor) return
+  if (!visible || !state.auto || a.duet || a.social || a.busy || a.bot.sleep || !actors.includes(a) || a === drag?.actor) return
   const base = a.nap
     ? 15000 + Math.random() * 18000
     : [4300, 8900, 3300, 7400][a.bot.mood] + Math.random() * 5700
@@ -73,6 +75,7 @@ function updateSleep(a) {
   a.el.classList.remove('walking')
 }
 function stop(a) {
+  if(a.duet)duets.end(a.duet)
   if (a.partner) {
     a.partner.locked = false
     petLater(a.partner)
@@ -230,6 +233,7 @@ function routine(a) {
     return
   }
   if (nimbo.inPod(a)) return
+  if (page==='home' && Math.random()<0.34 && duets.start(a)) return
   const pets = staged.filter(
     (p) => isAnimal(p.kind) && !p.locked && !p.napping && !p.ball && drag?.object !== p,
   )
@@ -261,6 +265,7 @@ function reactToAgentTool(botId, toolName, ok = true) {
   if (state.reduce || (page !== 'home' && page !== 'pods')) return
   const actor = actors.find((a) => a.bot.id === botId)
   if (!actor || actor.drag || actor.bot.sleep) return
+  if(actor.duet)duets.end(actor.duet)
   const preferred =
     toolName === 'web_search' || toolName === 'web_fetch'
       ? [13, 1, CRT]
@@ -696,6 +701,7 @@ function startStage(stage) {
   observer = new ResizeObserver(() => {
     const w = stage.clientWidth,
       h = stage.clientHeight
+    if (!initial) duets.clear(true)
     if (!initial)
       for (const a of actors)
         if (a.motion) {
@@ -720,7 +726,7 @@ function startStage(stage) {
     nextFrame = requestAnimationFrame(() => {
       nextFrame = 0
       for (const a of actors) {
-        aim(a.pupils, e.clientX, e.clientY, 5)
+        if(!a.duet)aim(a.pupils, e.clientX, e.clientY, 5)
       }
     })
   }

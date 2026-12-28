@@ -52,7 +52,7 @@ function inviteToStage(stage, bot, i) {
   guest.el.classList.add('visitor')
   guest.el.dataset.name = bot.name
   guest.el.onpointerdown = null
-  guest.el.onclick = () => express(guest.el, 'laugh')
+  guest.el.onclick = () => duets.start(guest,true) || express(guest.el, 'laugh')
   return guest
 }
 function visitPod() {
@@ -188,7 +188,11 @@ function playReplies(g, delay = 0) {
   let index = 0
   function speak() {
     finishLine()
-    if (index >= lines.length || !groupForScene()) return
+    if (!groupForScene()) return
+    if (index >= lines.length) {
+      if(page!=='meet' && g.ids.length>1) duets.start(actors.find(a=>a.bot.id===g.ids[0]))
+      return
+    }
     const line = lines[index++],
       bot = byID(line.from)
     if (!bot) return
@@ -212,7 +216,17 @@ function playReplies(g, delay = 0) {
       frame.append(node)
       sceneSpeech = { actor, node, frame }
       actor.el.classList.add('talk')
-      express(actor.el, 'laugh')
+      express(actor.el, /[?？]$/.test(excerpt) ? 'surprised' : 'laugh')
+      if (!state.reduce) {
+        const speaker = actor.el.getBoundingClientRect()
+        for (const listener of actors.filter(a=>a.social && a!==actor && !a.bot.sleep && !a.duet)) {
+          aim(listener.pupils,speaker.left+speaker.width*.5,speaker.top+speaker.height*.45,5)
+          listener.el.querySelector('.bounce')?.animate([
+            {transform:'none'},{transform:'scaleY(.91) rotate(3deg)'},{transform:'none'},
+            {transform:'scaleY(.96)'},{transform:'none'}
+          ],{duration:860,delay:260,easing:'ease-in-out'})
+        }
+      }
       positionSpeech()
     }
     speechTimer = setTimeout(speak, clamp(1700 + excerpt.length * 39, 3000, 5350))

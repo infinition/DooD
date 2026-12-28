@@ -1257,6 +1257,7 @@ const memoriesByBot = new Map()
 
 function setDoodLiveState(botId, mode = 'working', label = '') {
   if (!botId) return
+  if(typeof duets!=='undefined')duets.interrupt(botId)
   liveDoodStates.set(botId, { mode, label })
   if (typeof refreshPortraits === 'function') refreshPortraits()
 }
