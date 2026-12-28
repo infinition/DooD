@@ -50,6 +50,16 @@
   padding: 18px 22px 14px;
   background: #181818;
 }
+.ownerSheet.sessionSheet[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ownerSheet > header,
+.ownerTabs,
+.ownerFoot {
+  flex: none;
+}
 .ownerSheet.sessionSheet header {
   background: none;
   height: auto;
@@ -86,13 +96,20 @@
   color: #fff;
 }
 .ownerSheet .ownerForm {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  gap: 0;
 }
 .ownerForm > [data-panel] {
   display: block;
   min-width: 0;
-  margin: 0;
-  padding: 0;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
 }
 .ownerForm [hidden] {
   display: none;
@@ -201,8 +218,6 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  position: sticky;
-  bottom: -15px;
   background: #181818;
   padding: 12px 0 8px;
   border-top: 1px solid #ffffff14;
@@ -290,6 +305,7 @@
     width: 60px;
     height: 60px;
   }
+  .ownerTabs button,
   .ownerSheet .ownerForm .faceModes button {
     font-size: 12px;
     padding: 4px;
@@ -300,7 +316,26 @@
   .ownerForm .ownerField :is(input, textarea, select) {
     font-size: 16px;
   }
+}
+@media (max-height: 700px) {
+  .ownerSheet .ownerForm {
+    margin-top: 8px;
+  }
+  .ownerSheet.sessionSheet header {
+    margin-bottom: 6px;
+  }
+  .ownerTop {
+    margin: 4px 0 8px;
+  }
+  .ownerForm .faceChoices {
+    margin-bottom: 6px;
+  }
+  .ownerGrid {
+    margin: 8px 0;
+    gap: 6px;
+  }
   .ownerFoot {
-    bottom: -14px;
+    margin-top: 6px;
+    padding: 8px 0 0;
   }
 }

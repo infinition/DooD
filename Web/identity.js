@@ -104,9 +104,9 @@ function openOwnerProfile(selected) {
   const dialog = openSheet(
     t('myProfile'),
     `
-    <div class="ownerTabs">${['identity', 'sharing'].map((key) => `<button type="button" data-tab="${key}">${t('ownerTab_' + key)}</button>`).join('')}</div>
+    <div class="ownerTabs">${['identity', 'about', 'sharing'].map((key) => `<button type="button" data-tab="${key}">${t('ownerTab_' + key)}</button>`).join('')}</div>
     <form class="ownerForm">
-    <div data-panel="identity">
+    <section data-panel="identity">
       <div class="ownerTop"><div class="ownerPreview"></div><div class="ownerControls">
         ${edit('name', ownerFields.name)}
         <div class="faceModes">${['initials', 'dood', 'photo'].map((mode) => `<button type="button" data-face="${mode}">${t('ownerFace_' + mode)}</button>`).join('')}</div>
@@ -116,15 +116,22 @@ function openOwnerProfile(selected) {
       <small role="alert"></small>
       <small>${t('ownerLocal')}</small>
       <div class="ownerGrid">${fields
-        .slice(1)
+        .slice(1, 5)
         .map((pair) => edit(...pair))
         .join('')}</div>
-    </div>
-    <div data-panel="sharing" hidden>
+    </section>
+    <section data-panel="about" hidden>
+      <small>${t('ownerAbout')}</small>
+      <div class="ownerGrid">${fields
+        .slice(5)
+        .map((pair) => edit(...pair))
+        .join('')}</div>
+    </section>
+    <section data-panel="sharing" hidden>
       <small>${t('ownerPrivacy')}</small>
       <label class="ownerField">${t('ownerChoose')}<select name="recipient">${state.bots.map((bot) => `<option value="${esc(bot.id)}" ${bot.id === target.id ? 'selected' : ''}>${esc(bot.name)}</option>`).join('')}</select></label>
       <div class="ownerShare"></div>
-    </div>
+    </section>
     <div class="ownerFoot"><button type="button" class="ownerDelete">${t('ownerReset')}</button><button type="submit">${t('save')}</button></div>
     </form>`,
   )
@@ -215,6 +222,7 @@ function openOwnerProfile(selected) {
       b.setAttribute('aria-pressed', String(b.dataset.tab === key))
     if (key === 'sharing') paintSharing()
     dialog.scrollTop = 0
+    el('[data-panel=' + key + ']').scrollTop = 0
   }
   el('select').onchange = (e) => {
     target = byID(e.target.value)

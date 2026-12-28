@@ -861,7 +861,7 @@
   "ownerOnMac": "Le modèle local reçoit les champs cochés.",
   "ownerRemote": "Les champs cochés seront envoyés à {name}. Tout changement de modèle ou de fournisseur distant demande un nouvel accord.",
   "ownerChoose": "Partager avec",
-  "ownerEmpty": "Ajoute une information dans Identité pour la partager.",
+  "ownerEmpty": "Ajoute une information dans Identité ou À propos pour la partager.",
   "ownerClear": "Tout décocher",
   "ownerReset": "Effacer mon profil",
   "ownerConfirm": "Effacer les champs, la vignette et les autorisations du profil sur cet appareil ? Les conversations et les souvenirs enregistrés séparément resteront disponibles.",
@@ -919,5 +919,7 @@
   "nimboStory_room3": "Dans mon premier atelier sur Nimbo, les vis s’échappaient en file indienne sous la porte.",
   "nimboStory_room4": "La première fois que j’ai vu Plo dans un observatoire, j’ai reconnu le cratère où j’avais perdu une dent.",
   "nimboStory_room5": "À la cantine de nuit de Nimbo, le café arrive avant la commande. Il sait.",
-  "docSync": "Actualiser ce dossier dès qu’il change"
+  "docSync": "Actualiser ce dossier dès qu’il change",
+  "ownerTab_about": "À propos",
+  "ownerAbout": "Ces détails sont privés. Pour les partager avec un Dood, sélectionne-les dans Partage."
 }

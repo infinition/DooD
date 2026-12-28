@@ -861,7 +861,7 @@
   "ownerOnMac": "The local model receives the selected fields.",
   "ownerRemote": "Checked fields will be sent to {name}. Changing the remote provider or model requires new consent.",
   "ownerChoose": "Share with",
-  "ownerEmpty": "Add information under Identity to share it.",
+  "ownerEmpty": "Add information under Identity or About me to share it.",
   "ownerClear": "Clear selection",
   "ownerReset": "Delete my profile",
   "ownerConfirm": "Delete your profile fields, avatar and sharing permissions on this device? Conversations and separately saved memories will remain available.",
@@ -919,5 +919,7 @@
   "nimboStory_room3": "In my first workshop on Nimbo, the screws escaped single file under the door.",
   "nimboStory_room4": "The first time I saw Plo from an observatory, I recognised the crater where I lost a tooth.",
   "nimboStory_room5": "At Nimbo’s all-night diner, the coffee arrives before you order it. It knows.",
-  "docSync": "Refresh this folder when it changes"
+  "docSync": "Refresh this folder when it changes",
+  "ownerTab_about": "About me",
+  "ownerAbout": "These details are private. Choose fields under Sharing to share them with a Dood."
 }
