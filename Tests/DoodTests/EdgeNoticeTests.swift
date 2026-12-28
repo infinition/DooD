@@ -82,4 +82,89 @@ final class EdgeNoticeTests: XCTestCase {
     let frame = layout.noticeFrame(display: display, index: 11, left: false, eyesOnly: false)
     XCTAssertTrue(display.contains(frame))
   }
+
+  func testDesktopWidgetPlacementClampingAndMagneticSnap() {
+    let visible = CGRect(x: 0, y: 24, width: 1440, height: 850)
+    for size in DesktopWidgetSize.allCases {
+      let def = DesktopWidgetPlacement.defaultOrigin(for: size, visible: visible)
+      let rect = CGRect(origin: def, size: size.dimensions)
+      XCTAssertTrue(visible.contains(rect))
+    }
+    let dims = DesktopWidgetSize.medium.dimensions
+    // Out-of-bounds origin clamps inside visible frame with 12pt inset
+    let clamped = DesktopWidgetPlacement.clampOrigin(NSPoint(x: -500, y: 9999), size: dims, visible: visible)
+    XCTAssertEqual(clamped.x, visible.minX + 12)
+    XCTAssertEqual(clamped.y, visible.maxY - 12 - dims.height)
+    // Near left edge snaps magnetically to visible.minX + 16
+    let snapped = DesktopWidgetPlacement.snappedOrigin(NSPoint(x: 22, y: 200), size: dims, visible: visible)
+    XCTAssertEqual(snapped.x, visible.minX + 16)
+  }
+
+  func testParallelTwoDoodWorktreesReviewMergeAndCleanup() async throws {
+    let dir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("dood-wt-parallel-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    func git(_ args: [String], in folder: String = dir.path) throws {
+      let proc = Process()
+      proc.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+      proc.arguments = args
+      proc.currentDirectoryURL = URL(fileURLWithPath: folder)
+      try proc.run()
+      proc.waitUntilExit()
+      XCTAssertEqual(proc.terminationStatus, 0, "git \(args.joined(separator: " ")) failed")
+    }
+
+    try git(["init", "-b", "main"])
+    try git(["config", "user.email", "test@dood.local"])
+    try git(["config", "user.name", "Dood Test"])
+    try "base\n".write(to: dir.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
+    try git(["add", "README.md"])
+    try git(["commit", "-m", "init"])
+
+    // Create two isolated worktrees for two Doods
+    let resA = await ToolRunner.run(
+      name: "git_worktree",
+      args: ["action": "create", "branch": "dood/glitch", "target": "wt-glitch"],
+      workspace: dir.path)
+    let resB = await ToolRunner.run(
+      name: "git_worktree",
+      args: ["action": "create", "branch": "dood/brainy", "target": "wt-brainy"],
+      workspace: dir.path)
+    XCTAssertEqual(resA["ok"] as? Bool, true)
+    XCTAssertEqual(resB["ok"] as? Bool, true)
+    let pathA = dir.appendingPathComponent("wt-glitch").path
+    let pathB = dir.appendingPathComponent("wt-brainy").path
+    XCTAssertNotEqual(pathA, pathB)
+
+    // Each Dood edits and commits in its own worktree concurrently
+    try "module A\n".write(to: URL(fileURLWithPath: pathA).appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+    try git(["add", "a.txt"], in: pathA)
+    try git(["commit", "-m", "feat: add a"], in: pathA)
+
+    try "module B\n".write(to: URL(fileURLWithPath: pathB).appendingPathComponent("b.txt"), atomically: true, encoding: .utf8)
+    try git(["add", "b.txt"], in: pathB)
+    try git(["commit", "-m", "feat: add b"], in: pathB)
+
+    // Review both worktrees against the same main state
+    let revA = await ToolRunner.run(name: "git_worktree", args: ["action": "review", "target": "wt-glitch"], workspace: dir.path)
+    let revB = await ToolRunner.run(name: "git_worktree", args: ["action": "review", "target": "wt-brainy"], workspace: dir.path)
+    XCTAssertEqual(revA["ok"] as? Bool, true)
+    XCTAssertEqual(revB["ok"] as? Bool, true)
+
+    // Controlled sequential --no-ff merges onto main
+    let mergeA = await ToolRunner.run(name: "git_worktree", args: ["action": "merge", "branch": "dood/glitch"], workspace: dir.path)
+    let mergeB = await ToolRunner.run(name: "git_worktree", args: ["action": "merge", "branch": "dood/brainy"], workspace: dir.path)
+    XCTAssertEqual(mergeA["ok"] as? Bool, true)
+    XCTAssertEqual(mergeB["ok"] as? Bool, true)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("a.txt").path))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("b.txt").path))
+
+    // Clean removal of both worktrees
+    let rmA = await ToolRunner.run(name: "git_worktree", args: ["action": "remove", "target": "wt-glitch"], workspace: dir.path)
+    let rmB = await ToolRunner.run(name: "git_worktree", args: ["action": "remove", "target": "wt-brainy"], workspace: dir.path)
+    XCTAssertEqual(rmA["ok"] as? Bool, true)
+    XCTAssertEqual(rmB["ok"] as? Bool, true)
+  }
 }

@@ -340,10 +340,25 @@ function refreshInbox() {
     typeof pendingApproval !== 'undefined' && pendingApproval && pendingApproval.threadKey === threadId()
       ? `<div class="approvalCard"><strong>${esc(t('approvalPrompt').replace('{name}', pendingApproval.botName).replace('{tool}', pendingApproval.tool))}</strong><pre>${esc(pendingApproval.preview)}</pre><div class="approvalOps">${btn('denyTool:' + pendingApproval.id, t('deny'), 'deny', 'danger')}${currentPermissionMode() === 'ask' ? btn('approveAuto:' + pendingApproval.id, t('approveAndAuto'), 'approveAndAuto') : btn('approveFull:' + pendingApproval.id, t('approveAndFull'), 'approveAndFull')}${btn('approveTool:' + pendingApproval.id, t('approve'), 'approve', 'primary')}</div></div>`
       : ''
+  const activeBot = byID(recipients[0])
+  const aiReady = typeof isLiveAI === 'function' && isLiveAI(activeBot)
+  const hasFolder = Boolean(activeBot?.workspace || activeBot?.libraryRoot)
+  const hasAnyChat = Object.values(state.threads || {}).some((th) => (th?.lines || []).some((l) => l.mine))
+  const quickstartHTML =
+    !state.quickstartDismissed && (!aiReady || !hasAnyChat)
+      ? `<section class="quickstartCard">
+          <div class="quickstartHead"><strong>${esc(t('quickstartTitle'))}</strong>${btn('dismissQuickstart', t('hide'), 'hide', 'chipBtn')}</div>
+          <ol class="quickstartSteps">
+            <li class="${aiReady ? 'done' : ''}"><span class="quickstartStepLabel"><span class="quickstartNum">${aiReady ? '✓' : '1'}</span><span>${esc(t('quickstartStep1'))}</span></span>${!aiReady ? btn('openAISettings', t('openAISettings'), 'openAISettings', 'chipBtn') : ''}</li>
+            <li class="${hasFolder ? 'done' : ''}"><span class="quickstartStepLabel"><span class="quickstartNum">${hasFolder ? '✓' : '2'}</span><span>${esc(t('quickstartStep2'))}</span></span>${bridge && activeBot ? btn('pickWorkspace:' + activeBot.id, t('chooseFolder'), 'chooseFolder', 'chipBtn') : ''}</li>
+            <li class="${hasAnyChat ? 'done' : ''}"><span class="quickstartStepLabel"><span class="quickstartNum">${hasAnyChat ? '✓' : '3'}</span><span>${esc(t('quickstartStep3'))}</span></span></li>
+          </ol>
+        </section>`
+      : ''
   const emptyHTML =
-    typeof isLiveAI === 'function' && !isLiveAI()
-      ? `<div class="chatStart">${thumbnail(byID(recipients[0]))}<div class="setupNotice"><p>${t('setupAIHint')}</p>${btn('settings', t('openAISettings'), 'openAISettings', 'primary')}</div></div>`
-      : `<div class="chatStart">${thumbnail(byID(recipients[0]))}<p>${t('readyToTalk')}</p></div>`
+    !aiReady
+      ? `<div class="chatStart">${thumbnail(activeBot)}<div class="setupNotice"><p>${t('setupAIHint')}</p>${btn('openAISettings', t('openAISettings'), 'openAISettings', 'primary')}</div>${quickstartHTML}</div>`
+      : `<div class="chatStart">${thumbnail(activeBot)}<p>${t('readyToTalk')}</p>${quickstartHTML}</div>`
   const formatDayDivider = (ts) => {
     const d = new Date(ts)
     const now = new Date()

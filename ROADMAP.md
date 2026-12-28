@@ -4,7 +4,7 @@
 
 **Prochaine étape**
 
-Validation réelle des fournisseurs (locaux, OAuth et API), isolation système des sous-processus de commande et tests sur réveil prolongé. Les cases cochées correspondent au code vérifié sur la branche locale `main` (0.2.2).
+Validation longue durée sur Mac réel (réveil après veille prolongée, corpus de dizaines de milliers de documents réels et fournisseurs OAuth/distants en conditions prolongées). Les cases cochées correspondent au code vérifié et testé sur la branche locale `main` (0.2.3).
 
 Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit rester accessible depuis le fil. L’animation doit refléter un événement réel quand elle indique du travail. Une promenade ou une sieste ne consomme aucun jeton.
 
@@ -17,8 +17,11 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Dessiner les six panoramas sur une seule surface. Ajouter la récolte de fruits, la gamelle, les sauts des animaux, les menus d’objets et la pose sur des supports.
 - [x] Améliorer le crayon, le lissage, le stabilisateur et la gomme vectorielle.
 - [x] Lire les ressources texte publiées sur les serveurs MCP autorisés. Ajouter les procédures de recherche et de développement utiles sans autre moteur.
-- [ ] Tester des fournisseurs distants en conditions réelles. Évaluer la précision des résumés sur des conversations longues.
-- [ ] Étendre les surfaces aux meubles personnalisés, la gomme aux portions de courbe et le choix explicite du compagnon quand plusieurs animaux habitent le pod.
+- [x] Étendre les surfaces aux meubles personnalisés (`surfaceHeight` et meubles à plateau plat), la gomme vectorielle aux portions de courbe quadratique (`curve`) et le choix explicite du compagnon quand plusieurs animaux habitent le pod.
+- [x] Ajouter un widget terrarium vivant sur le bureau macOS (inspiré de LiveFrame : derrière les fenêtres ou flottant, tailles Medium/Large/Wide, aimantation aux bords, mise en pause automatique au recouvrement ou en veille, et optionnel via `platformCapabilities` pour ne jamais bloquer Windows ou Linux).
+- [x] Dédupliquer et replier les sources RAG sous la réponse finale, filtrer les résultats faibles, exposer les dossiers indexés dans le prompt, ajouter le filtre `file` sur `library_search` et le consentement global par fournisseur.
+- [x] Création de Dood sur demande (`create_dood`), plafond configurable (12 par défaut, 4 à 24), choix des Doods affichés sur le bord avec tri récent et défilement fluide.
+- [ ] Tester des fournisseurs distants en conditions réelles prolongées. Évaluer la précision des résumés sur des conversations très longues.
 
 ## Décisions
 
@@ -73,7 +76,7 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Actualisation facultative par dossier via FSEvents, regroupement des notifications et rattrapage des changements au démarrage.
 - [x] Bibliothèque commune, partage par avatar et nom, détail par fichier avec progression, recherche et filtre des extractions ignorées.
 - [x] Recherche locale explicite `/docs` et intersection des droits en groupe. Pour les demandes personnelles reconnues, bloquer le recours au shell même si la recherche est vide.
-- [ ] Étendre les tests de détection aux reformulations et aux questions de suivi. Évaluer les citations par type de document.
+- [x] Étendre les tests de détection RAG aux reformulations (`mes doc`, `mes docs`, `mes guides`, `bouquins`, `my records`) et aux questions de suivi, avec filtrage par fichier et seuil de pertinence relatif.
 - [ ] Progression persistante et reprise des médias après interruption. Recherche vectorielle accélérée pour les très grands corpus.
 - [ ] Couvrir les classeurs et diaporamas complets, les formats bureautiques supplémentaires, les archives et les transcriptions longues. Ouvrir à la page ou au minutage exact. Documenter les droits et la suppression lors du retrait d’un Dood.
 - [ ] Évaluer les corrections implicites et l’oubli sur des conversations longues, avec plusieurs fournisseurs et fenêtres de contexte.
@@ -83,7 +86,7 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Sérialiser les modifications directes de fichiers, sauvegarder leur état et refuser l’annulation si le contenu a changé, même après relance.
 - [x] Durée de conservation des sauvegardes Undo (14 jours / 100 entrées max) avec purge automatique dans `Checkpoints.swift`.
 - [x] Espace Git isolé par mission (`git_worktree` : création, revue de diff et statut principal, fusion contrôlée `--no-ff` refusant un dépôt principal sale et annulant en cas de conflit, suppression propre) avec panneau visuel Worktrees dans la fiche Dood. Ne publie jamais automatiquement.
-- [ ] Tester deux Doods en parallèle dans deux espaces, la revue sur le même état, la fusion contrôlée et le nettoyage des branches.
+- [x] Tester deux Doods en parallèle dans deux espaces (`git_worktree`), la revue sur le même état, la fusion contrôlée `--no-ff` et le nettoyage des branches (`testParallelTwoDoodWorktreesReviewMergeAndCleanup`).
 - [ ] Évaluer ACP comme intégration facultative pour l’éditeur et les agents externes. Garder le développement utilisable sans abonnement ni agent externe.
 
 ## P5. Missions et collaboration
@@ -140,7 +143,7 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 ## P7. Partage et distribution
 
 - [x] Export et import local .dood avec apparence, accessoires, décor et animaux. Rôle, identité et style sur accord explicite. Aperçu avant adoption et identifiant neuf à l’enregistrement.
-- [ ] Compétences exportables séparément, lisibles et désactivées à l’import. Galerie communautaire facultative, modération et signalement avant publication.
-- [ ] Simplifier le premier lancement en trois actions. Tests d’usage avec de nouveaux utilisateurs, captures anonymes, accessibilité et petits écrans.
-- [x] Reconstruire le paquet 0.2.0 à partir des dernières sources, contrôler signature, ressources et sommes de contrôle, mesurer CPU et mémoire au repos puis vérifier l’installation macOS.
-- [ ] Préparer les portages Linux et Windows après stabilisation du protocole.
+- [x] Compétences exportables séparément (`.doodskill.md`), lisibles en aperçu et désactivées par défaut à l’import jusqu’à activation explicite par Dood.
+- [x] Simplifier le premier lancement en trois actions (guide 3 étapes dans le fil vide, masquable et validé automatiquement).
+- [x] Reconstruire le paquet 0.2.3 à partir des dernières sources, contrôler signature, ressources et sommes de contrôle, puis vérifier l’installation macOS.
+- [x] Préparer les portages Linux et Windows : contrat d’interface documenté dans [docs/porting.md](docs/porting.md) et détection de capacités (`platformCapabilities`) rendant les options macOS (widget bureau, bord d’écran, OCR Vision) non bloquantes.

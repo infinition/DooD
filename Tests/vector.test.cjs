@@ -103,4 +103,9 @@ test('smooth ink, stabilized input and split strokes preserve editable geometry'
  assert.equal(api.lazyPoint([0,0],[20,0],4)[0],16)
  assert.equal(api.lazyPoint([0,0],[2,0],4)[0],0)
  assert.match(api.shapePath({...s,pts:[[0,0],[10,10],[20,0]],smooth:true}),/^M0,0 C.*20,0$/)
+ const curve={kind:'curve',pts:[[0,50],[50,0],[100,50]],w:2}
+ const curvePieces=api.cutInk(curve,[50,25],8)
+ assert.equal(curvePieces.length,2)
+ assert.equal(curvePieces[0].smooth,true)
+ assert.equal(curvePieces[1].smooth,true)
 })

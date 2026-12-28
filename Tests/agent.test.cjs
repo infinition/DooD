@@ -1176,4 +1176,12 @@ test('RAG sources deduplicate across multi-step library_search, move under final
   assert.equal(sourceLines.length, 1)
   assert.equal(sourceLines[0].sources.length, 2)
   assert.equal(th.lines.at(-1).kind, 'sources')
+  for (const phrase of [
+    'Regarde dans mes docs pour le contrat',
+    'Cherche dans mes guides et bouquins de survie',
+    'Check my records for the receipt',
+    'Fouille la bibliothèque pour le cours L2',
+  ]) {
+    assert.equal(ctx.personalDocumentRequest(phrase), true, `Expected match: ${phrase}`)
+  }
 })

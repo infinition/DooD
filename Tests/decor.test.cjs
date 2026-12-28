@@ -235,4 +235,13 @@ test('panoramas share one floor, props rest on a table and fall on removal', () 
   assert.equal(result[0],.65)
   assert.equal(result[1],true)
   assert.ok(result[2]>.73)
+  const customSupport=vm.runInContext(`
+    const customShelf={kind:24,x:.5,y:.88,item:{surfaceHeight:112}}
+    const lamp={kind:7,x:.5,y:.66,item:{},el:{style:{}}}
+    staged=[customShelf,lamp]
+    fallToFloor(lamp)
+    ;[surfaceHeightFor(customShelf), Number(lamp.item.y.toFixed(3))]
+  `,ctx)
+  assert.equal(customSupport[0],112)
+  assert.equal(customSupport[1],0.68)
 })

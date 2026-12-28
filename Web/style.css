@@ -757,12 +757,112 @@ small {
   }
 }
 body.petMode,
-body.petMode #app {
+body.petMode #app,
+body.widgetMode,
+body.widgetMode #app {
   background: transparent;
   padding: 0;
+  overflow: hidden;
 }
 .petMode #stage {
   --size: 170px;
+}
+.widgetFrame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.widgetMode #stage {
+  cursor: pointer;
+}
+.widgetHud {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 14px;
+  background: rgba(15, 16, 22, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+.widgetFrame:hover .widgetHud,
+.widgetFrame:focus-within .widgetHud {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.widgetDrag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f3f5f8;
+  cursor: grab;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.widgetFrame.locked .widgetDrag {
+  cursor: default;
+}
+.widgetDrag:active {
+  cursor: grabbing;
+}
+.widgetOps {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.widgetOps button {
+  min-height: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e9edf4;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.widgetOps button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.widgetOps button.active {
+  background: rgba(161, 249, 68, 0.22);
+  border-color: rgba(161, 249, 68, 0.5);
+  color: #d9ff9e;
+}
+.widgetOps button .icon {
+  width: 12px;
+  height: 12px;
+}
+body.paused.widgetMode * {
+  animation-play-state: paused !important;
 }
 .reduced * {
   animation: none !important;

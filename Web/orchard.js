@@ -19,23 +19,29 @@ function orchardArt(n, on) {
 }
 
 // Heights refer to the painted shelf, measured up from its floor contact in stage pixels.
-const shelfHeights = { 6: 66, 23: 143, 30: 140, 31: 167 }
+const shelfHeights = { 5: 82, 6: 66, 9: 144, 23: 143, 24: 94, 30: 140, 31: 167 }
 const canRest = (k) => [7, 8, 10, 11, 18, 28, 29].includes(k) || isAnimal(k)
+function surfaceHeightFor(z) {
+  if (!z) return 0
+  const custom = Number(z.item?.surfaceHeight)
+  if (Number.isFinite(custom) && custom > 12 && custom < 260) return custom
+  return shelfHeights[z.kind] || 0
+}
 function supportAt(o, x = o.x, y = o.y, snap = 0.024) {
   if (!canRest(o.kind)) return null
   return staged
     .filter(
       (z) =>
         z !== o &&
-        shelfHeights[z.kind] &&
+        surfaceHeightFor(z) > 0 &&
         z !== drag?.object &&
-        Math.abs(z.x - x) < (z.kind === TABLE ? 0.033 : 0.019) &&
-        Math.abs(z.y - shelfHeights[z.kind] / 560 - y) < snap,
+        Math.abs(z.x - x) < (z.kind === TABLE || z.kind === 24 || z.kind === 5 ? 0.033 : 0.019) &&
+        Math.abs(z.y - surfaceHeightFor(z) / 560 - y) < snap,
     )
     .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]
 }
 function restHeight(base) {
-  return base.y - shelfHeights[base.kind] / 560
+  return base.y - surfaceHeightFor(base) / 560
 }
 function savePosition(o) {
   if (o.item && !isAnimal(o.kind)) Object.assign(o.item, { x: o.x, y: o.y })
@@ -151,19 +157,19 @@ function feedPet(p, bowl) {
     },
   )
 }
-function interactOrchard(obj, choice) {
+function interactOrchard(obj, choice, targetPet = null) {
   const a = actors[0]
   if (!a) return
   if (choice === 'climb') {
     liftPet(
-      staged.find((z) => isAnimal(z.kind) && !z.locked),
+      targetPet || staged.find((z) => isAnimal(z.kind) && !z.locked),
       obj,
     )
     return
   }
   if (choice === 'feedPet') {
     feedPet(
-      staged.find((z) => isAnimal(z.kind) && !z.locked),
+      targetPet || staged.find((z) => isAnimal(z.kind) && !z.locked),
       obj,
     )
     return
@@ -211,31 +217,51 @@ function interactOrchard(obj, choice) {
   })
 }
 function objectChoices(obj) {
-  const pet = staged.some((z) => isAnimal(z.kind) && !z.locked)
+  const freePets = staged.filter((z) => isAnimal(z.kind) && !z.locked)
+  const pet = freePets.length > 0
+  const hasSurface = surfaceHeightFor(obj) > 0
   const choices = {
     [TREE]: [obj.on ? 'waterTree' : 'harvest', 'shakeTree'],
     [PEAR]: ['eatPear'],
     [BOWL]: obj.on ? (pet ? ['feedPet'] : []) : ['fillBowl'],
     [TABLE]: pet ? ['climb'] : [],
     [PERCH]: pet ? ['climb'] : [],
+    5: pet ? ['climb'] : [],
     6: pet ? ['climb'] : [],
+    9: pet ? ['climb'] : [],
     23: pet ? ['climb'] : [],
-  }[obj.kind]
+    24: pet ? ['climb'] : [],
+  }[obj.kind] || (hasSurface && pet ? ['climb'] : null)
   if (!choices?.length) return false
-  if ([6, 23].includes(obj.kind)) choices.unshift('useObject')
+  if ([5, 6, 9, 23, 24].includes(obj.kind)) choices.unshift('useObject')
+  const buttons = []
+  for (const k of choices) {
+    if ((k === 'climb' || k === 'feedPet') && freePets.length > 1) {
+      freePets.forEach((p, idx) => {
+        const petName = p.item?.name || t('animal' + p.kind)
+        buttons.push(btn(`podOption:${k}:${idx}`, `${esc(t(k))} · ${esc(petName)}`, k))
+      })
+    } else {
+      buttons.push(btn('podOption:' + k, t(k), k))
+    }
+  }
+  buttons.push(btn('podOption:close', t('close'), 'close'))
   const dialog = document.createElement('dialog')
   dialog.className = 'objectChoice'
   dialog.setAttribute('aria-label', obj.el.title)
-  dialog.innerHTML = `<strong>${esc(obj.el.title)}</strong>${[...choices, 'close'].map((k) => btn('podOption:' + k, t(k), k)).join('')}`
+  dialog.innerHTML = `<strong>${esc(obj.el.title)}</strong>${buttons.join('')}`
   document.body.append(dialog)
   dialog.addEventListener('close', () => dialog.remove(), { once: true })
   dialog.onclick = (e) => {
-    const k = e.target.closest('button')?.dataset.action.split(':')[1]
+    const raw = e.target.closest('button')?.dataset.action
+    const parts = raw ? raw.split(':') : []
+    const k = parts[1]
+    const petIdx = parts[2] !== undefined ? Number(parts[2]) : -1
     if (!k && e.target !== dialog) return
     dialog.close()
     if (!staged.includes(obj) || !k || k === 'close') return
     if (k === 'useObject') activate(obj, true)
-    else interactOrchard(obj, k)
+    else interactOrchard(obj, k, petIdx >= 0 ? freePets[petIdx] : null)
   }
   dialog.showModal()
   const r = obj.el.getBoundingClientRect()

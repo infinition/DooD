@@ -57,6 +57,9 @@ const icons = {
   send: 'M3 3l18 9 -18 9 3 -9ZM6 12h11',
   room: 'M12 22q8 -9 8 -13a8 8 0 0 0 -16 0q0 4 8 13M9 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
   archive: 'M3 5h18v4H3ZM5 9v11h14V9M10 13h4',
+  widget: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM4 13h16M11 13v6',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5Z',
+  unlock: 'M7 11V8a5 5 0 0 1 9.5-2M5 11h14v9H5Z',
 }
 const icon = (k) =>
   `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`
@@ -66,6 +69,9 @@ let state,
   locales,
   isPet = false,
   isEdge = false,
+  isWidget = false,
+  widgetActive = false,
+  platformCaps = { os: 'web', desktopWidget: false, edgeOverlay: false, nativeMenuBar: false },
   page = 'home',
   menu = '',
   erase = false,
@@ -125,6 +131,64 @@ window.saveError = () => toast(t('failed'))
 window.setDetached = (val) => {
   detached = val
   $('[data-action="float"]')?.classList.toggle('active', val)
+}
+window.setWidgetActive = (val) => {
+  widgetActive = !!val
+  $('[data-action="toggleWidget"]')?.classList.toggle('active', widgetActive)
+}
+function ensureWidgetConfig() {
+  state.widget ??= { enabled: false, view: 'home', botId: '', size: 'medium', floating: false, locked: false }
+  return state.widget
+}
+window.onWidgetMoved = (x, y) => {
+  const w = ensureWidgetConfig()
+  w.x = Math.round(x)
+  w.y = Math.round(y)
+  save()
+}
+window.openFromWidget = (raw) => {
+  try {
+    const info = JSON.parse(raw || '{}')
+    if (info.view === 'pods' && info.botId) {
+      const idx = state.bots.findIndex((b) => b.id === info.botId)
+      if (idx >= 0) state.selected = idx
+      pageTo('pods')
+      return
+    }
+    pageTo(info.view === 'pods' ? 'pods' : 'home')
+  } catch {
+    pageTo('home')
+  }
+}
+window.onSkillFile = (raw) => {
+  try {
+    const parsed = JSON.parse(raw || '{}')
+    const content = String(parsed.content || '').trim()
+    if (!content) return toast(t('skillImportInvalid'))
+    const nameMatch = content.match(/^name:\s*(.+)$/m)
+    const skillName = (nameMatch ? nameMatch[1].trim() : String(parsed.name || 'Imported Skill')).slice(0, 48)
+    const body = content.replace(/^---[\s\S]*?---\s*/, '').trim() || content
+    const dialog = openSheet(
+      t('skillImportTitle') + ' · ' + skillName,
+      `<div class="docBody">
+       <small>${t('skillImportHint')}</small>
+       <pre class="skillPreviewBody">${esc(body.slice(0, 4000))}</pre>
+       <div class="aiActions">
+        <button type="button" class="primary" id="confirmSkillImport">${esc(t('skillImportConfirm'))}</button>
+        <button type="button" id="cancelSkillImport">${esc(t('cancel'))}</button>
+       </div>
+      </div>`,
+    )
+    dialog.querySelector('#cancelSkillImport').onclick = () => dialog.close()
+    dialog.querySelector('#confirmSkillImport').onclick = () => {
+      post('saveProcedure', JSON.stringify({ id: '__import__', name: skillName, steps: body }))
+      setTimeout(() => post('refreshSkills'), 200)
+      toast(t('skillImported'))
+      dialog.close()
+    }
+  } catch {
+    toast(t('skillImportInvalid'))
+  }
 }
 window.boot = (args) => {
   locales = args.locales
@@ -187,9 +251,18 @@ window.boot = (args) => {
   state.maxBots ??= 12
   state.quietHours ??= false
   state.presence ??= 'balanced'
+  ensureWidgetConfig()
+  if (args.platformCapabilities && typeof args.platformCapabilities === 'object') {
+    platformCaps = { ...platformCaps, ...args.platformCapabilities }
+  }
   isEdge = args.edgeView
+  isWidget = !!args.widgetView
   if (isEdge) {
     hideEdge()
+    return
+  }
+  if (isWidget) {
+    window.syncWidget(JSON.stringify(state))
     return
   }
   if (isPet) {
@@ -226,6 +299,88 @@ window.reactPet = () => {
     touch(a)
   }
 }
+let widgetSig = ''
+window.setWidgetPaused = (p) => {
+  visible = !p
+  document.body.classList.toggle('paused', !!p)
+  if (!isWidget) return
+  if (p) clearLife()
+  else if ($('#stage')) {
+    buildStage()
+    cueActivity()
+  }
+}
+window.syncWidget = (json) => {
+  const incoming = JSON.parse(json)
+  state = incoming
+  const w = ensureWidgetConfig()
+  const pod = w.view === 'pods'
+  if (pod) {
+    const idx = state.bots.findIndex((b) => b.id === w.botId)
+    state.selected = idx >= 0 ? idx : clamp(state.selected || 0, 0, Math.max(0, state.bots.length - 1))
+    w.botId = state.bots[state.selected]?.id || ''
+  }
+  page = pod ? 'pods' : 'home'
+  const bot = current()
+  const room = pod ? (bot?.room ?? 0) : state.common
+  const sig = JSON.stringify([
+    page,
+    room,
+    state.night,
+    state.reduce,
+    w.size,
+    w.floating,
+    w.locked,
+    pod ? bot : state.bots.map((b) => [b.id, b.name, b.color, b.form, b.eyes, b.mouth, b.hat, b.back, b.mood, b.sleep, b.rig]),
+  ])
+  if (sig === widgetSig && $('#stage')) return
+  widgetSig = sig
+  clearLife()
+  document.documentElement.lang = state.lang
+  document.body.className = 'widgetMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused')
+  const title = pod ? `${t('pods')} · ${bot?.name || ''}` : t('home')
+  const sizeBadge = w.size === 'wide' ? 'XL' : w.size === 'large' ? 'L' : 'M'
+  app.innerHTML = `<section class="frame panorama widgetFrame ${pod ? 'privateRoom' : 'publicRoom'} ${state.night ? 'night' : ''} ${w.locked ? 'locked' : ''}">
+   <div id="stage">${pod ? landscape(room, true) : commonRoom(room)}</div>
+   <div class="widgetHud">
+    <div class="widgetDrag" title="${esc(t('widgetDragHint'))}">${icon('widget')}<span>${esc(title)}</span></div>
+    <div class="widgetOps">
+     ${btn('widgetModeToggle', pod ? t('home') : t('pods'), 'widgetScene')}
+     ${pod && state.bots.length > 1 ? btn('widgetNextBot', icon('right'), 'next') : ''}
+     ${btn('widgetCycleSize', sizeBadge, 'widgetSize')}
+     ${btn('widgetToggleFloat', icon('float'), 'widgetFloating', w.floating ? 'active' : '')}
+     ${btn('widgetToggleLock', icon(w.locked ? 'lock' : 'unlock'), 'widgetLocked', w.locked ? 'active' : '')}
+     ${btn('widgetOpenMain', icon('context'), 'openInDood')}
+     ${btn('widgetHide', icon('close'), 'close')}
+    </div>
+   </div>
+  </section>`
+  if (visible) buildStage()
+  const grip = $('.widgetDrag')
+  if (grip && !w.locked) {
+    grip.onpointerdown = (e) => {
+      if (e.button !== 0) return
+      let lastX = e.screenX, lastY = e.screenY
+      grip.setPointerCapture(e.pointerId)
+      grip.onpointermove = (ev) => {
+        const dx = ev.screenX - lastX, dy = ev.screenY - lastY
+        lastX = ev.screenX
+        lastY = ev.screenY
+        if (dx || dy) post('widgetMove', JSON.stringify({ dx, dy }))
+      }
+      const stopDrag = () => {
+        grip.onpointermove = null
+        grip.onpointerup = null
+        grip.onpointercancel = null
+        post('widgetSnap')
+      }
+      grip.onpointerup = stopDrag
+      grip.onpointercancel = stopDrag
+    }
+  }
+  $('#stage').ondblclick = () =>
+    post('openFromWidget', JSON.stringify({ view: w.view, botId: current()?.id || '' }))
+}
 if (!bridge)
   Promise.all(['fr', 'en'].map((l) => fetch('locales/' + l + '.json').then((r) => r.json()))).then(
     ([fr, en]) =>
@@ -242,7 +397,7 @@ function header() {
   const pages = ['home', 'pods', 'forge', 'chat', 'timeline', 'meet']
   return `<header><div class="brand"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></div>
  <nav>${pages.map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
- <div class="tools">${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
+ <div class="tools">${platformCaps.desktopWidget ? ib('widget', 'toggleWidget', widgetActive ? 'active' : '') : ''}${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
 }
 function popup() {
   if (!menu) return ''
@@ -330,8 +485,18 @@ function popup() {
     .join('')}</select></label>
   <p class="permExplain">${esc(t('permTip_' + permMode))}</p>
   <div class="settingsDivider"></div>
-  <div class="permRow"><span>${t('skills')} (${(installedSkills || []).length})</span><div class="capMiniOps">${btn('refreshSkills', t('refreshSkills'), 'refreshSkills', 'chipBtn')}${btn('openSkillsFolder', t('openSkills'), 'openSkills', 'chipBtn')}</div></div>
+  <div class="permRow"><span>${t('skills')} (${(installedSkills || []).length})</span><div class="capMiniOps">${btn('importSkill', t('importSkill'), 'importSkill', 'chipBtn')}${btn('refreshSkills', t('refreshSkills'), 'refreshSkills', 'chipBtn')}${btn('openSkillsFolder', t('openSkills'), 'openSkills', 'chipBtn')}</div></div>
   <small class="permHint">${t('skillsHint')}</small>
+  ${
+    (installedSkills || []).length
+      ? `<div class="skillManageList">${installedSkills
+          .map(
+            (s) =>
+              `<div class="skillManageRow"><span>${esc(s.name || s.slug)}</span>${btn('exportSkill:' + s.slug, t('exportSkill'), 'exportSkill', 'chipBtn')}</div>`,
+          )
+          .join('')}</div>`
+      : ''
+  }
   <div class="settingsDivider"></div>
   <div class="permRow"><span>${t('mcpServers')} (${(mcpServersList || []).length})</span></div>
   <small class="permHint">${t('mcpHint')}</small>
@@ -351,6 +516,27 @@ function popup() {
  </div>`
           : `<div class="settingsBody">
   ${bridge ? btn('documentCenter', t('docCenter') + icon('context'), 'docCenter') : ''}
+  ${
+    platformCaps.desktopWidget
+      ? (() => {
+          const w = ensureWidgetConfig()
+          return `<div class="edgePicker">
+   <button type="button" role="switch" aria-checked="${!!w.enabled}" data-action="toggleWidget">${esc(t('desktopWidget'))}<span class="switch ${w.enabled ? 'on' : ''}"></span></button>
+   ${
+     w.enabled
+       ? `<label>${t('widgetScene')}<select id="widgetScene">
+     <option value="home" ${w.view !== 'pods' ? 'selected' : ''}>${esc(t('home'))}</option>
+     ${state.bots.map((b) => `<option value="pod:${esc(b.id)}" ${w.view === 'pods' && w.botId === b.id ? 'selected' : ''}>${esc(t('pods') + ' · ' + b.name)}</option>`).join('')}
+    </select></label>
+    <label>${t('widgetSize')}<select id="widgetSize">${['medium', 'large', 'wide'].map((sz) => `<option value="${sz}" ${(w.size || 'medium') === sz ? 'selected' : ''}>${esc(t('widgetSize_' + sz))}</option>`).join('')}</select></label>
+    <button type="button" role="switch" aria-checked="${!!w.floating}" data-action="widgetToggleFloat">${esc(t('widgetFloating'))}<span class="switch ${w.floating ? 'on' : ''}"></span></button>
+    <button type="button" role="switch" aria-checked="${!!w.locked}" data-action="widgetToggleLock">${esc(t('widgetLocked'))}<span class="switch ${w.locked ? 'on' : ''}"></span></button>`
+       : `<small class="permHint">${t('widgetHint')}</small>`
+   }
+  </div>`
+        })()
+      : ''
+  }
   ${['auto', 'reduce', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
@@ -628,6 +814,27 @@ function render() {
       save()
       render()
     }
+  if ($('#widgetScene'))
+    $('#widgetScene').onchange = (e) => {
+      const w = ensureWidgetConfig()
+      const val = e.target.value
+      if (val.startsWith('pod:')) {
+        w.view = 'pods'
+        w.botId = val.slice(4)
+      } else {
+        w.view = 'home'
+        w.botId = ''
+      }
+      save()
+      render()
+    }
+  if ($('#widgetSize'))
+    $('#widgetSize').onchange = (e) => {
+      const w = ensureWidgetConfig()
+      w.size = e.target.value
+      save()
+      render()
+    }
   if ($('#maxBots'))
     $('#maxBots').onchange = (e) => {
       state.maxBots = clamp(Number(e.target.value) || 12, 4, 24)
@@ -740,6 +947,95 @@ function action(key) {
   const arg = sep < 0 ? '' : key.slice(sep + 1)
   const v = arg.split(':')[0]
   const i = +v
+  if (k === 'toggleWidget') {
+    const w = ensureWidgetConfig()
+    w.enabled = !w.enabled
+    if (w.enabled && !w.botId) w.botId = current()?.id || state.bots[0]?.id || ''
+    widgetActive = w.enabled
+    save()
+    render()
+    return
+  }
+  if (k === 'widgetHide') {
+    const w = ensureWidgetConfig()
+    w.enabled = false
+    save()
+    return
+  }
+  if (k === 'widgetModeToggle') {
+    const w = ensureWidgetConfig()
+    w.view = w.view === 'pods' ? 'home' : 'pods'
+    if (w.view === 'pods' && !byID(w.botId)) w.botId = current()?.id || state.bots[0]?.id || ''
+    save()
+    if (isWidget) {
+      widgetSig = ''
+      window.syncWidget(JSON.stringify(state))
+    } else render()
+    return
+  }
+  if (k === 'widgetNextBot') {
+    const w = ensureWidgetConfig()
+    const idx = state.bots.findIndex((b) => b.id === w.botId)
+    const next = state.bots[(idx + 1) % state.bots.length]
+    if (next) w.botId = next.id
+    save()
+    if (isWidget) {
+      widgetSig = ''
+      window.syncWidget(JSON.stringify(state))
+    }
+    return
+  }
+  if (k === 'widgetCycleSize') {
+    const w = ensureWidgetConfig()
+    const order = ['medium', 'large', 'wide']
+    w.size = order[(order.indexOf(w.size || 'medium') + 1) % order.length]
+    save()
+    if (isWidget) {
+      widgetSig = ''
+      window.syncWidget(JSON.stringify(state))
+    } else render()
+    return
+  }
+  if (k === 'widgetToggleFloat') {
+    const w = ensureWidgetConfig()
+    w.floating = !w.floating
+    save()
+    if (isWidget) {
+      widgetSig = ''
+      window.syncWidget(JSON.stringify(state))
+    } else render()
+    return
+  }
+  if (k === 'widgetToggleLock') {
+    const w = ensureWidgetConfig()
+    w.locked = !w.locked
+    save()
+    if (isWidget) {
+      widgetSig = ''
+      window.syncWidget(JSON.stringify(state))
+    } else render()
+    return
+  }
+  if (k === 'widgetOpenMain') {
+    const w = ensureWidgetConfig()
+    post('openFromWidget', JSON.stringify({ view: w.view, botId: w.botId || current()?.id || '' }))
+    return
+  }
+  if (k === 'importSkill') return post('importSkill')
+  if (k === 'exportSkill') return post('exportSkill', arg)
+  if (k === 'dismissQuickstart') {
+    state.quickstartDismissed = true
+    save()
+    if (page === 'chat') refreshInbox()
+    else render()
+    return
+  }
+  if (k === 'openAISettings') {
+    settingsTab = 'ai'
+    menu = 'settings'
+    render()
+    return
+  }
   if (['follow', 'resetZoom', 'fit', 'focus', 'zoomIn', 'zoomOut', 'panLeft', 'panRight'].includes(k)) {
     lens.command(k)
     return

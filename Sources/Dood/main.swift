@@ -48,6 +48,14 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private lazy var edge = EdgeController(
     create: { [unowned self] in self.makeWeb($0) },
     onVisibility: { [weak self] in self?.visibility() })
+  private lazy var desktopWidget = DesktopWidgetController(
+    createView: { [unowned self] in self.makeWeb($0) },
+    onPositionSaved: { [weak self] origin in
+      self?.main?.callAsyncJavaScript(
+        "window.onWidgetMoved?.(x, y)",
+        arguments: ["x": Double(origin.x), "y": Double(origin.y)], in: nil, in: .page)
+    },
+    onVisibility: { [weak self] in self?.visibility() })
   private var locale = "en"
   private var locales = [String: [String: String]]()
   private var state = ""
@@ -105,7 +113,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       }
     }
     present()
-    if capture == nil { edge.configure(json: state) }
+    if capture == nil {
+      edge.configure(json: state)
+      desktopWidget.configure(json: state)
+    }
   }
 
   func applicationWillTerminate(_ note: Notification) {
@@ -114,8 +125,12 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     llm.cancelAll()
     monitor.stop()
     edge.stop()
+    desktopWidget.stop()
   }
-  func applicationDidChangeScreenParameters(_ note: Notification) { edge.screensChanged() }
+  func applicationDidChangeScreenParameters(_ note: Notification) {
+    edge.screensChanged()
+    desktopWidget.screensChanged()
+  }
 
   private func makeWeb(_ host: NSWindow) -> WKWebView {
     host.delegate = self
@@ -163,7 +178,15 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       "window.boot(args)",
       arguments: [
         "args": [
-          "edgeView": view === edge.view, "pet": view === mini, "state": state, "locales": locales,
+          "edgeView": view === edge.view, "pet": view === mini,
+          "widgetView": view === desktopWidget.view,
+          "platformCapabilities": [
+            "os": "macos",
+            "desktopWidget": true,
+            "edgeOverlay": true,
+            "nativeMenuBar": true,
+          ] as [String: Any],
+          "state": state, "locales": locales,
           "lang": capture == nil ? locale : "fr",
           "reduced": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
           "hasKey": capture == nil && KeychainStore.hasKey(),
@@ -180,6 +203,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         return
       }
       if view === self?.edge.view { self?.edge.ready() }
+      if view === self?.desktopWidget.view { self?.desktopWidget.ready() }
       self?.visibility()
       if self?.capture != nil { self?.snapshot() }
     }
@@ -243,12 +267,27 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         try value.write(to: file, atomically: true, encoding: .utf8)
         state = value
         edge.configure(json: value)
-        let other = message.webView === main ? edge.view : main
-        other?.callAsyncJavaScript(
-          "window.syncStudio?.(value)", arguments: ["value": state], in: nil, in: .page)
+        desktopWidget.configure(json: value)
+        for view in [main, edge.view].compactMap({ $0 }) where view !== message.webView {
+          view.callAsyncJavaScript(
+            "window.syncStudio?.(value)", arguments: ["value": state], in: nil, in: .page)
+        }
         mini?.callAsyncJavaScript(
           "window.syncPet(value)", arguments: ["value": state], in: nil, in: .page)
       } catch { main.evaluateJavaScript("window.saveError()") }
+    case "widgetMove":
+      if let d = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+        let dx = obj["dx"] as? Double, let dy = obj["dy"] as? Double, dx.isFinite, dy.isFinite
+      {
+        desktopWidget.moveBy(dx: CGFloat(dx), dy: CGFloat(dy))
+      }
+    case "widgetSnap":
+      desktopWidget.snapCurrentPosition()
+    case "openFromWidget":
+      present()
+      main.callAsyncJavaScript(
+        "window.openFromWidget?.(val)", arguments: ["val": value], in: nil, in: .page)
     case "lang":
       if locale != value, locales[value] != nil {
         locale = value
@@ -564,6 +603,48 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       if let json=try? JSONEncoder().encode(["id":id,"slug":slug]),let str=String(data:json,encoding:.utf8){
         message.webView?.callAsyncJavaScript("window.onProcedureSaved?.(val)",arguments:["val":str],in:nil,in:.page)
       }
+    case "exportSkill", "importSkill":
+      guard message.webView === main, capture == nil else { return }
+      let mdType = UTType(filenameExtension: "md", conformingTo: .plainText) ?? .plainText
+      let limit = 256 * 1024
+      do {
+        if action == "exportSkill" {
+          let slug = value.trimmingCharacters(in: .whitespacesAndNewlines)
+          let loaded = SkillStore.load(slugOrName: slug)
+          guard loaded["ok"] as? Bool == true,
+            let outSlug = loaded["slug"] as? String,
+            let outContent = loaded["content"] as? String
+          else {
+            main.evaluateJavaScript("toast(t('skillImportInvalid'))")
+            return
+          }
+          let panel = NSSavePanel()
+          panel.allowedContentTypes = [mdType]
+          panel.nameFieldStringValue = "\(outSlug).doodskill.md"
+          guard panel.runModal() == .OK, let url = panel.url else { return }
+          try Data(outContent.utf8).write(to: url, options: .atomic)
+          main.evaluateJavaScript("toast(t('skillExported'))")
+        } else {
+          let panel = NSOpenPanel()
+          panel.allowedContentTypes = [mdType]
+          panel.allowsMultipleSelection = false
+          guard panel.runModal() == .OK, let url = panel.url else { return }
+          let meta = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+          guard meta.isRegularFile == true, let size = meta.fileSize, size <= limit else {
+            throw CocoaError(.fileReadTooLarge)
+          }
+          let raw = try String(contentsOf: url, encoding: .utf8)
+          let fallbackName = url.deletingPathExtension().deletingPathExtension().lastPathComponent
+          let payload: [String: String] = ["name": fallbackName, "content": raw]
+          if let data = try? JSONSerialization.data(withJSONObject: payload),
+            let str = String(data: data, encoding: .utf8)
+          {
+            main.callAsyncJavaScript("window.onSkillFile?.(val)", arguments: ["val": str], in: nil, in: .page)
+          }
+        }
+      } catch {
+        main.evaluateJavaScript("toast(t('skillImportInvalid'))")
+      }
     case "refreshSkills":
       let list = SkillStore.list().map {
         ["slug": $0.slug, "name": $0.name, "description": $0.description]
@@ -776,13 +857,14 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     visibility()
   }
   private func visibility() {
-    for view in [main, mini, edge.view].compactMap({ $0 }) {
+    for view in [main, mini, edge.view, desktopWidget.view].compactMap({ $0 }) {
       let visible =
         view.window?.isVisible == true && view.window?.isMiniaturized == false
         && view.window?.occlusionState.contains(.visible) == true
       view.evaluateJavaScript("window.setVisible?.(\(visible))")
     }
     main?.evaluateJavaScript("window.setDetached?.(\(pet?.isVisible == true))")
+    main?.evaluateJavaScript("window.setWidgetActive?.(\(desktopWidget.isVisible))")
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {

@@ -21,19 +21,32 @@ function lazyPoint(last, target, radius) {
   if (distance <= radius) return last
   return target.map((n, i) => n - ((n - last[i]) * radius) / distance)
 }
-// Cut line segments at both intersections, even on sparse strokes.
+function sampleQuadratic(pts, steps = 16) {
+  const [p0, p1, p2] = pts
+  const out = []
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps, m = 1 - u
+    out.push([
+      +(m * m * p0[0] + 2 * m * u * p1[0] + u * u * p2[0]).toFixed(2),
+      +(m * m * p0[1] + 2 * m * u * p1[1] + u * u * p2[1]).toFixed(2),
+    ])
+  }
+  return out
+}
+// Cut line and curve segments at both intersections, even on sparse strokes.
 function cutInk(s, center, radius) {
-  if (!['free', 'stick'].includes(s.kind) || s.closed || s.skin || (s.fill && s.fill !== 'none')) return [s]
+  if (!['free', 'stick', 'curve'].includes(s.kind) || s.closed || s.skin || (s.fill && s.fill !== 'none')) return [s]
+  const pts = s.kind === 'curve' && s.pts.length === 3 ? sampleQuadratic(s.pts) : s.pts
   const parts = []
   let run = [],
     changed = false
   function end() {
-    if (run.length > 1) parts.push({ ...s, kind: 'free', pts: run })
+    if (run.length > 1) parts.push({ ...s, kind: 'free', smooth: s.kind === 'curve' ? true : s.smooth, pts: run })
     run = []
   }
-  for (let i = 1; i < s.pts.length; i++) {
-    const a = s.pts[i - 1],
-      b = s.pts[i]
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1],
+      b = pts[i]
     const dx = b[0] - a[0],
       dy = b[1] - a[1],
       x = a[0] - center[0],
@@ -393,7 +406,7 @@ function openVector(kind, fresh = false, editLibIndex = -1) {
         (target.closed ||
           target.skin ||
           (target.fill && target.fill !== 'none') ||
-          !['free', 'stick'].includes(target.kind))
+          !['free', 'stick', 'curve'].includes(target.kind))
       ) {
         layers().splice(i, 1)
         dragging.edited = true
