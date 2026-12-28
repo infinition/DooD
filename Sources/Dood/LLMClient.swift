@@ -90,6 +90,88 @@ final class LLMClient: @unchecked Sendable {
     lock.withLock { _ = tasks.removeValue(forKey: requestId) }
   }
 
+  static func supportsVision(providerId: String, baseURL: String, model: String) -> Bool {
+    let pid = providerId.lowercased()
+    let url = baseURL.lowercased()
+    let m = model.lowercased()
+    if pid == "deepseek" || url.contains("api.deepseek.com") || m.hasPrefix("deepseek") {
+      return false
+    }
+    if pid == "anthropic" || pid == "openai" || pid == "gemini" || pid == "xai"
+      || pid == "xai-oauth" || pid == "codex" || pid == "openrouter"
+    {
+      return true
+    }
+    return m.contains("vision") || m.contains("vl") || m.contains("gemma4") || m.contains("gemma3")
+      || m.contains("llava") || m.contains("pixtral") || m.contains("minicpm")
+      || m.contains("gpt-4") || m.contains("gpt-5") || m.contains("claude")
+      || m.contains("gemini") || m.contains("grok")
+  }
+
+  static func extractVisionMarkers(_ text: String) -> (cleaned: String, ids: [String]) {
+    guard text.contains("[[DOOD_IMAGE:"),
+      let regex = try? NSRegularExpression(pattern: #"\[\[DOOD_IMAGE:([a-z0-9-]+)\]\]"#)
+    else { return (text, []) }
+    let ns = text as NSString
+    let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+    guard !matches.isEmpty else { return (text, []) }
+    var ids = [String]()
+    for m in matches where m.numberOfRanges > 1 {
+      ids.append(ns.substring(with: m.range(at: 1)))
+    }
+    let cleaned = regex.stringByReplacingMatches(
+      in: text, range: NSRange(location: 0, length: ns.length), withTemplate: "[screenshot attached]")
+    return (cleaned, ids)
+  }
+
+  static func expandOpenAIVisionMessages(
+    _ messages: [[String: Any]], supportsVision: Bool
+  ) -> [[String: Any]] {
+    var out = [[String: Any]]()
+    var pendingIds = [String]()
+
+    func flushImages() {
+      guard supportsVision, !pendingIds.isEmpty else {
+        pendingIds.removeAll()
+        return
+      }
+      var content: [[String: Any]] = [
+        ["type": "text", "text": "[Attached screenshot from the previous tool call]"]
+      ]
+      for id in pendingIds {
+        if let img = ComputerTools.visionImage(forId: id) {
+          content.append([
+            "type": "image_url",
+            "image_url": [
+              "url": "data:image/jpeg;base64,\(img.jpegBase64)",
+              "detail": "high",
+            ],
+          ])
+        }
+      }
+      pendingIds.removeAll()
+      if content.count > 1 {
+        out.append(["role": "user", "content": content])
+      }
+    }
+
+    for msg in messages {
+      let role = (msg["role"] as? String) ?? ""
+      if role != "tool" { flushImages() }
+      if role == "tool", let raw = msg["content"] as? String, raw.contains("[[DOOD_IMAGE:") {
+        let (clean, ids) = extractVisionMarkers(raw)
+        var copy = msg
+        copy["content"] = clean
+        out.append(copy)
+        pendingIds.append(contentsOf: ids)
+      } else {
+        out.append(msg)
+      }
+    }
+    flushImages()
+    return out
+  }
+
   func stream(
     requestId: String,
     payload: [String: Any],
@@ -197,6 +279,8 @@ final class LLMClient: @unchecked Sendable {
         messages[i]["reasoning_content"] = value
       }
     }
+    messages = Self.expandOpenAIVisionMessages(
+      messages, supportsVision: Self.supportsVision(providerId: provider, baseURL: baseURL, model: model))
     var body: [String: Any] = [
       "model": model,
       "messages": messages,
@@ -379,11 +463,34 @@ final class LLMClient: @unchecked Sendable {
           systemBlocks.append(["type": "text", "text": text])
         }
       } else if role == "tool" {
-        pendingUserBlocks.append([
-          "type": "tool_result",
-          "tool_use_id": (msg["tool_call_id"] as? String) ?? "",
-          "content": (msg["content"] as? String) ?? "",
-        ])
+        let rawContent = (msg["content"] as? String) ?? ""
+        let (cleanText, imageIds) = Self.extractVisionMarkers(rawContent)
+        if !imageIds.isEmpty {
+          var contentBlocks: [[String: Any]] = [["type": "text", "text": cleanText]]
+          for id in imageIds {
+            if let img = ComputerTools.visionImage(forId: id) {
+              contentBlocks.append([
+                "type": "image",
+                "source": [
+                  "type": "base64",
+                  "media_type": "image/jpeg",
+                  "data": img.jpegBase64,
+                ],
+              ])
+            }
+          }
+          pendingUserBlocks.append([
+            "type": "tool_result",
+            "tool_use_id": (msg["tool_call_id"] as? String) ?? "",
+            "content": contentBlocks,
+          ])
+        } else {
+          pendingUserBlocks.append([
+            "type": "tool_result",
+            "tool_use_id": (msg["tool_call_id"] as? String) ?? "",
+            "content": cleanText,
+          ])
+        }
       } else if role == "assistant" {
         flushUser()
         var blocks = [[String: Any]]()
@@ -607,11 +714,24 @@ final class LLMClient: @unchecked Sendable {
       if role == "system" {
         if let text = msg["content"] as? String, !text.isEmpty { instructions.append(text) }
       } else if role == "tool" {
+        let rawContent = (msg["content"] as? String) ?? ""
+        let (cleanText, imageIds) = Self.extractVisionMarkers(rawContent)
         inputItems.append([
           "type": "function_call_output",
           "call_id": (msg["tool_call_id"] as? String) ?? "",
-          "output": (msg["content"] as? String) ?? "",
+          "output": cleanText,
         ])
+        for id in imageIds {
+          if let img = ComputerTools.visionImage(forId: id) {
+            inputItems.append([
+              "role": "user",
+              "content": [
+                ["type": "input_text", "text": "[Attached screenshot (\(img.width)x\(img.height))]"],
+                ["type": "input_image", "image_url": "data:image/jpeg;base64,\(img.jpegBase64)"],
+              ],
+            ])
+          }
+        }
       } else if role == "assistant" {
         if let text = msg["content"] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
           inputItems.append(["role": "assistant", "content": text])

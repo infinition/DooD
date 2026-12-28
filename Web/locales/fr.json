@@ -815,6 +815,7 @@
   "usingShortcuts": "{name} a utilisé Raccourcis {target}",
   "controllingHome": "{name} a piloté Maison {target}",
   "drivingBrowser": "{name} pilote Chrome : {action}",
+  "controllingComputer": "{name} pilote le Mac : {action}",
   "chromeBridgeTitle": "Contrôle visuel Chrome",
   "chromeConnected": "Connecté",
   "chromeWaiting": "En attente de l'extension",

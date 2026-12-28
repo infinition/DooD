@@ -32,6 +32,10 @@ struct ToolAccess {
       "shortcuts_list", "shortcuts_run", "shortcuts_create",
       "home_control":
       guard packs.contains("mac") else { return nil }
+    case "computer":
+      guard packs.contains("mac") else { return nil }
+      if let botName = bot["name"] as? String { checked["_bot_name"] = botName }
+      if let botColor = bot["color"] as? Int { checked["_bot_color"] = botColor }
     case "load_skill":
       let disabled = bot["disabledSkills"] as? [String] ?? []
       let needle = (args["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

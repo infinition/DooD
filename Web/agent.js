@@ -229,6 +229,7 @@ const NATIVE_TOOLS = new Set([
   'shortcuts_create',
   'home_control',
   'browser',
+  'computer',
 ])
 
 const TOOL_CATALOG = {
@@ -1644,6 +1645,60 @@ const TOOL_CATALOG = {
       },
     },
   },
+  computer: {
+    pack: 'mac',
+    hot: false,
+    summary: 'Visually control macOS desktop apps via Accessibility refs, Vision OCR, screenshots, smooth cursor glides, keyboard and window management.',
+    keywords: 'computer macos desktop screen screenshot vision click mouse keyboard window accessibility gui control bureau ecran souris clavier',
+    schema: {
+      type: 'function',
+      function: {
+        name: 'computer',
+        description:
+          'Drive native macOS desktop applications visually with a Dood neon frame, cursor halo and floating Stop HUD (Ctrl+Option+Shift+H). Observing actions: screens, windows, screenshot (vision image + OCR coordinates), read (macOS Accessibility refs), find, cursor_position, wait. Acting actions: focus_window, move_window, minimize_window, maximize_window, restore_window, close_window, left_click, right_click, double_click, triple_click, middle_click, left_click_drag, mouse_move, mouse_down, mouse_up, scroll, fill, focus, type, key, key_down, key_up, release_all. Use browser instead for web pages.',
+        parameters: {
+          type: 'object',
+          properties: {
+            action: {
+              type: 'string',
+              enum: [
+                'screens', 'windows', 'screenshot', 'read', 'find', 'cursor_position', 'wait',
+                'focus_window', 'move_window', 'minimize_window', 'maximize_window', 'restore_window', 'close_window',
+                'mouse_move', 'left_click', 'right_click', 'double_click', 'triple_click', 'middle_click',
+                'left_click_drag', 'mouse_down', 'mouse_up', 'scroll',
+                'fill', 'focus', 'type', 'key', 'key_down', 'key_up', 'release_all',
+              ],
+              description: 'Computer control action.',
+            },
+            window: { type: 'string', description: 'Window title or app name (for read/find/screenshot/window actions).' },
+            screen: { type: 'string', description: 'Monitor rank (1, 2...), id or name for screenshot.' },
+            ref: { type: 'integer', description: 'Accessibility element ref number from latest read/find.' },
+            to_ref: { type: 'integer', description: 'Drop target ref for left_click_drag.' },
+            x: { type: 'number', description: 'X coordinate in pixels of the latest screenshot (or desktop X for move_window).' },
+            y: { type: 'number', description: 'Y coordinate in pixels of the latest screenshot (or desktop Y for move_window).' },
+            to_x: { type: 'number', description: 'Drop X coordinate for left_click_drag.' },
+            to_y: { type: 'number', description: 'Drop Y coordinate for left_click_drag.' },
+            width: { type: 'integer', description: 'Width for move_window.' },
+            height: { type: 'integer', description: 'Height for move_window.' },
+            text: { type: 'string', description: 'Text to type, fill, or find.' },
+            key: { type: 'string', description: 'Key or chord (e.g. Return, Escape, Command+c, Shift+Tab).' },
+            direction: { type: 'string', enum: ['up', 'down', 'left', 'right'], description: 'Scroll direction.' },
+            amount: { type: 'integer', description: 'Scroll lines (1-30).' },
+            button: { type: 'string', enum: ['left', 'right', 'middle'], description: 'Mouse button for drag/mouse_down/mouse_up.' },
+            ms: { type: 'integer', description: 'Milliseconds for action=wait (50-10000).' },
+            repeat: { type: 'integer', description: 'Repeat count for action=key (1-20).' },
+            hold_ms: { type: 'integer', description: 'Hold duration in ms for key or drag.' },
+            max_width: { type: 'integer', description: 'Screenshot max width in px (480-2048, default 1280).' },
+            ocr: { type: 'boolean', description: 'Run local Vision OCR with coordinates on screenshot (default true).' },
+            glow: { type: 'boolean', description: 'Show Dood neon screen frame, cursor halo and Stop HUD (default true).' },
+            animate: { type: 'boolean', description: 'Animate smooth mouse glide and typing (default true).' },
+            speed: { type: 'number', description: 'Animation speed multiplier (default 1, >1 slower).' },
+          },
+          required: ['action'],
+        },
+      },
+    },
+  },
 }
 
 let hasApiKey = false
@@ -1980,6 +2035,13 @@ function isMutatingTool(name, args = {}) {
   )
     return true
   if (
+    name === 'computer' &&
+    !['screens', 'windows', 'screenshot', 'read', 'find', 'cursor_position', 'wait'].includes(
+      String(args.action || '').toLowerCase(),
+    )
+  )
+    return true
+  if (
     name === 'git_worktree' &&
     ['create', 'merge', 'remove'].includes(String(args.action || '').toLowerCase())
   )
@@ -2071,6 +2133,9 @@ function initialLoadedTools(bot, userText = '', allowAskDood = true, readOnly = 
   }
   if (/\b(chrome|browser|navigateur|onglets?|tabs?|cliqu|rempli|formulaire|pilote|capture d'[ée]cran|screenshots?|visuel|page ouverte)\b/i.test(text)) {
     if (allowedSet.has('browser')) loaded.add('browser')
+  }
+  if (/\b(ordinateur|computer|bureau|desktop|[ée]cran|screen|souris|mouse|clavier|keyboard|fen[êe]tres?|windows?|capture d'[ée]cran|screenshots?|pilote mon mac|contr[ôo]le le mac|cliqu)\b/i.test(text)) {
+    if (allowedSet.has('computer')) loaded.add('computer')
   }
   if (/\b(pdfs?|ocr|docx|xlsx|pptx|rtf|documents?|scans?|factures?|invoices?)\b/i.test(text)) {
     if (allowedSet.has('read_extract')) loaded.add('read_extract')
@@ -2734,6 +2799,13 @@ function summarizeToolActivity(bot, name, args) {
       .replace('{name}', bot.name)
       .replace('{action}', detail ? `${act} (${shortSpeech(String(detail), 42)})` : act)
   }
+  if (name === 'computer') {
+    const act = String(args.action || 'screenshot')
+    const detail = args.window || (args.ref ? `ref_${args.ref}` : args.key || args.text || (args.x != null ? `${args.x},${args.y}` : ''))
+    return t('controllingComputer')
+      .replace('{name}', bot.name)
+      .replace('{action}', detail ? `${act} (${shortSpeech(String(detail), 42)})` : act)
+  }
   if (name === 'mac_notify') return t('sendingNotify').replace('{name}', bot.name)
   if (name === 'system_info') return t('checkingSystem').replace('{name}', bot.name)
   if (name === 'evaluatingMath') return `${bot.name}: ${name}`
@@ -3270,14 +3342,14 @@ async function executeAgentTool(name, args, ctx) {
     if (res?.ok && (name === 'write_file' || name === 'edit_file')) {
       recordBotCreation(bot, res.path || args.path || '')
     }
-    if (res?.ok && name === 'browser' && args.action === 'screenshot' && typeof res.preview === 'string' && res.preview.startsWith('data:image/jpeg;base64,')) {
+    if (res?.ok && (name === 'browser' || name === 'computer') && args.action === 'screenshot' && typeof res.preview === 'string' && res.preview.startsWith('data:image/jpeg;base64,')) {
       threadObj.lines.push({
         activity: true,
         kind: 'screenshot',
         preview: res.preview,
-        title: String(res.title || res.url || 'Chrome').slice(0, 120),
+        title: String(res.title || res.frontmost || res.url || (name === 'computer' ? `Screen ${res.screen || 1}` : 'Chrome')).slice(0, 120),
         url: String(res.url || ''),
-        text: t('drivingBrowser').replace('{name}', bot.name).replace('{action}', 'screenshot'),
+        text: t(name === 'computer' ? 'controllingComputer' : 'drivingBrowser').replace('{name}', bot.name).replace('{action}', 'screenshot'),
         at: Date.now(),
       })
       delete res.preview

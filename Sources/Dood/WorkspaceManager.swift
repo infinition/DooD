@@ -270,6 +270,31 @@ enum SkillStore {
         7. Call `browser(action="close")` when finished so Chrome detaches cleanly and returns any adopted tab.
         """
       ),
+      (
+        "computer-control",
+        """
+        ---
+        name: Computer Control
+        description: Drive native macOS desktop apps visually with Accessibility refs, Vision OCR, screenshots, smooth mouse glides, keyboard and window management.
+        ---
+        # Computer Control (macOS)
+
+        Use `computer` for native macOS applications, system dialogs and installers. For web pages, always prefer `browser`.
+
+        1. Fast accessibility path (zero screenshot needed):
+           - `computer(action="windows")` lists open windows, their app, bounds and screen rank.
+           - `computer(action="focus_window", window="...")` brings the target app to the front.
+           - `computer(action="read")` or `computer(action="find", text="...")` maps macOS Accessibility controls (`ref_1`, `ref_2`, ...) and static text.
+           - Act with `left_click(ref=N)`, `fill(ref=N, text="...")`, or `focus(ref=N)`. Sliders must use `fill` with a number, never `left_click`.
+        2. Vision & pixel path (for custom canvases, games or non-AX UIs):
+           - Call `computer(action="screenshot")` first (returns the image for vision models plus Vision OCR text with exact `(x, y)` coordinates).
+           - All subsequent `x, y` coordinates refer to that last screenshot's pixel grid (multi-monitor and Retina scaling are converted automatically).
+        3. Window & input actions: `move_window`, `minimize_window`, `maximize_window`, `restore_window`, `close_window`, `mouse_move`, `left_click`, `right_click`, `double_click`, `triple_click`, `middle_click`, `left_click_drag`, `scroll`, `type`, `key` (`Command+c`, `Return`, `Escape`, `Tab`, `Shift+Tab`), `wait`, `release_all`.
+        4. Safety boundaries:
+           - Dood's own windows are strictly off-limits.
+           - If the user moves the mouse manually (`human_takeover: true`) or presses `Ctrl+Option+Shift+H` / Stop (`aborted: true`), stop immediately and inform the user instead of fighting them.
+        """
+      ),
     ]
     for (slug, body) in starters {
       let dir = root.appendingPathComponent(slug)

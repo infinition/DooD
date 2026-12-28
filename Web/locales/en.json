@@ -815,6 +815,7 @@
   "usingShortcuts": "{name} used Shortcuts {target}",
   "controllingHome": "{name} controlled Apple Home {target}",
   "drivingBrowser": "{name} drove Chrome: {action}",
+  "controllingComputer": "{name} controlled Mac: {action}",
   "chromeBridgeTitle": "Chrome visual control",
   "chromeConnected": "Connected",
   "chromeWaiting": "Waiting for extension",

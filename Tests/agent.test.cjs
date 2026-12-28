@@ -1274,3 +1274,22 @@ test('browser tool loads lazily under web pack and enforces ask vs auto approval
   assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'click', ref: 2 }), true)
   assert.equal(ctx.shouldRequireApproval(bot, 'browser', { action: 'navigate', url: 'https://example.com' }), true)
 })
+
+test('computer tool stays gated behind mac pack with two-class observing vs acting approval', () => {
+  const { ctx, state } = sandbox(() => ({ text: 'ok' }))
+  const bot = state.bots[0]
+  bot.packs = ['web']
+  assert.equal(ctx.initialLoadedTools(bot, 'Prends une capture d’écran du bureau Mac et clique').has('computer'), false)
+
+  bot.packs = ['mac']
+  assert.equal(ctx.initialLoadedTools(bot, 'Salut').has('computer'), false)
+  assert.equal(ctx.initialLoadedTools(bot, 'Prends une capture d’écran du bureau Mac').has('computer'), true)
+
+  ctx.setPermissionMode('auto')
+  for (const obs of ['screens', 'windows', 'screenshot', 'read', 'find', 'cursor_position', 'wait']) {
+    assert.equal(ctx.shouldRequireApproval(bot, 'computer', { action: obs }), false, `${obs} should be observing`)
+  }
+  for (const act of ['left_click', 'right_click', 'left_click_drag', 'type', 'key', 'move_window', 'close_window', 'fill']) {
+    assert.equal(ctx.shouldRequireApproval(bot, 'computer', { action: act }), true, `${act} must require approval`)
+  }
+})

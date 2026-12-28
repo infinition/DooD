@@ -291,4 +291,57 @@ final class EdgeNoticeTests: XCTestCase {
     let tabs = result?["tabs"] as? [[String: Any]]
     XCTAssertEqual(tabs?.first?["tabId"] as? Int, 42)
   }
+
+  func testComputerControlCoordsKeycodesVisionAndGating() {
+    // 1. Multi-monitor Retina coordinate conversion
+    let frame = ComputerTools.CaptureFrame(
+      displayID: 1, screenRank: 2,
+      logicalRect: CGRect(x: -1920, y: 0, width: 1920, height: 1080),
+      imageWidth: 1280, imageHeight: 720)
+    let globalPt = frame.toGlobalCGPoint(imageX: 640, imageY: 360)
+    XCTAssertEqual(globalPt.x, -960, accuracy: 0.5)
+    XCTAssertEqual(globalPt.y, 540, accuracy: 0.5)
+    let back = frame.toImagePoint(globalPt: globalPt)
+    XCTAssertEqual(back.x, 640)
+    XCTAssertEqual(back.y, 360)
+
+    // 2. macOS keycode mapping and screen listing
+    XCTAssertNotNil(ComputerTools.macKeyCode(for: "Return"))
+    XCTAssertNotNil(ComputerTools.macKeyCode(for: "Escape"))
+    XCTAssertNotNil(ComputerTools.macKeyCode(for: "Command"))
+    XCTAssertNotNil(ComputerTools.macKeyCode(for: "a"))
+    XCTAssertNil(ComputerTools.macKeyCode(for: "NonExistentKey99"))
+    let screens = ComputerTools.listScreens()
+    XCTAssertEqual(screens["ok"] as? Bool, true)
+
+    // 3. Multimodal vision expansion: attaches image for Claude/OpenAI/Gemma4, strips safely for DeepSeek
+    XCTAssertFalse(LLMClient.supportsVision(providerId: "deepseek", baseURL: "https://api.deepseek.com", model: "deepseek-v4-flash"))
+    XCTAssertTrue(LLMClient.supportsVision(providerId: "anthropic", baseURL: "https://api.anthropic.com", model: "claude-sonnet-4-6"))
+    XCTAssertTrue(LLMClient.supportsVision(providerId: "ollama", baseURL: "http://127.0.0.1:11434/v1", model: "gemma4:e4b"))
+
+    let imgId = ComputerTools.storeVisionImage(jpegBase64: "AAAA", width: 1280, height: 720)
+    let msgs: [[String: Any]] = [
+      ["role": "user", "content": "Look at my screen"],
+      ["role": "tool", "tool_call_id": "t1", "content": #"{"ok":true,"vision_marker":"[[DOOD_IMAGE:\#(imgId)]]"}"#],
+    ]
+    let forDeepSeek = LLMClient.expandOpenAIVisionMessages(msgs, supportsVision: false)
+    XCTAssertEqual(forDeepSeek.count, 2)
+    XCTAssertFalse((forDeepSeek[1]["content"] as? String ?? "").contains("[[DOOD_IMAGE:"))
+
+    let forVision = LLMClient.expandOpenAIVisionMessages(msgs, supportsVision: true)
+    XCTAssertEqual(forVision.count, 3)
+    XCTAssertEqual(forVision[2]["role"] as? String, "user")
+    let parts = forVision[2]["content"] as? [[String: Any]]
+    XCTAssertEqual(parts?.count, 2)
+    XCTAssertEqual(parts?[1]["type"] as? String, "image_url")
+
+    // 4. ToolAccess requires mac pack and attaches Dood identity
+    let botNoMac: [String: Any] = ["id": "ooze", "name": "Ooze", "color": 1, "packs": ["web"]]
+    let botWithMac: [String: Any] = ["id": "ooze", "name": "Ooze", "color": 1, "packs": ["mac"]]
+    XCTAssertNil(ToolAccess(name: "computer", args: ["action": "screens"], bot: botNoMac))
+    let ok = ToolAccess(name: "computer", args: ["action": "screens"], bot: botWithMac)
+    XCTAssertNotNil(ok)
+    XCTAssertEqual(ok?.args["_bot_name"] as? String, "Ooze")
+    XCTAssertEqual(ok?.args["_bot_color"] as? Int, 1)
+  }
 }

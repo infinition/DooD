@@ -470,8 +470,14 @@ enum BrowserTools {
         "url": after?["url"] ?? "",
         "title": after?["title"] ?? "",
       ]
-      if let preview = makeJPEGPreviewDataURL(pngData: png, maxWidth: 920) {
+      if let preview = makeJPEGPreviewDataURL(pngData: png, maxWidth: 1080) {
         out["preview"] = preview
+        let prefix = "data:image/jpeg;base64,"
+        if preview.hasPrefix(prefix) {
+          let imgId = ComputerTools.storeVisionImage(
+            jpegBase64: String(preview.dropFirst(prefix.count)), width: 1080, height: 720)
+          out["vision_marker"] = "[[DOOD_IMAGE:\(imgId)]]"
+        }
       }
       return await attachSteering(out)
 

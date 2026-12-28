@@ -395,6 +395,12 @@ enum ToolRunner {
       if let c = args["_bot_color"] as? Int { botInfo["color"] = c }
       return await BrowserTools.run(args: args, bot: botInfo)
 
+    case "computer":
+      var botInfo: [String: Any] = [:]
+      if let n = args["_bot_name"] as? String { botInfo["name"] = n }
+      if let c = args["_bot_color"] as? Int { botInfo["color"] = c }
+      return await ComputerTools.run(args: args, bot: botInfo)
+
     default:
       return ["ok": false, "error": "Unknown native tool: \(name)"]
     }
