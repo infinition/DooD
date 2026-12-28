@@ -196,6 +196,10 @@ final class AccessTests: XCTestCase {
     XCTAssertNil(ToolAccess(name: "mcp_call", args: ["server": "other", "tool": "ping"], bot: botWithMCP))
     XCTAssertNotNil(ToolAccess(name: "mcp_call", args: ["server": "demo", "tool": "ping"], bot: botWithMCP))
 
+    XCTAssertNil(ToolAccess(name: "mcp_resources", args: ["server": "unknown"], bot: botWithMCP))
+    XCTAssertNil(ToolAccess(name: "mcp_resources", args: [:], bot: botWithMCP))
+    XCTAssertNotNil(ToolAccess(name: "mcp_resources", args: ["server": "demo"], bot: botWithMCP))
+
     // Spin up a tiny mock stdio MCP server in Python to test real JSON-RPC handshake + list + call
     let script = dir.appendingPathComponent("mock_mcp.py")
     let py = """
@@ -207,6 +211,10 @@ final class AccessTests: XCTestCase {
         print(json.dumps({"jsonrpc":"2.0","id":msg["id"],"result":{"protocolVersion":"2024-11-05","capabilities":{}}}), flush=True)
       elif m == "tools/list":
         print(json.dumps({"jsonrpc":"2.0","id":msg["id"],"result":{"tools":[{"name":"echo","description":"Echo text","inputSchema":{"type":"object"}}]}}), flush=True)
+      elif m == "resources/list":
+        print(json.dumps({"id":msg["id"],"result":{"resources":[{"uri":"demo:manual","name":"Manual"}]}}),flush=True)
+      elif m == "resources/read":
+        print(json.dumps({"id":msg["id"],"result":{"contents":[{"uri":"demo:manual","text":"Hello"},{"uri":"demo:other","text":"Private"}]}}),flush=True)
       elif m == "tools/call":
         txt = msg.get("params",{}).get("arguments",{}).get("text","")
         print(json.dumps({"jsonrpc":"2.0","id":msg["id"],"result":{"content":[{"type":"text","text":"pong:" + txt}]}}), flush=True)
@@ -223,6 +231,12 @@ final class AccessTests: XCTestCase {
     let tools = listed["tools"] as? [[String: Any]] ?? []
     XCTAssertEqual(tools.first?["name"] as? String, "echo")
 
+    let index = await client.resources(serverId: "demo")
+    XCTAssertEqual((index["resources"] as? [[String: String]])?.first?["uri"], "demo:manual")
+    let manual = await client.resources(serverId: "demo", uri: "demo:manual")
+    XCTAssertEqual(manual["output"] as? String, "Hello")
+    let missing = await client.resources(serverId: "demo", uri: "file:///missing")
+    XCTAssertEqual(missing["error"] as? String, "resource_not_listed")
     let called = await client.callTool(serverId: "demo", toolName: "echo", arguments: ["text": "hello"])
     XCTAssertEqual(called["ok"] as? Bool, true)
     XCTAssertEqual(called["output"] as? String, "pong:hello")
@@ -364,11 +378,12 @@ final class AccessTests: XCTestCase {
     XCTAssertTrue((probeHit["quote"] as? String ?? "").contains("2002.03"))
     XCTAssertTrue(ToolRunner.looksLikeJSShell("Just a moment...", html: "<script>cloudflare</script>"))
 
-    // 6. All 10 Dood-native starter skills are written cleanly with zero em dashes or LaRuche refs
+    // 6. All Dood-native starter skills are written cleanly with zero em dashes or LaRuche refs
     let skillDir = dir.appendingPathComponent("skills")
     SkillStore.ensureDefaults(root: skillDir)
     let folders = try fm.contentsOfDirectory(atPath: skillDir.path).sorted()
-    XCTAssertEqual(folders.count, 10)
+    XCTAssertEqual(folders.count, 14)
+    XCTAssertTrue(Set(["project-map", "test-first", "patch-review", "paper-review"]).isSubset(of: folders))
     for slug in folders {
       let body = try String(contentsOf: skillDir.appendingPathComponent(slug).appendingPathComponent("SKILL.md"), encoding: .utf8)
       XCTAssertFalse(body.contains("\u{2014}"), "Em dash found in \(slug)")

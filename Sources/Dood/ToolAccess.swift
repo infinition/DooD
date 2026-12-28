@@ -37,14 +37,14 @@ struct ToolAccess {
         return nil
       }
       checked["name"] = match.slug
-    case "mcp_list", "mcp_call":
+    case "mcp_list", "mcp_call", "mcp_resources":
       let allowedServers = bot["mcpServers"] as? [String] ?? []
       guard !allowedServers.isEmpty else { return nil }
       if let server = args["server"] as? String, !server.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         let clean = server.trimmingCharacters(in: .whitespacesAndNewlines)
         guard allowedServers.contains(clean) else { return nil }
         checked["server"] = clean
-      } else if name == "mcp_call" {
+      } else if name != "mcp_list" {
         return nil
       }
       checked["allowed_servers"] = allowedServers

@@ -56,6 +56,17 @@ final class MCPClient: @unchecked Sendable {
       timeoutSeconds: timeoutSeconds)
   }
 
+  func resources(serverId: String, uri: String = "", cursor: String = "") async -> [String: Any] {
+    guard let config = server(id: serverId), uri.utf8.count <= 4096, cursor.utf8.count <= 4096 else {
+      return ["ok": false, "error": "invalid_resource_request"]
+    }
+    let params = cursor.isEmpty ? [:] : ["cursor": cursor]
+    return await runSession(
+      config: config,
+      request: ["jsonrpc": "2.0", "id": 2, "method": "resources/list", "params": params],
+      timeoutSeconds: 15, requestedURI: uri)
+  }
+
   func callTool(
     serverId: String,
     toolName: String,
@@ -81,7 +92,8 @@ final class MCPClient: @unchecked Sendable {
   private func runSession(
     config: MCPServerConfig,
     request: [String: Any],
-    timeoutSeconds: Double
+    timeoutSeconds: Double,
+    requestedURI: String = ""
   ) async -> [String: Any] {
     await withCheckedContinuation { cont in
       DispatchQueue.global(qos: .userInitiated).async {
@@ -162,6 +174,50 @@ final class MCPClient: @unchecked Sendable {
             return
           }
           let result = reply["result"] as? [String: Any] ?? [:]
+          if request["method"] as? String == "resources/list" {
+            let entries = (result["resources"] as? [[String: Any]] ?? []).compactMap { item -> [String: String]? in
+              guard let uri = item["uri"] as? String, !uri.isEmpty, uri.utf8.count <= 4096 else { return nil }
+              return [
+                "uri": uri, "name": String((item["name"] as? String ?? "").prefix(128)),
+                "mimeType": String((item["mimeType"] as? String ?? "").prefix(96)),
+              ]
+            }
+            if requestedURI.isEmpty {
+              var page: [String: Any] = [
+                "ok": true, "server": config.id, "resources": Array(entries.prefix(64)),
+                "truncated": entries.count > 64,
+              ]
+              if let cursor = result["nextCursor"] as? String { page["nextCursor"] = cursor }
+              cont.resume(returning: page)
+              return
+            }
+            // Revalidate the server's own listing in this session. Never resolve a URI on the Mac.
+            guard entries.contains(where: { $0["uri"] == requestedURI }) else {
+              cont.resume(returning: ["ok": false, "error": "resource_not_listed"])
+              return
+            }
+            try send([
+              "jsonrpc": "2.0", "id": 3, "method": "resources/read", "params": ["uri": requestedURI],
+            ])
+            let response = try readResponse(forId: 3)
+            guard response["error"] == nil, let payload = response["result"] as? [String: Any],
+              let contents = payload["contents"] as? [[String: Any]]
+            else {
+              cont.resume(returning: ["ok": false, "error": "resource_read_failed"])
+              return
+            }
+            let text = contents.filter { $0["uri"] as? String == requestedURI }
+              .compactMap { $0["text"] as? String }.joined(separator: "\n")
+            guard !text.isEmpty else {
+              cont.resume(returning: ["ok": false, "error": "resource_no_text"])
+              return
+            }
+            cont.resume(returning: [
+              "ok": true, "server": config.id, "uri": requestedURI,
+              "output": ToolRunner.truncateHeadTail(text, maxChars: 12000),
+            ])
+            return
+          }
           if let tools = result["tools"] as? [[String: Any]] {
             let clean = tools.prefix(64).map { t -> [String: Any] in
               [

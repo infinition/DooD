@@ -185,6 +185,11 @@ enum ToolRunner {
       }
       return await MCPClient.shared.listTools(serverId: serverId)
 
+    case "mcp_resources":
+      return await MCPClient.shared.resources(
+        serverId: args["server"] as? String ?? "", uri: args["uri"] as? String ?? "",
+        cursor: args["cursor"] as? String ?? "")
+
     case "mcp_call":
       let serverId = (args["server"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       let toolName = (args["tool"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

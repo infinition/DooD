@@ -181,6 +181,70 @@ enum SkillStore {
         4. Check `git_diff` and run the broader test suite to confirm zero regressions.
         """
       ),
+      (
+        "paper-review",
+        """
+        ---
+        name: Paper Review
+        description: Compare research papers, preprints, baselines and evidence.
+        ---
+        # Paper Review
+
+        For a literature review, state the subject, period and baseline. Use `research_mode` for broad work.
+        Search by concept and alternate terms using `web_search`, including arxiv.org and conference proceedings.
+        Open each primary source with `web_fetch`. Check title, authors, version, original submission date and review status.
+        Deduplicate revisions by identifier. Compare metrics only on matching datasets, evaluation splits and budgets.
+        Use `finding` for each supported claim and URL. Separate measured gains, limitations and hypotheses.
+        If only the abstract is available, mark that limitation. Cite primary links and dates in the user's language.
+        """
+      ),
+      (
+        "patch-review",
+        """
+        ---
+        name: Patch Review
+        description: Review a local diff for regressions and missing tests.
+        ---
+        # Patch Review
+
+        Start with `git_status` and `git_diff`. Identify the changed contract and trace one caller and its tests using `search_files` and `read_file`.
+        Inspect error handling, cancellation, saved data compatibility and the effect on unrelated callers.
+        When permitted, run focused tests with `run_shell`. Report observed failures separately from untested risks.
+        Order findings by user impact. Include the file, location, triggering input and expected behavior for each finding.
+        A review leaves the working tree unchanged. Do not publish comments or alter branches.
+        """
+      ),
+      (
+        "test-first",
+        """
+        ---
+        name: Test First
+        description: Develop a feature against a failing behavioral test.
+        ---
+        # Test First
+
+        Inspect the nearest existing tests and test runner in the selected workspace.
+        Turn the requested behavior into one observable example, including an edge case.
+        Write a focused test with `edit_file`. Run it and verify it fails for the expected reason.
+        Implement the change, run the focused test and adjacent suite, then inspect `git_diff`.
+        If tests cannot run, report the exact blocker. Keep unrelated work intact.
+        """
+      ),
+      (
+        "project-map",
+        """
+        ---
+        name: Project Map
+        description: Trace a feature from its entry point to storage and tests.
+        ---
+        # Project Map
+
+        Use `list_files` to find the project guide, entry points and manifests. Skip generated code and private state.
+        Use `search_files` and `read_file` to trace the requested behavior through its callers to its data source and tests.
+        Return a short ordered path with real symbols and relative file references. Identify any missing evidence.
+        Keep this inspection read-only. Distinguish current implementation from roadmap items.
+        """
+      ),
     ]
     for (slug, body) in starters {
       let dir = root.appendingPathComponent(slug)
