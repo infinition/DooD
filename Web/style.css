@@ -929,7 +929,7 @@ form select {
   margin-bottom: 10px;
   max-width: 100%;
 }
-@media (min-width: 1000px) {
+@media (min-width: 981px) {
   .native header {
     margin-top: 0;
   }
