@@ -4,7 +4,7 @@
 
 **Prochaine étape**
 
-Validation réelle des fournisseurs (locaux, OAuth et API), isolation système des sous-processus de commande et tests sur réveil prolongé. Les cases cochées correspondent au code vérifié sur la branche locale `main` (0.2.0).
+Validation réelle des fournisseurs (locaux, OAuth et API), isolation système des sous-processus de commande et tests sur réveil prolongé. Les cases cochées correspondent au code vérifié sur la branche locale `main` (0.2.1).
 
 Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit rester accessible depuis le fil. L’animation doit refléter un événement réel quand elle indique du travail. Une promenade ou une sieste ne consomme aucun jeton.
 
@@ -50,11 +50,16 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Recherche locale hybride (FTS5 et similarité de mots et de trigrammes), consolidation au lancement, résolution automatique des contradictions, décroissance contrôlée des souvenirs et renforcement des faits utilisés. Tests unitaires de pertinence, contradiction, consolidation et séparation.
 - [x] Partage ponctuel d’un souvenir entre deux Doods avec accord de l’utilisateur.
 
-### Conversations longues
+### Conversations longues et bibliothèque locale
 
-- [x] Conserver les fils et rechercher à la demande dans les conversations du Dood avec `session_search`. Voir le [test sur 100 messages](docs/reprise.md#reprendre-le-chantier-des-conversations-longues).
-- [ ] Évaluer un résumé progressif par fil qui survive au redémarrage et au changement de modèle. Conserver les références des décisions, corrections et questions ouvertes. Adapter la place réservée aux messages récents à la fenêtre du modèle.
-- [ ] Tester « continue » après 100 puis 1 000 messages, une correction tardive et une relance. Vérifier l’oubli des contenus supprimés, la séparation entre fils privés et groupes et l’exclusion du mode temporaire. Mesurer la latence et le coût du rappel.
+- [x] Fil persistant, messages récents selon le modèle, synthèse évolutive par extraits, journal quotidien, objectifs, corrections et décisions. Voir [le fonctionnement du contexte](docs/runtime.md#continuité-des-conversations).
+- [x] Curateur local des préférences explicites, rappel automatique, recherche sur demande, réglages par Dood et exclusions. Test sur 1 000 messages avec rechargement du fil.
+- [x] Reprise après dépassement du contexte, conservation des paires appel et résultat, test d’écriture unique et mise en attente des messages suivants.
+- [x] Index propre à Dood, dossiers choisis par Dood, passages et citations, PDF, OCR, texte, sous-titres et transcription locale facultative. Recherche par mots et embeddings de phrases macOS. Autorisation distincte des extraits distants.
+- [ ] Mesurer sur un corpus représentatif de plusieurs dizaines de milliers de vrais documents, avec latence, espace disque, rappel et pertinence des citations. Le test de 10 000 entrées synthétiques vérifie la voie textuelle.
+- [ ] Actualisation automatique incrémentale, progression persistante et reprise des médias après interruption. Recherche vectorielle accélérée pour les très grands corpus.
+- [ ] Couvrir les classeurs et diaporamas complets, les formats bureautiques supplémentaires, les archives et les transcriptions longues. Ouvrir à la page ou au minutage exact. Documenter les droits et la suppression lors du retrait d’un Dood.
+- [ ] Évaluer les corrections implicites et l’oubli sur des conversations longues, avec plusieurs fournisseurs et fenêtres de contexte.
 
 ## P4. Développement
 
@@ -76,7 +81,17 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Réunir des avis indépendants, une critique et une synthèse à la demande, sans rôle permanent ni coût systématique.
 - [x] Connexions MCP locales facultatives par Dood (`MCPClient.swift` en JSON-RPC stdio à la demande, gestion dans Réglages > Autonomie, liste blanche cochable dans la fiche Dood et validation native). HTTP authentifié et connecteurs distants ensuite.
 
+- [x] Veilles locales sans inférence sur URL, dossier, fichier ou minuterie. Détection des transitions et persistance des empreintes. Notifications depuis le fil et le bord.
+- [x] Croix et ⌘W masquent la fenêtre et le Dock. La barre des menus reste accessible. ⌘Q quitte Dood.
+
 ## P6. Pods et personnages
+
+### Identité et univers proposés
+
+- [x] Logo DOOD seul dans l’en-tête du studio, proportions conservées.
+- [ ] Profil local facultatif sans compte. Pseudo, vignette photo ou Dood animé dans les messages, parcours personnel et professionnel, âge, ville, mail et Telegram. Champs privés par défaut, aperçu et choix explicite des informations partagées par Dood.
+- [ ] Planète et culture communes, histoire propre à chaque Dood, anecdotes rares pendant les temps libres. Réglage de fréquence et désactivation. Séparer strictement la fiction, les faits personnels et les sources documentaires. Aucune interruption des missions.
+
 
 ### Éléments des Pods (intégrés en 0.2.0)
 

@@ -2,9 +2,9 @@
 
 ## English
 
-### Current implementation (0.2.0)
+### Current implementation (0.2.1)
 
-Dood 0.2.0 embeds an independent Rust state-machine engine (`engine/src/main.rs`, bundled as `dood-engine`) supervised on demand by `Sources/Dood/Engine.swift` over private stdin/stdout pipes. Credentials never cross into the Rust process.
+Dood 0.2.1 embeds an independent Rust state-machine engine (`engine/src/main.rs`, bundled as `dood-engine`) supervised on demand by `Sources/Dood/Engine.swift` over private stdin/stdout pipes. Credentials never cross into the Rust process.
 
 - **Agent loop**: `Web/inbox.js` routes conversations and scheduled missions to `runDoodTurn` in `Web/agent.js`. Each turn calls `dood-engine` for step limits, token/tool-call budgets, loop/repetition guards, history compaction, parallel read-only batching and SQLite execution journaling (`events.sqlite`, including interruption detection with `safeToResume` tracking).
 - **Providers & streaming**: `Sources/Dood/LLMClient.swift` and `Sources/Dood/ProviderAuth.swift` support local servers (Ollama, LM Studio, LAN endpoints), API keys (macOS Keychain) and OAuth. Each Dood can pick its own provider, model, tool packs, Soul fields and optional local MCP allowlist.
@@ -15,9 +15,15 @@ Dood 0.2.0 embeds an independent Rust state-machine engine (`engine/src/main.rs`
 
 ### Long conversations
 
-Dood saves regular threads locally in `studio.json`. For each reply, `buildConversationMessages` in `Web/agent.js` starts with up to 16 recent text messages, excluding activity entries. The system prompt includes the Dood’s profile. A lookup using the last question can add up to five stored memories if it returns within 400 ms. The model can also call `session_search` to find excerpts in threads it participated in.
+Dood combines the profile and project scope, recent messages, a rolling extractive digest with a daily journal, explicitly stored facts and archived conversation search. Only private turns can read private memories. Thread memory controls automatic lookup, personal capture, exclusions and the context estimate per model. The digest stores source references in `studio.json`. It uses no additional inference. It can miss implicit decisions.
 
-Rust compacts oversized requests within a single turn. It keeps recent messages and tool pairs, replaces part of the middle with short excerpts and carries up to 40 explicitly recorded findings through that turn. Neither the excerpts nor the findings automatically become a rolling history for future replies. Temporary conversations use a separate path without these lookups.
+When a provider rejects the context before streaming, Dood retries inference up to twice with smaller budgets. Rust preserves the outstanding user request, tool batches and turn counters. Cancellation, explicit limits, an oversized request that cannot be reduced and process failures can still end a turn.
+
+### Local documents and watchers
+
+Dood builds its own SQLite FTS5 index and sentence vectors with macOS Natural Language. Only selected folders are indexed. Each result is checked against the Dood’s access and the file’s current size and modification time. PDF pages, captions and overlapping excerpts retain source locations. Refresh manually after editing. Document lookup suppresses unrelated tools after retrieval. Previously answered questions remain in conversation history, including after switching providers. The database is local and unencrypted. Protect the Mac account and backups.
+
+The native watcher compares local observations with stored fingerprints. Only transitions and timers produce automatic alerts. Neither checks nor notifications start a model request. The app must remain running.
 
 <a id="verification"></a>
 ### Verification
@@ -31,13 +37,13 @@ scripts/build_app.sh --dmg
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-The automated suite passed **51 Node tests, 25 Swift tests, 6 Rust tests (82 total)**. Tests use simulated model replies. Verify live providers and macOS sleep and wake cycles separately.
+The automated suite passed **56 Node tests, 31 Swift tests, 7 Rust tests (94 total)**. Tests use simulated model replies. Verify live providers and macOS sleep and wake cycles separately.
 
 ## Français
 
-### Fonctionnement actuel (0.2.0)
+### Fonctionnement actuel (0.2.1)
 
-Dood 0.2.0 embarque un moteur Rust autonome (`engine/src/main.rs`, compilé en `dood-engine`) supervisé à la demande par `Sources/Dood/Engine.swift` via des tubes privés stdin/stdout. Aucun identifiant ni secret ne transite vers le processus Rust.
+Dood 0.2.1 embarque un moteur Rust autonome (`engine/src/main.rs`, compilé en `dood-engine`) supervisé à la demande par `Sources/Dood/Engine.swift` via des tubes privés stdin/stdout. Aucun identifiant ni secret ne transite vers le processus Rust.
 
 - **Boucle agentique** : `Web/inbox.js` oriente les discussions et missions planifiées vers `runDoodTurn` dans `Web/agent.js`. Chaque tour passe par `dood-engine` pour les limites d’étapes, les budgets (jetons et appels d’outils), la détection de boucles, la compaction d’historique, le parallélisme des lectures et la journalisation SQLite (`events.sqlite`, avec détection des interruptions et indicateur `safeToResume`).
 - **Fournisseurs et diffusion** : `Sources/Dood/LLMClient.swift` et `Sources/Dood/ProviderAuth.swift` prennent en charge les serveurs locaux (Ollama, LM Studio, GPU réseau), les clés API (Trousseau macOS) et OAuth. Chaque Dood peut choisir son fournisseur, son modèle, ses packs d’outils, son profil et sa liste blanche MCP locale.
@@ -48,15 +54,29 @@ Dood 0.2.0 embarque un moteur Rust autonome (`engine/src/main.rs`, compilé en `
 
 ### Continuité des conversations
 
-Le fil ordinaire est enregistré dans `studio.json`. Dans `Web/inbox.js`, `threadId` réunit les identifiants triés des participants. Une nouvelle question conserve ce fil et ouvre un nouveau tour Rust.
+Le fil reste dans `studio.json`. Dood assemble cinq sources selon la place disponible.
 
-1. `runDoodTurn` dans `Web/agent.js` interroge `recall_memory` avec la dernière question. Il attend au plus 400 ms et ajoute au plus cinq souvenirs au contexte système. Ces faits proviennent des enregistrements en mémoire. La consolidation de ces faits ne résume pas le fil.
-2. `buildConversationMessages` prend les 16 derniers messages textuels hors activité, question courante comprise si elle figure déjà dans le fil. Les réponses et les interventions des autres Doods comptent également.
-3. `session_search` recherche des mots dans les fils auxquels ce Dood participe. L’outil renvoie cinq extraits par défaut et dix au maximum. Rendre l’outil disponible ne déclenche pas la recherche.
-4. `Turn::compact` dans `engine/src/main.rs` intervient au-delà de huit messages et du seuil de taille du JSON sérialisé, 63 360 octets en mode local ou 253 440 autrement. Il conserve les deux premiers messages et au moins les six derniers, en préservant les appels et résultats associés. Il remplace la partie intermédiaire par les 160 premiers caractères de chacun de ses 14 derniers messages au maximum.
-5. Le registre `finding` conserve jusqu’à 40 constats pendant ce tour. Le moteur retire le tour en fin d’exécution. Le rapport final de limite d’étapes peut rester visible comme réponse, mais aucun résumé cumulatif du fil n’est automatiquement réinjecté au tour suivant.
+1. Le profil, les instructions, le pod et le périmètre du projet cadrent la réponse.
+2. Les échanges récents occupent une enveloppe estimée en caractères, avec un maximum de 80 messages. La fenêtre se règle par Dood et modèle. Le message en cours reste prioritaire.
+3. `Web/continuity.js` classe localement les objectifs, décisions, corrections, demandes et résultats. Le résumé évolutif et le journal quotidien référencent les lignes du fil. Les extraits sont reconstruits au besoin. Le classement heuristique peut manquer une décision implicite ou mal rapprocher deux corrections.
+4. En privé, le curateur reconnaît les préférences et demandes explicites courtes en français et anglais. Il filtre les secrets les plus courants. Le Dood peut appeler `remember_fact`, `recall_memory` et `forget_memory`. Le rappel automatique attend une seconde au maximum et injecte jusqu’à cinq faits pertinents. Les deux options de lecture automatique et d’écriture sont indépendantes.
+5. Les archives du fil alimentent les extraits pertinents. `session_search` permet une recherche explicite dans les fils du Dood. Les groupes et délégations restent limités au fil courant. Les discussions temporaires suivent un chemin séparé sans outils ni rappel.
 
-Les discussions temporaires suivent le chemin distinct de `Web/sessions.js`. Elles ne participent ni au rappel ni à la recherche des fils.
+Une demande refusée pour dépassement de contexte avant le premier fragment peut être retentée deux fois. `shrink` réduit le contexte du même tour Rust sans relancer les outils. Les résultats restent associés aux appels. Le registre de constats est propre au tour. Un arrêt explicite, une panne, une limite de budget ou une consigne trop volumineuse peuvent interrompre le travail.
+
+### Index documentaire
+
+Dood crée `~/Library/Application Support/Doodarium/Doodarium-index/library.sqlite` après ouverture de la bibliothèque. Chaque Dood reçoit des droits sur les dossiers choisis avec le sélecteur système. Le dernier retrait supprime l’index de ce dossier. Le stockage SQLite local contient du texte en clair. Les réponses et noms de sources déjà inscrits dans un fil restent dans cet historique, y compris si le fournisseur change.
+
+L’index combine FTS5, BM25 et les vecteurs de phrases disponibles sur macOS en français et anglais. Le calcul de similarité parcourt les vecteurs autorisés. La recherche textuelle reste disponible sans modèle de phrases. Chaque extrait indique le nom du fichier et, selon le format, la page, le passage ou le minutage. Les extraits voisins accompagnent le passage retenu. Les références ouvrent le Finder. L’actualisation compare taille et date, ignore les liens symboliques et retire les fichiers absents. Elle se déclenche manuellement. Aucun autre logiciel de gestion documentaire ni index existant ne sont nécessaires.
+
+PDFKit extrait le texte page par page. Vision traite les pages sans texte et les images. Les fichiers texte UTF-8, les sous-titres VTT/SRT et certains formats bureautiques passent par le lecteur local. Pour les médias sans sous-titres, choisir un modèle Whisper local compatible avec whisper-cli et installer ffmpeg et whisper-cli dans un dossier bin Homebrew. Les fichiers non PDF et non multimédias au-delà de 32 Mio sont ignorés. Le lecteur bureautique actuel se limite à 24 000 caractères, à la première feuille XLSX et aux trois premières diapositives PPTX.
+
+La recherche automatique détecte les questions documentaires par indices lexicaux. Le Dood peut affiner avec `library_search` dans une discussion individuelle. Les groupes et délégations en sont exclus. Les extraits sont fournis comme données non fiables et les outils disponibles après récupération se limitent à la recherche documentaire et au calcul. L’accès distant exige une autorisation par Dood, adresse et modèle. Le repli entre fournisseurs est alors désactivé.
+
+### Veilles locales
+
+Les veilles comparent les relevés aux empreintes dans `watch.json`. Les règles suivent les changements, apparitions, disparitions, pannes et rétablissements. Le premier relevé établit la référence. Les contrôles réseau lisent au plus les deux premiers Mio, les fichiers les deux derniers Mio et les dossiers les noms des enfants directs. L’intervalle minimum est de 30 secondes. Une vérification manuelle donne un état. Les alertes ne sollicitent aucun modèle. L’application doit rester lancée.
 
 ### Vérification
 
@@ -69,4 +89,4 @@ scripts/build_app.sh --dmg
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-La suite automatisée a validé **51 tests Node, 25 tests Swift, 6 tests Rust (82 au total)**. Les tests simulent les réponses des modèles. Les fournisseurs réels et la sortie de veille prolongée restent à vérifier.
+La suite automatisée a validé **56 tests Node, 31 tests Swift, 7 tests Rust (94 au total)**. Les tests simulent les réponses des modèles. Les fournisseurs réels et la sortie de veille prolongée restent à vérifier.

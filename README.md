@@ -40,7 +40,11 @@ Doods wander with 2.5D floor-contact depth sorting, investigate objects, gather 
 
 ### Long conversations
 
-You can keep writing in the same thread. Dood starts each standard reply with up to 16 recent messages and can recall saved facts. If an earlier decision matters, mention a distinctive term and ask the Dood to search your past conversations. See [how context works](docs/runtime.md#long-conversations).
+Dood keeps the thread on this Mac. Open **Memory > Thread memory** to inspect the rolling digest, exclude a message from recall or set the model window. Dood can recall relevant facts automatically, look up earlier conversations and save preferences in private. See [how context works](docs/runtime.md#long-conversations).
+
+**Library > My documents** lets you add folders per Dood. Search locally by subject or reference. Click a source to reveal it in Finder. Refresh after changes. Sending passages to a remote provider requires an explicit choice for that Dood and model. Answers and source names remain in the chat.
+
+Under **Activity > Watchers**, add a URL, a workspace file or folder, or a recurring reminder. Checks and alerts run without a model. Closing the window hides the Dock icon and keeps Dood running in the menu bar. Click its icon to reopen. Command-Q quits the app.
 
 ### Incubator and vector studio
 
@@ -89,7 +93,11 @@ Les Doods explorent le décor avec un tri de profondeur 2.5D au contact du sol, 
 
 ### Conversations longues
 
-Tu peux continuer dans le même fil. Chaque réponse ordinaire part des 16 derniers messages au maximum et peut inclure des souvenirs enregistrés. Pour retrouver une décision ancienne, indique un terme précis et demande au Dood de chercher dans vos échanges. Voir [comment le contexte est construit](docs/runtime.md#continuité-des-conversations).
+Dood garde le fil sur ce Mac. Ouvre **Mémoire > Mémoire du fil** pour consulter le résumé évolutif, exclure un message du rappel ou régler la fenêtre du modèle. Dood peut rappeler spontanément des faits pertinents, chercher dans les échanges et enregistrer tes préférences en privé. Voir [le fonctionnement du contexte](docs/runtime.md#continuité-des-conversations).
+
+**Bibliothèque > Mes documents** permet de choisir des dossiers par Dood et de chercher par sujet ou référence. Clique sur une source pour la révéler dans le Finder. Actualise le dossier après une modification. L’envoi des extraits à un fournisseur distant demande un accord par Dood et par modèle. Les réponses et les noms de sources restent dans le fil.
+
+Dans **Activité > Veilles**, ajoute une page web, un fichier ou un dossier de travail, ou un rappel périodique. Les contrôles et les alertes fonctionnent sans modèle. Fermer la fenêtre masque l’icône du Dock et laisse Dood actif dans la barre des menus. Clique sur son icône pour le rouvrir. ⌘Q quitte l’application.
 
 ### Incubateur et atelier vectoriel
 

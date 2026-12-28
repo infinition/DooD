@@ -1,20 +1,16 @@
-# État de livraison 0.2.0
+# État de livraison 0.2.1
 
 État vérifié le 28 décembre 2026 sur la branche locale `main` de `~/Coding/Doodarium`. Consulter la [roadmap](../ROADMAP.md) et la [documentation du moteur](runtime.md).
 
-## Réalisé et vérifié en 0.2.0
+## Réalisé et vérifié en 0.2.1
 
 - **Décors et animaux des Pods** : téléviseur CRT déplaçable avec flux réel des missions (Pods et DoodMeet, persistance et suppression mémorisée `noScreen`), lézard, méduse et mini-robot animés, pelages réellement unis (dont chat et chien noirs `#16161d`), queues orientées (animaux et Forge), tapis au sol, réfrigérateur ancré, cuisinière, tapis de sport, sac de frappe, répliques variées sans répétition consécutive et parité EN/FR.
 - **Moteur Rust et autonomie** : budgets jetons/appels, journalisation SQLite des interruptions avec indicateur `safeToResume`, mémoire hybride locale (FTS5 + similarité de mots et de trigrammes sur 128 dimensions, contradictions automatiques, correction en place, consolidation au lancement), worktrees Git isolés avec revue et fusion `--no-ff` protégée, client MCP stdio local facultatif à la demande avec liste blanche par Dood, et réactions des Doods dans leur Pod lors des appels d’outils réels.
-- **Suite automatisée** : 51 tests Node, 25 tests Swift et 6 tests Rust (82 tests réussis au commit fonctionnel `03336f1`), incluant recherche longue (`research_mode`, `finding` anti-compaction, `web_discover` multi-canaux Wayback/sitemap/`crt.sh`/`ext`, `web_fetch` paginé/`focus`/`probe`/PDF/fallback JS, `web_search` par domaines), 10 skills réécrites pour Dood, OCR/documents, isolation shell `sandbox-exec`, purge Undo, MCP stdio, worktrees Git et mémoire sémantique.
-
-## Reprendre le chantier des conversations longues
-
-Le [fonctionnement du contexte](runtime.md#continuité-des-conversations) distingue l’historique affiché, les souvenirs et les données de travail d’un tour. Le modèle reçoit une fenêtre de 16 messages récents. La compaction Rust agit seulement sur ce qui a déjà été sélectionné.
-
-**Constat reproduit le 28 décembre.** Sur un fil synthétique de 100 messages courts, avec rappel vide, moteur Rust réel et fournisseur simulé, la première requête contenait le contexte système puis les messages 85 à 100. Un terme unique du message 2 était absent. Un appel explicite à `session_search` l’a retrouvé. Cette vérification ponctuelle est distincte des 82 tests.
-
-**Proposition à évaluer.** Avant que les décisions importantes sortent de la fenêtre, conserver un résumé progressif propre à chaque fil. Y rattacher les objectifs, corrections, contraintes et tâches ouvertes aux messages sources. Ne rien conserver des discussions temporaires. Vérifier la suppression, la confidentialité en groupe et le coût avec un petit modèle local. Voir [P3 de la roadmap](../ROADMAP.md#p3-souvenirs).
+- **Mémoire et contexte**. Le [moteur](runtime.md#continuité-des-conversations) combine cinq couches et un curateur local. Le résumé évolutif référence le fil. Les tours refusés pour dépassement de contexte peuvent reprendre sans rejouer les outils.
+- **Bibliothèque**. `DocumentIndex.swift`, `DocumentReader.swift`, `DocumentLibrary.swift` et `Web/documents.js` forment un moteur indépendant. L’utilisateur choisit des dossiers depuis le profil de chaque Dood. Les fichiers d’origine restent intacts. Le renouvellement est manuel.
+- **Veilles**. `Monitor.swift` stocke des empreintes et signale les transitions sans solliciter un modèle. L’application continue de tourner dans la barre des menus quand la fenêtre se ferme.
+- **Interface**. Le mot-symbole `Web/dood.webp` remplace le couple icône et titre du studio. Le profil de l’utilisateur et les récits fictifs sont à l’étude.
+- **Vérification**. 56 tests Node, 31 tests Swift et 7 tests Rust. Le scénario de 1 000 messages recharge le fil et vérifie une correction. Le test de 10 000 références synthétiques est lexical. Les tests de similarité sémantique, PDF, sous-titres, suppression et isolation utilisent des exemples distincts. Aucune bibliothèque privée n’a été importée.
 
 ## Points ouverts pour les prochaines itérations
 
