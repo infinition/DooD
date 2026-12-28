@@ -4,7 +4,7 @@
 
 **Prochaine étape**
 
-Validation réelle des fournisseurs (locaux, OAuth et API), isolation système des sous-processus de commande et tests sur réveil prolongé. Les cases cochées correspondent au code vérifié sur la branche locale `main` (0.2.1).
+Validation réelle des fournisseurs (locaux, OAuth et API), isolation système des sous-processus de commande et tests sur réveil prolongé. Les cases cochées correspondent au code vérifié sur la branche locale `main` (0.2.2).
 
 Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit rester accessible depuis le fil. L’animation doit refléter un événement réel quand elle indique du travail. Une promenade ou une sieste ne consomme aucun jeton.
 
@@ -28,7 +28,8 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Piloter la boucle modèle, outils et résultats avec limites par profil, protection contre la répétition, compaction et annulation. Retirer les anciens adaptateurs.
 - [x] Conserver la diffusion progressive, les profils par Dood et les transports locaux, API et OAuth.
 - [x] Budgets par mission (jetons et appels d’outils), repli explicite entre fournisseurs configurés et journalisation des interruptions avec distinction sans effet de bord / post-mutation.
-- [ ] Vérifier chaque fournisseur en conditions réelles avec texte, outils, annulation et expiration d’accès.
+- [x] Vérifier les appels d’outils, la réponse et l’annulation avec Ollama local et `qwen3:4b-instruct`.
+- [ ] Vérifier chaque autre fournisseur en conditions réelles avec texte, outils, annulation et expiration d’accès.
 
 ## P2. Actions et compétences
 
@@ -56,8 +57,12 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Curateur local des préférences explicites, rappel automatique, recherche sur demande, réglages par Dood et exclusions. Test sur 1 000 messages avec rechargement du fil.
 - [x] Reprise après dépassement du contexte, conservation des paires appel et résultat, test d’écriture unique et mise en attente des messages suivants.
 - [x] Index propre à Dood, dossiers choisis par Dood, passages et citations, PDF, OCR, texte, sous-titres et transcription locale facultative. Recherche par mots et embeddings de phrases macOS. Autorisation distincte des extraits distants.
-- [ ] Mesurer sur un corpus représentatif de plusieurs dizaines de milliers de vrais documents, avec latence, espace disque, rappel et pertinence des citations. Le test de 10 000 entrées synthétiques vérifie la voie textuelle.
-- [ ] Actualisation automatique incrémentale, progression persistante et reprise des médias après interruption. Recherche vectorielle accélérée pour les très grands corpus.
+- [ ] Mesurer sur un corpus représentatif de plusieurs dizaines de milliers de vrais documents, avec latence, espace disque, rappel et pertinence des citations. Le test synthétique de 10 000 fichiers couvre aussi la voie vectorielle avec `DOOD_BENCH_DOCUMENTS=1`.
+- [x] Actualisation facultative par dossier via FSEvents, regroupement des notifications et rattrapage des changements au démarrage.
+- [x] Bibliothèque commune, partage par avatar et nom, détail par fichier avec progression, recherche et filtre des extractions ignorées.
+- [x] Recherche locale explicite `/docs` et intersection des droits en groupe. Pour les demandes personnelles reconnues, bloquer le recours au shell même si la recherche est vide.
+- [ ] Étendre les tests de détection aux reformulations et aux questions de suivi. Évaluer les citations par type de document.
+- [ ] Progression persistante et reprise des médias après interruption. Recherche vectorielle accélérée pour les très grands corpus.
 - [ ] Couvrir les classeurs et diaporamas complets, les formats bureautiques supplémentaires, les archives et les transcriptions longues. Ouvrir à la page ou au minutage exact. Documenter les droits et la suppression lors du retrait d’un Dood.
 - [ ] Évaluer les corrections implicites et l’oubli sur des conversations longues, avec plusieurs fournisseurs et fenêtres de contexte.
 
@@ -86,12 +91,14 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 
 ## P6. Pods et personnages
 
-### Identité et univers proposés
+### Identité et univers de Nimbo
 
 - [x] Logo DOOD seul dans l’en-tête du studio, proportions conservées.
-- [ ] Profil local facultatif sans compte. Pseudo, vignette photo ou Dood animé dans les messages, parcours personnel et professionnel, âge, ville, mail et Telegram. Champs privés par défaut, aperçu et choix explicite des informations partagées par Dood.
-- [ ] Planète et culture communes, histoire propre à chaque Dood, anecdotes rares pendant les temps libres. Réglage de fréquence et désactivation. Séparer strictement la fiction, les faits personnels et les sources documentaires. Aucune interruption des missions.
+- [x] Profil local facultatif sans compte. Pseudo, vignette photo ou Dood animé dans les messages, parcours personnel et professionnel, âge, ville, mail et Telegram. Champs privés par défaut, aperçu et choix explicite des informations partagées par Dood.
+- [x] Planète et culture communes, histoire propre à chaque Dood, anecdotes rares pendant les temps libres. Réglage de fréquence et désactivation. Séparer strictement la fiction, les faits personnels et les sources documentaires. Aucune interruption des missions.
 
+
+- [ ] Développer de nouveaux récits en fonction des relations entre Doods et des lieux visités. Garder la fiction hors des outils, des résumés et des souvenirs réels.
 
 ### Éléments des Pods (intégrés en 0.2.0)
 

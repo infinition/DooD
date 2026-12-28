@@ -2,9 +2,9 @@
 
 ## English
 
-### Current implementation (0.2.1)
+### Current implementation (0.2.2)
 
-Dood 0.2.1 embeds an independent Rust state-machine engine (`engine/src/main.rs`, bundled as `dood-engine`) supervised on demand by `Sources/Dood/Engine.swift` over private stdin/stdout pipes. Credentials never cross into the Rust process.
+Dood 0.2.2 embeds an independent Rust state-machine engine (`engine/src/main.rs`, bundled as `dood-engine`) supervised on demand by `Sources/Dood/Engine.swift` over private stdin/stdout pipes. Credentials never cross into the Rust process.
 
 - **Agent loop**: `Web/inbox.js` routes conversations and scheduled missions to `runDoodTurn` in `Web/agent.js`. Each turn calls `dood-engine` for step limits, token/tool-call budgets, loop/repetition guards, history compaction, parallel read-only batching and SQLite execution journaling (`events.sqlite`, including interruption detection with `safeToResume` tracking).
 - **Providers & streaming**: `Sources/Dood/LLMClient.swift` and `Sources/Dood/ProviderAuth.swift` support local servers (Ollama, LM Studio, LAN endpoints), API keys (macOS Keychain) and OAuth. Each Dood can pick its own provider, model, tool packs, Soul fields and optional local MCP allowlist.
@@ -19,9 +19,15 @@ Dood combines the profile and project scope, recent messages, a rolling extracti
 
 When a provider rejects the context before streaming, Dood retries inference up to twice with smaller budgets. Rust preserves the outstanding user request, tool batches and turn counters. Cancellation, explicit limits, an oversized request that cannot be reduced and process failures can still end a turn.
 
+### Profile and fiction
+
+The local profile is stored in `studio.json`. Sharing is opt-in per Dood and field. A remote grant is bound to the provider, endpoint and model. Group conversations, delegated jobs, scheduled missions and temporary sessions do not receive the profile. Removing a grant does not erase existing messages or separate memories. Photos stay local. The macOS picker keeps a 192-pixel preview without the original metadata.
+
+Nimbo uses a separate per-Dood journal with 39 localized stories across the collection. Story requests and replies carry a fiction flag and are excluded from recall, digests and session search. Spontaneous stories use the idle routine and respect quiet hours. No timer polls for them.
+
 ### Local documents and watchers
 
-Dood builds its own SQLite FTS5 index and sentence vectors with macOS Natural Language. Only selected folders are indexed. Each result is checked against the Dood’s access and the file’s current size and modification time. PDF pages, captions and overlapping excerpts retain source locations. Refresh manually after editing. Document lookup suppresses unrelated tools after retrieval. Previously answered questions remain in conversation history, including after switching providers. The database is local and unencrypted. Protect the Mac account and backups.
+Dood builds its own SQLite FTS5 index and sentence vectors with macOS Natural Language. Only selected folders are indexed. Each result is checked against the Dood’s access and the file’s current size and modification time. PDF pages, captions and overlapping excerpts retain source locations. Refresh manually or enable macOS file events per folder. The library stores each folder once. Settings lists authorized Doods, per-file passage counts, vectors and skipped extractions. Group queries search only the intersection of the participants’ grants. Explicit `/docs` searches and recognized personal document queries in groups or without remote consent return local excerpts without invoking a model. Private model-backed personal lookups restrict tools to document search and arithmetic, including when there are no hits. Detection uses language patterns. These controls do not sandbox general shell access. Previously answered questions remain in conversation history, including after switching providers. The database is local and unencrypted. Protect the Mac account and backups.
 
 The native watcher compares local observations with stored fingerprints. Only transitions and timers produce automatic alerts. Neither checks nor notifications start a model request. The app must remain running.
 
@@ -37,13 +43,15 @@ scripts/build_app.sh --dmg
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-The automated suite passed **56 Node tests, 31 Swift tests, 7 Rust tests (94 total)**. Tests use simulated model replies. Verify live providers and macOS sleep and wake cycles separately.
+The suite passed **60 Node tests, 35 Swift tests and 7 Rust tests**. Set `DOOD_OLLAMA_MODEL` and optionally `DOOD_OLLAMA_PORT` to run the opt-in loopback test. It passed with `qwen3:4b-instruct` for tool calls, replies and cancellation. API keys, OAuth and long sleep cycles still need live verification.
+
+`DOOD_BENCH_DOCUMENTS=1 swift test -c release --filter DocumentTests.testTenThousandDocuments` measured 112.49 seconds to write and index 10,000 synthetic short files with vectors. Ten reference queries averaged 19.65 ms. This measures a short-text workload, with one passage per file. PDF parsing and OCR can take considerably longer.
 
 ## Français
 
-### Fonctionnement actuel (0.2.1)
+### Fonctionnement actuel (0.2.2)
 
-Dood 0.2.1 embarque un moteur Rust autonome (`engine/src/main.rs`, compilé en `dood-engine`) supervisé à la demande par `Sources/Dood/Engine.swift` via des tubes privés stdin/stdout. Aucun identifiant ni secret ne transite vers le processus Rust.
+Dood 0.2.2 embarque un moteur Rust autonome (`engine/src/main.rs`, compilé en `dood-engine`) supervisé à la demande par `Sources/Dood/Engine.swift` via des tubes privés stdin/stdout. Aucun identifiant ni secret ne transite vers le processus Rust.
 
 - **Boucle agentique** : `Web/inbox.js` oriente les discussions et missions planifiées vers `runDoodTurn` dans `Web/agent.js`. Chaque tour passe par `dood-engine` pour les limites d’étapes, les budgets (jetons et appels d’outils), la détection de boucles, la compaction d’historique, le parallélisme des lectures et la journalisation SQLite (`events.sqlite`, avec détection des interruptions et indicateur `safeToResume`).
 - **Fournisseurs et diffusion** : `Sources/Dood/LLMClient.swift` et `Sources/Dood/ProviderAuth.swift` prennent en charge les serveurs locaux (Ollama, LM Studio, GPU réseau), les clés API (Trousseau macOS) et OAuth. Chaque Dood peut choisir son fournisseur, son modèle, ses packs d’outils, son profil et sa liste blanche MCP locale.
@@ -64,15 +72,21 @@ Le fil reste dans `studio.json`. Dood assemble cinq sources selon la place dispo
 
 Une demande refusée pour dépassement de contexte avant le premier fragment peut être retentée deux fois. `shrink` réduit le contexte du même tour Rust sans relancer les outils. Les résultats restent associés aux appels. Le registre de constats est propre au tour. Un arrêt explicite, une panne, une limite de budget ou une consigne trop volumineuse peuvent interrompre le travail.
 
+### Profil et récits
+
+Le profil est dans `studio.json`. Son partage est désactivé par défaut. Chaque autorisation porte sur un Dood, les champs sélectionnés et une destination locale ou une combinaison fournisseur distant, adresse et modèle. Le profil ne rejoint ni les discussions de groupe ou temporaires, ni les délégations ou missions programmées. La révocation ne supprime pas les anciennes réponses ou souvenirs distincts. La vignette photo macOS mesure 192 pixels et ne reprend pas les métadonnées de l’original.
+
+Les carnets de Nimbo puisent dans 39 récits traduits. Le lieu d’origine reste stable par Dood et certains textes dépendent du pod. Les lignes marquées `fiction` sont exclues du contexte, des recherches et du journal de mémoire. Les apartés suivent le cycle de vie existant, les heures calmes et les périodes d’activité. La commande `/nimbo` fonctionne hors ligne.
+
 ### Index documentaire
 
 Dood crée `~/Library/Application Support/Doodarium/Doodarium-index/library.sqlite` après ouverture de la bibliothèque. Chaque Dood reçoit des droits sur les dossiers choisis avec le sélecteur système. Le dernier retrait supprime l’index de ce dossier. Le stockage SQLite local contient du texte en clair. Les réponses et noms de sources déjà inscrits dans un fil restent dans cet historique, y compris si le fournisseur change.
 
-L’index combine FTS5, BM25 et les vecteurs de phrases disponibles sur macOS en français et anglais. Le calcul de similarité parcourt les vecteurs autorisés. La recherche textuelle reste disponible sans modèle de phrases. Chaque extrait indique le nom du fichier et, selon le format, la page, le passage ou le minutage. Les extraits voisins accompagnent le passage retenu. Les références ouvrent le Finder. L’actualisation compare taille et date, ignore les liens symboliques et retire les fichiers absents. Elle se déclenche manuellement. Aucun autre logiciel de gestion documentaire ni index existant ne sont nécessaires.
+L’index combine FTS5, BM25 et les vecteurs de phrases disponibles sur macOS en français et anglais. Le calcul de similarité parcourt les vecteurs autorisés. La recherche textuelle reste disponible sans modèle de phrases. Chaque extrait indique le nom du fichier et, selon le format, la page, le passage ou le minutage. Les extraits voisins accompagnent le passage retenu. Les références ouvrent le Finder. L’actualisation compare taille et date, ignore les liens symboliques et retire les fichiers absents. Le choix est commun aux Doods qui partagent ce dossier. Le mode automatique facultatif utilise FSEvents, regroupe les événements, traite les fichiers modifiés et réexamine le dossier après un événement de répertoire ou un redémarrage. Aucun autre logiciel de gestion documentaire ni index existant ne sont nécessaires.
 
 PDFKit extrait le texte page par page. Vision traite les pages sans texte et les images. Les fichiers texte UTF-8, les sous-titres VTT/SRT et certains formats bureautiques passent par le lecteur local. Pour les médias sans sous-titres, choisir un modèle Whisper local compatible avec whisper-cli et installer ffmpeg et whisper-cli dans un dossier bin Homebrew. Les fichiers non PDF et non multimédias au-delà de 32 Mio sont ignorés. Le lecteur bureautique actuel se limite à 24 000 caractères, à la première feuille XLSX et aux trois premières diapositives PPTX.
 
-La recherche automatique détecte les questions documentaires par indices lexicaux. Le Dood peut affiner avec `library_search` dans une discussion individuelle. Les groupes et délégations en sont exclus. Les extraits sont fournis comme données non fiables et les outils disponibles après récupération se limitent à la recherche documentaire et au calcul. L’accès distant exige une autorisation par Dood, adresse et modèle. Le repli entre fournisseurs est alors désactivé.
+La recherche automatique détecte les questions documentaires par indices lexicaux. Le Dood peut affiner avec `library_search` dans une discussion individuelle. Chaque dossier est indexé une seule fois. La vue globale indique les Doods autorisés, le fichier en cours de traitement, les passages, les vecteurs et les extractions sans texte. Dans un groupe, Dood interroge uniquement les dossiers communs, sans modèle. La commande `/docs` force une recherche locale. C’est aussi le comportement des demandes personnelles reconnues quand le modèle distant n’a pas reçu d’autorisation. Les résultats locaux sont temporaires. Le modèle ne reçoit aucun extrait en groupe ou par délégation. Les extraits sont fournis comme données non fiables et les outils disponibles pour une demande personnelle reconnue, même sans résultat, se limitent à la recherche documentaire et au calcul. L’accès distant exige une autorisation par Dood, adresse et modèle. Le repli entre fournisseurs est alors désactivé. La détection repose sur des expressions et ne constitue pas un cloisonnement des commandes shell générales.
 
 ### Veilles locales
 
@@ -89,4 +103,6 @@ scripts/build_app.sh --dmg
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-La suite automatisée a validé **56 tests Node, 31 tests Swift, 7 tests Rust (94 au total)**. Les tests simulent les réponses des modèles. Les fournisseurs réels et la sortie de veille prolongée restent à vérifier.
+La suite a validé **60 tests Node, 35 tests Swift et 7 tests Rust**. Le test facultatif avec `DOOD_OLLAMA_MODEL` et `DOOD_OLLAMA_PORT` sur la boucle locale a validé les appels d’outils, la réponse et l’annulation avec `qwen3:4b-instruct`. Les clés API, OAuth et le réveil prolongé restent à tester en conditions réelles.
+
+`DOOD_BENCH_DOCUMENTS=1 swift test -c release --filter DocumentTests.testTenThousandDocuments` a mesuré 112,49 secondes pour écrire et indexer 10 000 fichiers synthétiques courts, avec un vecteur chacun. Les dix recherches de référence ont pris 19,65 ms en moyenne. La lecture des PDF et la reconnaissance de texte peuvent prendre beaucoup plus de temps.

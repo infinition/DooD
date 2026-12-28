@@ -38,11 +38,21 @@ Doods wander with 2.5D floor-contact depth sorting, investigate objects, gather 
 4. In **Pods**, drag the scene to pause camera tracking. The target resumes it. Zoom with the wheel or pinch. Adopt cats (including true solid black), dogs, space slugs, astro-lizards, floating mini-medusas and hovering mini-bots, with directional movement and species animations. Furnish Pods with movable CRT TVs, floor rugs, fridges, stoves, exercise mats and punching bags. Characters, pets and props sort dynamically by floor contact as they move, and real tool runs trigger matching Pod reactions. Each Pod holds up to 48 items.
 5. The **Forge** has eight starter Doods including two humanoids. Style pickers and sliders cycle through both built-in parts and your custom vector creations. Click any picker row or open **Parts** to browse the unified visual library (All, Built-in, Custom) with category filters, scale/rotation sliders with live readouts, and direct editing. Up to eight Doods can be active. Command-D toggles a floating desktop Dood.
 
+### Your profile and the world of Nimbo
+
+Open **My profile** below the conversation list to choose initials, a photo or an animated Dood. Your details stay local unless you select fields for a specific Dood under **Sharing**. The app only adds those fields to private chats with that Dood. Changing a remote model requires a matching grant. Previous replies may still contain details.
+
+In a private conversation, type `/nimbo` to hear a story without calling a model. Click the story label to browse that Dood’s illustrated journal. Choose how often stories appear or set them to **On request**.
+
+![Local profile](docs/screenshots/profile.png)
+
 ### Long conversations
 
 Dood keeps the thread on this Mac. Open **Memory > Thread memory** to inspect the rolling digest, exclude a message from recall or set the model window. Dood can recall relevant facts automatically, look up earlier conversations and save preferences in private. See [how context works](docs/runtime.md#long-conversations).
 
-**Library > My documents** lets you add folders per Dood. Search locally by subject or reference. Click a source to reveal it in Finder. Refresh after changes. Sending passages to a remote provider requires an explicit choice for that Dood and model. Answers and source names remain in the chat.
+**Settings > General > Local library** shows the shared index. Select **Share** to choose Doods by name and portrait. **View files** shows the passage and vector counts for each file. Enable automatic updates to index files added in Finder. Dood checks for missed changes when reopened.
+
+Type `/docs topic` for local results without sending a request to a model. A group can search only folders shared by all its members. **Library > My documents** lets you add folders per Dood. Search locally by subject or reference. Click a source to reveal it in Finder. Refresh manually or enable automatic updates on a folder. Sending passages to a remote provider requires an explicit choice for that Dood and model. Answers and source names remain in the chat.
 
 Under **Activity > Watchers**, add a URL, a workspace file or folder, or a recurring reminder. Checks and alerts run without a model. Closing the window hides the Dock icon and keeps Dood running in the menu bar. Click its icon to reopen. Command-Q quits the app.
 
@@ -91,11 +101,21 @@ Les Doods explorent le décor avec un tri de profondeur 2.5D au contact du sol, 
 4. Dans **Pods**, glisse le fond pour suspendre le suivi, utilise la cible pour le reprendre. La molette et le pincement règlent le zoom. Adopte chats (dont noir uni), chiens, limaces astrales, astro-lézards, mini-méduses flottantes et mini-robots à propulseur, avec orientation selon le trajet et animations par espèce. Aménage les Pods avec téléviseur CRT, tapis au sol, réfrigérateur, cuisinière, tapis de sport et sac de frappe. Les personnages, animaux et objets passent devant ou derrière selon leur point de contact au sol, et les outils réels des agents déclenchent des réactions dans le décor. Chaque pod accepte 48 éléments.
 5. La **Forge** propose huit Doods de départ dont deux humanoïdes. Les curseurs et sélecteurs de Style parcourent à la fois les pièces de base et tes créations perso. Clique sur une ligne ou ouvre **Pièces** pour parcourir la bibliothèque visuelle unifiée (Tout, De base, Perso) avec filtres par catégorie, curseurs de taille/rotation avec valeurs en direct et édition directe. La limite est de huit Doods actifs. Command-D affiche un Dood flottant sur le bureau.
 
+### Ton profil et le monde de Nimbo
+
+Ouvre **Mon profil** sous la liste des conversations. Choisis tes initiales, une photo ou un Dood animé. Dans **Partage**, coche les champs à communiquer à chaque Dood. L’application les joint uniquement à tes discussions privées avec lui. Pour un modèle distant, l’autorisation doit correspondre au fournisseur et au modèle. Une réponse antérieure peut déjà contenir ces informations.
+
+Écris `/nimbo` dans une discussion privée pour demander une histoire sans appeler de modèle. Clique sur la pastille du récit pour retrouver le carnet illustré de ce Dood. Règle la fréquence ou choisis **Sur demande**.
+
+![Carnet de Nimbo](docs/screenshots/nimbo.png)
+
 ### Conversations longues
 
 Dood garde le fil sur ce Mac. Ouvre **Mémoire > Mémoire du fil** pour consulter le résumé évolutif, exclure un message du rappel ou régler la fenêtre du modèle. Dood peut rappeler spontanément des faits pertinents, chercher dans les échanges et enregistrer tes préférences en privé. Voir [le fonctionnement du contexte](docs/runtime.md#continuité-des-conversations).
 
-**Bibliothèque > Mes documents** permet de choisir des dossiers par Dood et de chercher par sujet ou référence. Clique sur une source pour la révéler dans le Finder. Actualise le dossier après une modification. L’envoi des extraits à un fournisseur distant demande un accord par Dood et par modèle. Les réponses et les noms de sources restent dans le fil.
+**Réglages > Général > Bibliothèque locale** affiche l’index commun. Clique sur **Partager** pour choisir les Doods par nom et avatar. **Voir les fichiers** indique le nombre de passages et de vecteurs par fichier. Active le suivi pour indexer les ajouts depuis le Finder. Dood rattrape les changements à la réouverture.
+
+Tape `/docs sujet` pour chercher sur le Mac sans solliciter de modèle. En groupe, seuls les dossiers accessibles à tous les participants sont consultés. **Bibliothèque > Mes documents** permet de choisir des dossiers par Dood et de chercher par sujet ou référence. Clique sur une source pour la révéler dans le Finder. Actualise manuellement ou active la mise à jour automatique du dossier. L’envoi des extraits à un fournisseur distant demande un accord par Dood et par modèle. Les réponses et les noms de sources restent dans le fil.
 
 Dans **Activité > Veilles**, ajoute une page web, un fichier ou un dossier de travail, ou un rappel périodique. Les contrôles et les alertes fonctionnent sans modèle. Fermer la fenêtre masque l’icône du Dock et laisse Dood actif dans la barre des menus. Clique sur son icône pour le rouvrir. ⌘Q quitte l’application.
 
