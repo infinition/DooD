@@ -55,8 +55,9 @@ function cueActivity() {
   }
   if (inPeek) {
     const heads = document.querySelectorAll('.head')
-    badge(heads[job.lead], mode)
-    if (mode === 'collab') badge(heads[job.peer], mode)
+    const headFor=(idx)=>Array.from(heads).find(h=>h.dataset.botId===state.bots[idx]?.id)
+    badge(headFor(job.lead), mode)
+    if (mode === 'collab') badge(headFor(job.peer), mode)
     return
   }
   const actor = (i) => actors.find((a) => a.bot === state.bots[i])
@@ -129,5 +130,9 @@ window.showEyes = (idx = state.job?.lead) => {
   head.dataset.sender = bot.id
   const svg = head.querySelector('.toon')
   if (state.eyesOnly) fitEyePeek(svg)
-  else fitPortrait(svg)
+  else {
+    fitPortrait(svg)
+    head.insertAdjacentHTML('beforeend','<svg class="edgeMail" aria-hidden="true" viewBox="0 0 42 32" stroke="#18162d" stroke-width="2.7" stroke-linejoin="round"><rect x="2" y="3" width="38" height="26" rx="5" fill="#ffd46a"/><path d="M4 5L21 19L38 5" fill="#fff3ba"/><circle cx="21" cy="18" r="4" fill="#fa725f"/></svg>')
+    if(!state.reduce)svg.querySelectorAll('.arm').forEach(arm=>arm.animate([{rotate:'0deg'},{rotate:'40deg'},{rotate:'4deg'}],{delay:2500,duration:760,easing:'ease-in-out'}))
+  }
 }

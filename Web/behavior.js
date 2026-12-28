@@ -119,6 +119,11 @@ const daily = (() => {
     const arm = part('[data-rig="' + (side === 1 ? 'right' : 'left') + 'Arm"] :is(.arm,.handmade)')
     const behavior = {
       inspect: [9, -7, 4, 43, 1730],
+      ponder: [7, -3, -5, 74, 1910],
+      nod: [8, 7, 5, 14, 1950],
+      fume: [-8, 2, 1, 39, 1480],
+      adjust: [6, -5, -4, 105, 1540],
+      yawn: [-11, -4, -1, 88, 1740],
       tap: [-4, 2, -1, 18, 1230],
       proud: [-8, -10, -3, 70, 1370],
       drift: [-11, 4, -6, 9, 1860],
@@ -164,6 +169,71 @@ const daily = (() => {
       45,
       count,
     )
+    if (['ponder', 'inspect', 'adjust'].includes(pose)) {
+      for (const eye of a.pupils)
+        play(
+          s,
+          eye,
+          [
+            { translate: '0px' },
+            { translate: side * 3 + 'px -5px', offset: 0.19 },
+            { translate: -side * 4 + 'px -4px', offset: 0.61 },
+            { translate: '0px' },
+          ],
+          ms,
+        )
+      const lid = part('[data-rig="leftEye"]')
+      if (lid) play(s, lid, [{ scale: '1' }, { scale: '1 .12' }, { scale: '1' }], 213, ms * 0.64)
+      if (pose === 'adjust')
+        play(
+          s,
+          part('.hat'),
+          [{ translate: '0px' }, { translate: '0 -8px' }, { translate: '0 2px' }, { translate: '0px' }],
+          660,
+          585,
+        )
+    }
+    if (pose === 'nod') {
+      play(
+        s,
+        part('.torso'),
+        [
+          { translate: '0px' },
+          { translate: '0 11px', rotate: '7deg', offset: 0.5 },
+          { translate: '0 17px', rotate: '12deg', offset: 0.78 },
+          { translate: '0 -9px', rotate: '-6deg', offset: 0.87 },
+          { translate: '0px', rotate: '0deg' },
+        ],
+        ms,
+      )
+      play(
+        s,
+        part('.eyes'),
+        [
+          { scale: '1' },
+          { scale: '1 .07', offset: 0.6 },
+          { scale: '1 .08', offset: 0.77 },
+          { scale: '1 1.16', offset: 0.88 },
+          { scale: '1' },
+        ],
+        ms,
+      )
+    }
+    if (pose === 'fume') {
+      play(
+        s,
+        part('.torso'),
+        [{ translate: '-2px' }, { translate: '2px' }, { translate: '-2px' }],
+        122,
+        260,
+        8,
+      )
+      play(s, part('.eyes'), [{ scale: '1' }, { scale: '1 .53' }, { scale: '1' }], ms)
+    }
+    if (pose === 'yawn') {
+      play(s, part('.mouth'), [{ scale: '1' }, { scale: '.65 1.64' }, { scale: '1' }], ms)
+      play(s, part('.eyes'), [{ scale: '1' }, { scale: '1 .08' }, { scale: '1' }], ms)
+    }
     if (pose === 'tap')
       play(s, part('.foot'), frames('none', 'rotate(-19deg) translateY(-4px)', 'none'), 300, 80, 4)
     if (['drift', 'shy', 'sit', 'type'].includes(pose))
@@ -178,7 +248,16 @@ const daily = (() => {
     if (pose === 'proud' || pose === 'dance') express(el, 'laugh')
     if (pose === 'shy') express(el, 'love')
   }
-  function idle(a, pose = poses[a.bot.mood]) {
+  function idle(a, pose) {
+    const variations = [
+      ['ponder', 'inspect', 'shy'],
+      ['tap', 'fume', 'ponder'],
+      ['tap', 'proud', 'dance'],
+      ['nod', 'yawn', 'drift'],
+    ]
+    const m = a.bot.mood
+    pose ??= Math.random() < 0.36 ? poses[m] : pick(variations[m])
+    if (['glasses', 'shades'].includes(hats[a.bot.hat]) && Math.random() < 0.48) pose = 'adjust'
     const s = begin(a)
     gesture(a, pose, a.el.classList.contains('left') ? -1 : 1)
     if (Math.random() < 0.24) say(a, t('idle' + a.bot.mood + '_' + (a.steps % 2)))

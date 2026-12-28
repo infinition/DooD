@@ -460,3 +460,32 @@ body.lowPower .critter * {
 .chatOnly [data-action='traces'] {
   display: none !important;
 }
+
+.head.engaged .asleep .eyes {display:block;animation:none;transform-box:fill-box;transform-origin:center}
+.head.engaged .asleep .eyes :is([data-rig=rightEye],[data-rig=middleEye]) {visibility:hidden}
+.head.engaged .asleep .snooze {display:none}
+.head.engaged .asleep:has([data-rig=rightEye]) .snooze {display:block;clip-path:inset(0 0 0 50%) fill-box}
+.edgeCompanion {position:absolute;width:37%;right:-2%;bottom:-1%;pointer-events:none;rotate:-18deg}
+.onLeft .edgeCompanion {left:-2%;right:auto;rotate:18deg}
+.edgeCompanion svg {display:block;width:100%;height:auto}
+.noticeHead .edgeMail {position:absolute;width:34%;right:10%;bottom:14%;rotate:-11deg;animation:edgeOffer .67s .22s backwards ease-out}
+.onLeft .noticeHead .edgeMail {left:10%;right:auto;rotate:11deg}
+@keyframes edgeOffer {
+ from{translate:0 40%;scale:.25;opacity:0}
+ 66%{translate:0 -16%;scale:1.13;opacity:1}
+ to{translate:0;scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+ .planetArt *,.edgeMail{animation:none!important}
+}
+
+.fluster {opacity:0}
+.actor[data-pose=shy] .fluster {opacity:.85;transition:opacity .4s}
+.actor [data-rig=leftEye],.actor .mouth,.actor .eyes {transform-box:fill-box;transform-origin:center}
+.actor[data-emotion=laugh] .giggleDrop {animation:giggleTear 740ms .32s ease-in-out 2 both}
+@keyframes giggleTear {
+ from {opacity:0;translate:0 0}
+ 34% {opacity:1}
+ to {opacity:0;translate:-7px 20px}
+}
+.reduced .planetArt *, .reduced .edgeMail {animation:none!important}

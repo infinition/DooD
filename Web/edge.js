@@ -56,6 +56,10 @@ function wireEdge(heads,firstX,firstY){
   if(focus){
    focus.head.classList.remove('engaged')
    focus.animation?.cancel()
+   focus.pet?.remove()
+   focus.pet=null
+   focus.neighbor?.cancel()
+   focus.grip?.cancel()
    focus.face.style.removeProperty('--lean')
    focus.face.style.removeProperty('--lift')
    for(const p of focus.eyes)p.style.transform=''
@@ -73,7 +77,24 @@ function wireEdge(heads,firstX,firstY){
    {transform:`translateY(-${lift}%) scale(.98,1.04) rotate(${direction*angle}deg)`,offset:.49},
    {transform:'translateY(1%) scale(1.02,.98)',offset:.82},
    {transform:'none'}],{duration,easing:'ease-out'})
-  if(!bot.sleep){
+  if(bot.sleep){
+    svg.querySelector('.eyes')?.animate([{scale:'1 .04'},{scale:'1 .95'},{scale:'1 .69'}],{duration:420})
+  }else{
+   const partner=entries[entries.indexOf(entry)+(entries.indexOf(entry)===entries.length-1?-1:1)]
+   if(partner&&!partner.bot.sleep && !lowPowerMode){
+     const dir=entries.indexOf(partner)>entries.indexOf(entry)?-1:1
+     entry.neighbor=partner.face.animate([{translate:'0px'},{translate:`${-9*direction}px ${dir*7}px`},{translate:'0px'}],{duration:720,delay:260,easing:'ease-in-out'})
+   }
+   const companion=bot.items?.find(o=>isAnimal(o.kind))
+   if(companion&&!lowPowerMode&&Math.random()<.31){
+     const pet=entry.pet=document.createElement('span')
+     pet.className='edgeCompanion'
+     pet.setAttribute('aria-hidden','true')
+     pet.innerHTML=prop(companion.kind,false,companion)
+     head.prepend(pet)
+     const show=pet.animate([{translate:direction*36+'px',opacity:0},{translate:'0px',opacity:1,offset:.22},{translate:'0px',opacity:1,offset:.77},{translate:direction*36+'px',opacity:0}],{duration:2000,delay:300,fill:'backwards',easing:'ease-in-out'})
+     show.onfinish=()=>pet.remove()
+   }
    svg.querySelector('.eyes')?.animate([{transform:'scaleY(1)'},{transform:'scaleY(.08)',offset:.21},{transform:'scaleY(1.16)',offset:.56},{transform:'scaleY(1)'}],{duration:285})
    svg.querySelector('.arm')?.animate([{transform:'rotate(0)'},{transform:'rotate(39deg)'}],{duration:140,direction:'alternate',iterations:4})
   }
@@ -82,7 +103,7 @@ function wireEdge(heads,firstX,firstY){
  function paint(){
   frame=0
   if(!entries[0]?.head.isConnected||!cursor||!list)return
-  const {x,y}=cursor
+  const {x,y,fast}=cursor
   const distance=state.leftEdge?x:innerWidth-x
   const slot=list.getBoundingClientRect()
   const inStrip=distance>=0&&distance<=112&&y>=slot.top&&y<=slot.bottom
@@ -92,6 +113,12 @@ function wireEdge(heads,firstX,firstY){
    if(inStrip&&y>=box.top&&y<=box.bottom){hit=entry;break}
   }
   greet(hit)
+  if(hit&&!state.reduce&&fast&&!hit.bot.sleep&&performance.now()>(hit.catchAt||0)){
+    cursor.fast=false
+    hit.catchAt=performance.now()+620
+    const hand=hit.svg.querySelector(state.leftEdge?'[data-rig="rightArm"] .arm':'[data-rig="leftArm"] .arm')
+    hit.grip=hand?.animate([{transform:'none'},{transform:'rotate(-14deg)',offset:.18},{transform:'rotate(62deg) translateX(-8px) scale(1.3)',offset:.41},{transform:'rotate(26deg)',offset:.73},{transform:'none'}],{duration:545,easing:'ease-out'})
+  }
   if(pull){
    const pbox=pull.getBoundingClientRect()
    const onPull=distance>=0&&distance<=112&&y>=pbox.top&&y<=pbox.bottom
@@ -99,7 +126,7 @@ function wireEdge(heads,firstX,firstY){
   }
   if(state.reduce)return
   for(const entry of entries){
-   if(entry.bot.sleep)continue
+   if(entry.bot.sleep&&entry!==focus)continue
    const box=entry.head.getBoundingClientRect()
    if(box.bottom<slot.top-40||box.top>slot.bottom+40)continue
    const active=entry===focus
@@ -111,7 +138,8 @@ function wireEdge(heads,firstX,firstY){
   if(performance.now()<until)frame=requestAnimationFrame(paint)
  }
  const look=(x,y)=>{
-  cursor={x,y}
+  const at=performance.now()
+  cursor={x,y,at,fast:cursor&&at-cursor.at<100&&Math.hypot(x-cursor.x,y-cursor.y)>Math.max(14,(at-cursor.at)*.88)}
   if(!frame)frame=requestAnimationFrame(paint)
  }
  window.edgeLook=look

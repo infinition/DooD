@@ -46,7 +46,7 @@ function faceArt(b, eyes, mouth) {
   )
   const normal = `<g class="eyes">${eyes}</g>`
   const sleepy = `<g class="snooze" fill="none"><path d="M53 103q19 17 37 0M110 103q19 17 37 0"/></g>`
-  return `<g transform="${pose}"><g class="face">${rigPart(b, 'eyes', normal, sleepy + '<g class="emotion laughEyes">' + lid + '</g><g class="emotion cryEyes">' + tears + '</g><g class="emotion loveEyes">' + love + '</g>')}
+  return `<g transform="${pose}"><g class="face"><g class="fluster" stroke="none" fill="#ff7688"><ellipse cx="57" cy="122" rx="14" ry="6"/><ellipse cx="143" cy="122" rx="14" ry="6"/></g>${rigPart(b, 'eyes', normal, sleepy + '<g class="emotion laughEyes">' + lid + '<path class="giggleDrop" fill="#81dbff" stroke-width="2" d="M47 103q-17 10-7 14q10 2 7-14Z"/></g><g class="emotion cryEyes">' + tears + '</g><g class="emotion loveEyes">' + love + '</g>')}
  ${human ? '<path d="M101 106l9 9 -10 3" fill="none" stroke-width="4"/>' : ''}
  ${rigPart(
    b,

@@ -118,7 +118,13 @@ function liftPet(p, base) {
       p.base = base
       position(p)
       p.el.classList.add('perched')
-      if (actor) animate(base, 'pet', t('onShoulder'))
+      if (actor) {
+        if(!isWidget&&!isPet&&!isEdge&&base.guest&&p.item.pal!==base.bot.id){
+          p.item.pal=base.bot.id
+          save()
+        }
+        animate(base,'pet',state.tales?.[base.bot.id]?.mode==='off'?'':t('onShoulder'))
+      }
       else if(base.kind===43&&!state.reduce){
         const d=base.x>.5?-118:118
         const ride=[{translate:'0px'},{translate:d+'px'},{translate:'0px'}]
