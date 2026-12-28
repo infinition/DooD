@@ -1952,13 +1952,13 @@ window.showPeek = (firstX, firstY, senders = edgeSenders) => {
       const realIdx = state.bots.indexOf(bot)
       return btn(
         'expand:' + realIdx,
-        `<span class="caption"><strong>${esc(bot.name)}</strong>${t(bot.sleep ? 'sleep' : 'hi' + bot.mood)}</span><span class="peeker ${bot.sleep ? 'asleep' : ''}">${creature(bot)}</span>`,
+        `<span class="caption"><strong>${esc(bot.name)}</strong></span><span class="peeker ${bot.sleep ? 'asleep' : ''}">${creature(bot)}</span>`,
         '',
         'head',
       )
     })
     .join('')}</div>
- ${btn('expand:-1', `<span class="caption"><strong>${esc(t('home'))}</strong>${esc(t('open'))}</span><span class="orbWrap">${doodariumHandleArt()}</span>`, 'home', 'pull')}`
+ ${btn('expand:-1', `<span class="caption"><strong>${esc(t('home'))}</strong></span><span class="orbWrap">${doodariumHandleArt()}</span>`, 'home', 'pull')}`
   const heads = document.querySelectorAll('.head')
   heads.forEach((head, i) => {
     head.dataset.botId = roster[i].id

@@ -1475,10 +1475,11 @@ body.drawerMode {
   color: #17152d;
   transform: translateX(10px);
   transition: 0.18s;
-  border-radius: 14px;
-  padding: 8px 13px;
+  border-radius: 12px;
+  padding: 5px 11px;
   font-size: 13px;
   text-align: left;
+  white-space: nowrap;
   max-width: 156px;
 }
 .caption strong {
@@ -1548,17 +1549,14 @@ body.drawerMode {
 .pull .orbLed.l2 {
   animation: orbBlink 2.8s ease-in-out 0.9s infinite;
 }
-.pull:hover .orbWrap,
-.pull:focus-visible .orbWrap {
+.pull.engaged .orbWrap {
   transform: translate(-14px, -50%) rotate(2deg) scale(1.12);
   filter: drop-shadow(0 3px 10px #b7f55a75);
 }
-.pull:hover .orbPlant,
-.pull:focus-visible .orbPlant {
+.pull.engaged .orbPlant {
   animation-duration: 0.9s;
 }
-.pull:hover .caption,
-.pull:focus-visible .caption {
+.pull.engaged .caption {
   transform: none;
   opacity: 1;
 }
@@ -1602,8 +1600,7 @@ body.drawerMode {
   left: 10px;
   transform: translateY(-50%) rotate(5deg);
 }
-.onLeft .pull:hover .orbWrap,
-.onLeft .pull:focus-visible .orbWrap {
+.onLeft .pull.engaged .orbWrap {
   transform: translate(14px, -50%) rotate(-2deg) scale(1.12);
 }
 .drawerMode #app {

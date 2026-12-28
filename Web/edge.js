@@ -37,6 +37,7 @@ function fitEyePeek(svg) {
 }
 function wireEdge(heads,firstX,firstY){
  const list=$('.heads')
+ const pull=$('.pull')
  const entries=Array.from(heads,(head,i)=>{
   const face=head.querySelector('.peeker'),svg=face.querySelector('.toon')
   fitPortrait(svg)
@@ -91,6 +92,11 @@ function wireEdge(heads,firstX,firstY){
    if(inStrip&&y>=box.top&&y<=box.bottom){hit=entry;break}
   }
   greet(hit)
+  if(pull){
+   const pbox=pull.getBoundingClientRect()
+   const onPull=distance>=0&&distance<=112&&y>=pbox.top&&y<=pbox.bottom
+   pull.classList.toggle('engaged',onPull)
+  }
   if(state.reduce)return
   for(const entry of entries){
    if(entry.bot.sleep)continue
@@ -110,7 +116,8 @@ function wireEdge(heads,firstX,firstY){
  }
  window.edgeLook=look
  list.onpointermove=e=>look(e.clientX,e.clientY)
- list.onpointerleave=()=>{cursor=null;greet(null)}
+ if(pull)pull.onpointermove=e=>look(e.clientX,e.clientY)
+ app.onpointerleave=()=>{cursor=null;greet(null);pull?.classList.remove('engaged')}
  list.onscroll=()=>{updateFade();if(cursor&&!frame)frame=requestAnimationFrame(paint)}
  updateFade()
  if(Number.isFinite(firstX))look(firstX,firstY)
