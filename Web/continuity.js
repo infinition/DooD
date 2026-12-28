@@ -127,7 +127,10 @@ const continuity = (() => {
               clean(l.text) === clean(prev.text) ||
               (k === 'correction' && l.mine && overlap >= Math.max(1, Math.ceil(other.size * 0.45)))
             )
-              old.splice(j, 1)
+              {
+                if (old[j]===d.first) delete d.first
+                old.splice(j, 1)
+              }
           }
         }
       }
@@ -183,7 +186,7 @@ const continuity = (() => {
     if (!d || before < 1) return ''
     const selected = new Map()
     const picks = refs(d)
-    if (d.first != null && !['decision', 'preference', 'goal'].includes(kind(th.lines[d.first].text, true)))
+    if (d.first != null && !picks.slice(0,3).some(([pos])=>pos===d.first))
       picks.splice(2, 0, [d.first, 'initial'])
     picks.splice(6, 0, ...matches(th, query, before).map((i) => [i, 'archive']))
     for (const [i, tag] of picks) {
@@ -240,7 +243,7 @@ const continuity = (() => {
       th && th.id && before ? digestText(th, before, query, Math.min(4600, Math.floor(tokens * 0.2))) : ''
     return { recent, summary, tokens }
   }
-  async function rememberPersonal(bot, th, key, group, run) {
+  async function rememberPersonal(bot, th, key, group, run, request) {
     if (
       !bridge ||
       !th?.id ||
@@ -250,7 +253,9 @@ const continuity = (() => {
       run.cancelled
     )
       return ''
-    const line = th.lines.at(-1)
+    const line = request?.created && request.text
+      ? th.lines.find(l => l.mine && l.at===request.created && l.text===request.text)
+      : th.lines.at(-1)
     if (!line?.mine || line.task || line.curated || !usable(line) || sensitive(line.text)) return ''
     const text = clean(line.text)
     if (text.length > 360 || /[?？]/.test(text) || (!remember.test(text) && !preference.test(text))) return ''

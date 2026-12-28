@@ -868,3 +868,39 @@ test('library is private and provider-specific, sources cannot activate arbitrar
   assert.equal(lookups,1)
 })
 
+
+test('incoming edge state preserves a streaming answer and queues later requests',async()=>{
+  const questions=[]
+  const {ctx,state,posted}=sandbox(req=>{
+    questions.push(req.messages.at(-1).content)
+    return {text:'ok'}
+  })
+  const a={text:'First?',members:['ooze'],kind:'conversation',created:11}
+  const b={...a,text:'Second?',created:12}
+  const th=state.threads.ooze
+  th.lines=[{mine:true,text:a.text,at:a.created}]
+  const first=ctx.runLiveConversation(a,'ooze')
+  th.lines.push({mine:true,text:b.text,at:b.created})
+  const second=ctx.runLiveConversation(b,'ooze')
+  await Promise.all([first,second])
+  assert.deepEqual(questions,[a.text,b.text])
+  assert.equal(posted.some(e=>e.action==='llmCancel'),false)
+  let merged=false
+  const native=ctx.post
+  ctx.post=(action,value)=>{
+    if(action==='llmRequest'){
+      const incoming=JSON.parse(JSON.stringify(state))
+      ctx.streamIntoThread(th,'ooze',state.bots[0],'partial','fragment')
+      incoming.threads.ooze.lines.push({mine:true,text:'edge input'})
+      ctx.keepLiveThreads(incoming)
+      assert.equal(incoming.threads.ooze,th)
+      assert.ok(th.lines.some(l=>l.text==='fragment'))
+      assert.ok(th.lines.some(l=>l.text==='edge input'))
+      merged=true
+    }
+    native(action,value)
+  }
+  await ctx.runLiveConversation(a,'ooze')
+  assert.ok(merged)
+})
+

@@ -1334,6 +1334,7 @@ window.syncStudio = (json) => {
   $('.petEditor')?.remove()
   const previous = state
   state = JSON.parse(json)
+  if (typeof keepLiveThreads === 'function') keepLiveThreads(state)
   if (page === 'timeline' && $('.planDialog[open]')) return planNext()
   if (page === 'forge' && editing && byID(draft.id)) {
     state.selected = state.bots.indexOf(byID(draft.id))
