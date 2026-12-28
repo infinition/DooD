@@ -470,7 +470,7 @@ function refreshInbox() {
             const who = line.mine ? (state.owner?.name||t('me')) : sender?.name || t('brand')
             const peerCls = line.peerIncoming ? ' peerIncoming' : ''
             const taleLabel = line.tale ? btn('nimboBook:'+line.tale,icon('nimbo')+t('nimboTale'),'nimboTitle','taleLabel') : ''
-            const displayText = line.tale ? nimbo.text({key:line.tale}) : line.text
+            const displayText = line.tale ? nimbo.replyText(sender,line.tale,line.taleTopic) : line.text
             const bubble = `<div class="line ${line.mine ? 'mine' : ''}${peerCls}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small>${formatMeta(line)}</div>${taleLabel}<div class="mdBody">${formatBody(displayText)}</div>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
             return (
               divider +

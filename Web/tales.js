@@ -119,22 +119,32 @@ const nimbo = (() => {
       return 'life'
     return ''
   }
+  function replyText(bot, key, topic) {
+    return !topic || !bot || topic === 'any'
+      ? text({ key })
+      : [
+          t('nimboHome').replace('{place}', background(bot)),
+          topic === 'planet' ? t('nimboCulture') : '',
+          text({ key }),
+        ]
+          .filter(Boolean)
+          .join(' ')
+  }
   function localReply(bot, thread, request) {
     if (!bot || request.kind !== 'conversation' || request.members.length !== 1) return false
     const topic = intent(request.text) || (!isLiveAI(bot) && aboutNimbo(request.text) ? 'life' : '')
     if (!topic) return false
     const entry = next(bot, Date.now(), topic)
-    const story =
-      topic === 'any'
-        ? text(entry)
-        : [
-            t('nimboIntro'),
-            topic === 'planet' ? t('nimboCulture') : t('nimboHome').replace('{place}', background(bot)),
-            text(entry),
-          ].join(' ')
     thread.lines.push(
       { mine: true, fiction: true, text: request.text, at: request.created },
-      { from: bot.id, fiction: true, tale: entry.key, text: story, at: entry.at },
+      {
+        from: bot.id,
+        fiction: true,
+        tale: entry.key,
+        taleTopic: topic,
+        text: replyText(bot, entry.key, topic),
+        at: entry.at,
+      },
     )
     return true
   }
@@ -337,6 +347,7 @@ const nimbo = (() => {
     ready,
     afterChat,
     inPod,
+    replyText,
     text,
     background,
     deck,
