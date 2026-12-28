@@ -305,11 +305,18 @@ final class EdgeNoticeTests: XCTestCase {
     XCTAssertEqual(back.x, 640)
     XCTAssertEqual(back.y, 360)
 
-    // 2. macOS keycode mapping and screen listing
+    // 2. macOS keycode mapping (active keyboard layout aware: AZERTY/QWERTY) and screen listing
     XCTAssertNotNil(ComputerTools.macKeyCode(for: "Return"))
     XCTAssertNotNil(ComputerTools.macKeyCode(for: "Escape"))
     XCTAssertNotNil(ComputerTools.macKeyCode(for: "Command"))
-    XCTAssertNotNil(ComputerTools.macKeyCode(for: "a"))
+    let codeA = ComputerTools.macKeyCode(for: "a")
+    let codeQ = ComputerTools.macKeyCode(for: "q")
+    let codeZ = ComputerTools.macKeyCode(for: "z")
+    let codeW = ComputerTools.macKeyCode(for: "w")
+    XCTAssertNotNil(codeA)
+    XCTAssertNotNil(codeQ)
+    XCTAssertNotEqual(codeA, codeQ)
+    XCTAssertNotEqual(codeZ, codeW)
     XCTAssertNil(ComputerTools.macKeyCode(for: "NonExistentKey99"))
     let screens = ComputerTools.listScreens()
     XCTAssertEqual(screens["ok"] as? Bool, true)

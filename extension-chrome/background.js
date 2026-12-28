@@ -26,6 +26,7 @@ const ALLOWED_CDP_METHODS = new Set([
   'DOM.setFileInputFiles',
   'Emulation.setDeviceMetricsOverride',
   'Network.getCookies',
+  'Page.handleJavaScriptDialog',
 ]);
 
 let socket = null;
@@ -46,6 +47,8 @@ let isConnected = false;
 let activeDoodName = '';
 let nextReqId = 1;
 const pendingReplies = new Map();
+let dialogPolicy = null; // { accept: bool, promptText: string } used once then cleared
+let lastDialog = null;
 
 async function getSettings() {
   const stored = await chrome.storage.local.get(DEFAULTS);
@@ -307,6 +310,30 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
   }
 });
 
+chrome.debugger.onEvent.addListener((source, method, params) => {
+  if (source.tabId !== attachedTabId) return;
+  if (method === 'Page.javascriptDialogOpening') {
+    const policy = dialogPolicy;
+    dialogPolicy = null;
+    const accept = policy ? !!policy.accept : false;
+    const promptText = policy && typeof policy.promptText === 'string' ? policy.promptText : '';
+    lastDialog = {
+      type: (params && params.type) || 'alert',
+      message: (params && params.message) || '',
+      accepted: accept,
+      at: Date.now(),
+    };
+    const args = { accept };
+    if (accept && promptText) args.promptText = promptText;
+    chrome.debugger.sendCommand(
+      { tabId: source.tabId },
+      'Page.handleJavaScriptDialog',
+      args,
+      () => void chrome.runtime.lastError,
+    );
+  }
+});
+
 chrome.debugger.onDetach.addListener((source) => {
   if (source.tabId === attachedTabId) {
     attachedTabId = null;
@@ -556,6 +583,20 @@ async function executeCommand(action, params) {
         await chrome.windows.update(tab.windowId, { focused: true });
       } catch {}
       return { tabId: target, url: tab.url || '', title: tab.title || '' };
+    }
+
+    case 'dialog': {
+      dialogPolicy = {
+        accept: !!params.accept,
+        promptText: typeof params.text === 'string' ? params.text : '',
+      };
+      return { armed: true, accept: dialogPolicy.accept };
+    }
+
+    case 'drain_dialog': {
+      const d = lastDialog;
+      lastDialog = null;
+      return { dialog: d };
     }
 
     case 'close': {

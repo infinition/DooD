@@ -1611,11 +1611,12 @@ const TOOL_CATALOG = {
                 'navigate', 'read', 'find', 'overlays',
                 'click', 'double_click', 'right_click', 'middle_click', 'drag', 'hover',
                 'fill', 'upload', 'key', 'scroll', 'wait', 'back', 'forward',
-                'tabs', 'open_tab', 'select', 'resize', 'eval', 'screenshot',
+                'tabs', 'open_tab', 'select', 'resize', 'dialog', 'eval', 'screenshot',
                 'console', 'network', 'cookies', 'close',
               ],
               description: 'Browser action to perform.',
             },
+            accept: { type: 'boolean', description: 'For action=dialog: true to accept next alert/confirm/prompt, false to dismiss.' },
             url: { type: 'string', description: 'URL for action=navigate or open_tab.' },
             ref: { type: 'integer', description: 'Element ref number from latest read/find (for click, fill, drag, upload, hover, key, scroll).' },
             to_ref: { type: 'integer', description: 'Target drop element ref for action=drag.' },
@@ -1663,6 +1664,7 @@ const TOOL_CATALOG = {
               type: 'string',
               enum: [
                 'screens', 'windows', 'screenshot', 'read', 'find', 'cursor_position', 'wait',
+                'read_clipboard', 'write_clipboard',
                 'focus_window', 'move_window', 'minimize_window', 'maximize_window', 'restore_window', 'close_window',
                 'mouse_move', 'left_click', 'right_click', 'double_click', 'triple_click', 'middle_click',
                 'left_click_drag', 'mouse_down', 'mouse_up', 'scroll',
@@ -2036,7 +2038,7 @@ function isMutatingTool(name, args = {}) {
     return true
   if (
     name === 'computer' &&
-    !['screens', 'windows', 'screenshot', 'read', 'find', 'cursor_position', 'wait'].includes(
+    !['screens', 'windows', 'screenshot', 'read', 'find', 'cursor_position', 'wait', 'read_clipboard'].includes(
       String(args.action || '').toLowerCase(),
     )
   )

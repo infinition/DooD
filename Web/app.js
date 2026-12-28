@@ -896,6 +896,10 @@ function render() {
     $('#widgetSize').onchange = (e) => {
       const w = ensureWidgetConfig()
       w.size = e.target.value
+      if (w.size !== 'custom') {
+        w.width = null
+        w.height = null
+      }
       save()
       render()
     }
@@ -1070,6 +1074,8 @@ function action(key) {
     const w = ensureWidgetConfig()
     const order = ['medium', 'large', 'wide']
     w.size = order[(order.indexOf(w.size || 'medium') + 1) % order.length]
+    w.width = null
+    w.height = null
     save()
     if (isWidget) {
       widgetSig = ''

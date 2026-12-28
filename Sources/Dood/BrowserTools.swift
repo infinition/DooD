@@ -521,6 +521,19 @@ enum BrowserTools {
         "cookies": (res["result"] as? [String: Any])?["cookies"] ?? [],
       ])
 
+    case "dialog":
+      let accept = args["accept"] as? Bool ?? false
+      let text = args["text"] as? String ?? ""
+      let res = await BrowserBridge.shared.send(
+        action: "dialog", params: ["accept": accept, "text": text, "doodName": doodName])
+      guard res["ok"] as? Bool == true else { return res }
+      return [
+        "ok": true,
+        "action": "dialog",
+        "accept": accept,
+        "note": "One-shot policy armed for the next alert/confirm/prompt dialog.",
+      ]
+
     default:
       return ["ok": false, "error": "Unsupported browser action: \(action)"]
     }
@@ -625,6 +638,10 @@ enum BrowserTools {
     if info["stopped"] as? Bool == true {
       out["user_stopped"] = true
       _ = await BrowserBridge.shared.send(action: "close", params: ["closeTab": false])
+    }
+    let dlgRes = await BrowserBridge.shared.send(action: "drain_dialog")
+    if let dlg = (dlgRes["result"] as? [String: Any])?["dialog"] as? [String: Any] {
+      out["dialog_handled"] = dlg
     }
     return out
   }

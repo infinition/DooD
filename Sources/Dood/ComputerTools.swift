@@ -123,6 +123,12 @@ enum ComputerTools {
       ComputerOverlay.shared.hideImmediately()
       return ["ok": true, "action": "release_all", "released": true]
 
+    case "read_clipboard":
+      return await ExtendedTools.clipboardRead()
+
+    case "write_clipboard":
+      return await ExtendedTools.clipboardWrite(text: args["text"] as? String ?? "")
+
     case "screenshot":
       return await captureScreenshot(
         screenQuery: args["screen"] as? String ?? "",
@@ -296,6 +302,12 @@ enum ComputerTools {
       guard ensureAccessibility() else { return accessibilityDeniedError() }
       let dir = (args["direction"] as? String ?? "down").lowercased()
       let amount = max(1, min(30, intArg(args["amount"]) ?? 5))
+      if let ref = intArg(args["ref"]), let entry = lookupRef(ref) {
+        if isOwnPID(entry.pid) { return ownWindowRefusal() }
+        if AXUIElementPerformAction(entry.element, "AXScrollToVisible" as CFString) == .success {
+          return ["ok": true, "action": "scroll", "ref": ref, "pattern": "AXScrollToVisible"]
+        }
+      }
       if let pt = resolveTargetPoint(args: args) {
         if isOwnWindowAt(globalPoint: pt) { return ownWindowRefusal() }
         await glideMouse(
@@ -451,12 +463,13 @@ enum ComputerTools {
 
     var capturedCG: CGImage?
     var captureRect = logicalRect
-    if !windowQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-      let winInfo = findCGWindow(matching: windowQuery)
-    {
+    let cleanWin = windowQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !cleanWin.isEmpty, let winInfo = findCGWindow(matching: cleanWin) {
       captureRect = winInfo.bounds
-      capturedCG = CGWindowListCreateImage(
-        .null, .optionIncludingWindow, winInfo.windowID, [.boundsIgnoreFraming, .bestResolution])
+      capturedCG = await runScreencapturePNG(args: ["-x", "-o", "-l", String(winInfo.windowID)])
+    }
+    if capturedCG == nil {
+      capturedCG = await runScreencapturePNG(args: ["-x", "-D", String(targetIndex + 1)])
     }
     if capturedCG == nil {
       capturedCG = CGDisplayCreateImage(displayID)
@@ -532,6 +545,31 @@ enum ComputerTools {
       "note":
         "All subsequent x,y pixel coordinates map to this \(dstW)x\(dstH) screenshot on screen \(targetIndex + 1).",
     ]
+  }
+
+  private static func runScreencapturePNG(args: [String]) async -> CGImage? {
+    let tmp = FileManager.default.temporaryDirectory
+      .appendingPathComponent("dood-cap-\(UUID().uuidString).png")
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let ok: Bool = await withCheckedContinuation { cont in
+      DispatchQueue.global(qos: .userInitiated).async {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        proc.arguments = args + ["-t", "png", tmp.path]
+        do {
+          try proc.run()
+          proc.waitUntilExit()
+          cont.resume(returning: proc.terminationStatus == 0)
+        } catch {
+          cont.resume(returning: false)
+        }
+      }
+    }
+    guard ok, let data = try? Data(contentsOf: tmp),
+      let img = NSImage(data: data),
+      let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    else { return nil }
+    return cg
   }
 
   private static func recognizeTextWithCoords(in cgImage: CGImage, width: Int, height: Int)
@@ -1011,7 +1049,7 @@ enum ComputerTools {
 
   static func macKeyCode(for raw: String) -> CGKeyCode? {
     let k = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    let map: [String: Int] = [
+    let named: [String: Int] = [
       "enter": kVK_Return, "return": kVK_Return, "tab": kVK_Tab, "space": kVK_Space,
       "backspace": kVK_Delete, "delete": kVK_ForwardDelete, "escape": kVK_Escape, "esc": kVK_Escape,
       "up": kVK_UpArrow, "arrowup": kVK_UpArrow, "down": kVK_DownArrow, "arrowdown": kVK_DownArrow,
@@ -1019,6 +1057,18 @@ enum ComputerTools {
       "home": kVK_Home, "end": kVK_End, "pageup": kVK_PageUp, "pagedown": kVK_PageDown,
       "f1": kVK_F1, "f2": kVK_F2, "f3": kVK_F3, "f4": kVK_F4, "f5": kVK_F5, "f6": kVK_F6,
       "f7": kVK_F7, "f8": kVK_F8, "f9": kVK_F9, "f10": kVK_F10, "f11": kVK_F11, "f12": kVK_F12,
+      "shift": kVK_Shift, "command": kVK_Command, "cmd": kVK_Command, "meta": kVK_Command,
+      "control": kVK_Control, "ctrl": kVK_Control, "option": kVK_Option, "alt": kVK_Option,
+    ]
+    if let hit = named[k] { return CGKeyCode(hit) }
+
+    // Dynamically map single characters using the active macOS keyboard layout (AZERTY, QWERTY, QWERTZ, etc.)
+    // so Command+a selects all instead of hitting Command+q on French AZERTY keyboards.
+    if k.count == 1, let dynamicCode = activeLayoutKeyCode(forCharacter: k) {
+      return dynamicCode
+    }
+
+    let ansiFallback: [String: Int] = [
       "a": kVK_ANSI_A, "b": kVK_ANSI_B, "c": kVK_ANSI_C, "d": kVK_ANSI_D, "e": kVK_ANSI_E,
       "f": kVK_ANSI_F, "g": kVK_ANSI_G, "h": kVK_ANSI_H, "i": kVK_ANSI_I, "j": kVK_ANSI_J,
       "k": kVK_ANSI_K, "l": kVK_ANSI_L, "m": kVK_ANSI_M, "n": kVK_ANSI_N, "o": kVK_ANSI_O,
@@ -1030,10 +1080,38 @@ enum ComputerTools {
       "-": kVK_ANSI_Minus, "=": kVK_ANSI_Equal, "[": kVK_ANSI_LeftBracket, "]": kVK_ANSI_RightBracket,
       ";": kVK_ANSI_Semicolon, "'": kVK_ANSI_Quote, ",": kVK_ANSI_Comma, ".": kVK_ANSI_Period,
       "/": kVK_ANSI_Slash, "\\": kVK_ANSI_Backslash, "`": kVK_ANSI_Grave,
-      "shift": kVK_Shift, "command": kVK_Command, "cmd": kVK_Command, "meta": kVK_Command,
-      "control": kVK_Control, "ctrl": kVK_Control, "option": kVK_Option, "alt": kVK_Option,
     ]
-    return map[k].map(CGKeyCode.init)
+    return ansiFallback[k].map(CGKeyCode.init)
+  }
+
+  private static func activeLayoutKeyCode(forCharacter target: String) -> CGKeyCode? {
+    let lookup: () -> CGKeyCode? = {
+      guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+        let rawPtr = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+      else { return nil }
+      let cfData = Unmanaged<CFData>.fromOpaque(rawPtr).takeUnretainedValue()
+      guard let bytes = CFDataGetBytePtr(cfData) else { return nil }
+      let layoutPtr = bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { $0 }
+      let kbType = UInt32(LMGetKbdType())
+      let want = target.lowercased()
+
+      for code in UInt16(0)..<UInt16(128) {
+        for shiftFlag in [UInt32(0), UInt32(shiftKey >> 8)] {
+          var deadKeyState: UInt32 = 0
+          var chars = [UniChar](repeating: 0, count: 4)
+          var actualLen = 0
+          let status = UCKeyTranslate(
+            layoutPtr, code, UInt16(kUCKeyActionDisplay), shiftFlag, kbType,
+            OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeyState, 4, &actualLen, &chars)
+          if status == noErr && actualLen == 1 {
+            let s = String(utf16CodeUnits: chars, count: actualLen).lowercased()
+            if s == want { return CGKeyCode(code) }
+          }
+        }
+      }
+      return nil
+    }
+    return Thread.isMainThread ? lookup() : DispatchQueue.main.sync(execute: lookup)
   }
 
   private static func releaseAllInputs() async {
