@@ -15,7 +15,29 @@ const continuity = (() => {
     /^(?:souviens[- ]toi (?:que |de )?|retiens (?:que )?|m[ée]morise (?:que )?|note (?:bien )?que |remember (?:that )?|please remember (?:that )?|keep in mind (?:that )?)[:\s]*/iu
   const preference =
     /^(?:je pr[ée]f[èe]re |ma langue (?:est|préférée)|appelle[- ]moi |i prefer |call me |my preferred )/iu
-  const usable = (l) => l && !l.fiction && !l.activity && !l.watchEvent && !l.noRecall && !l.transient && !!l.text
+  function usable(l) {
+    if (!l?.text || l.fiction || l.activity || l.watchEvent || l.noRecall || l.transient) return false
+    if (l.mine) return true
+    // Older builds stored provider failures as plain assistant messages.
+    if (typeof locales !== 'undefined' && Object.values(locales || {}).some(
+      ({ runtimeError }) => runtimeError && (l.text === runtimeError || String(l.text).startsWith(runtimeError + ' (')),
+    )) return false
+    return !/^(?:je (?:vais )?v[ée]rifie|i['’]m checking)\b[^.!?\n]{0,80}[. …]*$/iu.test(l.text)
+  }
+  function preview(line) {
+    const plain = String(line.text)
+      .replace(/```[^\n]*\n[\s\S]*?(?:```|$)/g, ' ')
+      .replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*]\s+)|\*{1,2}|`+|~~/gm, '')
+      .replace(/^\s*\|?[\s:|-]*-{3,}[\s:|-]*\|?\s*$/gm, ' ')
+      .replace(/\s*\|+\s*/g, ' · ')
+      .replace(/(?:\s*·\s*)+/g, ' · ')
+      .replace(/^[\s·]+|[\s·]+$/g, '')
+    const value = clean(plain)
+    if (value.length <= 165) return value
+    const cut = value.lastIndexOf(' ', 165)
+    return value.slice(0, cut > 110 ? cut : 165).trimEnd() + '…'
+  }
   const words = (s) => new Set((folded(s).match(/[\p{L}\d_]{3,}/gu) || []).filter((w) => !stop.has(w)))
   const stop = new Set(
     'pour les des une est dans qui sur pas que avec mais comme nous ton tout par son mes nous cette plus tes aux ses the for and are was with from this that you can how have what your our should'.split(
@@ -50,7 +72,7 @@ const continuity = (() => {
     )
       return 'goal'
     if (
-      /\b(tests? pass|done|fixed|completed|livre|termine|corrige|verifie|commit|tests? reussi|installe|implemente)\b/.test(
+      /\b(tests? pass|done|fixed|completed|livre|termine|corrige|commit|tests? reussi|installe|implemente)\b/.test(
         v,
       )
     )
@@ -81,7 +103,7 @@ const continuity = (() => {
     const lines = th.lines
     let d = th.digest
     let hash = 17,
-      valid = d?.version === 1 && d.count <= lines.length && d.refs && d.days
+      valid = d?.version === 2 && d.count <= lines.length && d.refs && d.days
     for (let i = 0; i < lines.length; i++) {
       if (i === d?.count && d.hash !== hash) valid = false
       const l = lines[i]
@@ -91,7 +113,7 @@ const continuity = (() => {
       for (let j = 0; j < s.length; j++) hash = Math.imul(hash ^ s.charCodeAt(j), 16777619)
     }
     if (d?.count === lines.length && hash !== d.hash) valid = false
-    if (!valid) d = th.digest = { version: 1, count: 0, refs: {}, days: {} }
+    if (!valid) d = th.digest = { version: 2, count: 0, refs: {}, days: {} }
     for (let i = d.count; i < lines.length; i++) {
       const l = lines[i]
       if (!usable(l) || sensitive(l.text)) continue
@@ -281,7 +303,7 @@ const continuity = (() => {
     save()
     return '[Already saved in private memory by the local curator. Do not save it again.]'
   }
-  return { curate, refs, day, excerpt, context, windowTokens, rememberPersonal, usable, sensitive }
+  return { curate, refs, day, excerpt, preview, context, windowTokens, rememberPersonal, usable, sensitive }
 })()
 
 function excludeFactSource(id) {
@@ -302,7 +324,9 @@ function openThreadMemory() {
   const provider = bot ? resolveProviderForBot(bot) : null
   const modelKey = provider && provider.id + '|' + provider.model
   const dialog = openSheet(t('threadMemory'), '')
+  dialog.classList.add('memorySheet')
   const box = document.createElement('section')
+  const dateFormat = new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short' })
   dialog.append(box)
   const show = () => {
     if (state.threads[key] !== th) return dialog.close()
@@ -310,31 +334,38 @@ function openThreadMemory() {
     const entry = (i, k) => {
       const line = th.lines[i]
       if (!continuity.usable(line)) return ''
-      return `<article class="memItem"><div class="memHead"><span class="memBadge">${t('recap_' + k)}</span><small>${esc(line.mine ? t('memoryYou') : byID(line.from)?.name || '')} · ${i + 1}</small><button type="button" class="miniDel" aria-label="${t('excludeContext')}" title="${t('excludeContext')}" data-ignore="${i}">${icon('close')}</button></div><p>${esc(continuity.excerpt(line))}</p></article>`
+      const preview = continuity.preview(line)
+      if (!preview) return ''
+      const source = [line.mine ? t('memoryYou') : byID(line.from)?.name, line.at && dateFormat.format(line.at)]
+      return `<article class="memItem"><div class="memHead"><span class="memBadge">${t('recap_' + k)}</span>
+        <small>${esc(source.filter(Boolean).join(' · '))}</small>
+        <button type="button" class="miniDel" aria-label="${t('excludeContext')}" title="${t('excludeContext')}" data-ignore="${i}">${icon('close')}</button></div>
+        <p>${esc(preview)}</p></article>`
     }
-    const notes = d
-      ? continuity
-          .refs(d)
-          .filter(([, k]) => !['reply', 'request'].includes(k))
-          .slice(0, 12)
-          .map(([i, k]) => entry(i, k))
-          .join('')
-      : ''
+    const notes = d ? continuity.refs(d)
+      .filter(([, k]) => !['reply', 'request'].includes(k))
+      .sort(([a],[b]) => b - a)
+      .slice(0, 12)
+      .map(([i,k]) => entry(i,k)).filter(Boolean) : []
     const days = d
       ? Object.entries(d.days)
           .reverse()
           .slice(0, 30)
           .map(
             ([date, refs]) =>
-              `<details><summary>${new Intl.DateTimeFormat(state.lang, { dateStyle: 'medium' }).format(new Date(date + 'T12:00'))}</summary>${Object.entries(
+              `<details data-fold="${date}"><summary>${new Intl.DateTimeFormat(state.lang, { dateStyle: 'medium' }).format(new Date(date + 'T12:00'))}</summary>${Object.entries(
                 refs,
               )
+                .filter(([k, i]) => k === 'decision' || i !== refs.decision)
                 .map(([k, i]) => entry(i, k))
                 .join('')}</details>`,
           )
           .join('')
       : ''
+    const expanded = new Set([...box.querySelectorAll('details[open]')].map((el) => el.dataset.fold))
+    const focus = document.activeElement?.dataset.setting
     box.innerHTML = `<small>${t('memoryGuide')}</small>
+      <details class="memoryPrefs" data-fold="prefs"><summary>${t('memoryPrefs')}</summary>
       ${
         bot
           ? `<div class="memoryOptions">
@@ -344,7 +375,12 @@ function openThreadMemory() {
           : ''
       }
       ${th ? `<label class="digestToggle"><input type="checkbox" data-setting="digest" ${th.noDigest ? '' : 'checked'}>${t('digestEnabled')}</label>` : ''}
-      <h4>${t('memorySummary')}</h4>${notes || `<small>${t('noMemories')}</small>`}<h4>${t('threadDiary')}</h4>${days}`
+      </details>
+      <h4>${t('memorySummary')}</h4>${notes.slice(0,3).join('') || `<small>${t('noMemories')}</small>`}
+      ${notes.length > 3 ? `<details data-fold="more"><summary>${t('moreNotes')}</summary>${notes.slice(3).join('')}</details>` : ''}
+      ${days ? `<details data-fold="days"><summary>${t('threadDiary')}</summary>${days}</details>` : ''}`
+    for (const el of box.querySelectorAll('details')) el.open = expanded.has(el.dataset.fold)
+    if (focus) box.querySelector(`[data-setting="${focus}"]`)?.focus({ preventScroll: true })
   }
   box.onchange = (e) => {
     const f = e.target.dataset.setting

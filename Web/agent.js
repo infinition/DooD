@@ -3237,6 +3237,7 @@ async function startConversation(request, threadKey, documentGrant) {
   } catch (err) {
     threadObj.lines.push({
       from: request.members[0],
+      noRecall: true,
       text: `${t('runtimeError')} (${err?.message || err})`,
       at: Date.now(),
     })
@@ -3355,6 +3356,7 @@ async function runLiveMission(m) {
   } catch (err) {
     threadObj.lines.push({
       from: lead.id,
+      noRecall: true,
       text: `${t('runtimeError')} (${err?.message || err})`,
       at: Date.now(),
     })

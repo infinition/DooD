@@ -1096,3 +1096,21 @@ test('Doods can describe Nimbo and their own journal without reading another jou
   assert.ok(lore.localReply(a,state.threads.ooze,{kind:'conversation',members:[a.id],text:'Tu connais ton lore ?'}))
   assert.match(state.threads.ooze.lines.at(-1).text,/Nimbo.*Pip et Plo/)
 })
+
+test('memory rebuild skips provider errors, leaves original lines and cleans rich text in previews', () => {
+  const { ctx } = sandbox()
+  const memory = runInNewContext('continuity', ctx)
+  ctx.locales.fr = { runtimeError: 'Erreur technique.' }
+  const lines = [
+    { from: 'ooze', text: 'Erreur technique. (must provide a field)' },
+    { from: 'ooze', text: 'Je vérifie ce qui est activable en ce moment.' },
+    { mine: true, text: 'On garde **bleu** | [guide](https://example.org)' },
+    { from: 'ooze', text: 'A new decision', noRecall: true },
+  ]
+  const th = { lines, digest: { version: 1, refs: { decision: [0] }, days: {}, count: 4 } }
+  assert.deepEqual([...memory.curate(th).refs.decision], [2])
+  assert.equal(memory.preview(lines[2]), 'On garde bleu · guide')
+  assert.equal(lines.length, 4)
+  assert.equal(memory.usable(lines[1]), false)
+  assert.equal(memory.usable({ mine: true, text: lines[0].text }), true)
+})

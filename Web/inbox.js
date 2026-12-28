@@ -251,6 +251,7 @@ function capabilityControls(bot, targetKey) {
    }
   </div>`
 }
+let expandedBotOptions = null
 function profile(tasks, watchersHTML = '') {
   const bots = recipients.map(byID)
   const contexts = bots.map(podContext)
@@ -274,12 +275,14 @@ function profile(tasks, watchersHTML = '') {
         soulPieces.length
           ? `<small class="promptSnippet">${esc(soulPieces.join('\n'))}</small>`
           : ''
-      return `<article class="about">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p>${promptNote}</article>`
+      return `<article class="about ${detailView === 'activity' ? 'briefAbout' : ''}">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p>${promptNote}</article>`
     })
     .join('')
   const singleCaps =
     detailView === 'activity' && bots.length === 1
-      ? `<h4>${t('podStudio')}</h4><article class="capCard">${engineSelectorHTML(bots[0], bots[0].id)}${capabilityControls(bots[0], bots[0].id)}</article>`
+      ? `<details class="botOptions" data-bot="${esc(bots[0].id)}" ${expandedBotOptions === bots[0].id ? 'open' : ''}>
+          <summary>${icon('settings')}${t('botOptions')}${icon('down')}</summary>
+          <article class="capCard">${engineSelectorHTML(bots[0], bots[0].id)}${capabilityControls(bots[0], bots[0].id)}</article></details>`
       : ''
   const memorySection =
     detailView === 'memory' && bots.length === 1
@@ -310,8 +313,8 @@ function profile(tasks, watchersHTML = '') {
  ${detailView==='memory' && bots.length===1 && !isEdge ? btn('shareOwner:'+bots[0].id,icon('person')+t('ownerAccess'),'ownerAccess','roomLink'):''}
  ${detailView==='library' && bots.length===1 && !isEdge ? btn('nimboBook',icon('nimbo')+t('nimboTitle'),'nimboTitle','roomLink'):''}
  ${detailView==='library' && bots.length===1 && bridge && !isEdge ? btn('documents',icon('plan')+t('docTitle'),'docTitle','roomLink'):''}
- ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}${singleCaps}`}
- ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
+ ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}`}
+ ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML}${singleCaps}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
 }
 function filterRows() {
@@ -508,10 +511,15 @@ function refreshInbox() {
     log.scrollTop = log.scrollHeight
   })
   observeReplies()
+  const phases = { working: 0, collab: 0, queued: 1, timeWait: 1, planned: 1 }
   const tasks = state.tasks
     .filter((m) => m.members.some((id) => recipients.includes(id)))
-    .slice()
-    .reverse()
+    .map((m) => {
+      const status = taskPhase(m)
+      return { m, status, rank: phases[status] ?? 2 }
+    })
+    .sort((a, b) => a.rank - b.rank || (a.rank === 1 ? a.m.due - b.m.due : b.m.due - a.m.due))
+    .slice(0, 3)
   const watchers = (state.watchers || [])
     .filter((w) => recipients.includes(w.botId))
     .slice()
@@ -521,15 +529,28 @@ function refreshInbox() {
         `<article class="watcherCard"><strong>${esc(w.name)}</strong><p>${esc(w.kind + ' · ' + w.target)}</p><small>${esc(w.lastSummary || t('everyMins').replace('{n}', w.intervalMinutes.toLocaleString(state.lang)))}${w.lastCheck ? ' · ' + stamp(w.lastCheck) : ''}</small><div class="watcherOps">${btn('watchEdit:'+w.id,t('watchEdit'),'watchEdit')}${w.active ? btn('checkWatcher:' + w.id, t('checkNow'), 'checkNow'):''}${btn('toggleWatcher:' + w.id, t(w.active ? 'pause' : 'resume'), w.active ? 'pause' : 'resume')}${btn('delWatcher:' + w.id, t('delete'), 'delete', 'danger')}</div></article>`,
     )
     .join('')
-  $('.agenda').innerHTML = profile(
-    tasks
-      .map((m) => {
-        const status = taskPhase(m)
-        return `<article><strong>${t(status)}</strong><p>${esc(m.text)}</p><small>${stamp(m.due)} · ${esc(m.members.map((id) => byID(id)?.name || t('noAgent')).join(', '))}</small>${!['complete', 'cancelled'].includes(status) ? btn('abort:' + m.id, t('stop'), 'stop', 'danger') : ''}</article>`
-      })
-      .join(''),
+  const agenda = $('.agenda')
+  const taskDate = new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  agenda.innerHTML = profile(
+    tasks.map(({ m, status, rank }) => {
+      const names = m.members.length > 1 || recipients.length > 1
+        ? m.members.map((id) => byID(id)?.name || t('noAgent')).join(', ') : ''
+      return `<article class="taskBrief ${status}">
+        <div><strong>${t(status)}</strong><small>${taskDate.format(m.due)}</small></div>
+        <p title="${esc(m.text)}">${esc(m.text)}</p>
+        ${names ? '<small>' + esc(names) + '</small>' : ''}
+        ${rank < 2 ? btn('abort:' + m.id, t('stop'), 'stop', 'danger') : ''}</article>`
+    }).join(''),
     watchers,
   )
+  const options = agenda.querySelector('.botOptions')
+  if (options) {
+    options.ontoggle = () => {
+      if (options.isConnected) expandedBotOptions = options.open ? options.dataset.bot : null
+    }
+    for (const toggle of options.querySelectorAll('button.chipToggle'))
+      toggle.setAttribute('aria-pressed', String(toggle.classList.contains('on')))
+  }
   const pProv = $('#profileProvider')
   if (pProv) {
     pProv.onchange = (e) => {

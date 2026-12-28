@@ -2120,3 +2120,62 @@ details.activityPill.handoffLine summary:hover {
   .docPromptOps button {flex:1}
   .docPromptOps button.primary {flex:1 0 100%}
 }
+
+/* The activity tab keeps technical configuration behind one disclosure. */
+.agenda .profilePic {margin:4px 0 8px}
+.agenda h3 {margin:6px 0 12px}
+.agenda h4 {display:flex;align-items:center;justify-content:space-between;gap:6px;margin:17px 5px 5px;font-weight:500;color:#c2c2c2}
+.agenda .detailTabs {gap:3px;flex-wrap:wrap}
+.agenda .detailTabs button {padding:0 10px}
+.agenda article:is(.briefAbout,.taskBrief) {margin:0;padding:7px 5px;background:none;border:0;border-radius:0}
+.agenda .briefAbout p {margin:0;color:#d4d4d4}
+.agenda .promptDetails {margin-top:5px;font-size:12px;color:#bbb}
+.agenda summary {cursor:pointer}
+.agenda .taskBrief + .taskBrief {border-top:1px solid #ffffff12}
+.agenda .taskBrief div {display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.agenda .taskBrief strong {font-size:12px;color:#b9b9b9;display:flex;align-items:center;gap:6px}
+.agenda .taskBrief strong::before {content:'';width:6px;height:6px;border-radius:50%;background:#888}
+.agenda .taskBrief:is(.timeFailed,.timeInterrupted) strong::before {background:#f2af83}
+.agenda .taskBrief:is(.working,.collab) strong::before {background:#b4df80}
+.agenda .taskBrief:is(.planned,.queued,.timeWait) strong::before {background:#8ac2ec}
+.agenda .taskBrief small {font-size:11px;color:#aaa}
+.agenda .taskBrief p {margin:3px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.agenda .taskBrief .danger {margin:0;min-height:26px;font-size:12px}
+.agenda .botOptions {margin:12px 0 0;border-top:1px solid #ffffff14}
+.botOptions summary {display:flex;align-items:center;gap:8px;list-style:none;padding:12px 5px;color:#ccc;font-size:13px}
+.botOptions summary:hover {color:#fff}
+.botOptions summary::-webkit-details-marker {display:none}
+.botOptions summary svg:last-child {margin-left:auto}
+.botOptions[open] summary svg:last-child {transform:rotate(180deg)}
+.agenda .botOptions + .roomLink {margin-top:0;padding-left:5px}
+.agenda .capLabel {color:#c1c1c1}
+.botOptions .chipToggle {max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.botOptions .chipToggle.on {background:#292929!important;color:#eee!important;border-color:#ffffff20!important}
+.botOptions .chipToggle::before {content:'';flex:none;width:6px;height:6px;border-radius:50%;border:1px solid #888}
+.botOptions .chipToggle.on::before {background:#b6dc92;border-color:transparent}
+.memorySheet.sessionSheet header {background:none;height:auto;padding:0;border:none}
+.memorySheet header strong {font-size:18px}
+.memorySheet header button:not(:focus-visible) {outline:0}
+.memorySheet.sessionSheet section>small {font-size:13px;color:#b3b3b3}
+.memorySheet h4 {font-size:14px;margin:17px 0 4px;font-weight:550}
+.memorySheet .memoryPrefs {margin-top:14px;border-bottom:1px solid #ffffff14}
+.memorySheet.sessionSheet section details summary {font-size:13px;color:#c6c6c6;padding:12px 0}
+.memorySheet summary:hover {color:white}
+.memorySheet .memoryOptions {gap:14px;padding:4px 0 12px}
+.memorySheet .digestToggle {padding:0 0 14px}
+.memorySheet.sessionSheet :is(.memoryOptions,.digestToggle) input {padding:0;margin:0;width:15px;height:15px;min-height:0}
+.memorySheet .memoryOptions select {padding:4px 8px;border-radius:7px;flex:0 1 auto;margin-left:auto}
+.memorySheet :is(.memoryOptions label:has(input),.digestToggle) {flex-wrap:nowrap;line-height:1.45}
+.memorySheet .memItem {padding:10px 0 13px}
+.memorySheet .memItem+.memItem {border-top:1px solid #ffffff10}
+.memorySheet .memHead {gap:8px}
+.memorySheet .memHead small {font-size:12px;font-weight:400;color:#aaa}
+.memorySheet .memBadge {font-size:11px;padding:3px 8px}
+.memorySheet .memItem .miniDel {margin-left:auto;flex:none;min-height:28px!important;width:28px!important}
+.memorySheet .memItem p {font-size:14px;font-weight:400;line-height:1.5;margin:0}
+.memorySheet details details {padding-left:12px}
+@media (max-width:520px) {
+  .memorySheet.sessionSheet {padding:15px;max-height:calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  .memorySheet .memoryOptions select {margin-left:0}
+  .agenda .detailTabs button {padding:0 7px}
+}
