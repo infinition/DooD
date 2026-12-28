@@ -18,9 +18,14 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Améliorer le crayon, le lissage, le stabilisateur et la gomme vectorielle.
 - [x] Lire les ressources texte publiées sur les serveurs MCP autorisés. Ajouter les procédures de recherche et de développement utiles sans autre moteur.
 - [x] Étendre les surfaces aux meubles personnalisés (`surfaceHeight` et meubles à plateau plat), la gomme vectorielle aux portions de courbe quadratique (`curve`) et le choix explicite du compagnon quand plusieurs animaux habitent le pod.
-- [x] Ajouter un widget terrarium vivant sur le bureau macOS (inspiré de LiveFrame : derrière les fenêtres ou flottant, tailles Medium/Large/Wide, aimantation aux bords, mise en pause automatique au recouvrement ou en veille, et optionnel via `platformCapabilities` pour ne jamais bloquer Windows ou Linux).
+- [x] Ajouter un widget terrarium vivant sur le bureau macOS (inspiré de LiveFrame : derrière les fenêtres ou flottant, tailles Medium/Large/Wide ou redimensionnement libre, déplacement libre en multi-écrans avec aimantation, mise en pause automatique au recouvrement ou en veille, et optionnel via `platformCapabilities`).
 - [x] Dédupliquer et replier les sources RAG sous la réponse finale, filtrer les résultats faibles, exposer les dossiers indexés dans le prompt, ajouter le filtre `file` sur `library_search` et le consentement global par fournisseur.
 - [x] Création de Dood sur demande (`create_dood`), plafond configurable (12 par défaut, 4 à 24), choix des Doods affichés sur le bord avec tri récent et défilement fluide.
+- [x] Clic gauche sur l’icône de la barre des menus ouvrant le menu déroulant des conversations (clic droit pour le menu complet), édition rapide nom/rôle/prompt dans le profil, vignettes objets dans Pods, section Créations groupées par projet et chronique vivante Nimbo facultative.
+- [x] Intégration native des applications macOS dans le pack `Mac & Apps` : Mail (recherche, brouillon, envoi, tri et indésirables avec validation), Rappels (`EventKit`), Notes, Raccourcis Apple (liste, exécution et création de `.shortcut` signé), Maison/HomeKit via Raccourcis et inventaire des applications installées.
+- [x] Contrôle visuel de Chrome (`browser`, 28 actions) avec extension maison `Dood Browser` (`extension-chrome/`), pont WebSocket RFC 6455 sur `127.0.0.1:18419`, curseur Dood animé, groupe d’onglets vert, HUD flottant de pilotage et gestion des boîtes JS.
+- [x] Contrôle visuel natif du bureau macOS (`computer`, 31 actions) avec overlay Dood + raccourci d’arrêt `Ctrl+Option+Shift+H`, arbre Accessibilité (`AXUIElement`), capture `screencapture` + Vision OCR, pipeline multimodal `LLMClient`, mappage clavier dynamique AZERTY/QWERTY, autoprotection par PID et détection de reprise en main humaine.
+- [x] Extension de personnalisation Forge et Pods : nouveau créneau indépendant Cheveux (`hair` + `hairColor`, 8 coupes), 5 nouveaux yeux, 7 nouveaux chapeaux/accessoires, 5 nouveaux dos et 8 nouveaux objets de Pod interactifs (`bookshelf`, `aquarium`, `coffee`, `synth`, `beanbag`, `jukebox`, `globe`, `skateboard`).
 - [ ] Tester des fournisseurs distants en conditions réelles prolongées. Évaluer la précision des résumés sur des conversations très longues.
 
 ## Décisions
@@ -51,7 +56,7 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Retrouver le Dood dans l’état natif, vérifier ses outils, ses procédures et les chemins de fichiers dans le dossier choisi. Tester les liens symboliques et les accès entre Doods.
 - [x] Isoler les processus de commande shell via bac à sable macOS Seatbelt (`sandbox-exec` limité en écriture au dossier de travail, blocage lecture `.ssh`/`.aws`/Keychains, arrêt de l’arbre de processus au timeout et sortie bornée).
 - [x] Catalogues progressifs et choix des outils par Dood. Recherche web (`web_search` avec `allowed_domains`/`blocked_domains`, `web_fetch` paginé/`focus`/`probe`/PDF/fallback JS, `web_discover` multi-canaux liens/frames/sitemap/Wayback CDX/`crt.sh` + filtre `ext`, `web_deep`, `image_search`, `research_mode`, `finding` anti-compaction), documents et OCR local (`read_extract` PDF/Office/Vision), développement, fichiers, bureau (`clipboard_*`, `calendar_*`, `list_windows`, `mac_notify`, `open_mac`), utilitaires (`system_info`, `math_eval`, `todo`, `session_search`, `media_present`), calendrier interne et surveillance.
-- [x] Quatorze compétences `SKILL.md` réécrites pour Dood (`dev-workflow`, `web-research`, `ocr-and-documents`, `cognitive-memory`, `local-git`, `long-running-work`, `deep-research-synthesis`, `watcher-design`, `mac-automation`, `systematic-debugging`, `paper-review`, `project-map`, `patch-review`, `test-first`), chargées uniquement à la demande via `load_skill`.
+- [x] Seize compétences `SKILL.md` réécrites pour Dood (`dev-workflow`, `web-research`, `ocr-and-documents`, `cognitive-memory`, `local-git`, `long-running-work`, `deep-research-synthesis`, `watcher-design`, `mac-automation`, `browser-control`, `computer-control`, `systematic-debugging`, `paper-review`, `project-map`, `patch-review`, `test-first`), chargées uniquement à la demande via `load_skill`.
 - [x] Écrire une procédure personnelle, la relire, l’activer pour un Dood et la charger à la demande.
 - [x] Proposer une procédure à partir d’une mission réussie multi-étapes. Présenter le texte dans la boîte de relecture et demander confirmation avant activation.
 - [x] Documents locaux (PDF, DOCX, XLSX, PPTX, RTF, images OCR), médias en fil et calendrier système macOS intégrés nativement avec permissions par pack. Connecteurs cloud externes en option via MCP.
@@ -130,7 +135,8 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 ### Diversité et personnalisation
 
 - [x] Nouveaux lieux de Pod : Atelier Orbital, Jardin sous Dôme et Cuisine de Nuit (indices 3 à 5, conservant 0 à 2 intacts).
-- [x] Nouvelles variantes d’accessoires et de dos dans la Forge (casquette, auréole, jetpack, cape) compatibles avec la galerie et les fichiers `.dood`.
+- [x] Nouvelles variantes d’apparence dans la Forge : cheveux indépendants (8 styles + couleur), 11 yeux, 16 chapeaux/accessoires et 11 accessoires de dos compatibles avec la galerie et les fichiers `.dood`.
+- [x] Nouveaux objets de Pod interactifs (bibliothèque, aquarium, machine à café, synthétiseur, pouf nuage, jukebox néon, globe holographique, hoverboard) avec surfaces de pose et répliques EN/FR.
 - [x] Préserver le style de dessin animé de science-fiction décalé dans les scènes et une interface sobre dans les conversations. Utiliser des personnages originaux.
 
 ### Présence et activité

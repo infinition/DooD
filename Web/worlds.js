@@ -29,6 +29,7 @@ const objects = [
   'mat',
   'bag',
   'moonTree', 'moonPear', 'petBowl', 'podTable', 'petTower',
+  'bookshelf', 'aquarium', 'coffee', 'synth', 'beanbag', 'jukebox', 'globe', 'skateboard',
 ]
 function gradient(id, ...stops) {
   return `<linearGradient id="${id}" x2="0" y2="1">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`

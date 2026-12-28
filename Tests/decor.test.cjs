@@ -73,6 +73,22 @@ test('catalogue indices 0..17 stay unchanged and 18..26 are appended in order', 
   assert.equal(ctx.isAnimal(21), true)
   assert.equal(ctx.isAnimal(22), false)
   assert.equal(ctx.isAnimal(26), false)
+  assert.deepEqual(ctx._objects.slice(32, 40), [
+    'bookshelf',
+    'aquarium',
+    'coffee',
+    'synth',
+    'beanbag',
+    'jukebox',
+    'globe',
+    'skateboard',
+  ])
+  for (let k = 32; k <= 39; k++) {
+    const offSvg = ctx.prop(k, false)
+    const onSvg = ctx.prop(k, true)
+    assert.ok(offSvg.startsWith('<svg ') && offSvg.length > 100 && !offSvg.includes('undefined'), `prop(${k}, false)`)
+    assert.ok(onSvg.startsWith('<svg ') && onSvg.length > 100 && !onSvg.includes('undefined'), `prop(${k}, true)`)
+  }
 })
 
 test('floorDepth places rug and exercise mat beneath characters and pets at every y', () => {
@@ -206,12 +222,23 @@ test('new Forge hats and backs preserve existing indices', () => {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../Web/creatures.js'), 'utf8'), vmCtx)
   const hats = [...vm.runInContext('hats', vmCtx)]
   const backs = [...vm.runInContext('backs', vmCtx)]
-  assert.deepEqual(hats.slice(7), ['visorCap', 'halo'])
-  assert.deepEqual(backs.slice(4), ['jetpack', 'cape'])
+  const hairStyles = [...vm.runInContext('hairStyles', vmCtx)]
+  const eyeTypes = [...vm.runInContext('eyeTypes', vmCtx)]
+  assert.deepEqual(hats.slice(7, 9), ['visorCap', 'halo'])
+  assert.deepEqual(hats.slice(9), ['beanie', 'glasses', 'shades', 'beret', 'astroHelmet', 'bunnyEars', 'chefHat'])
+  assert.deepEqual(backs.slice(4, 6), ['jetpack', 'cape'])
+  assert.deepEqual(backs.slice(6), ['fairyWings', 'backpack', 'mechArms', 'starAura', 'shell'])
+  assert.equal(hairStyles[0], 'hairNone')
+  assert.equal(hairStyles.length, 8)
+  assert.deepEqual(eyeTypes.slice(6), ['starry', 'anime', 'catEyes', 'cyber', 'sleepy'])
   assert.match(vmCtx.hatArtwork(7, '#a1f944'), /<path/)
   assert.match(vmCtx.hatArtwork(8, '#a1f944'), /<ellipse/)
+  assert.match(vmCtx.hatArtwork(13, '#a1f944'), /<circle/)
   assert.match(vmCtx.wingArtwork(4, '#a1f944'), /<rect/)
   assert.match(vmCtx.wingArtwork(5, '#a1f944'), /<path/)
+  assert.match(vmCtx.wingArtwork(10, '#a1f944'), /<ellipse/)
+  assert.match(vmCtx.hairArtwork(1, {}, '#121128'), /<path/)
+  assert.match(vmCtx.eyesArtwork(6, {}, '#121128', false), /class="pupil"/)
 })
 
 test('panoramas share one floor, props rest on a table and fall on removal', () => {

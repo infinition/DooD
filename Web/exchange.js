@@ -39,8 +39,12 @@ function portableBot(source, personality = false) {
   }
   requireValue(bot.name.trim())
   if (source.iris) bot.iris = color(source.iris)
+  if (source.hairColor) bot.hairColor = color(source.hairColor)
   if (source.noScreen === true) bot.noScreen = true
-  for (const [key, options] of Object.entries(fields)) bot[key] = index(source[key], options)
+  for (const [key, options] of Object.entries(fields)) {
+    const rawVal = key === 'hair' && source[key] === undefined ? 0 : source[key]
+    bot[key] = index(rawVal, options)
+  }
   bot.items = list(source.items, 48).map((it) => {
     const item = { kind: index(it.kind, objects), x: num(it.x, 0, 1), y: num(it.y, 0, 1), on: it.on === true }
     if (isAnimal(item.kind)) {

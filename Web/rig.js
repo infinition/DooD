@@ -8,6 +8,7 @@ const pivots = {
   rightEye: [127, 96],
   middleEye: [100, 87],
   mouth: [100, 140],
+  hair: [100, 44],
   hat: [100, 50],
   antenna: [100, 35],
   back: [100, 105],
@@ -56,8 +57,9 @@ function faceArt(b, eyes, mouth) {
  <ellipse class="emotion gasp" cx="100" cy="142" rx="14" ry="17"/>`,
  )}</g></g>`
 }
-function bodyArt(b, c, shape, id, wing, hat, eyes, mouth) {
+function bodyArt(b, c, shape, id, wing, hat, eyes, mouth, hairLayer = '') {
   const human = b.form >= 7 && !b.draw.length && !b.rig?.bodyPiece?.piece
+  const hasCustomHair = Boolean(hairLayer || b.rig?.hair?.piece)
   const suit = b.form === 7 ? '#548aff' : '#f25e61'
   const sides = (part, art) =>
     rigPart(b, 'left' + part, art) +
@@ -78,7 +80,8 @@ function bodyArt(b, c, shape, id, wing, hat, eyes, mouth) {
  ${sides('Arm', `<g class="arm">${arm}</g>`)}
  ${human ? humanBody : ''}
  ${b.rig?.bodyPiece?.piece ? rigPart(b, 'bodyPiece') : `<path d="${shape}" fill="${c}"/><path d="${shape}" stroke="none" fill="url(#${id})"/>`}
- ${b.rig?.bodyPiece?.piece ? '' : human ? hair : '<g stroke="none" fill="#fff" opacity=".37"><ellipse cx="68" cy="69" rx="10" ry="5" transform="rotate(-30 68 69)"/><circle cx="83" cy="62" r="3"/></g>'}
+ ${b.rig?.bodyPiece?.piece ? '' : human && !hasCustomHair ? hair : '<g stroke="none" fill="#fff" opacity=".37"><ellipse cx="68" cy="69" rx="10" ry="5" transform="rotate(-30 68 69)"/><circle cx="83" cy="62" r="3"/></g>'}
+ ${rigPart(b, 'hair', `<g class="hair" transform="${human ? 'translate(8 -10) scale(.9)' : ''}">${hairLayer}</g>`)}
  ${rigPart(b, 'hat', `<g class="hat" transform="${human ? 'translate(8 -7) scale(.92)' : ''}">${hat}</g>`)}
  ${rigPart(b, 'antenna')}
  ${faceArt(b, eyes, mouth)}</g>`
@@ -104,6 +107,7 @@ function rigOptions() {
  <label class="rangeField"><span>${t('size')}</span><input id="partSize" type="range" min=".25" max="2.1" step=".025" value="${scale}"><output id="partSizeOut">${Math.round(scale * 100)}%</output></label>
  <label class="rangeField"><span>${t('rotation')}</span><input id="partAngle" type="range" min="-180" max="180" value="${angle}"><output id="partAngleOut">${angle}°</output></label>
  <label>${t('iris')}<input type="color" id="iris" value="${draft.iris || '#141329'}"></label>
+ <label>${t('hairColor')}<input type="color" id="hairColor" value="${draft.hairColor || '#3a2d6b'}"></label>
  <div class="toolRow">${btn('paintPart', icon('add') + t('vectorNew'), 'vectorNew', 'active')}${config.piece ? btn('editVector', t('vectorEdit'), 'vectorEdit') : ''}${btn('resetPart', t('reset'), 'reset')}${btn('clearPart', t('clearPart'), 'clearPart')}</div></div>
  <div class="overline">${t('library')}</div>
  ${typeof unifiedLibraryHTML === 'function' ? unifiedLibraryHTML(draft) : ''}`
@@ -152,6 +156,11 @@ function bindRig() {
         .forEach((p) => p.setAttribute('fill', draft.iris))
       svg.querySelectorAll('g.pupil[stroke-width]').forEach((p) => p.setAttribute('stroke', draft.iris))
     }
+    if ($('#hairColor'))
+      $('#hairColor').oninput = (e) => {
+        draft.hairColor = e.target.value
+        render()
+      }
   }
   zone.onpointerdown = (e) => {
     const target = e.target.closest('[data-rig]')

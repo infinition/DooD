@@ -346,7 +346,7 @@ window.syncWidget = (json) => {
     w.size,
     w.floating,
     w.locked,
-    pod ? bot : state.bots.map((b) => [b.id, b.name, b.color, b.form, b.eyes, b.mouth, b.hat, b.back, b.mood, b.sleep, b.rig]),
+    pod ? bot : state.bots.map((b) => [b.id, b.name, b.color, b.form, b.eyes, b.mouth, b.hair, b.hairColor, b.hat, b.back, b.mood, b.sleep, b.rig]),
   ])
   if (sig === widgetSig && $('#stage')) return
   widgetSig = sig
@@ -689,6 +689,7 @@ const fields = {
   form: forms.map((_, i) => 'shape' + i),
   eyes: eyeTypes,
   mouth: mouths,
+  hair: hairStyles,
   hat: hats,
   back: backs,
   mood: moods,

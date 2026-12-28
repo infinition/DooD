@@ -8,12 +8,12 @@ let lens = null,
 const lenses = new WeakMap()
 const categories = ['basics', 'kitchen', 'fitness', 'outdoor', 'animals', 'science']
 const groups = [
-  [18, 30, 22, 6, 7, 8, 9, 10, 11],
-  [23, 24, 28, 29, 30, 12, 11],
-  [25, 26, 10, 14],
-  [27, 28, 12, 13, 14, 2, 3, 5],
-  [15, 16, 29, 31, 17, 19, 20, 21],
-  [0, 1, 2, 3, 4, 5, 18],
+  [18, 30, 32, 36, 37, 35, 22, 6, 7, 8, 9, 10, 11],
+  [23, 24, 34, 28, 29, 30, 12, 11],
+  [25, 26, 39, 10, 14],
+  [27, 28, 39, 12, 13, 14, 2, 3, 5],
+  [15, 16, 29, 31, 33, 17, 19, 20, 21],
+  [0, 1, 38, 35, 2, 3, 4, 5, 18],
 ]
 const coats = [
   '#f7a353',
@@ -81,6 +81,7 @@ function animalSVG(k, config = {}, active = false) {
  </g>${accessory}`
 }
 function extras(n, on, config) {
+  if (n >= 32 && typeof furnitureArt === 'function') return furnitureArt(n, on)
   if (n >= 27) return orchardArt(n,on)
   if (isAnimal(n)) return animalSVG(n, config, on)
   if (n >= 18 && typeof furnitureArt === 'function') return furnitureArt(n, on)

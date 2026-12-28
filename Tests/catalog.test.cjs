@@ -26,12 +26,13 @@ function sandbox() {
   for (const file of ['worlds', 'creatures', 'rig', 'vector', 'catalog']) {
     runInNewContext(readFileSync(resolve(__dirname, '../Web', file + '.js'), 'utf8'), ctx)
   }
-  const defs = runInNewContext('({ forms, eyeTypes, mouths, hats, backs, moods })', ctx)
+  const defs = runInNewContext('({ forms, eyeTypes, mouths, hairStyles, hats, backs, moods })', ctx)
   Object.assign(ctx, defs)
   ctx.fields = {
     form: defs.forms.map((_, i) => 'shape' + i),
     eyes: defs.eyeTypes,
     mouth: defs.mouths,
+    hair: defs.hairStyles,
     hat: defs.hats,
     back: defs.backs,
     mood: defs.moods,
@@ -93,6 +94,7 @@ test('builtinGlyph renders valid SVG previews for every built-in slot', () => {
     ['bodyPiece', api.forms.length],
     ['eyes', api.eyeTypes.length],
     ['mouth', api.mouths.length],
+    ['hair', api.hairStyles.length],
     ['hat', api.hats.length],
     ['back', api.backs.length],
   ]) {
@@ -102,4 +104,8 @@ test('builtinGlyph renders valid SVG previews for every built-in slot', () => {
       assert(!svg.includes('undefined'), `${slot}[${i}] should not contain undefined`)
     }
   }
+  assert.equal(api.hairStyles.length, 8)
+  assert.equal(api.eyeTypes.length, 11)
+  assert.equal(api.hats.length, 16)
+  assert.equal(api.backs.length, 11)
 })

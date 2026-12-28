@@ -1,8 +1,8 @@
 'use strict'
-const fieldToSlot = { form: 'bodyPiece', eyes: 'eyes', mouth: 'mouth', hat: 'hat', back: 'back' }
-const slotToField = { bodyPiece: 'form', eyes: 'eyes', mouth: 'mouth', hat: 'hat', back: 'back' }
+const fieldToSlot = { form: 'bodyPiece', eyes: 'eyes', mouth: 'mouth', hair: 'hair', hat: 'hat', back: 'back' }
+const slotToField = { bodyPiece: 'form', eyes: 'eyes', mouth: 'mouth', hair: 'hair', hat: 'hat', back: 'back' }
 const extraSlots = ['antenna', 'tail', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'leftEye', 'middleEye', 'rightEye']
-const libraryFilters = ['all', 'bodyPiece', 'eyes', 'mouth', 'hat', 'back', 'extras']
+const libraryFilters = ['all', 'bodyPiece', 'eyes', 'mouth', 'hair', 'hat', 'back', 'extras']
 let libFilter = 'all',
   libSource = 'all'
 
@@ -10,6 +10,7 @@ function builtinListFor(slot) {
   if (slot === 'bodyPiece') return forms.map((_, i) => 'shape' + i)
   if (slot === 'eyes') return eyeTypes
   if (slot === 'mouth') return mouths
+  if (slot === 'hair') return hairStyles
   if (slot === 'hat') return hats
   if (slot === 'back') return backs
   return []
@@ -131,7 +132,7 @@ function styleFieldRow(field, bot) {
 function visibleLibraryEntries(bot) {
   const slots =
     libFilter === 'all'
-      ? ['bodyPiece', 'eyes', 'mouth', 'hat', 'back', ...extraSlots]
+      ? ['bodyPiece', 'eyes', 'mouth', 'hair', 'hat', 'back', ...extraSlots]
       : libFilter === 'extras'
         ? extraSlots
         : [libFilter]

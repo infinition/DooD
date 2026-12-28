@@ -19,8 +19,8 @@ function orchardArt(n, on) {
 }
 
 // Heights refer to the painted shelf, measured up from its floor contact in stage pixels.
-const shelfHeights = { 5: 82, 6: 66, 9: 144, 23: 143, 24: 94, 30: 140, 31: 167 }
-const canRest = (k) => [7, 8, 10, 11, 18, 28, 29].includes(k) || isAnimal(k)
+const shelfHeights = { 5: 82, 6: 66, 9: 144, 23: 143, 24: 94, 30: 140, 31: 167, 32: 146, 33: 132 }
+const canRest = (k) => [7, 8, 10, 11, 18, 28, 29, 34, 38].includes(k) || isAnimal(k)
 function surfaceHeightFor(z) {
   if (!z) return 0
   const custom = Number(z.item?.surfaceHeight)
