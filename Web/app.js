@@ -346,6 +346,22 @@ window.reactPet = () => {
   }
 }
 let widgetSig = ''
+let widgetHudTimer = 0
+window.setWidgetHud = (show) => {
+  const frame = $('.widgetFrame')
+  if (!frame) return
+  clearTimeout(widgetHudTimer)
+  if (!show) {
+    frame.classList.remove('hudVisible')
+    if (document.activeElement?.closest?.('.widgetFrame')) document.activeElement.blur()
+    return
+  }
+  frame.classList.add('hudVisible')
+  widgetHudTimer = setTimeout(() => {
+    frame.classList.remove('hudVisible')
+    if (document.activeElement?.closest?.('.widgetFrame')) document.activeElement.blur()
+  }, 2400)
+}
 window.setWidgetPaused = (p) => {
   setVisible(!p)
   if (!isWidget) return

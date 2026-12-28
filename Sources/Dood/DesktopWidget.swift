@@ -82,6 +82,9 @@ private final class DesktopTerrariumPanel: NSPanel {
   var isWidgetLocked = false
   var onNativeDrag: (() -> Void)?
   var onNativeResize: ((String) -> Void)?
+  var onHoverChanged: ((Bool) -> Void)?
+  private var trackingArea: NSTrackingArea?
+  private var lastHudPing: TimeInterval = 0
 
   init(contentRect: NSRect) {
     super.init(
@@ -163,9 +166,39 @@ private final class DesktopTerrariumPanel: NSPanel {
     }
   }
 
+  func installHoverTracking(on target: NSView) {
+    if let existing = trackingArea {
+      target.removeTrackingArea(existing)
+    }
+    let area = NSTrackingArea(
+      rect: target.bounds,
+      options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+      owner: self,
+      userInfo: nil
+    )
+    target.addTrackingArea(area)
+    trackingArea = area
+  }
+
+  override func mouseEntered(with event: NSEvent) {
+    lastHudPing = ProcessInfo.processInfo.systemUptime
+    onHoverChanged?(true)
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    NSCursor.arrow.set()
+    lastHudPing = 0
+    onHoverChanged?(false)
+  }
+
   override func sendEvent(_ event: NSEvent) {
     if event.type == .mouseMoved {
       updateCursor(for: event.locationInWindow)
+      let now = ProcessInfo.processInfo.systemUptime
+      if now - lastHudPing >= 0.45 {
+        lastHudPing = now
+        onHoverChanged?(true)
+      }
       super.sendEvent(event)
       return
     }
@@ -480,12 +513,16 @@ final class DesktopWidgetController {
     host.isWidgetLocked = locked
     host.onNativeDrag = { [weak self] in self?.beginNativeDrag() }
     host.onNativeResize = { [weak self] edge in self?.beginNativeResize(edge: edge) }
+    host.onHoverChanged = { [weak self] hovered in
+      self?.view?.evaluateJavaScript("window.setWidgetHud?.(\(hovered ? "true" : "false"))")
+    }
     host.applyLayer(floating: floating)
     panel = host
     let webView = createView(host)
     webView.wantsLayer = true
     webView.layer?.cornerRadius = 22
     webView.layer?.masksToBounds = true
+    host.installHoverTracking(on: webView)
     view = webView
     installEfficiencyObservers(for: host)
     host.orderFrontRegardless()

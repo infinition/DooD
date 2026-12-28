@@ -802,8 +802,7 @@ body.widgetMode #app {
   transition: opacity 0.18s ease, transform 0.18s ease;
   pointer-events: none;
 }
-.widgetFrame:hover .widgetHud,
-.widgetFrame:focus-within .widgetHud {
+.widgetFrame.hudVisible .widgetHud {
   opacity: 1;
   transform: none;
   pointer-events: auto;
@@ -911,7 +910,7 @@ body.paused.widgetMode *::after {
   border-bottom: 2px solid rgba(255, 255, 255, 0.7);
   border-bottom-right-radius: 4px;
 }
-.widgetFrame:hover .widgetCornerResize.cornerBR {
+.widgetFrame.hudVisible .widgetCornerResize.cornerBR {
   opacity: 0.9;
 }
 .reduced * {
