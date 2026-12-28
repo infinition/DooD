@@ -12,7 +12,7 @@ const groups = [
   [23, 24, 34, 28, 29, 30, 12, 11],
   [25, 26, 39, 10, 14],
   [27, 28, 39, 12, 13, 14, 2, 3, 5],
-  [15, 16, 29, 31, 33, 17, 19, 20, 21, 58, 59, 60, 61, 62, 63, 64, 65, 72,73,74,75,76,77,78],
+  [15, 16, 29, 31, 33, 17, 19, 20, 21, 58, 59, 60, 61, 62, 63, 64, 65, 72,73,74,75,76,77,78,79],
   [0, 1, 38, 35, 2, 3, 4, 5, 18],
   [46,47,48,49,50,51,66,67],
   [52,53,54,55,56,57,68,32,1,18],
@@ -32,7 +32,7 @@ const coats = [
 ]
 const patterns = ['solid', 'patch', 'stripe']
 const collars = ['plain', 'scarf', 'bow', 'bell']
-const isAnimal = (k) => (k >= 15 && k <= 17) || (k >= 19 && k <= 21) || (k >= 58 && k <= 65) || (k>=72 && k<=78)
+const isAnimal = (k) => (k >= 15 && k <= 17) || (k >= 19 && k <= 21) || (k >= 58 && k <= 65) || (k>=72 && k<=79)
 function animalSVG(k, config = {}, active = false) {
   const cat = k === 15,
     dog = k === 16,
@@ -122,7 +122,7 @@ function podContext(bot) {
         config: item,
       })
     } else {
-      const key = t(objects[item.kind])
+      const key = item.kind===28?t('fruit'+(item.fruit||0)):t(objects[item.kind])
       const prev = things.get(key)
       things.set(key, { kind: item.kind, count: (prev?.count || 0) + 1 })
     }

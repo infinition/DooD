@@ -31,7 +31,7 @@ const objects = [
   'moonTree', 'moonPear', 'petBowl', 'podTable', 'petTower',
   'bookshelf', 'aquarium', 'coffee', 'synth', 'beanbag', 'jukebox', 'globe', 'skateboard',
   'dreamBed', 'mistBath', 'sockWash', 'floorBot', 'prism', 'swing', 'rift', 'molecule', 'twinVat', 'zeroG', 'timeLoop', 'beamPad', 'planBoard', 'keyMill', 'postBox', 'dialPod', 'paperPod', 'dayWheel', 'octo', 'triclops', 'puff', 'tinyRex', 'shellTown', 'sproutling', 'bubbleFish', 'crumb', 'microCity', 'thinkVend', 'filesPod', 'sleepClock',
-  'apiary','honeyJar','circuitPup','copperSquirrel','honeyBear','nightOwl','bumble','webster','ribbonSnake',
+  'apiary','honeyJar','circuitPup','copperSquirrel','honeyBear','nightOwl','bumble','webster','ribbonSnake','hugbug',
 ]
 function gradient(id, ...stops) {
   return `<linearGradient id="${id}" x2="0" y2="1">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`

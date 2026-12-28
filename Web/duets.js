@@ -4,7 +4,25 @@
 const duets = (() => {
   const active = new Set()
   const last = new WeakMap()
-  const moves = ['comet', 'mirror', 'socks', 'clap']
+  const moves = ['comet', 'mirror', 'socks', 'clap', 'hat', 'stare', 'cup', 'feint']
+  const tricks = { socks: 29, hat: 27, stare: 34, cup: 26, feint: 28 }
+  function remember(a, b, move, counter) {
+    if (counter) delete nimbo.record(a).prank
+    else nimbo.record(b).prank = { from: a.id, move, at: Date.now() }
+    for (const [self, peer] of [
+      [a, b],
+      [b, a],
+    ]) {
+      const e = surprises.record(self, counter ? 25 : tricks[move])
+      e.peer = peer.id
+      e.sender = self === a
+    }
+    daily.collaborated(a, b)
+  }
+  function pending(a, b) {
+    const prank = state.tales?.[a.id]?.prank
+    return prank?.from === b.id && Object.hasOwn(tricks, prank.move) ? prank.move : null
+  }
   function eligible(a) {
     return (
       a &&
@@ -38,6 +56,7 @@ const duets = (() => {
     if (!pair || !active.delete(pair)) return
     clearTimeout(pair.timer)
     clearTimeout(pair.reply)
+    clearTimeout(pair.receipt)
     for (const animation of pair.animations) animation.cancel()
     for (const node of pair.nodes) node.remove()
     for (const a of pair.actors) {
@@ -133,9 +152,20 @@ const duets = (() => {
       (!manual && (!state.auto || active.size || sceneSpeech || Date.now() - (a.lastPair || 0) < 25000))
     )
       return false
-    const b = preferred || nearest(a, manual)
+    let b = preferred || nearest(a, manual)
     if (!eligible(b) || a === b || b.stage !== a.stage || (!manual && Date.now() - (b.lastPair || 0) < 25000))
       return false
+    const local =
+      !isWidget &&
+      !isEdge &&
+      !isPet &&
+      !sceneSpeech &&
+      !state.job &&
+      !liveDoodStates.size &&
+      (manual || !inQuietHours()) &&
+      [a, b].every((actor) => state.tales?.[actor.bot.id]?.mode !== 'off')
+    if (local && pending(b.bot, a.bot)) [a, b] = [b, a]
+    const counter = local && pending(a.bot, b.bot)
     stop(a)
     stop(b)
     const pair = { actors: [a, b], animations: [], nodes: [] }
@@ -144,7 +174,19 @@ const duets = (() => {
     const dy = Math.abs(a.y - b.y) * a.stage.clientHeight
     const dir = a.x < b.x ? 1 : -1
     let move = moves[((last.get(a.bot) ?? -1) + 1) % moves.length]
-    if (move === 'clap' && (dx > size * 1.55 || dy > size * 0.42)) move = 'mirror'
+    if (!manual) move = surprises.choose(moves, [moves[last.get(a.bot)]])
+    if (
+      !manual &&
+      !counter &&
+      tricks[move] &&
+      [a, b].some((z) =>
+        (state.tales?.[z.bot.id]?.log || []).some((e) => e.episode?.peer && Date.now() - e.at < 180000),
+      )
+    )
+      move = 'mirror'
+    if (counter) move = counter === 'hat' ? 'socks' : 'hat'
+    if (move === 'clap' && (dx > size * 1.55 || dy > size * 0.42)) move = 'comet'
+    if (!local && tricks[move]) move = 'mirror'
     active.add(pair)
     for (const actor of pair.actors) {
       last.set(actor.bot, moves.indexOf(move))
@@ -205,6 +247,76 @@ const duets = (() => {
         440,
         465,
       )
+    } else if (move === 'stare' || move === 'feint') {
+      pair.actors.forEach((actor, i) => {
+        const sign = i ? -dir : dir
+        const reach = sign * Math.min(size * 0.12, dx * 0.14)
+        motion(
+          pair,
+          actor.el.querySelector('.bounce'),
+          [
+            { transform: 'none' },
+            { transform: `translateX(${reach}px) rotate(${sign * 10}deg)`, offset: 0.29 },
+            { transform: `translateX(${reach}px) rotate(${sign * 8}deg)`, offset: 0.68 },
+            { transform: 'none' },
+          ],
+          1580,
+          i * 96,
+        )
+        if (move === 'stare')
+          motion(
+            pair,
+            actor.el.querySelector('.eyes'),
+            [
+              { scale: '1' },
+              { scale: '1.1 1.18' },
+              { scale: i ? '1 .08' : '1.1 1.16', offset: 0.91 },
+              { scale: '1' },
+            ],
+            1390,
+          )
+        else arm(pair, actor, sign, [0, 66, 21, 35, 0], 1540, i * 80)
+      })
+      hop(pair, b, size * 0.21, -dir, 1680)
+      express(a.el, 'laugh')
+    } else if (move === 'hat' || move === 'cup') {
+      const hat = move === 'hat'
+      const token = document.createElement('span')
+      token.className = 'duetToken'
+      token.setAttribute('aria-hidden', 'true')
+      token.innerHTML = hat
+        ? '<svg viewBox="0 0 90 60" fill="#ffb02e" stroke="#18162c" stroke-width="4" stroke-linejoin="round"><path d="M12 47L4 10L32 27L45 4L58 27L86 10L78 47Q47 59 12 47Z"/><circle cx="45" cy="37" r="7" fill="#8affce"/></svg>'
+        : prop(34)
+      const w = a.stage.clientWidth,
+        h = a.stage.clientHeight
+      const x = (b.x - a.x) * w,
+        y = (b.y - a.y) * h + a.el.offsetHeight * 0.52 - b.el.offsetHeight * (hat ? 0.91 : 0.45)
+      token.style.cssText = `width:${size * (hat ? 0.56 : 0.4)}px;left:${a.x * w}px;top:${a.y * h - a.el.offsetHeight * 0.52}px`
+      a.stage.append(token)
+      pair.nodes.push(token)
+      motion(
+        pair,
+        token,
+        [
+          [0, 0, 0, 0.01, 0],
+          [0.15, 0.16, -size * 0.24, 1, 16],
+          [0.32, 0.56, Math.min(0, y) - size * 0.39, 1, -17],
+          [0.53, 1, y, 1, 6],
+          [0.6, 1, y - 9, 1, -4],
+          [0.68, 1, y, 1, 1],
+          [0.89, 1, y, 1, 2],
+          [1, 1, y, 0.02, 22],
+        ].map(([offset, u, dy, scale, rot]) => ({
+          offset,
+          opacity: 1,
+          transform: `translate(-50%,-50%) translate(${x * u}px,${dy}px) rotate(${dir * rot}deg) scale(${scale})`,
+        })),
+        2220,
+      )
+      arm(pair, a, dir, [0, -12, 92, 55, 0], 850)
+      arm(pair, b, -dir, [0, 45, 95, 71, 0], 990, 1080)
+      express(a.el, 'laugh')
+      express(b.el, 'surprised')
     } else {
       const sock = move === 'socks'
       const back = sock ? 300 : 1270
@@ -217,18 +329,37 @@ const duets = (() => {
       express(a.el, sock ? 'love' : 'laugh')
       express(b.el, sock ? 'love' : 'surprised')
     }
-    const connection=daily.bondType(a.bot,b.bot)
-    const chat=connection || 5+moves.indexOf(move)
-    const speak=!isWidget && !sceneSpeech && state.tales?.[b.bot.id]?.mode!=='off' &&
-      daily.say(a,t('duetLine'+chat))
-    if(speak){
-      pair.reply=setTimeout(()=>{
-        if(!active.has(pair)||sceneSpeech||!visible||!state.auto)return
-        daily.say(b,t('duetReply'+chat),true)
-        if(connection===3)express(b.el,'surprised')
-      },2450)
+    const trick = tricks[move]
+    const chat = daily.bondType(a.bot, b.bot) || 5 + moves.indexOf(move)
+    const line = counter
+      ? t('peerPayback').replace('{name}', () => b.bot.name)
+      : trick
+        ? t('odd' + trick)
+        : t('duetLine' + chat)
+    const speak = local && daily.say(a, line, manual)
+    if (trick && local) {
+      pair.receipt = setTimeout(() => {
+        if (
+          !active.has(pair) ||
+          !daily.enabled() ||
+          sceneSpeech ||
+          state.job ||
+          liveDoodStates.size ||
+          (!manual && !state.auto)
+        )
+          return
+        remember(a.bot, b.bot, move, counter)
+        save()
+      }, 1300)
     }
-    pair.timer = setTimeout(() => end(pair), speak?4800:duration)
+    if (speak) {
+      pair.reply = setTimeout(() => {
+        if (!active.has(pair) || sceneSpeech || !visible || (!state.auto && !manual)) return
+        daily.say(b, t(counter ? 'peerComeback' : trick ? 'odd24' : 'duetReply' + chat), true)
+        if (chat === 3) express(b.el, 'surprised')
+      }, 2450)
+    }
+    pair.timer = setTimeout(() => end(pair), speak ? 4900 : duration)
     return true
   }
   function interrupt(id) {
@@ -236,5 +367,5 @@ const duets = (() => {
       if (pair.actors.some((actor) => actor.bot.id === id)) end(pair)
     }
   }
-  return { start, end, clear, interrupt }
+  return { start, end, clear, interrupt, remember, pending }
 })()

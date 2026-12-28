@@ -56,6 +56,11 @@ const surprises = (() => {
     const result = t('report' + e.intro)
       .replace('{time}', t('field' + e.time))
       .replace('{place}', place)
+    const peer = e.peer && byID(e.peer)
+    if (peer)
+      return t(e.sender ? 'peerSent' : 'peerTrick')
+        .replace('{line}', () => what)
+        .replace('{name}', () => peer.name)
     return [result, what, t('post' + e.end)].join(' ')
   }
   function entry(bot, kind, previous = [], now = Date.now(), variant = 0) {
@@ -84,7 +89,6 @@ const surprises = (() => {
     book.nextOdd =
       at + Math.round((book.mode === 'often' ? 30000 : 95000) * (1 + Math.random()) * presenceFactor())
     if (kind === 19) book.lastAccident = at
-    state.lastTaleAt = at
     return episode
   }
   function available(room, items, night, book = {}, at = Date.now(), accidents = true, ghost = false) {
@@ -354,9 +358,21 @@ const surprises = (() => {
     updateSleep(a)
     const s = daily.begin(a, manual)
     const ep = record(a.bot, k, home?.item?.fruit)
-    if (!state.reduce) visit(a, s, k, home)
+    if (!state.reduce) {
+      visit(a, s, k, home)
+      daily.gesture(
+        a,
+        [18, 19].includes(k)
+          ? 'shy'
+          : [20, 3, 11, 13, 12].includes(k)
+            ? 'startle'
+            : [0, 6].includes(k)
+              ? 'gravity'
+              : 'inspect',
+      )
+    }
     daily.say(a, k === 22 ? t('fruitNews').replace('{fruit}', t('fruit' + ep.fruit)) : t('odd' + k), true)
-    if (!state.reduce) express(a.el, [18, 19, 20, 3, 11, 13].includes(k) ? 'surprised' : 'laugh')
+    if (!state.reduce && [7, 14, 21, 22, 31].includes(k)) express(a.el, 'laugh')
     const tube = staged.find((z) => z.kind === 18)?.el.querySelector('.tube')
     if (tube && !summaryTaskFor(a.bot) && !state.job) {
       const bulletin = document.createElement('span')
@@ -369,9 +385,10 @@ const surprises = (() => {
     s.wait(state.reduce ? 2700 : 4360, s.end)
     return true
   }
-  function grow(a, now = Date.now()) {
+  function grow(a, now = Date.now(), only = null) {
     const tree = staged.find(
       (o) =>
+        (!only || only === o) &&
         [27, 70].includes(o.kind) &&
         o.on &&
         !o.reserved &&
@@ -393,6 +410,9 @@ const surprises = (() => {
   function tick(a, manual = false) {
     if (
       !a ||
+      a.bot.sleep ||
+      a.social ||
+      (!manual && a.nap) ||
       a.bot !== current() ||
       page !== 'pods' ||
       isWidget ||

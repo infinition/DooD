@@ -191,7 +191,7 @@ function interactOrchard(obj, choice, targetPet = null) {
         { duration: 730 },
       )
     if (choice === 'harvest'||choice==='gatherHoney') {
-      if (current().items.length >= 48) {
+      if (current().items.length + (obj.item ? 1 : 2) > 48) {
         toast(t('limit'))
         return
       }
@@ -205,8 +205,12 @@ function interactOrchard(obj, choice, targetPet = null) {
       current().items.push(item)
       addProp(a.stage, item.kind, item.x, item.y, item)
       fallToFloor(staged.at(-1), false)
-      if(obj.item)obj.item.bloomAt=Date.now()+1000*(75+Math.floor(Math.random()*105))
-      else obj.bloomAt=Date.now()+90000
+      if (!obj.item) {
+        obj.item={kind:obj.kind,x:obj.x,y:obj.y,fruit:0}
+        current().items.push(obj.item)
+        obj.el.classList.add('placed')
+      }
+      obj.item.bloomAt=Date.now()+1000*(75+Math.floor(Math.random()*105))
       toggleProp(obj)
     } else if (choice === 'eatPear'||choice==='tasteHoney') {
       current().items = current().items.filter((i) => i !== obj.item)
@@ -226,6 +230,7 @@ function interactOrchard(obj, choice, targetPet = null) {
   })
 }
 function objectChoices(obj) {
+  if ([TREE,70].includes(obj.kind) && obj.on && obj.item?.bloomAt<=Date.now() && !isWidget && surprises.grow(actors[0],Date.now(),obj))save()
   const freePets = staged.filter((z) => isAnimal(z.kind) && !z.locked)
   const pet = freePets.length > 0
   const hasSurface = surfaceHeightFor(obj) > 0

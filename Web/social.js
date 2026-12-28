@@ -35,7 +35,35 @@ function shortSpeech(text, max = 84) {
   const head = chars.slice(0, max - 1).join('')
   return (head.lastIndexOf(' ') > max * 0.6 ? head.slice(0, head.lastIndexOf(' ')) : head) + '…'
 }
+let dropInTimer, nextVisitAt=0
+// Local stopovers never create a chat, a task or an invitation in the message store.
+function friendlyVisit(a, chance=Math.random){
+  if(page!=='pods'||actors.length!==1||a.bot!==current()||!state.auto||state.night||state.chatOnly||
+     isWidget||isEdge||isPet||state.reduce||lowPowerMode||!daily.enabled()||a.bot.sleep||a.nap||
+     a.busy||a.scene||a.social||a.motion||a.duet||a.partner||drag||sceneSpeech||menu||contextOpen||
+     state.job||liveDoodStates.size||currentVisit()||isGenerating()||inQuietHours()||
+     state.tales?.[a.bot.id]?.mode==='off'||Date.now()<nextVisitAt||chance()>.075||
+     document.querySelector('dialog[open],.petActions,.petEditor'))return false
+  const friends=state.bots.filter(b=>b!==a.bot&&!b.sleep&&state.tales?.[b.id]?.mode!=='off'&&daily.bondType(a.bot,b))
+  if(!friends.length)return false
+  const friend=pick(friends)
+  const side=a.x>.5?-1:1
+  const guest=inviteToStage(a.stage,friend,side>0?0:1)
+  guest.x=clamp(a.x+side*.098,.055,.945)
+  guest.y=clamp(a.y-.05,.73,.92)
+  position(guest)
+  guest.el.animate([{opacity:0,translate:side*89+'px -9px'},{opacity:1,translate:'0px 0px'}],{duration:380,easing:'ease-out'})
+  if(!duets.start(a,false,guest)){visitPod();return false}
+  nextVisitAt=Date.now()+240000*presenceFactor()
+  clearTimeout(dropInTimer)
+  dropInTimer=setTimeout(()=>{
+    if(!actors.includes(guest))return
+    visitPod()
+  },8300)
+  return true
+}
 function clearVisit() {
+  clearTimeout(dropInTimer)
   clearTimeout(visitTimer)
   clearTimeout(speechTimer)
   socialResize?.disconnect()

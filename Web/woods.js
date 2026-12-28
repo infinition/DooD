@@ -169,6 +169,23 @@ function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '') {
           6,
         ),
       ) + r(49, 70, 62, 54, c, 24)
+  if (k === 79) {
+    rear =
+      '<g class="wag">' +
+      seq(
+        4,
+        (i) =>
+          path(`M${48 + 21 * i} 90q-19 25 0 46t14-7`, 'none', ink, 15) +
+          path(`M${48 + 21 * i} 90q-19 25 0 46t14-7`, 'none', c, 8),
+      ) +
+      '</g>'
+    head =
+      path('M62 36L40 17M98 36L120 17') +
+      b(40, 17, 10, c) +
+      b(120, 17, 10, c) +
+      head +
+      path('M80 47C51 26 78 21 80 32C84 20 108 28 80 47Z', '#ff637d', ink, 2)
+  }
   if (k === 78) {
     rear =
       path('M71 79C151 131 26 103 34 130T150 115', 'none', ink, 29) +

@@ -273,3 +273,68 @@ test('panoramas share one floor, props rest on a table and fall on removal', () 
   assert.equal(customSupport[0],112)
   assert.equal(customSupport[1],0.68)
 })
+
+function nimboWorld(){
+  const ctx=loadDecorContext()
+  for (const script of ['commons','tales','atlas','duets'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../Web',script+'.js'),'utf8'),ctx)
+  ctx.byID=id=>ctx.state.bots.find(b=>b.id===id)
+  return ctx
+}
+
+test('map and Doodpedia cover the catalogue, both languages and all the room previews',()=>{
+  const ctx=nimboWorld()
+  const {atlas,groups,worlds,objects}=vm.runInContext('({atlas,groups,worlds,objects})',ctx)
+  assert.deepEqual([...new Set(groups.flat())].sort((a,b)=>a-b),Array.from(objects,(_,i)=>i))
+  assert.equal(worlds.length,17)
+  assert.equal(objects.length,80)
+  for(const lang of ['en','fr']){
+    ctx.state.lang=lang
+    ctx.t=k=>{assert.ok(ctx.locales[lang][k],k);return ctx.locales[lang][k]}
+    const pages=atlas.entries()
+    assert.equal(pages.filter(e=>e.part===1).length,21)
+    assert.equal(pages.filter(e=>e.part===2).length,22)
+    assert.equal(pages.filter(e=>e.part===3).length,58)
+    for(const entry of pages){
+      assert.ok(entry.name&&entry.body)
+      if(entry.picture)assert.doesNotMatch(entry.picture(),/undefined|NaN|Infinity/)
+    }
+  }
+  for(let i=0;i<objects.length;i++)assert.doesNotMatch(ctx.prop(i,true),/undefined|NaN|Infinity/)
+})
+test('orchard and household actions stay local, preserve slots and respect cooldowns',()=>{
+  const ctx=nimboWorld()
+  const {surprises,daily,roomAnchors}=vm.runInContext('({surprises,daily,roomAnchors})',ctx)
+  const now=100000000
+  const inv=[{kind:15},{kind:70,x:.5},{kind:28,pickedAt:now}]
+  const pool=surprises.available(16,inv,true,{lastAccident:now-6000},now,true,true)
+  for(const n of [13,14,15,16,17,21,38])assert.ok(pool.includes(n))
+  for(const n of [10,19,20])assert.ok(!pool.includes(n))
+  assert.ok(!roomAnchors(16,{items:inv}).some(z=>z.kind===70))
+  assert.ok(!surprises.available(16,inv,false,{},now,false,true).includes(19))
+  assert.ok(surprises.available(16,inv,false,{},now+10800001,true).includes(19))
+  for(let i=0;i<12;i++) assert.notEqual(surprises.fruit(i),i)
+  const furniture=[23,24,30].map(kind=>({kind}))
+  assert.deepEqual([...daily.pathFor(furniture[0],furniture)],furniture)
+  furniture[1].reserved=true
+  assert.deepEqual([...daily.pathFor(furniture[0],furniture)],[furniture[0],furniture[2]])
+  assert.equal(daily.trait({kind:79}),'cuddle')
+})
+test('a prank survives a reload, resolves once and leaves the conversation unchanged',()=>{
+  const ctx=nimboWorld()
+  const {nimbo,duets,surprises,daily}=vm.runInContext('({nimbo,duets,surprises,daily})',ctx)
+  const [a,b]=ctx.state.bots=[{id:'one',name:'Pip',mood:1,room:2},{id:'two',name:'Plo',mood:3,room:1}]
+  ctx.state.auto=true
+  duets.remember(a,b,'hat',false)
+  ctx.state.tales=JSON.parse(JSON.stringify(ctx.state.tales))
+  assert.equal(duets.pending(a,b),null)
+  assert.equal(duets.pending(b,a),'hat')
+  assert.equal(daily.bondType(b,a),1)
+  assert.match(nimbo.text(nimbo.record(a).log[0]),/Plo/)
+  duets.remember(b,a,'socks',true)
+  assert.equal(duets.pending(b,a),null)
+  assert.equal(duets.pending(a,b),null)
+  for(let i=0;i<80;i++)surprises.record(a,i%40)
+  assert.equal(nimbo.record(a).log.length,40)
+  assert.deepEqual(ctx.state.threads,{})
+  assert.equal(ctx.state.lastTaleAt,undefined)
+})

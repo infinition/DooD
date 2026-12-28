@@ -1443,5 +1443,9 @@
   "atlasFood": "Place aussi une table pour prolonger la pause goûter.",
   "atlasRide": "Un compagnon peut monter à bord. Attention aux virages.",
   "atlasHoney": "Récolte le miel et laisse les abeilles remplir les rayons.",
-  "atlasBot": "Essaie de lui faire suivre la lumière, puis propose une recharge."
+  "atlasBot": "Essaie de lui faire suivre la lumière, puis propose une recharge.",
+  "peerSent": "J’ai joué un tour à {name}. {line}",
+  "hugbug": "Parasite câlin",
+  "animal79": "Velcro",
+  "use79": "Ce parasite de Nimbo se nourrit de câlins. Ses ventouses chatouillent."
 }

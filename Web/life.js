@@ -228,11 +228,13 @@ function walk(a, x, y, arrive, maxTime = 4900) {
   const dist = Math.hypot(dx, dy)
   const duration = state.reduce ? 80 : clamp(dist / [0.115, 0.085, 0.185, 0.092][a.bot.mood], 380, maxTime)
   if (Math.abs(dx) > 4) a.el.classList.toggle('left', dx < 0)
+  const cycles=Math.max(1,Math.round(duration/[630,820,430,970][a.bot.mood]))
+  a.el.style.setProperty('--pace',duration/cycles+'ms')
   a.el.classList.add('walking')
   a.goal = { x, y }
   a.motion = a.el.animate(
     groundFrames(a,dx,dy,y),
-    { duration, easing: 'cubic-bezier(.27,.12,.43,1)' },
+    { duration, easing: 'cubic-bezier(.22,.15,.78,.85)' },
   )
   followActor(a)
   a.motion.onfinish = () => {
@@ -282,7 +284,7 @@ function routine(a) {
     schedule(a)
     return
   }
-  if (surprises.tick(a))return
+  if (friendlyVisit(a) || surprises.tick(a))return
   if (!isWidget && nimbo.inPod(a)) return
   if (actors.length>1 && Math.random()<0.42 && duets.start(a)) return
   const pets = staged.filter(
@@ -673,6 +675,12 @@ function startStage(stage) {
   if (pod) {
     const inv = typeof podInventory === 'function' ? podInventory(current()) : current().items
     for (const item of inv) addProp(stage, item.kind, item.x, item.y, item, current())
+    if(!isWidget&&!isPet&&!isEdge){
+      const now=Date.now()
+      let changed=false
+      while(surprises.grow(null,now))changed=true
+      if(changed)save()
+    }
   }
   if (pod) for (const o of staged) {
     if (!o.item) continue

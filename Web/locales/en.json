@@ -1443,5 +1443,9 @@
   "atlasFood": "Add a table to give your Dood a spot for a snack.",
   "atlasRide": "A companion can hitch a ride. Watch those corners.",
   "atlasHoney": "Gather honey and give the bees time to refill the comb.",
-  "atlasBot": "Try a game of chase the light, then offer a recharge."
+  "atlasBot": "Try a game of chase the light, then offer a recharge.",
+  "peerSent": "I played a trick on {name}. {line}",
+  "hugbug": "Hugbug",
+  "animal79": "Velcro",
+  "use79": "This little parasite feeds on cuddles. Its suckers tickle."
 }

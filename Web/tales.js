@@ -17,7 +17,7 @@ const nimbo = (() => {
     const common = Array.from({ length: 9 }, (_, i) => 'shared' + ((i + seed(bot)) % 9))
     const local = new Set()
     for (const { kind } of bot.items || []) {
-      if ([15, 16, 17, 19, 20, 21].includes(kind) || (kind>=58 && kind<=65) || (kind>=72 && kind<=78)) local.add('pet')
+      if ([15, 16, 17, 19, 20, 21].includes(kind) || (kind>=58 && kind<=65) || (kind>=72 && kind<=79)) local.add('pet')
       if ([23, 24].includes(kind)) local.add('kitchen')
       if ([25, 26].includes(kind)) local.add('sport')
       if (kind === 13) local.add('stars')
@@ -157,8 +157,8 @@ const nimbo = (() => {
   function ready(bot, at, quiet) {
     const book = state.tales?.[bot.id]
     const delay = { off: Infinity, rare: 45 * 60000, often: 4 * 60000 }[book?.mode || 'rare']
-    const last = Math.max(book?.log?.[0]?.at || 0, state.lastTaleAt || 0)
-    return !bot.sleep && !state.job && !quiet && at - last >= delay
+    const last = Math.max(book?.log?.find(e=>!e.episode)?.at || 0, state.lastTaleAt || 0)
+    return !bot.sleep && !state.job && !quiet && at - last >= delay && at-(book?.log?.[0]?.at||0)>30000
   }
   function ambient(bot) {
     return (

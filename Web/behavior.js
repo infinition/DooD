@@ -15,7 +15,10 @@ const daily = (() => {
     return n
   }
   function trait(item) {
-    return traits[item.temper] || traits[seed(item.name + item.kind) % traits.length]
+    return (
+      traits[item.temper] ||
+      (item.kind === 79 ? 'cuddle' : traits[seed(item.name + item.kind) % traits.length])
+    )
   }
   function pairKey(a, b) {
     return JSON.stringify([a.id, b.id].sort())
@@ -235,7 +238,7 @@ const daily = (() => {
       cancel(o.reserved)
     }
     if (manual) wake(a)
-    if (o.kind === 43 && !isWidget && !isEdge) return surprises.play(a, 20, o, manual)
+    if (manual && o.kind === 43 && !isWidget && !isEdge) return surprises.play(a, 20, o, manual)
     const chain = pathFor(o, staged)
     let carried = null
     const go = (i) => {

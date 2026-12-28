@@ -47,6 +47,7 @@ function portableBot(source, personality = false) {
   }
   bot.items = list(source.items, 48).map((it) => {
     const item = { kind: index(it.kind, objects), x: num(it.x, 0, 1), y: num(it.y, 0, 1), on: it.on === true }
+    if([27,70].includes(item.kind)&&item.on)item.bloomAt=Number.isFinite(it.bloomAt)?Math.min(it.bloomAt,Date.now()+180000):Date.now()
     if([27,28].includes(item.kind)&&Number.isInteger(it.fruit)&&it.fruit>=0&&it.fruit<12)item.fruit=it.fruit
     if (isAnimal(item.kind)) {
       if(Number.isInteger(it.temper)&&it.temper>=0&&it.temper<7)item.temper=it.temper
