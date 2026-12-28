@@ -25,6 +25,8 @@ const ALLOWED_CDP_METHODS = new Set([
   'Runtime.evaluate',
   'DOM.setFileInputFiles',
   'Emulation.setDeviceMetricsOverride',
+  'Emulation.clearDeviceMetricsOverride',
+  'Emulation.setTouchEmulationEnabled',
   'Network.getCookies',
   'Page.handleJavaScriptDialog',
 ]);
@@ -430,6 +432,10 @@ async function executeCommand(action, params) {
 
     case 'eval': {
       await attach();
+      const curUrl = await tabUrl(attachedTabId) || '';
+      if (/^(chrome|chrome-extension|edge|devtools):\/\//i.test(curUrl)) {
+        throw new Error(`Chrome blocks script access on internal page (${curUrl}). Use computer(action="read" or "screenshot") instead.`);
+      }
       const value = await evaluateInPage(params.script);
       return { value };
     }
@@ -492,6 +498,13 @@ async function executeCommand(action, params) {
         throw new Error(`CDP method not allowed: ${params.method || '(missing)'}`);
       }
       await attach();
+      if (params.method === 'Input.dispatchKeyEvent' || params.method === 'Input.dispatchMouseEvent') {
+        try {
+          const t = await chrome.tabs.get(attachedTabId);
+          if (!t.active) await chrome.tabs.update(attachedTabId, { active: true });
+          await chrome.windows.update(t.windowId, { focused: true });
+        } catch {}
+      }
       const result = await cdp(params.method, params.params || {});
       if (params.method === 'Network.getCookies' && Array.isArray(result.cookies)) {
         return {
@@ -551,7 +564,12 @@ async function executeCommand(action, params) {
       await attach();
       if (targetUrl !== 'about:blank') await waitForLoad();
       if (glowScript) await evaluateInPage(glowScript).catch(() => {});
-      return { tabId: drivenTabId, url: await tabUrl(drivenTabId) || targetUrl };
+      let finalTitle = '';
+      try {
+        const info = await chrome.tabs.get(drivenTabId);
+        finalTitle = info.title || '';
+      } catch {}
+      return { tabId: drivenTabId, url: await tabUrl(drivenTabId) || targetUrl, title: finalTitle };
     }
 
     case 'select': {

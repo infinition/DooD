@@ -1024,13 +1024,19 @@ enum MacAppTools {
           let outData = out.fileHandleForReading.readDataToEndOfFile()
           let errData = err.fileHandleForReading.readDataToEndOfFile()
           proc.waitUntilExit()
-          cont.resume(returning: [
+          let errStr = String(data: errData, encoding: .utf8)?.trimmingCharacters(
+            in: .whitespacesAndNewlines) ?? ""
+          var outDict: [String: Any] = [
             "ok": proc.terminationStatus == 0,
             "stdout": String(data: outData, encoding: .utf8)?.trimmingCharacters(
               in: .whitespacesAndNewlines) ?? "",
-            "stderr": String(data: errData, encoding: .utf8)?.trimmingCharacters(
-              in: .whitespacesAndNewlines) ?? "",
-          ])
+            "stderr": errStr,
+          ]
+          if proc.terminationStatus != 0 && (errStr.contains("-10004") || errStr.contains("-1743")) {
+            outDict["error"] =
+              "macOS Automation permission blocked (\(errStr)). Allow Dood in System Settings > Privacy & Security > Automation, or run 'tccutil reset AppleEvents com.infinition.Dood'."
+          }
+          cont.resume(returning: outDict)
         } catch {
           cont.resume(returning: ["ok": false, "error": error.localizedDescription])
         }
@@ -1066,13 +1072,19 @@ enum MacAppTools {
           let outData = out.fileHandleForReading.readDataToEndOfFile()
           let errData = err.fileHandleForReading.readDataToEndOfFile()
           proc.waitUntilExit()
-          cont.resume(returning: [
+          let errStr = String(data: errData, encoding: .utf8)?.trimmingCharacters(
+            in: .whitespacesAndNewlines) ?? ""
+          var outDict: [String: Any] = [
             "ok": proc.terminationStatus == 0,
             "stdout": String(data: outData, encoding: .utf8)?.trimmingCharacters(
               in: .whitespacesAndNewlines) ?? "",
-            "stderr": String(data: errData, encoding: .utf8)?.trimmingCharacters(
-              in: .whitespacesAndNewlines) ?? "",
-          ])
+            "stderr": errStr,
+          ]
+          if proc.terminationStatus != 0 && (errStr.contains("-10004") || errStr.contains("-1743")) {
+            outDict["error"] =
+              "macOS Automation permission blocked (\(errStr)). Allow Dood in System Settings > Privacy & Security > Automation, or run 'tccutil reset AppleEvents com.infinition.Dood'."
+          }
+          cont.resume(returning: outDict)
         } catch {
           cont.resume(returning: ["ok": false, "error": error.localizedDescription])
         }

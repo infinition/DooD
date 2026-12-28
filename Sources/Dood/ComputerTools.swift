@@ -326,6 +326,11 @@ enum ComputerTools {
     case "type":
       guard ensureAccessibility() else { return accessibilityDeniedError() }
       if let err = checkHumanTakeover() { return err }
+      if let ref = intArg(args["ref"]), let entry = lookupRef(ref) {
+        if isOwnPID(entry.pid) { return ownWindowRefusal() }
+        AXUIElementSetAttributeValue(entry.element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        try? await Task.sleep(nanoseconds: 60_000_000)
+      }
       if isFrontmostOwnApp() { return ownWindowRefusal() }
       let text = String((args["text"] as? String ?? "").prefix(5000))
       guard !text.isEmpty else { return ["ok": false, "error": "text is required for type"] }
@@ -661,13 +666,38 @@ enum ComputerTools {
     glow: Bool
   ) -> [String: Any] {
     let targetApp: NSRunningApplication?
-    let cleanQuery = windowQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let cleanQuery = normalizeMatch(windowQuery)
     let ownPID = ProcessInfo.processInfo.processIdentifier
     if !cleanQuery.isEmpty {
-      targetApp = NSWorkspace.shared.runningApplications.first { app in
-        guard app.processIdentifier != ownPID, app.activationPolicy == .regular else { return false }
-        let name = (app.localizedName ?? "").lowercased()
-        return name == cleanQuery || name.contains(cleanQuery)
+      if cleanQuery == "dood" || cleanQuery == "doodarium" {
+        return ownWindowRefusal()
+      }
+      var matchedApp: NSRunningApplication?
+      var matchedWindow: AXUIElement?
+      for app in NSWorkspace.shared.runningApplications
+      where app.processIdentifier != ownPID && app.activationPolicy == .regular {
+        let appNorm = normalizeMatch(app.localizedName ?? "")
+        if appNorm == cleanQuery || appNorm.contains(cleanQuery) {
+          matchedApp = app
+          break
+        }
+        let axApp = AXUIElementCreateApplication(app.processIdentifier)
+        var listVal: CFTypeRef?
+        if AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &listVal)
+          == .success, let wins = listVal as? [AXUIElement]
+        {
+          if let w = wins.first(where: { normalizeMatch(axString($0, kAXTitleAttribute) ?? "").contains(cleanQuery) }) {
+            matchedApp = app
+            matchedWindow = w
+            break
+          }
+        }
+      }
+      targetApp = matchedApp
+      if let app = targetApp {
+        return walkAppWindow(
+          app: app, explicitWindow: matchedWindow, filter: filter,
+          doodName: doodName, accent: accent, glow: glow)
       }
     } else {
       let front = NSWorkspace.shared.frontmostApplication
@@ -679,9 +709,22 @@ enum ComputerTools {
         "error":
           cleanQuery.isEmpty
           ? "Frontmost app is Dood itself (cannot inspect Dood's own windows). Focus another app with focus_window first."
-          : "No running app matched '\(windowQuery)'. Call action='windows' to see open apps.",
+          : "No running app or window matched '\(windowQuery)'. Call action='windows' to see open windows.",
       ]
     }
+    return walkAppWindow(
+      app: app, explicitWindow: nil, filter: filter,
+      doodName: doodName, accent: accent, glow: glow)
+  }
+
+  private static func walkAppWindow(
+    app: NSRunningApplication,
+    explicitWindow: AXUIElement?,
+    filter: String?,
+    doodName: String,
+    accent: String,
+    glow: Bool
+  ) -> [String: Any] {
     let appName = app.localizedName ?? "App"
     ComputerOverlay.shared.showActive(
       doodName: doodName, accentHex: accent, actionText: (filter == nil ? "read " : "find ") + appName,
@@ -689,10 +732,20 @@ enum ComputerTools {
 
     let axApp = AXUIElementCreateApplication(app.processIdentifier)
     var winVal: CFTypeRef?
-    let gotWin =
-      AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winVal) == .success
-      || AXUIElementCopyAttributeValue(axApp, kAXMainWindowAttribute as CFString, &winVal) == .success
-    let rootEl: AXUIElement = (gotWin && winVal != nil) ? (winVal as! AXUIElement) : axApp
+    let rootEl: AXUIElement
+    if let explicitWindow {
+      rootEl = explicitWindow
+    } else if AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winVal) == .success,
+      let w = winVal
+    {
+      rootEl = w as! AXUIElement
+    } else if AXUIElementCopyAttributeValue(axApp, kAXMainWindowAttribute as CFString, &winVal) == .success,
+      let w = winVal
+    {
+      rootEl = w as! AXUIElement
+    } else {
+      rootEl = axApp
+    }
 
     let interactiveRoles: Set<String> = [
       "AXButton", "AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton",
@@ -795,7 +848,10 @@ enum ComputerTools {
     -> [String: Any]
   {
     let ownPID = ProcessInfo.processInfo.processIdentifier
-    let low = query.lowercased()
+    let low = normalizeMatch(query)
+    if low == "dood" || low == "doodarium" {
+      return ownWindowRefusal()
+    }
     var candidates: [(app: NSRunningApplication, win: AXUIElement, title: String, exact: Bool)] = []
 
     for app in NSWorkspace.shared.runningApplications
@@ -807,10 +863,12 @@ enum ComputerTools {
         let wins = listVal as? [AXUIElement]
       else { continue }
       let appName = app.localizedName ?? ""
+      let appNorm = normalizeMatch(appName)
       for w in wins {
         let title = axString(w, kAXTitleAttribute) ?? ""
-        let exact = title.lowercased() == low || appName.lowercased() == low
-        if exact || title.lowercased().contains(low) || appName.lowercased().contains(low) {
+        let titleNorm = normalizeMatch(title)
+        let exact = titleNorm == low || appNorm == low
+        if exact || titleNorm.contains(low) || appNorm.contains(low) {
           candidates.append((app, w, title.isEmpty ? appName : title, exact))
         }
       }
@@ -992,24 +1050,57 @@ enum ComputerTools {
 
   private static func typeUnicodeText(_ text: String, animate: Bool, speed: Double) async -> Int {
     var count = 0
-    let perNs = UInt64(Double(animate ? (text.count > 80 ? 12_000_000 : 24_000_000) : 4_000_000) * speed)
+    let perNs = UInt64(Double(animate ? (text.count > 80 ? 14_000_000 : 28_000_000) : 8_000_000) * speed)
+    let source = CGEventSource(stateID: .hidSystemState)
     for ch in text {
       if ComputerOverlay.shared.isAborted() { break }
+      let s = String(ch)
       if ch == "\n" {
-        if let d = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Return), keyDown: true),
-          let u = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Return), keyDown: false)
+        if let d = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Return), keyDown: true),
+          let u = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Return), keyDown: false)
         {
+          d.flags = []
+          u.flags = []
           d.post(tap: .cghidEventTap)
+          try? await Task.sleep(nanoseconds: 8_000_000)
           u.post(tap: .cghidEventTap)
         }
-      } else {
-        var utf16 = Array(String(ch).utf16)
-        if let d = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
-          let u = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false)
+      } else if ch == "\t" {
+        if let d = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Tab), keyDown: true),
+          let u = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Tab), keyDown: false)
         {
+          d.flags = []
+          u.flags = []
+          d.post(tap: .cghidEventTap)
+          try? await Task.sleep(nanoseconds: 8_000_000)
+          u.post(tap: .cghidEventTap)
+        }
+      } else if let mapped = activeLayoutKeyStroke(forExactCharacter: s) {
+        // Real hardware virtualKey + exact shift/option flags works reliably in Safari/WebKit, Chrome, Electron and AppKit.
+        if let d = CGEvent(keyboardEventSource: source, virtualKey: mapped.code, keyDown: true),
+          let u = CGEvent(keyboardEventSource: source, virtualKey: mapped.code, keyDown: false)
+        {
+          d.flags = mapped.flags
+          u.flags = mapped.flags
+          var utf16 = Array(s.utf16)
           d.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: &utf16)
           u.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: &utf16)
           d.post(tap: .cghidEventTap)
+          try? await Task.sleep(nanoseconds: 8_000_000)
+          u.post(tap: .cghidEventTap)
+        }
+      } else {
+        // Non-layout Unicode fallback (emoji, rare symbols) with explicit HID source and down/up separation.
+        var utf16 = Array(s.utf16)
+        if let d = CGEvent(keyboardEventSource: source, virtualKey: 0x31, keyDown: true),
+          let u = CGEvent(keyboardEventSource: source, virtualKey: 0x31, keyDown: false)
+        {
+          d.flags = []
+          u.flags = []
+          d.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: &utf16)
+          u.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: &utf16)
+          d.post(tap: .cghidEventTap)
+          try? await Task.sleep(nanoseconds: 8_000_000)
           u.post(tap: .cghidEventTap)
         }
       }
@@ -1084,8 +1175,20 @@ enum ComputerTools {
     return ansiFallback[k].map(CGKeyCode.init)
   }
 
-  private static func activeLayoutKeyCode(forCharacter target: String) -> CGKeyCode? {
-    let lookup: () -> CGKeyCode? = {
+  static func normalizeMatch(_ raw: String) -> String {
+    let folded = raw
+      .replacingOccurrences(of: "\u{00A0}", with: " ")
+      .replacingOccurrences(of: "\u{202F}", with: " ")
+      .replacingOccurrences(of: "\u{2009}", with: " ")
+      .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+    return folded.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+  }
+
+  static func activeLayoutKeyStroke(forExactCharacter target: String)
+    -> (code: CGKeyCode, flags: CGEventFlags)?
+  {
+    if target == " " { return (CGKeyCode(kVK_Space), []) }
+    let lookup: () -> (CGKeyCode, CGEventFlags)? = {
       guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
         let rawPtr = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
       else { return nil }
@@ -1093,25 +1196,40 @@ enum ComputerTools {
       guard let bytes = CFDataGetBytePtr(cfData) else { return nil }
       let layoutPtr = bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { $0 }
       let kbType = UInt32(LMGetKbdType())
-      let want = target.lowercased()
 
-      for code in UInt16(0)..<UInt16(128) {
-        for shiftFlag in [UInt32(0), UInt32(shiftKey >> 8)] {
+      let modifierCombos: [(UInt32, CGEventFlags)] = [
+        (0, []),
+        (UInt32(shiftKey >> 8), .maskShift),
+        (UInt32(optionKey >> 8), .maskAlternate),
+        (UInt32((shiftKey | optionKey) >> 8), [.maskShift, .maskAlternate]),
+      ]
+      for (carbonMod, cgFlags) in modifierCombos {
+        for code in UInt16(0)..<UInt16(128) {
           var deadKeyState: UInt32 = 0
           var chars = [UniChar](repeating: 0, count: 4)
           var actualLen = 0
           let status = UCKeyTranslate(
-            layoutPtr, code, UInt16(kUCKeyActionDisplay), shiftFlag, kbType,
+            layoutPtr, code, UInt16(kUCKeyActionDisplay), carbonMod, kbType,
             OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeyState, 4, &actualLen, &chars)
           if status == noErr && actualLen == 1 {
-            let s = String(utf16CodeUnits: chars, count: actualLen).lowercased()
-            if s == want { return CGKeyCode(code) }
+            let s = String(utf16CodeUnits: chars, count: actualLen)
+            if s == target { return (CGKeyCode(code), cgFlags) }
           }
         }
       }
       return nil
     }
     return Thread.isMainThread ? lookup() : DispatchQueue.main.sync(execute: lookup)
+  }
+
+  private static func activeLayoutKeyCode(forCharacter target: String) -> CGKeyCode? {
+    if let hit = activeLayoutKeyStroke(forExactCharacter: target.lowercased()) {
+      return hit.code
+    }
+    if let hit = activeLayoutKeyStroke(forExactCharacter: target.uppercased()) {
+      return hit.code
+    }
+    return nil
   }
 
   private static func releaseAllInputs() async {

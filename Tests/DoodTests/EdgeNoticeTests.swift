@@ -318,6 +318,19 @@ final class EdgeNoticeTests: XCTestCase {
     XCTAssertNotEqual(codeA, codeQ)
     XCTAssertNotEqual(codeZ, codeW)
     XCTAssertNil(ComputerTools.macKeyCode(for: "NonExistentKey99"))
+    // Non-breaking space and diacritic folding (e.g. macOS "Réglages\u{00A0}Système")
+    XCTAssertEqual(
+      ComputerTools.normalizeMatch("Réglages\u{00A0}Système"),
+      ComputerTools.normalizeMatch("Reglages Systeme"))
+    let strokeLower = ComputerTools.activeLayoutKeyStroke(forExactCharacter: "i")
+    let strokeUpper = ComputerTools.activeLayoutKeyStroke(forExactCharacter: "I")
+    XCTAssertNotNil(strokeLower)
+    XCTAssertNotNil(strokeUpper)
+    XCTAssertEqual(strokeLower?.flags.contains(.maskShift), false)
+    XCTAssertEqual(strokeUpper?.flags.contains(.maskShift), true)
+    // Browser eval auto-return for bare expressions vs statement blocks
+    XCTAssertTrue(BrowserTools.wrapEvalScript("document.title").contains("=> ("))
+    XCTAssertTrue(BrowserTools.wrapEvalScript("const a = 1; return a + 1;").contains("=> {"))
     let screens = ComputerTools.listScreens()
     XCTAssertEqual(screens["ok"] as? Bool, true)
 

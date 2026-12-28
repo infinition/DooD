@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 import PDFKit
+import UserNotifications
 import Vision
 
 enum ExtendedTools {
@@ -831,12 +832,30 @@ enum ExtendedTools {
   }
 
   static func macNotify(title: String, body: String) async -> [String: Any] {
+    let cleanTitle = String(title.prefix(80))
+    let cleanBody = String(body.prefix(240))
+    if Bundle.main.bundleURL.pathExtension == "app" {
+      let center = UNUserNotificationCenter.current()
+      let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+      if granted {
+        let content = UNMutableNotificationContent()
+        content.title = cleanTitle
+        content.body = cleanBody
+        content.sound = .default
+        let req = UNNotificationRequest(
+          identifier: "dood-\(UUID().uuidString)", content: content, trigger: nil)
+        do {
+          try await center.add(req)
+          return ["ok": true, "native": true, "title": cleanTitle, "body": cleanBody]
+        } catch {}
+      }
+    }
     let script = """
       on run argv
         display notification (item 2 of argv) with title (item 1 of argv)
       end run
       """
-    return await runAppleScript(script, args: [String(title.prefix(80)), String(body.prefix(240))])
+    return await runAppleScript(script, args: [cleanTitle, cleanBody])
   }
 
   static func calendarList(days: Int = 7) async -> [String: Any] {
@@ -950,11 +969,17 @@ enum ExtendedTools {
           let outData = out.fileHandleForReading.readDataToEndOfFile()
           let errData = err.fileHandleForReading.readDataToEndOfFile()
           proc.waitUntilExit()
-          cont.resume(returning: [
+          let errStr = String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+          var outDict: [String: Any] = [
             "ok": proc.terminationStatus == 0,
             "stdout": String(data: outData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
-            "stderr": String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
-          ])
+            "stderr": errStr,
+          ]
+          if proc.terminationStatus != 0 && (errStr.contains("-10004") || errStr.contains("-1743")) {
+            outDict["error"] =
+              "macOS Automation permission blocked (\(errStr)). Allow Dood in System Settings > Privacy & Security > Automation, or run 'tccutil reset AppleEvents com.infinition.Dood'."
+          }
+          cont.resume(returning: outDict)
         } catch {
           cont.resume(returning: ["ok": false, "error": error.localizedDescription])
         }

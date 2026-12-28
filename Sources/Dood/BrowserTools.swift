@@ -286,13 +286,32 @@ enum BrowserTools {
 
     case "resize":
       let preset = (args["preset"] as? String ?? "").lowercased()
-      let dims: (w: Int, h: Int, mobile: Bool)
+      if preset == "desktop" {
+        _ = await BrowserBridge.shared.send(
+          action: "cdp",
+          params: ["method": "Emulation.clearDeviceMetricsOverride", "params": [:], "doodName": doodName])
+        _ = await BrowserBridge.shared.send(
+          action: "cdp",
+          params: [
+            "method": "Emulation.setTouchEmulationEnabled",
+            "params": ["enabled": false, "maxTouchPoints": 0],
+            "doodName": doodName,
+          ])
+        if useGlow {
+          await ensureVisualOverlay(doodName: doodName, accent: accent, speed: speed)
+          await pushHudLog("resize desktop")
+        }
+        return await attachSteering([
+          "ok": true, "action": "resize", "preset": "desktop", "mobile": false, "cleared_override": true,
+        ])
+      }
+      let dims: (w: Int, h: Int, mobile: Bool, dpr: Double)
       switch preset {
-      case "mobile": dims = (390, 844, true)
-      case "tablet": dims = (820, 1180, true)
-      case "desktop": dims = (1440, 900, false)
+      case "mobile": dims = (390, 844, true, 2.0)
+      case "tablet": dims = (820, 1180, true, 2.0)
       case "":
-        dims = (intArg(args["width"]) ?? 0, intArg(args["height"]) ?? 0, args["mobile"] as? Bool ?? false)
+        let isMob = args["mobile"] as? Bool ?? false
+        dims = (intArg(args["width"]) ?? 0, intArg(args["height"]) ?? 0, isMob, isMob ? 2.0 : 1.0)
       default:
         return ["ok": false, "error": "Unknown preset '\(preset)'. Use mobile, tablet, desktop or width/height."]
       }
@@ -303,10 +322,24 @@ enum BrowserTools {
         action: "cdp",
         params: [
           "method": "Emulation.setDeviceMetricsOverride",
-          "params": ["width": dims.w, "height": dims.h, "deviceScaleFactor": 0, "mobile": dims.mobile],
+          "params": [
+            "width": dims.w,
+            "height": dims.h,
+            "screenWidth": dims.w,
+            "screenHeight": dims.h,
+            "deviceScaleFactor": dims.dpr,
+            "mobile": dims.mobile,
+          ],
           "doodName": doodName,
         ])
       guard res["ok"] as? Bool == true else { return res }
+      _ = await BrowserBridge.shared.send(
+        action: "cdp",
+        params: [
+          "method": "Emulation.setTouchEmulationEnabled",
+          "params": ["enabled": dims.mobile, "maxTouchPoints": dims.mobile ? 5 : 0],
+          "doodName": doodName,
+        ])
       if useGlow {
         await ensureVisualOverlay(doodName: doodName, accent: accent, speed: speed)
         await pushHudLog("resize \(dims.w)x\(dims.h)")
@@ -425,7 +458,7 @@ enum BrowserTools {
         await ensureVisualOverlay(doodName: doodName, accent: accent, speed: speed)
         await pushHudLog("eval script")
       }
-      let wrapped = "(async () => {\n\(script)\n})()"
+      let wrapped = Self.wrapEvalScript(script)
       let res = await BrowserBridge.shared.send(
         action: "eval", params: ["script": wrapped, "doodName": doodName])
       guard res["ok"] as? Bool == true else { return res }
@@ -546,6 +579,19 @@ enum BrowserTools {
     if let d = value as? Double { return Int(d) }
     if let s = value as? String { return Int(s) }
     return nil
+  }
+
+  static func wrapEvalScript(_ raw: String) -> String {
+    let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    let isStatement =
+      s.contains("\n") || s.contains(";")
+      || s.range(
+        of: #"\b(return|const|let|var|if|for|while|switch|try|throw|function|class)\b"#,
+        options: .regularExpression) != nil
+    if !isStatement {
+      return "(async () => (\n\(s)\n))()"
+    }
+    return "(async () => {\n\(s)\n})()"
   }
 
   static func accentHex(for colorIndex: Int?) -> String {
