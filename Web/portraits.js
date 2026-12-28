@@ -19,7 +19,7 @@ function portraitActivity(bot) {
 }
 function refreshPortraits() {
   const states = new Map(state.bots.map((bot) => [bot.id, portraitActivity(bot)]))
-  for (const node of document.querySelectorAll('.avatar')) {
+  for (const node of document.querySelectorAll('.avatar[data-bot]')) {
     const id = node.dataset.bot
     const mode = states.get(id)
     node.dataset.status = mode

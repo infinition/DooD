@@ -1,0 +1,306 @@
+.inbox .ownerButton {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 5px;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 14px;
+  justify-content: flex-start;
+}
+.ownerButton > span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ownerButton .ownerFace {
+  width: 34px;
+  height: 34px;
+}
+.ownerFace b,
+.ownerFace img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ownerFace b {
+  display: grid;
+  place-items: center;
+  background: #282828;
+  color: #e2e2e2;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+  font: 500 13px system-ui;
+}
+.ownerRow {
+  justify-content: flex-end;
+  align-self: stretch;
+}
+.ownerRow .line.mine {
+  align-self: flex-start;
+  min-width: 0;
+}
+.ownerRow .ownerFace {
+  order: 2;
+}
+.ownerSheet.sessionSheet {
+  width: min(498px, 94vw);
+  padding: 18px 22px 14px;
+  background: #181818;
+}
+.ownerSheet.sessionSheet header {
+  background: none;
+  height: auto;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.ownerSheet.sessionSheet header strong {
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.ownerTabs,
+.faceModes {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #0e0e0e;
+}
+.ownerTabs button,
+.ownerSheet .ownerForm .faceModes button {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  color: #b9b9b9;
+  border-radius: 9px;
+  padding: 6px;
+  min-height: 30px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ownerSheet [aria-pressed='true']:is(.ownerTabs button, .ownerForm .faceModes button) {
+  background: #333;
+  color: #fff;
+}
+.ownerSheet .ownerForm {
+  display: block;
+}
+.ownerForm > [data-panel] {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.ownerForm [hidden] {
+  display: none;
+}
+.ownerTop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 12px 0;
+}
+.ownerPreview {
+  flex: none;
+}
+.ownerSheet .ownerPreview .ownerFace {
+  width: 86px;
+  height: 86px;
+}
+.ownerPreview .ownerFace b {
+  font-size: 28px;
+}
+.ownerPreview .ownerFace .icon {
+  width: 36px;
+  height: 36px;
+}
+.ownerControls {
+  min-width: 0;
+  flex: 1;
+}
+.ownerControls .faceModes {
+  margin-top: 9px;
+}
+.ownerGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px 0;
+}
+.ownerGrid .wide {
+  grid-column: 1/-1;
+}
+.ownerField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #ccc;
+  min-width: 0;
+}
+.ownerForm .ownerField :is(input, textarea, select) {
+  width: 100%;
+  color: #fff;
+  padding: 9px 11px;
+  font-size: 14px;
+  background: #242424;
+  border-radius: 10px;
+}
+.ownerForm .ownerField textarea {
+  min-height: 54px;
+  line-height: 1.4;
+  resize: vertical;
+  max-height: 24dvh;
+}
+.ownerForm .ownerField :is(input, textarea, select):focus {
+  outline: 1px solid #bce790;
+  outline-offset: 1px;
+}
+.ownerForm .faceChoices > div {
+  display: flex;
+  gap: 3px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.ownerForm .faceChoices button {
+  min-width: 0;
+  flex: 1;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 1px;
+  border-radius: 50%;
+  background: #232323;
+  border: 1px solid transparent;
+}
+.ownerForm .faceChoices svg {
+  width: 100%;
+  height: 100%;
+}
+.ownerForm .faceChoices .ownerTint {
+  max-width: 28px;
+  background: transparent;
+}
+.ownerForm .faceChoices button[aria-pressed='true'] {
+  border-color: #d1f6ae;
+  background: #36452a;
+}
+.ownerForm .faceChoices button:hover {
+  background: #444;
+}
+.ownerForm .faceChoices {
+  margin-bottom: 14px;
+}
+.ownerForm [role='alert'] {
+  color: #ffa392;
+}
+.ownerFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  position: sticky;
+  bottom: -15px;
+  background: #181818;
+  padding: 12px 0 8px;
+  border-top: 1px solid #ffffff14;
+  margin-top: 12px;
+  z-index: 1;
+}
+.ownerFoot button,
+.ownerShare button {
+  border-radius: 22px;
+  font-weight: 500;
+}
+.ownerForm .ownerDelete,
+.ownerForm .ownerClear {
+  background: none;
+  color: #ccc;
+  padding: 6px;
+  max-width: none;
+  font-size: 13px;
+}
+.ownerForm .ownerDelete:hover,
+.ownerForm .ownerClear:hover {
+  color: #ff9b90;
+}
+.ownerForm [data-panel='sharing'] .ownerField {
+  margin: 14px 0;
+}
+.ownerAudience {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff08;
+  padding: 10px;
+  border-radius: 12px;
+}
+.ownerAudience .avatar {
+  width: 32px;
+  height: 32px;
+}
+.ownerCheck {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #ffffff10;
+  font-size: 14px;
+  padding: 12px 6px;
+  cursor: pointer;
+}
+.ownerCheck span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ownerCheck small {
+  white-space: pre-line;
+}
+.ownerSheet .ownerForm .ownerCheck input {
+  flex: none;
+  accent-color: #c5ed97;
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 760px) {
+  .sidebarFoot {
+    flex: none;
+    border: none;
+    padding: 0;
+    gap: 1px;
+  }
+  .sidebarFoot .ownerButton {
+    flex: none;
+    width: 39px;
+    padding: 3px;
+  }
+  .ownerButton > span:last-child {
+    display: none;
+  }
+}
+@media (max-width: 490px) {
+  .ownerSheet.sessionSheet {
+    padding: 14px;
+  }
+  .ownerTop {
+    gap: 10px;
+  }
+  .ownerSheet .ownerPreview .ownerFace {
+    width: 60px;
+    height: 60px;
+  }
+  .ownerSheet .ownerForm .faceModes button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .ownerGrid {
+    gap: 10px;
+  }
+  .ownerForm .ownerField :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .ownerFoot {
+    bottom: -14px;
+  }
+}

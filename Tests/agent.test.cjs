@@ -93,6 +93,7 @@ function sandbox(llmHandler) {
   runInNewContext(readFileSync(resolve(__dirname, "../Web/sessions.js"), "utf8"), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/continuity.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/documents.js'), 'utf8'), ctx)
+  runInNewContext(readFileSync(resolve(__dirname, '../Web/identity.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/agent.js'), 'utf8'), ctx)
   ctx.window.onKeyStatus(true)
   return { ctx, state, posted, visits }
@@ -904,3 +905,25 @@ test('incoming edge state preserves a streaming answer and queues later requests
   assert.ok(merged)
 })
 
+
+test('profile fields require a grant per recipient and current provider, never in groups, delegated work or missions',async()=>{
+  const models=[]
+  const {ctx,state}=sandbox(req=>{models.push(JSON.stringify(req));return {text:'ok'}})
+  const bot=state.bots[0],threadObj=state.threads.ooze
+  const talk=async(opts={})=>{
+    await ctx.runDoodTurn({bot,threadKey:'ooze',threadObj,run:{requestIds:new Set()},...opts})
+    const request=models.at(-1)
+    assert.doesNotMatch(request,/NEVERSHARE|PHOTOIMAGE/)
+    return request
+  }
+  state.owner={name:'NICKUSER',photo:'PHOTOIMAGE',email:'NEVERSHARE',grants:{}}
+  assert.doesNotMatch(await talk(),/NICKUSER/)
+  state.owner.grants.ooze={audience:ctx.ownerAudience(bot),fields:['name','photo']}
+  assert.match(await talk(),/NICKUSER/)
+  assert.doesNotMatch(await talk({groupIds:['ooze','brainy']}),/NICKUSER/)
+  assert.doesNotMatch(await talk({delegated:true}),/NICKUSER/)
+  assert.doesNotMatch(await talk({missionText:'review'}),/NICKUSER/)
+  assert.doesNotMatch(await talk({bot:state.bots[1],threadKey:'brainy'}),/NICKUSER/)
+  bot.model='another-model'
+  assert.doesNotMatch(await talk(),/NICKUSER/)
+})

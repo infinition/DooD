@@ -395,6 +395,27 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       {
         NSWorkspace.shared.open(url)
       }
+    case "ownerPhoto":
+      guard capture == nil, message.webView === main else { return }
+      let picker = NSOpenPanel()
+      picker.allowedContentTypes = [.png, .jpeg, .heic, .webP, .tiff]
+      picker.allowsMultipleSelection = false
+      picker.canChooseDirectories = false
+      picker.beginSheetModal(for: window) { [weak self] answer in
+        let url = answer == .OK ? picker.url : nil
+        Task { @MainActor in
+          let preview = await Task.detached(priority: .userInitiated) {
+            url.flatMap(OwnerPhoto.preview)
+          }.value
+          let result: [String: Any] = ["photo": preview ?? "", "cancelled": url == nil]
+          let payload: [String: Any] = ["id": value, "result": result]
+          if let data = try? JSONSerialization.data(withJSONObject: payload),
+            let str = String(data: data, encoding: .utf8) {
+            self?.main.callAsyncJavaScript(
+              "window.onToolResult?.(val)", arguments: ["val": str], in: nil, in: .page)
+          }
+        }
+      }
     case "documents":
       guard capture == nil, let target = message.webView,
         let request = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],

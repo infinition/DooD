@@ -2,6 +2,7 @@
 const $ = (s) => document.querySelector(s)
 const app = $('#app')
 const icons = {
+  person: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21a8 6 0 0 1 16 0',
   selectShape: 'M4 3l16 10-7 1-4 7Z',
   free: 'M3 21l5-1L21 7l-4-4L4 16ZM14 6l4 4',
   stick: 'M4 20L20 4',
@@ -546,6 +547,7 @@ function meet() {
      ? historyLog
          .map((entry) => {
            const sender = entry.id ? byID(entry.id) : null
+           if (entry.mine) return ownerRow(`<div class="line mine"><div class="lineHead"><small>${esc(state.owner?.name||t('me'))} · ${esc(formatTime(entry.at))}</small></div><div class="mdBody">${formatBody(entry.text)}</div></div>`,entry.at)
            return `<div class="answerRow">${sender ? thumbnail(sender) : ''}<div class="line ${entry.mine ? 'mine' : ''}"><div class="lineHead"><small>${esc(entry.name || t('me'))}${entry.at ? ' · ' + esc(formatTime(entry.at)) : ''}</small>${formatMeta(entry)}</div><div class="mdBody">${formatBody(entry.text)}</div></div></div>`
          })
          .join('')
@@ -702,6 +704,8 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if(key==='myProfile')return openOwnerProfile()
+  if(key.startsWith('shareOwner:'))return openOwnerProfile(key.slice(11))
   if(key==='threadMemory')return openThreadMemory()
   if(key==='doodImport')return post('importDood')
   if(key==='doodExport')return exportDood()

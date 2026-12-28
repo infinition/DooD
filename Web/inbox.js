@@ -157,7 +157,7 @@ function inbox() {
  <label class="findChat">${icon('search')}<input type="search" id="searchBot" placeholder="${t('findChat')}" value="${esc(searchText)}"></label>
  ${archivedCount ? `<div class="archiveBar">${btn('toggleArchived', icon('archive') + `<span>${t(showArchived ? 'backToActive' : 'archivedChats')} (${archivedCount})</span>`, 'archivedChats', 'archiveToggle ' + (showArchived ? 'active' : ''))}</div>` : ''}
  <div class="peopleStrip">${people}</div>
- <div class="sidebarFoot">${btn('team', icon('group') + '<span>' + t('group') + '</span>', 'group', 'teamButton')}${btn('settings', icon('settings'), 'settings', 'square sidebarSettings')}</div></section>
+ <div class="sidebarFoot">${isEdge?'':ownerButton()}${btn('team', icon('group'), 'group', 'square')}${btn('settings', icon('settings'), 'settings', 'square sidebarSettings')}</div></section>
  <section class="thread">
  <div class="threadHead">${btn('plan', thumbnail(primaryBot) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
@@ -307,6 +307,7 @@ function profile(tasks, watchersHTML = '') {
  <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
  <h3>${esc(compactName(recipients))}</h3>
  <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
+ ${detailView==='memory' && bots.length===1 && !isEdge ? btn('shareOwner:'+bots[0].id,icon('person')+t('ownerAccess'),'ownerAccess','roomLink'):''}
  ${detailView==='library' && bots.length===1 && bridge && !isEdge ? btn('documents',icon('plan')+t('docTitle'),'docTitle','roomLink'):''}
  ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : 'pods')}</h4>${list}${singleCaps}`}
  ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML || '<small>' + t('noWatchers') + '</small>'}` : ''}
@@ -464,12 +465,12 @@ function refreshInbox() {
             const m = state.tasks.find((m) => m.id === line.task)
             const sender = byID(line.from)
             const streamAttr = line.stream ? ` data-stream="${esc(line.stream)}"` : ''
-            const who = line.mine ? t('me') : sender?.name || t('brand')
+            const who = line.mine ? (state.owner?.name||t('me')) : sender?.name || t('brand')
             const peerCls = line.peerIncoming ? ' peerIncoming' : ''
             const bubble = `<div class="line ${line.mine ? 'mine' : ''}${peerCls}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small>${formatMeta(line)}</div><div class="mdBody">${formatBody(line.text)}</div>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
             return (
               divider +
-              (sender && !line.mine
+              (line.mine ? ownerRow(bubble,line.at) : sender
                 ? `<div class="answerRow" data-at="${line.at}">${thumbnail(sender)}${bubble}</div>`
                 : bubble)
             )

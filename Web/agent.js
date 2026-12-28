@@ -2362,7 +2362,8 @@ async function performTurn({
     }
   }
   if(run.cancelled)return ''
-  const combinedExtra = [memoryMode, savedNote, memoryNote, extraNote,documentNote].filter(Boolean).join('\n\n')
+  const ownerNote = sharedOwner(bot,privateTurn && !hop,missionText)
+  const combinedExtra = [memoryMode, savedNote, memoryNote, extraNote,documentNote,ownerNote].filter(Boolean).join('\n\n')
   let history = threadObj
   if (chatRequest?.text && chatRequest.created) {
     const match = threadObj.lines.find(l=>l.mine && l.at===chatRequest.created && l.text===chatRequest.text)
@@ -2425,7 +2426,7 @@ async function performTurn({
           pushActivityLine(threadObj, threadKey, t('contextShortened'))
           continue
         }
-        const fb = !usedFallback && !hasLibrary ? resolveFallbackProvider(resolved) : null
+        const fb = !usedFallback && !hasLibrary && !ownerNote ? resolveFallbackProvider(resolved) : null
         if (!fb) throw err
         usedFallback = true
         resolved = fb
