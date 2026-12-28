@@ -94,7 +94,11 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     if capture == nil {
       window.setFrameAutosaveName("studio")
       setupStatusItem()
-      Task { await DocumentLibrary.shared.restore() }
+      Task { [weak self] in
+        await DocumentLibrary.shared.restore { [weak self] in
+          self?.main.evaluateJavaScript("window.dispatchEvent(new Event('documentsChanged'))")
+        }
+      }
       DispatchQueue.global(qos: .utility).async {
         _ = MemoryStore.shared.consolidate()
         _ = CheckpointStore.shared.prune()
@@ -139,6 +143,13 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) { view.reload() }
 
   func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+    Task { @MainActor in
+      let granted = capture == nil ? await DocumentLibrary.shared.grantedBots() : nil
+      boot(view, granted: granted)
+    }
+  }
+
+  private func boot(_ view: WKWebView, granted: [String]?) {
     let skillsList: [[String: String]] =
       capture == nil
       ? SkillStore.list().map { ["slug": $0.slug, "name": $0.name, "description": $0.description] }
@@ -157,6 +168,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           "hasKey": capture == nil && KeychainStore.hasKey(),
           "authStatus": authSnapshot,
           "skills": skillsList,
+          "libraryBots": granted as Any? ?? NSNull(),
         ] as [String: Any]
       ], in: nil, in: .page
     ) { [weak self] result in
@@ -172,13 +184,27 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
 
   private func snapshot() {
-    let pages = ["home", "pods", "forge", "chat", "meet", "timeline"]
+    let pages = ["home", "pods", "forge", "chat", "meet", "timeline", "profile", "nimbo"]
     guard let capture, shot < pages.count else {
       NSApp.terminate(nil)
       return
     }
     let name = pages[shot]
-    main.evaluateJavaScript("window.pageTo('\(name)')")
+    switch name {
+    case "profile":
+      main.evaluateJavaScript("""
+        state.owner={mode:'dood',design:4,tint:7,name:'Lio'}
+        window.pageTo('chat')
+        openOwnerProfile()
+        """)
+    case "nimbo":
+      main.evaluateJavaScript("""
+        document.querySelector('.ownerSheet')?.close()
+        nimbo.open(current())
+        """)
+    default:
+      main.evaluateJavaScript("window.pageTo('\(name)')")
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { [self] in
       main.takeSnapshot(with: nil) { [self] image, _ in
         if let data = image?.tiffRepresentation, let rep = NSBitmapImageRep(data: data) {

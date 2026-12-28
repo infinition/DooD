@@ -17,6 +17,10 @@ final class LocaleTests: XCTestCase {
       for plural in ["One", "Other"] {
         XCTAssertTrue(dict["count" + plural]?.contains("{n}") == true)
       }
+      for (place,count) in ["lab":5,"station":5,"port":5,"garden":5,"shared":9,"room":6] {
+        for i in 0..<count { XCTAssertNotNil(dict["nimboStory_"+place+String(i)]) }
+      }
+      for key in ["pet","kitchen","sport","stars"] { XCTAssertNotNil(dict["nimboStory_"+key]) }
       for i in 0..<27 { XCTAssertNotNil(dict["use\(i)"]) }
     }
     for file in [

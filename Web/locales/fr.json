@@ -829,7 +829,7 @@
   "docPrivacy": "Recherche dans les discussions privées. Les réponses et noms de sources restent dans le fil. L’actualisation automatique s’applique à tous les Doods qui ont accès au même dossier.",
   "docError": "Accès impossible ou index incomplet. Vérifie le dossier et ses permissions.",
   "docModel": "Choisir le modèle local",
-  "docRunning": "Indexation en cours · {n} fichiers examinés",
+  "docRunning": "Indexation · Fichiers examinés {n}",
   "docStats": "Fichiers {files} · Passages {parts} · Vecteurs {vectors}",
   "docSkipped": "Ignorés {n}",
   "docUpdate": "Actualiser",
@@ -921,5 +921,6 @@
   "nimboStory_room5": "À la cantine de nuit de Nimbo, le café arrive avant la commande. Il sait.",
   "docSync": "Actualiser ce dossier dès qu’il change",
   "ownerTab_about": "À propos",
-  "ownerAbout": "Ces détails sont privés. Pour les partager avec un Dood, sélectionne-les dans Partage."
+  "ownerAbout": "Ces détails sont privés. Pour les partager avec un Dood, sélectionne-les dans Partage.",
+  "docProcessing": "Passages traités {current}/{total}"
 }

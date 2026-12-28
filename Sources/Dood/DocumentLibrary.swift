@@ -12,7 +12,7 @@ actor DocumentLibrary {
   private var fullScan = Set<Int>()
   private var reports = [Int: Report]()
   private struct Report {
-    var read = 0, skipped = 0, failed = false
+    var read = 0, skipped = 0, failed = false, processed = 0, total = 0
     var counts = [String: Int]()
   }
   init(
@@ -28,7 +28,13 @@ actor DocumentLibrary {
     index = db
     return db
   }
-  func restore() {
+  func grantedBots() -> [String]? {
+    guard FileManager.default.fileExists(atPath: location.path) else { return [] }
+    return try? database().grantedBots()
+  }
+  private var onFolderChange: (@MainActor @Sendable () -> Void)?
+  func restore(onFolderChange: (@MainActor @Sendable () -> Void)? = nil) {
+    self.onFolderChange = onFolderChange
     guard FileManager.default.fileExists(atPath: location.path),
       let folders = try? database().automaticFolders()
     else { return }
@@ -76,7 +82,10 @@ actor DocumentLibrary {
     guard streams[id] != nil, jobs[id] == nil else { return }
     let paths = pending.removeValue(forKey: id)
     let full = fullScan.remove(id) != nil
-    if full || paths != nil { start(id, folder, paths: full ? nil : paths) }
+    if full || paths != nil {
+      start(id, folder, paths: full ? nil : paths)
+      if let onFolderChange { Task { @MainActor in onFolderChange() } }
+    }
   }
   func request(bot: String, action: String, root: Int = 0, url: URL? = nil, text: String = "") async
     -> [String: Any]
@@ -134,6 +143,7 @@ actor DocumentLibrary {
         list.append([
           "automatic": streams[id] != nil, "id": id, "name": folder.lastPathComponent,
           "running": jobs[id] != nil, "read": info.read,
+          "processed": info.processed, "total": info.total,
           "skipped": info.skipped, "failed": info.failed, "counts": info.counts,
         ])
       }
@@ -217,7 +227,27 @@ actor DocumentLibrary {
     try Task.checkCancellation()
     guard stamp == DocumentIndex.stamp(file), ToolAccess.inside(file, root: folder) else { return }
     if parts.isEmpty { reports[id]?.skipped += 1 }
-    try database().replace(id, path: relative, stamp: stamp, parts: parts)
+    let db = try database()
+    // Keep searches and revocations responsive while embedding a long document.
+    var vectors = [DocumentIndex.Vector?]()
+    vectors.reserveCapacity(parts.count)
+    reports[id]?.total = parts.count
+    defer {
+      reports[id]?.processed = 0
+      reports[id]?.total = 0
+    }
+    for part in parts {
+      try Task.checkCancellation()
+      vectors.append(autoreleasepool { db.encode(part) })
+      if vectors.count.isMultiple(of: 3) {
+        reports[id]?.processed = vectors.count
+        await Task.yield()
+      }
+    }
+    try Task.checkCancellation()
+    guard stamp == DocumentIndex.stamp(file), ToolAccess.inside(file, root: folder) else { return }
+    try db.replace(id, path: relative, stamp: stamp, parts: parts, encoded: vectors)
+    reports[id]?.counts = [:]
     await Task.yield()
   }
   private func scan(_ id: Int, _ folder: URL, _ model: URL?) async throws {

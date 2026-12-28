@@ -1304,9 +1304,18 @@ details.activityGroup.live .agDot {
 }
 .capHead {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: normal;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+}
+.capHead .capLabel {
+  flex: none;
+  white-space: nowrap;
+}
+.capHead .capMiniOps {
+  margin-left: auto;
 }
 .capLabel {
   font-size: 11px;
@@ -2040,7 +2049,7 @@ details.activityPill.handoffLine summary:hover {
 .docBody form{margin:0}
 .docBody :is(label,summary),.watchForm label{font-size:13px;line-height:1.55}
 .docBody label{display:flex;gap:9px;align-items:flex-start}
-.docBody label input{flex:none;accent-color:#c5ed97}
+.docBody label input[type=checkbox]{flex:none;width:16px;height:16px;min-height:0;margin:2px 0;padding:0;accent-color:#c5ed97}
 .docBody [role=alert],.watchForm [role=alert]{color:#ffb1a3}
 .docBody :is(.docList,.docResults,[role=alert]):empty{display:none}
 .docSources{margin:10px 0}

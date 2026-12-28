@@ -1,3 +1,4 @@
+import NaturalLanguage
 import PDFKit
 import XCTest
 
@@ -130,8 +131,17 @@ final class DocumentTests: XCTestCase {
     XCTAssertEqual(enabled["automatic"] as? Bool, true)
     try await expectFiles(0)
     let file = sub.appendingPathComponent("nested.txt")
-    try "fixture QX496".write(to: file, atomically: true, encoding: .utf8)
+    try "La facture QX496 couvre les repas du mois de juillet.".write(
+      to: file, atomically: true, encoding: .utf8)
     try await expectFiles(1)
+    let grants = await library.grantedBots()
+    XCTAssertEqual(grants, ["a"])
+    let hit = await library.request(bot: "a", action: "search", text: "QX496")
+    XCTAssertEqual((hit["hits"] as? [[String: Any]])?.first?["name"] as? String, "nested.txt")
+    if NLEmbedding.sentenceEmbedding(for: .french) != nil {
+      let status = try await folder("status")
+      XCTAssertEqual((status["counts"] as? [String: Int])?["vectors"], 1)
+    }
     try FileManager.default.removeItem(at: file)
     try await expectFiles(0)
     library = DocumentLibrary(location: index)

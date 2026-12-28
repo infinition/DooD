@@ -77,7 +77,14 @@ async function openDocuments(bot) {
     }
   let timer,
     seq = 0
-  dialog.addEventListener('close', () => clearTimeout(timer))
+  const onChange = () => {
+    if (dialog.open && !dialog.querySelector('[data-sync]:disabled')) update()
+  }
+  window.addEventListener('documentsChanged', onChange)
+  dialog.addEventListener('close', () => {
+    clearTimeout(timer)
+    window.removeEventListener('documentsChanged', onChange)
+  })
   async function update(operation = 'status', id = 0) {
     clearTimeout(timer)
     const ticket = ++seq
@@ -101,7 +108,8 @@ async function openDocuments(bot) {
     el('.docList').innerHTML = folders
       .map((f) => {
         const stats = f.running
-          ? t('docRunning').replace('{n}', n(f.read))
+          ? t('docRunning').replace('{n}', n(f.read)) +
+            (f.total ? ' · ' + t('docProcessing').replace('{current}', n(f.processed)).replace('{total}', n(f.total)) : '')
           : t('docStats')
               .replace('{files}', n(f.counts.files))
               .replace('{parts}', n(f.counts.parts))

@@ -165,6 +165,17 @@ window.boot = (args) => {
     })
   }
   migrate()
+  let libraryChanged = false
+  if (Array.isArray(args.libraryBots)) {
+    const grants = new Set(args.libraryBots)
+    for (const bot of state.bots) {
+      const allowed = grants.has(bot.id)
+      if (Boolean(bot.libraryRoot) === allowed) continue
+      bot.libraryRoot = allowed
+      delete bot.documentConsent
+      libraryChanged = true
+    }
+  }
   state.edge ??= true
   state.leftEdge ??= false
   state.eyesOnly ??= false
@@ -181,7 +192,7 @@ window.boot = (args) => {
     window.syncPet(JSON.stringify(state))
     return
   }
-  if (recoverMissions() || (state.version === 2 && (!args.state || !args.state.includes('"version":2')))) save()
+  if (recoverMissions() || libraryChanged || (state.version === 2 && (!args.state || !args.state.includes('"version":2')))) save()
   else {
     planNext()
     if (typeof syncWatchersNative === 'function') syncWatchersNative()

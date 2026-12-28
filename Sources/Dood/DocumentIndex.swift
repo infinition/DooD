@@ -119,6 +119,11 @@ final class DocumentIndex {
     }
     return id
   }
+  func grantedBots() throws -> [String] {
+    var ids = [String]()
+    try query("SELECT DISTINCT bot FROM access ORDER BY bot") { ids.append(str($0, 0)) }
+    return ids
+  }
   func automaticFolders() throws -> [Int: URL] {
     var roots = [Int: URL]()
     try query("SELECT id,path FROM roots JOIN automatic ON root=id") {
@@ -176,7 +181,21 @@ final class DocumentIndex {
     guard length > 0 else { return nil }
     return v.map { Float($0 / length) }
   }
-  func replace(_ root: Int, path: String, stamp: String, parts: [Passage]) throws {
+  struct Vector {
+    let model: String
+    let bytes: Data
+  }
+  func encode(_ item: Passage) -> Vector? {
+    guard !models.isEmpty else { return nil }
+    let language = NLLanguageRecognizer.dominantLanguage(for: item.text) == .english ? "en" : "fr"
+    guard let model = models[language], let vec = unit(model, item.text) else { return nil }
+    return Vector(model: language + String(model.revision), bytes: vec.withUnsafeBytes { Data($0) })
+  }
+  func replace(
+    _ root: Int, path: String, stamp: String, parts: [Passage], encoded: [Vector?]? = nil
+  ) throws {
+    let vectors = encoded ?? parts.map(encode)
+    guard vectors.count == parts.count else { throw IndexError.invalid }
     try transaction {
       try query("DELETE FROM docs WHERE root=? AND path=?", [root, path])
       guard !parts.isEmpty else { return }
@@ -191,13 +210,9 @@ final class DocumentIndex {
         try query(
           "INSERT INTO terms(rowid,name,body) VALUES(?,?,?)",
           [part, (path as NSString).lastPathComponent, item.text])
-        if models.isEmpty { continue }
-        let language =
-          NLLanguageRecognizer.dominantLanguage(for: item.text) == .english ? "en" : "fr"
-        if let model = models[language], let vec = unit(model, item.text) {
+        if let vector = vectors[ord] {
           try query(
-            "INSERT INTO vectors VALUES(?,?,?,?)",
-            [part, root, language + String(model.revision), vec.withUnsafeBytes { Data($0) }])
+            "INSERT INTO vectors VALUES(?,?,?,?)", [part, root, vector.model, vector.bytes])
         }
       }
     }

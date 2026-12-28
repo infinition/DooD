@@ -829,7 +829,7 @@
   "docPrivacy": "Search works in private chats. Answers and source names stay in the thread. Automatic updates apply to all Doods with access to the same folder.",
   "docError": "Unavailable or incomplete index. Check the folder and permissions.",
   "docModel": "Select local model",
-  "docRunning": "Indexing · files checked {n}",
+  "docRunning": "Indexing · Files checked {n}",
   "docStats": "Files {files} · Passages {parts} · Vectors {vectors}",
   "docSkipped": "Skipped {n}",
   "docUpdate": "Refresh",
@@ -921,5 +921,6 @@
   "nimboStory_room5": "At Nimbo’s all-night diner, the coffee arrives before you order it. It knows.",
   "docSync": "Refresh this folder when it changes",
   "ownerTab_about": "About me",
-  "ownerAbout": "These details are private. Choose fields under Sharing to share them with a Dood."
+  "ownerAbout": "These details are private. Choose fields under Sharing to share them with a Dood.",
+  "docProcessing": "Passages processed {current}/{total}"
 }
