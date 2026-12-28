@@ -866,6 +866,10 @@ body.paused.widgetMode *::before,
 body.paused.widgetMode *::after {
   animation: none !important;
 }
+.widgetMode #stage,
+.widgetMode #stage * {
+  pointer-events: none !important;
+}
 .widgetMode .widgetFrame:not(.locked) #stage {
   cursor: grab;
 }

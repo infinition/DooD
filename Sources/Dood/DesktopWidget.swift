@@ -79,6 +79,10 @@ struct DesktopWidgetPlacement {
 }
 
 private final class DesktopTerrariumPanel: NSPanel {
+  var isWidgetLocked = false
+  var onNativeDrag: (() -> Void)?
+  var onNativeResize: ((String) -> Void)?
+
   init(contentRect: NSRect) {
     super.init(
       contentRect: contentRect,
@@ -115,6 +119,71 @@ private final class DesktopTerrariumPanel: NSPanel {
       let desktopIconLevel = Int(CGWindowLevelForKey(.desktopIconWindow))
       level = NSWindow.Level(rawValue: desktopIconLevel + 1)
     }
+  }
+
+  private func resizeEdge(at pt: NSPoint) -> String {
+    let w = frame.width
+    let h = frame.height
+    let corner: CGFloat = 20
+    let border: CGFloat = 10
+    if pt.x <= corner && pt.y <= corner { return "bl" }
+    if pt.x >= w - corner && pt.y <= corner { return "br" }
+    if pt.x <= corner && pt.y >= h - corner { return "tl" }
+    if pt.x >= w - corner && pt.y >= h - corner { return "tr" }
+    if pt.x <= border { return "l" }
+    if pt.x >= w - border { return "r" }
+    if pt.y <= border { return "b" }
+    if pt.y >= h - border { return "t" }
+    return ""
+  }
+
+  private func isInHudButtons(_ pt: NSPoint) -> Bool {
+    pt.y >= frame.height - 44 && pt.y <= frame.height - 8 && pt.x >= 10 && pt.x <= frame.width - 10
+  }
+
+  private func updateCursor(for pt: NSPoint) {
+    guard !isWidgetLocked else {
+      NSCursor.arrow.set()
+      return
+    }
+    let edge = resizeEdge(at: pt)
+    switch edge {
+    case "l", "r":
+      NSCursor.resizeLeftRight.set()
+    case "t", "b":
+      NSCursor.resizeUpDown.set()
+    case "tl", "br", "tr", "bl":
+      NSCursor.crosshair.set()
+    default:
+      if isInHudButtons(pt) {
+        NSCursor.arrow.set()
+      } else {
+        NSCursor.openHand.set()
+      }
+    }
+  }
+
+  override func sendEvent(_ event: NSEvent) {
+    if event.type == .mouseMoved {
+      updateCursor(for: event.locationInWindow)
+      super.sendEvent(event)
+      return
+    }
+    if event.type == .leftMouseDown, !isWidgetLocked {
+      let pt = event.locationInWindow
+      let edge = resizeEdge(at: pt)
+      if !edge.isEmpty {
+        onNativeResize?(edge)
+        return
+      }
+      if !isInHudButtons(pt) {
+        NSCursor.closedHand.set()
+        onNativeDrag?()
+        updateCursor(for: mouseLocationOutsideOfEventStream)
+        return
+      }
+    }
+    super.sendEvent(event)
   }
 }
 
@@ -245,23 +314,17 @@ final class DesktopWidgetController {
     let screens = NSScreen.screens
     var moved = false
 
-    panel.trackEvents(
+    while let event = NSApp.nextEvent(
       matching: [.leftMouseDragged, .leftMouseUp],
-      timeout: 30,
-      mode: .eventTracking
-    ) { event, stop in
-      guard let event else {
-        stop.pointee = true
-        return
-      }
-      if event.type == .leftMouseUp {
-        stop.pointee = true
-        return
-      }
+      until: Date().addingTimeInterval(30),
+      inMode: .eventTracking,
+      dequeue: true
+    ) {
+      if event.type == .leftMouseUp { break }
       let cur = NSEvent.mouseLocation
       let dx = cur.x - startMouse.x
       let dy = cur.y - startMouse.y
-      if !moved && hypot(dx, dy) < 2 { return }
+      if !moved && hypot(dx, dy) < 2 { continue }
       moved = true
       let next = NSPoint(x: startOrigin.x + dx, y: startOrigin.y + dy)
       let probe = CGRect(origin: next, size: panel.frame.size)
@@ -300,19 +363,13 @@ final class DesktopWidgetController {
     let startFrame = panel.frame
     let targetScreen = screenContaining(startFrame)
 
-    panel.trackEvents(
+    while let event = NSApp.nextEvent(
       matching: [.leftMouseDragged, .leftMouseUp],
-      timeout: 30,
-      mode: .eventTracking
-    ) { event, stop in
-      guard let event else {
-        stop.pointee = true
-        return
-      }
-      if event.type == .leftMouseUp {
-        stop.pointee = true
-        return
-      }
+      until: Date().addingTimeInterval(30),
+      inMode: .eventTracking,
+      dequeue: true
+    ) {
+      if event.type == .leftMouseUp { break }
       let cur = NSEvent.mouseLocation
       let dx = cur.x - startMouse.x
       let dy = cur.y - startMouse.y
@@ -405,6 +462,7 @@ final class DesktopWidgetController {
     let frame = NSRect(origin: origin, size: dims)
 
     if let panel {
+      panel.isWidgetLocked = locked
       panel.applyLayer(floating: floating)
       if abs(panel.frame.width - frame.width) > 0.5 || abs(panel.frame.height - frame.height) > 0.5 {
         panel.setFrame(frame, display: true, animate: false)
@@ -419,6 +477,9 @@ final class DesktopWidgetController {
     }
 
     let host = DesktopTerrariumPanel(contentRect: frame)
+    host.isWidgetLocked = locked
+    host.onNativeDrag = { [weak self] in self?.beginNativeDrag() }
+    host.onNativeResize = { [weak self] edge in self?.beginNativeResize(edge: edge) }
     host.applyLayer(floating: floating)
     panel = host
     let webView = createView(host)
