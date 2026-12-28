@@ -28,16 +28,28 @@ function documentIntent(text) {
 }
 
 function personalDocumentRequest(text) {
-  return /^\s*\/docs?\b/i.test(text) ||
-    /\b(?:mes|ma|mon|nos|notre|my|our)\s+(?:propres?\s+|own\s+)?(?:pdfs?|documents?|archives?|notes?|factures?|devis|contrats?|fichiers?|tutos?|dossiers?|biblioth[eè]que|vid[eé]os?|invoices?|receipts?|library|files?|contracts?|folder|records?|papers?)\b/i.test(text) ||
-    /\b(?:dans|in|via|search|cherche|fouille)\s+(?:(?:les?|la|the)\s+)?(?:biblioth[eè]que|library|rag|pdfs?)\b/i.test(text)
+  return (
+    /^\s*\/docs?\b/i.test(text) ||
+    /\b(?:mes|ma|mon|nos|notre|my|our)\s+(?:propres?\s+|own\s+)?(?:pdfs?|documents?|archives?|notes?|factures?|devis|contrats?|fichiers?|tutos?|dossiers?|biblioth[eè]que|vid[eé]os?|invoices?|receipts?|library|files?|contracts?|folder|records?|papers?)\b/i.test(
+      text,
+    ) ||
+    /\b(?:dans|in|via|search|cherche|fouille)\s+(?:(?:les?|la|the)\s+)?(?:biblioth[eè]que|library|rag|pdfs?)\b/i.test(
+      text,
+    )
+  )
 }
 function localDocumentRoute(request) {
   if (!bridge || request.kind === 'mission' || !personalDocumentRequest(request.text)) return false
   const bot = byID(request.members[0])
-  return request.members.length !== 1 || !bot?.libraryRoot || !documentProvider(bot).allowed ||
-    !isLiveAI(bot) || bot.documentAuto === false || /^\s*\/docs?\b/i.test(request.text) ||
+  return (
+    request.members.length !== 1 ||
+    !bot?.libraryRoot ||
+    !documentProvider(bot).allowed ||
+    !isLiveAI(bot) ||
+    bot.documentAuto === false ||
+    /^\s*\/docs?\b/i.test(request.text) ||
     continuity.sensitive(request.text)
+  )
 }
 
 // Excerpts are view-only. A later model turn never sees the local result.
@@ -46,25 +58,45 @@ async function localDocumentReply(request, threadObj, run) {
   const members = request.members
   const bot = byID(members[0])
   const text = request.text.replace(/^\s*\/docs?\s*/i, '').trim()
-  const mine = threadObj.lines.findLast(l => l.mine && l.text===request.text && (!request.created || l.at===request.created))
+  const mine = threadObj.lines.findLast(
+    (l) => l.mine && l.text === request.text && (!request.created || l.at === request.created),
+  )
   if (mine) mine.noRecall = true
-  const result = bot && text ? await documentRequest(bot,'search',0,text,members) : {ok:false}
+  const result = bot && text ? await documentRequest(bot, 'search', 0, text, members) : { ok: false }
   if (run.cancelled) return
   const id = newID()
-  const hits = result.hits?.slice(0,3) || []
+  const hits = result.hits?.slice(0, 3) || []
   if (hits.length) {
-    localExcerpts.set(id,hits)
+    localExcerpts.set(id, hits)
     if (localExcerpts.size > 24) localExcerpts.delete(localExcerpts.keys().next().value)
   }
-  const status = !result.ok ? 'docError' : hits.length ? 'docOnDevice' : members.length > 1 ? 'docGroupEmpty' : 'docEmpty'
-  threadObj.lines.push({activity:true,kind:'localLibrary',resultID:id,text:t(status),at:Date.now(),noRecall:true})
+  const status = !result.ok
+    ? 'docError'
+    : hits.length
+      ? 'docOnDevice'
+      : members.length > 1
+        ? 'docGroupEmpty'
+        : 'docEmpty'
+  threadObj.lines.push({
+    activity: true,
+    kind: 'localLibrary',
+    resultID: id,
+    text: t(status),
+    at: Date.now(),
+    noRecall: true,
+  })
   save()
 }
 function localDocumentHTML(line) {
   const hits = localExcerpts.get(line.resultID) || []
-  return `<section class="localDocs"><strong>${esc(line.text)}</strong>${hits.map(h =>
-    `<div>${btn('source:'+Number(h.doc),esc(h.name+' · '+h.locator),'docReveal','chipBtn')}<p>${esc(h.text)}</p></div>`
-  ).join('')}${!hits.length && line.text===t('docOnDevice')?`<small>${t('docTransient')}</small>`:''}</section>`
+  return `<section class="localDocs"><strong>${esc(line.text)}</strong>${hits
+    .map(
+      (h) =>
+        `<div>${btn('source:' + Number(h.doc), esc(h.name + ' · ' + h.locator), 'docReveal', 'chipBtn')}<p>${esc(h.text)}</p></div>`,
+    )
+    .join(
+      '',
+    )}${!hits.length && line.text === t('docOnDevice') ? `<small>${t('docTransient')}</small>` : ''}</section>`
 }
 
 async function retrieveDocuments(bot, query, threadObj, threadKey) {
@@ -102,6 +134,7 @@ async function openDocuments(bot) {
     <small role="alert"></small>
   </div>`,
   )
+  dialog.classList.add('docSheet')
   const el = (k) => dialog.querySelector(k)
   const provider = documentProvider(bot)
   el('.docOptions').innerHTML =
@@ -118,7 +151,10 @@ async function openDocuments(bot) {
   let timer,
     seq = 0
   const onChange = () => {
-    if (dialog.open && !dialog.querySelector('[data-sync]:disabled')) update()
+    if (dialog.open && !dialog.querySelector('[data-sync]:disabled')) {
+      el('.docResults').innerHTML = ''
+      update()
+    }
   }
   window.addEventListener('documentsChanged', onChange)
   dialog.addEventListener('close', () => {
@@ -143,27 +179,28 @@ async function openDocuments(bot) {
       save()
     }
     if (!dialog.open) return
-    const n = (x) => Number(x || 0).toLocaleString(state.lang)
     el('.docModel').textContent = result.model || t('docModel')
     el('.docList').innerHTML = folders
       .map((f) => {
-        const stats = f.running
-          ? t('docRunning').replace('{n}', n(f.read)) +
-            (f.total ? ' · ' + t('docProcessing').replace('{current}', n(f.processed)).replace('{total}', n(f.total)) : '')
-          : t('docStats')
-              .replace('{files}', n(f.counts.files))
-              .replace('{parts}', n(f.counts.parts))
-              .replace('{vectors}', n(f.counts.vectors))
-        return `<article><strong>${esc(f.name)}</strong><small>${stats}${f.skipped ? ' · ' + t('docSkipped').replace('{n}', n(f.skipped)) : ''}${f.failed ? ' · ' + t('docError') : ''}</small>
-      <label class="docSync"><input type="checkbox" data-sync="${f.id}" ${f.automatic?'checked':''}>${t('docSync')}</label>
+        return `<article>${folderProgress(f)}
+      ${fileControls(f)}
+      <label class="docSync"><input type="checkbox" data-sync="${f.id}" ${f.automatic ? 'checked' : ''}>${t('docSync')}</label>
       <div>${f.running ? '' : `<button data-update="${f.id}">${t('docUpdate')}</button>`}<button data-remove="${f.id}">${t('docRemove')}</button></div></article>`
       })
       .join('')
-    for(const input of dialog.querySelectorAll('[data-sync]'))input.onchange=async()=>{
-      input.disabled=true
-      await update(input.checked?'enable':'disable',Number(input.dataset.sync))
-      if(input.isConnected){input.disabled=false;input.checked=!input.checked}
-    }
+    wireFiles(
+      dialog,
+      folders.map((f) => [bot, f]),
+    )
+    for (const input of dialog.querySelectorAll('[data-sync]'))
+      input.onchange = async () => {
+        input.disabled = true
+        await update(input.checked ? 'enable' : 'disable', Number(input.dataset.sync))
+        if (input.isConnected) {
+          input.disabled = false
+          input.checked = !input.checked
+        }
+      }
     for (const button of dialog.querySelectorAll('[data-update]'))
       button.onclick = () => update('refresh', Number(button.dataset.update))
     for (const button of dialog.querySelectorAll('[data-remove]'))
@@ -178,6 +215,7 @@ async function openDocuments(bot) {
           ask.close('ok')
         }
         ask.onclose = () => {
+          localExcerpts.clear()
           el('.docResults').innerHTML = ''
           update(ask.returnValue === 'ok' ? 'remove' : 'status', Number(button.dataset.remove))
         }
@@ -201,4 +239,250 @@ async function openDocuments(bot) {
       b.onclick = () => documentRequest(bot, 'reveal', Number(b.dataset.source))
   }
   await update()
+}
+
+function docNumbers(key, values) {
+  return t(key).replace(/\{(\w+)\}/g, (_, k) => Number(values[k] || 0).toLocaleString(state.lang))
+}
+function folderProgress(f) {
+  const title = f.failed ? 'docReview' : f.running ? 'docActive' : f.automatic ? 'docSyncOn' : 'docSyncOff'
+  const stage = f.total
+    ? docNumbers('docProcessing', { current: f.processed, total: f.total })
+    : f.current
+      ? t('docReading')
+      : t('docScanning')
+  return `<div class="docHeading"><strong>${esc(f.name)}</strong><span>${t(title)}</span></div>
+    <small>${docNumbers('docStats', f.counts)}${f.skipped ? ' · ' + docNumbers('docSkipped', { n: f.skipped }) : ''}</small>
+    ${
+      f.running
+        ? `<section class="docWorking"><small>${esc(f.current || '')}</small>
+      <progress aria-label="${t('docActive')}" ${f.total ? `max="${f.total}" value="${f.processed}"` : ''}></progress>
+      <small>${stage}</small></section>`
+        : ''
+    }
+    ${f.failed ? `<small role="alert">${t('docError')}</small>` : ''}`
+}
+function docPerson(bot) {
+  return `${thumbnail(bot)}<span>${esc(bot.name)}</span>`
+}
+function fileControls(f) {
+  return `<div class="docActions"><button type="button" data-files="${f.id}">${t('docFiles')}</button>
+    <button type="button" data-share="${f.id}">${t('docAccessBtn')}</button></div>`
+}
+function wireFiles(dialog, entries) {
+  for (const [bot, folder] of entries) {
+    const files = dialog.querySelector(`[data-files="${folder.id}"]`)
+    const share = dialog.querySelector(`[data-share="${folder.id}"]`)
+    files.onclick = () => openInventory(bot, folder)
+    share.onclick = () => chooseDocumentMembers(bot, folder)
+  }
+}
+function chooseDocumentMembers(bot, folder) {
+  const chosen = new Set(folder?.members || (bot ? [bot.id] : []))
+  const bots = state.bots.slice()
+  const dialog = openSheet(
+    folder ? t('docAudience') + ' · ' + folder.name : t('docAdd'),
+    `<section class="docBody docPick">
+    <small>${t('docChoose')}</small>
+    <label class="docAll"><input type="checkbox" aria-label="${t('docEvery')}">${t('docAll')}</label>
+    <div class="docPeople">${bots.map((b) => `<label class="docPerson"><input type="checkbox" ${chosen.has(b.id) ? 'checked' : ''}>${docPerson(b)}</label>`).join('')}</div>
+    <small role="alert"></small><button type="button" class="docAccept">${t(folder ? 'save' : 'docPick')}</button>
+    </section>`,
+  )
+  dialog.classList.add('docSheet')
+  const all = dialog.querySelector('.docAll input')
+  const boxes = [...dialog.querySelectorAll('.docPeople input')]
+  const accept = dialog.querySelector('.docAccept')
+  const error = dialog.querySelector('[role=alert]')
+  const selected = () => bots.filter((_, i) => boxes[i].checked)
+  function change() {
+    const n = selected().length
+    all.checked = n === bots.length
+    all.indeterminate = n > 0 && n < bots.length
+    accept.disabled = !n
+    error.textContent = !n && folder ? t('docOne') : ''
+  }
+  all.onchange = () => {
+    boxes.forEach((b) => (b.checked = all.checked))
+    change()
+  }
+  boxes.forEach((b) => (b.onchange = change))
+  change()
+  accept.onclick = async () => {
+    const targets = selected()
+    if (!targets.length) return
+    accept.disabled = true
+    const result = await documentRequest(
+      folder ? bot : targets[0],
+      folder ? 'share' : 'add',
+      folder?.id || 0,
+      '',
+      targets.map((b) => b.id),
+    )
+    if (!result.ok) {
+      change()
+      if (!result.cancelled) error.textContent = t('docError')
+      return
+    }
+    const ids = new Set(result.granted || targets.map((b) => b.id))
+    for (const b of state.bots) {
+      if (!result.granted && !ids.has(b.id)) continue
+      if (Boolean(b.libraryRoot) !== ids.has(b.id)) {
+        b.libraryRoot = ids.has(b.id)
+        delete b.documentConsent
+      }
+    }
+    localExcerpts.clear()
+    save()
+    dialog.close()
+    window.dispatchEvent(new Event('documentsChanged'))
+  }
+}
+function watchDocumentSheet(dialog, update) {
+  let timer,
+    ticket = 0
+  async function refresh() {
+    clearTimeout(timer)
+    const current = ++ticket
+    const valid = () => dialog.open && current === ticket
+    if ((await update(valid)) && valid()) timer = setTimeout(refresh, 1400)
+  }
+  window.addEventListener('documentsChanged', refresh)
+  dialog.addEventListener('close', () => {
+    clearTimeout(timer)
+    window.removeEventListener('documentsChanged', refresh)
+  })
+  refresh()
+  return refresh
+}
+function openDocumentCenter() {
+  const dialog = openSheet(
+    t('docCenter'),
+    `<div class="docBody">
+    <small>${t('docSharedInfo')}</small><div class="docList"></div>
+    <button class="docAdd" type="button">${icon('add')}${t('docAdd')}</button>
+    <small role="alert"></small></div>`,
+  )
+  dialog.classList.add('docSheet')
+  dialog.querySelector('.docAdd').onclick = () => chooseDocumentMembers(null, null)
+  watchDocumentSheet(dialog, async (valid) => {
+    const bots = state.bots.slice()
+    const result = await Promise.all(bots.map((b) => documentRequest(b, 'status')))
+    if (!valid()) return
+    const unique = new Map()
+    result.forEach((r, i) => r.folders?.forEach((f) => unique.set(f.id, [bots[i], f])))
+    const entries = [...unique.values()]
+    dialog.querySelector('[role=alert]').textContent = result.some((r) => !r.ok) ? t('docError') : ''
+    dialog.querySelector('.docList').innerHTML =
+      entries
+        .map(
+          ([, f]) => `<article>
+      ${folderProgress(f)}
+      <div class="docMembers">${bots
+        .filter((b) => f.members?.includes(b.id))
+        .map((b) => `<span class="docPerson">${docPerson(b)}</span>`)
+        .join('')}</div>
+      ${fileControls(f)}
+      <label class="docSync"><input type="checkbox" data-sync="${f.id}" ${f.automatic ? 'checked' : ''}>${t('docSync')}</label>
+      </article>`,
+        )
+        .join('') || `<small>${t('docSharedEmpty')}</small>`
+    wireFiles(dialog, entries)
+    for (const [bot, f] of entries) {
+      const input = dialog.querySelector(`[data-sync="${f.id}"]`)
+      input.onchange = async () => {
+        input.disabled = true
+        const res = await documentRequest(bot, input.checked ? 'enable' : 'disable', f.id)
+        if (res.ok) window.dispatchEvent(new Event('documentsChanged'))
+        else {
+          input.checked = !input.checked
+          input.disabled = false
+          dialog.querySelector('[role=alert]').textContent = t('docError')
+        }
+      }
+    }
+    return entries.some(([, f]) => f.running)
+  })
+}
+function openInventory(bot, folder) {
+  const dialog = openSheet(
+    t("docFiles"),
+    `<div class="docBody">
+    <div class="docDetail"></div>
+    <input type="search" aria-label="${t('docByName')}" placeholder="${t('docByName')}" maxlength="180">
+    <label><input type="checkbox">${t('docOnlySkipped')}</label>
+    <div class="docRows"></div>
+    <div class="docPager"><button type="button">${t('docPrev')}</button><small></small><button type="button">${t('docNext')}</button></div>
+    <small>${t('docScope')}</small></div>`,
+  )
+  dialog.classList.add('docSheet')
+  const el = (k) => dialog.querySelector(k)
+  const rows = el('.docRows'),
+    query = el('[type=search]'),
+    skipped = el('[type=checkbox]')
+  const [prev, next] = dialog.querySelectorAll('.docPager button')
+  let offset = 0,
+    size = 25,
+    debounce
+  const refresh = watchDocumentSheet(dialog, async (valid) => {
+    const status = await documentRequest(bot, 'status')
+    if (!valid()) return
+    const f = status.folders?.find((v) => v.id === folder.id)
+    if (!f) {
+      dialog.close()
+      return
+    }
+    el('.docDetail').innerHTML = folderProgress(f)
+    const r = await documentRequest(
+      bot,
+      'inventory',
+      folder.id,
+      JSON.stringify({ filter: query.value, skipped: skipped.checked, offset }),
+    )
+    if (!valid()) return
+    if (!r.ok) {
+      rows.textContent = t('docError')
+      return
+    }
+    const scroll = rows.scrollTop
+    rows.innerHTML =
+      r.items
+        .map(
+          (
+            h,
+          ) => `<section>${h.skipped ? `<span>${esc(h.path)}</span>` : `<button type="button" title="${t('docReveal')}" data-file="${h.id}">${esc(h.path)}</button>`}
+      <small>${h.skipped ? t('docNoText') : docNumbers('docFileStats', h)}</small></section>`,
+        )
+        .join('') || `<small>${t('docNoFiles')}</small>`
+    rows.scrollTop = scroll
+    for (const b of rows.querySelectorAll('button'))
+      b.onclick = async () => {
+        const reply = await documentRequest(bot, 'reveal', Number(b.dataset.file))
+        if (!reply.ok) toast(t('docError'))
+      }
+    offset = r.offset
+    size = r.size
+    el('.docPager').hidden = !r.total
+    prev.disabled = !offset
+    next.disabled = offset + r.items.length >= r.total
+    el('.docPager small').textContent = docNumbers('docPage', {
+      start: offset + 1,
+      end: offset + r.items.length,
+      total: r.total,
+    })
+    return f.running
+  })
+  const go = (n) => {
+    offset = n
+    rows.scrollTop = 0
+    refresh()
+  }
+  prev.onclick = () => go(offset - size)
+  next.onclick = () => go(offset + size)
+  query.oninput = () => {
+    clearTimeout(debounce)
+    debounce = setTimeout(() => go(0), 200)
+  }
+  skipped.onchange = () => go(0)
+  dialog.addEventListener('close', () => clearTimeout(debounce))
 }

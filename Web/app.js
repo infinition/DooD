@@ -346,6 +346,7 @@ function popup() {
   ${mcpTestStatus ? `<small role="status">${esc(mcpTestStatus)}</small>` : ''}
  </div>`
           : `<div class="settingsBody">
+  ${bridge ? btn('documentCenter', t('docCenter') + icon('context'), 'docCenter') : ''}
   ${['auto', 'reduce', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
@@ -747,6 +748,7 @@ function action(key) {
   }
   if (page === 'chat' && inboxAction(k, v)) return
   if (rigAction(k, v)) return
+  if (k === 'documentCenter') return openDocumentCenter()
   if (k === 'previewEdge') return post('previewEdge')
   if (k === 'simulate') {
     simulation()
