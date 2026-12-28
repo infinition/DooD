@@ -26,10 +26,11 @@ jobs:
       - run: cargo test --locked --manifest-path engine/Cargo.toml
       - run: swift test
       - run: node --test Tests/*.test.cjs
+      - run: for f in Web/*.js extension-chrome/*.js; do node --check "$f"; done
       - run: scripts/build_app.sh --dmg
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" --verify-tag --title "Dood $TAG" \
-            dist/Dood.dmg dist/Dood.zip dist/checksums-sha256.txt \
-            --notes 'Copy `Dood.app` from the DMG to `/Applications`. This open-source build uses an ad-hoc signature and is not notarised. After verifying the source and SHA-256 checksum, if macOS quarantine blocks launch, run `xattr -cr /Applications/Dood.app`.'
+            dist/Dood.dmg dist/Dood.zip dist/dood-extension-chrome.zip dist/checksums-sha256.txt \
+            --notes $'Copy `Dood.app` from the DMG to `/Applications`. This open-source build uses an ad-hoc signature and is not notarised. After verifying the source and SHA-256 checksums in `checksums-sha256.txt`, if macOS quarantine blocks launch, run:\n\n```sh\nxattr -cr /Applications/Dood.app\n```\n\nIf you use optional macOS desktop control (Accessibility / Screen Recording) and upgrade over a previous ad-hoc build, refresh permissions with:\n\n```sh\ntccutil reset Accessibility com.infinition.Dood\n```\n\n**Chrome Extension (`dood-extension-chrome.zip`)**: unzip the archive, open `chrome://extensions`, enable Developer mode and click **Load unpacked** on the extracted `extension-chrome` folder (the extension is also bundled inside `Dood.app`).'

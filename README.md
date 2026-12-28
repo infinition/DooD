@@ -72,7 +72,9 @@ Start with the rest pose. Copy it to a new state to edit speech, sleep or an exp
 
 ### Installation and source build
 
-Copy **Dood.app** from the DMG to `/Applications`. This open-source build targets Apple silicon and uses an ad-hoc signature. It is not notarised. If quarantine blocks a trusted, verified copy, run `xattr -cr /Applications/Dood.app`. No Accessibility, camera or microphone permission is required. Build with Xcode and Swift 5.9 or later using the commands below.
+Copy **Dood.app** from the DMG to `/Applications`. This open-source build targets Apple silicon and uses an ad-hoc signature. It is not notarised. If quarantine blocks a trusted, verified copy, run `xattr -cr /Applications/Dood.app`. Camera and microphone permissions are never requested. Optional macOS permissions (Accessibility, Screen Recording, Automation, Calendar, Reminders) are only needed if you enable the **Mac & Apps** pack or native desktop control; after updating an ad-hoc build, you can reset Accessibility with `tccutil reset Accessibility com.infinition.Dood`.
+
+For optional visual Chrome control, unzip `dood-extension-chrome.zip` (or use the `extension-chrome` folder bundled inside `Dood.app`), open `chrome://extensions`, enable Developer mode and click **Load unpacked**. Build from source with Xcode, Swift 5.9+ and Rust using the commands below.
 
 ### Architecture and data
 
@@ -139,7 +141,9 @@ Dessine le repos puis copie-le dans l’état que tu souhaites ajuster. Coche **
 
 ### Installation et compilation
 
-Glisse **Dood.app** du DMG vers `/Applications`. Cette version open source pour Mac Apple Silicon est signée en ad hoc et non notariée. Si la quarantaine bloque une copie dont tu as vérifié la provenance et la somme de contrôle, utilise `xattr -cr /Applications/Dood.app`. L’app ne demande aucun accès à la caméra, au micro ou aux fonctions d’accessibilité. Pour compiler, utilise Xcode et Swift 5.9 ou plus récent.
+Glisse **Dood.app** du DMG vers `/Applications`. Cette version open source pour Mac Apple Silicon est signée en ad hoc et non notariée. Si la quarantaine bloque une copie dont tu as vérifié la provenance et la somme de contrôle, utilise `xattr -cr /Applications/Dood.app`. Aucun accès à la caméra ou au micro n’est demandé. Les permissions macOS facultatives (Accessibilité, Enregistrement d’écran, Automatisation, Calendrier, Rappels) ne servent que si tu actives le pack **Mac & Apps** ou le contrôle du bureau ; après une mise à jour ad hoc, tu peux réinitialiser Accessibilité avec `tccutil reset Accessibility com.infinition.Dood`.
+
+Pour le contrôle visuel facultatif de Chrome, dézippe `dood-extension-chrome.zip` (ou utilise le dossier `extension-chrome` embarqué dans `Dood.app`), ouvre `chrome://extensions`, active le mode développeur et clique sur **Charger l’extension non empaquetée**. Pour compiler depuis les sources, utilise Xcode, Swift 5.9+ et Rust :
 
 ```sh
 swift test
