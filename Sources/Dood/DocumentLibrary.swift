@@ -12,7 +12,7 @@ actor DocumentLibrary {
   private var fullScan = Set<Int>()
   private var reports = [Int: Report]()
   private struct Report {
-    var read = 0, skipped = 0, failed = false, processed = 0, total = 0
+    var read = 0, failed = false, processed = 0, total = 0, current = ""
     var counts = [String: Int]()
   }
   init(
@@ -87,7 +87,10 @@ actor DocumentLibrary {
       if let onFolderChange { Task { @MainActor in onFolderChange() } }
     }
   }
-  func request(bot: String, action: String, root: Int = 0, url: URL? = nil, text: String = "") async
+  func request(
+    bot: String, action: String, root: Int = 0, url: URL? = nil, text: String = "",
+    recipients: [String] = []
+  ) async
     -> [String: Any]
   {
     guard !bot.isEmpty else { return ["ok": false] }
@@ -95,8 +98,19 @@ actor DocumentLibrary {
       let db = try database()
       let roots = try db.folders(bot: bot)
       switch action {
+      case "inventory":
+        guard roots[root] != nil,
+          let options = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+        else { return ["ok": false] }
+        return try db.inventory(
+          root, filter: options["filter"] as? String ?? "",
+          offset: options["offset"] as? Int ?? 0,
+          skippedOnly: options["skipped"] as? Bool ?? false)
+      case "share":
+        try db.share(root, from: bot, with: recipients)
+        return ["ok": true, "granted": try db.grantedBots()]
       case "search":
-        return ["ok": true, "hits": try db.search(bot: bot, text: text)]
+        return ["ok": true, "hits": try db.search(bot: bot, text: text, members: recipients)]
       case "reveal":
         guard let file = try db.source(bot: bot, id: root) else { return ["ok": false] }
         await MainActor.run { NSWorkspace.shared.activateFileViewerSelecting([file]) }
@@ -106,7 +120,7 @@ actor DocumentLibrary {
           folder.path != FileManager.default.homeDirectoryForCurrentUser.path,
           (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
         else { return ["ok": false] }
-        let id = try db.grant(folder, bot: bot)
+        let id = try db.grant(folder, bot: bot, additional: recipients)
         start(id, folder)
       case "remove":
         guard roots[root] != nil else { return ["ok": false] }
@@ -141,10 +155,12 @@ actor DocumentLibrary {
           reports[id] = info
         }
         list.append([
-          "automatic": streams[id] != nil, "id": id, "name": folder.lastPathComponent,
+          "members": try db.members(id), "automatic": streams[id] != nil, "id": id,
+          "name": folder.lastPathComponent,
           "running": jobs[id] != nil, "read": info.read,
           "processed": info.processed, "total": info.total,
-          "skipped": info.skipped, "failed": info.failed, "counts": info.counts,
+          "current": info.current, "skipped": info.counts["skipped"] ?? 0, "failed": info.failed,
+          "counts": info.counts,
         ])
       }
       return [
@@ -214,6 +230,7 @@ actor DocumentLibrary {
       reports[id]?.read += 1
       guard let stamp = DocumentIndex.stamp(file) else {
         try db.replace(id, path: relative, stamp: "", parts: [])
+        reports[id]?.counts = [:]
         continue
       }
       if try db.version(id, path: relative) == stamp { continue }
@@ -223,10 +240,11 @@ actor DocumentLibrary {
   private func indexFile(
     _ id: Int, _ file: URL, _ relative: String, _ stamp: String, _ folder: URL, _ model: URL?
   ) async throws {
+    reports[id]?.current = relative
+    defer { reports[id]?.current = "" }
     let parts = await DocumentReader.extract(file, model: model)
     try Task.checkCancellation()
     guard stamp == DocumentIndex.stamp(file), ToolAccess.inside(file, root: folder) else { return }
-    if parts.isEmpty { reports[id]?.skipped += 1 }
     let db = try database()
     // Keep searches and revocations responsive while embedding a long document.
     var vectors = [DocumentIndex.Vector?]()

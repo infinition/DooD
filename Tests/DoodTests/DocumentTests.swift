@@ -30,7 +30,9 @@ final class DocumentTests: XCTestCase {
         try db.search(bot: "A", text: "Le prix de la voiture en location au mois de septembre")
           .isEmpty)
     }
+    XCTAssertTrue(try db.search(bot: "A", text: "AZ8724", members: ["A", "B"]).isEmpty)
     _ = try db.grant(root, bot: "B")
+    XCTAssertEqual(try db.search(bot: "A", text: "AZ8724", members: ["A", "B"]).count, 1)
     try db.revoke(id, bot: "A")
     XCTAssertTrue(try db.search(bot: "A", text: "AZ8724").isEmpty)
     XCTAssertEqual(try db.search(bot: "B", text: "AZ8724").count, 1)
@@ -67,6 +69,46 @@ final class DocumentTests: XCTestCase {
     let report = await db.request(bot: "a", action: "status")
     let counts = (report["folders"] as? [[String: Any]])?.first?["counts"] as? [String: Int]
     XCTAssertEqual(counts?["files"], 0)
+  }
+  func testSharedInventoryAndSkippedFiles() async throws {
+    let base = try sample()
+    let folder = base.appendingPathComponent("books", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let dbURL = base.appendingPathComponent("index.sqlite")
+    let db = try DocumentIndex(url: dbURL, semantic: false)
+    let root = try db.grant(folder, bot: "a")
+    XCTAssertEqual(try db.grant(folder, bot: "b"), root)
+    for i in 0..<27 {
+      try db.replace(
+        root, path: "sub/Volume-\(i).txt", stamp: "1", parts: Passage.split("test", at: ""))
+    }
+    try db.replace(root, path: "empty.pdf", stamp: "2", parts: [])
+    let library = DocumentLibrary(location: dbURL)
+    let denied = await library.request(bot: "c", action: "inventory", root: root, text: "{}")
+    XCTAssertEqual(denied["ok"] as? Bool, false)
+    let list = await library.request(
+      bot: "b", action: "inventory", root: root, text: #"{"filter":"volume","offset":25}"#)
+    XCTAssertEqual(list["total"] as? Int, 27)
+    XCTAssertEqual((list["items"] as? [[String: Any]])?.count, 2)
+    let skipped = await library.request(
+      bot: "a", action: "inventory", root: root, text: #"{"skipped":true}"#)
+    XCTAssertEqual((skipped["items"] as? [[String: Any]])?.first?["path"] as? String, "empty.pdf")
+    XCTAssertEqual(try db.counts(root)["skipped"], 1)
+    try db.replace(root, path: "empty.pdf", stamp: "2", parts: Passage.split("text", at: ""))
+    XCTAssertEqual(try db.counts(root)["skipped"], 0)
+    XCTAssertEqual(try db.counts(root)["files"], 28)
+    let invalid = await library.request(bot: "c", action: "share", root: root, recipients: ["c"])
+    XCTAssertEqual(invalid["ok"] as? Bool, false)
+    let empty = await library.request(bot: "a", action: "share", root: root, recipients: [])
+    XCTAssertEqual(empty["ok"] as? Bool, false)
+    XCTAssertEqual(try db.members(root), ["a", "b"])
+    let shared = await library.request(
+      bot: "a", action: "share", root: root, recipients: ["b", "c", "c"])
+    XCTAssertEqual(shared["ok"] as? Bool, true)
+    XCTAssertEqual(try db.members(root), ["b", "c"])
+    let revoked = await library.request(bot: "a", action: "inventory", root: root, text: "{}")
+    XCTAssertEqual(revoked["ok"] as? Bool, false)
+    XCTAssertEqual(try db.counts(root)["files"], 28)
   }
   func testSemanticWithoutSharedTerms() throws {
     let root = try sample()

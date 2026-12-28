@@ -958,3 +958,48 @@ test('Nimbo uses a separate journal with no calls, no group interception or memo
   const res=await ctx.executeAgentTool('session_search',{query:'nimboStory'},{bot,groupIds:[bot.id],threadKey:'ooze',threadObj:th,hop:0})
   assert.equal(res.matches.length,0)
 })
+
+test('personal PDF requests stay local in groups and without remote consent', async () => {
+  const {ctx,state,posted} = sandbox(() => { throw Error('unexpected model request') })
+  const requests = []
+  const native=ctx.post
+  ctx.post=(action,value)=>{
+    if(action!=='documents') return native(action,value)
+    const req=JSON.parse(value)
+    requests.push(req)
+    const hits = [{doc:8,name:'book.pdf',locator:'p. 7',text:'private passage'}]
+    queueMicrotask(()=>ctx.window.onToolResult(JSON.stringify({id:req.id,result:{ok:true,hits}})))
+  }
+  state.ai.permissionMode='full'
+  for(const bot of state.bots) bot.libraryRoot=true
+  const text='Cherche dans mes PDF un passage sur la survie'
+  for(const members of [['ooze','brainy'],['ooze']]){
+    const key=members.join('_')
+    state.threads[key]={lines:[{mine:true,text,at:1}]}
+    await ctx.runLiveConversation({kind:'conversation',members,text,created:1},key)
+    assert.equal(state.threads[key].lines.at(-1).kind,'localLibrary')
+    assert.equal(state.threads[key].lines[0].noRecall,true)
+    assert.deepEqual(requests.at(-1).recipients,members)
+    assert.equal(requests.at(-1).operation,'search')
+    assert.ok(!JSON.stringify(state).includes('private passage'))
+  }
+  assert.equal(requests.length,2)
+  assert.ok(!posted.some(m=>['llmRequest','runTool'].includes(m.action)))
+})
+
+test('an empty document index never grants shell access to find private files',async()=>{
+  const {ctx,state}=sandbox(req=>{
+    assert.ok(req.tools.every(x=>['library_search','math_eval'].includes(x.function.name)))
+    return {text:'No matching document'}
+  })
+  const bot=state.bots[0],threadObj=state.threads.ooze
+  bot.libraryRoot=true
+  bot.documentConsent=ctx.documentProvider(bot).key
+  const native=ctx.post
+  ctx.post=(action,value)=>{
+    if(action==='documents')return queueMicrotask(()=>ctx.window.onToolResult(JSON.stringify({id:JSON.parse(value).id,result:{ok:true,hits:[]}})))
+    native(action,value)
+  }
+  threadObj.lines.push({mine:true,text:'Search my PDFs for a receipt',at:Date.now()})
+  await ctx.runDoodTurn({bot,threadKey:'ooze',threadObj,run:{requestIds:new Set()}})
+})

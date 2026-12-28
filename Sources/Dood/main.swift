@@ -454,7 +454,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         target.callAsyncJavaScript(
           "window.onToolResult?.(val)", arguments: ["val": payload], in: nil, in: .page)
       }
-      guard storedBot(bot) != nil, target === main || ["search", "reveal"].contains(operation) else {
+      let recipients = request["recipients"] as? [String] ?? []
+      guard storedBot(bot) != nil, target === main || ["search", "reveal"].contains(operation),
+        recipients.allSatisfy({ storedBot($0) != nil }) else {
         reply(["ok": false])
         return
       }
@@ -462,7 +464,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         Task { @MainActor in
           let output = await DocumentLibrary.shared.request(
             bot: bot, action: operation, root: request["root"] as? Int ?? 0,
-            url: url, text: request["text"] as? String ?? "")
+            url: url, text: request["text"] as? String ?? "", recipients: recipients)
           reply(output)
         }
       }

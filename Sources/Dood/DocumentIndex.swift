@@ -110,14 +110,31 @@ final class DocumentIndex {
   private func str(_ r: OpaquePointer, _ i: Int32) -> String {
     String(cString: sqlite3_column_text(r, i))
   }
-  func grant(_ root: URL, bot: String) throws -> Int {
+  func grant(_ root: URL, bot: String, additional: [String] = []) throws -> Int {
     var id = 0
     try transaction {
       try query("INSERT OR IGNORE INTO roots(path) VALUES(?)", [root.path])
       try query("SELECT id FROM roots WHERE path=?", [root.path]) { id = number($0) }
-      try query("INSERT OR IGNORE INTO access VALUES(?,?)", [bot, id])
+      for target in Set([bot] + additional) {
+        try query("INSERT OR IGNORE INTO access VALUES(?,?)", [target, id])
+      }
     }
     return id
+  }
+  func members(_ root: Int) throws -> [String] {
+    var ids = [String]()
+    try query("SELECT bot FROM access WHERE root=? ORDER BY bot", [root]) { ids.append(str($0, 0)) }
+    return ids
+  }
+  func share(_ root: Int, from bot: String, with recipients: [String]) throws {
+    guard !recipients.isEmpty else { throw IndexError.invalid }
+    try transaction {
+      guard try members(root).contains(bot) else { throw IndexError.invalid }
+      try query("DELETE FROM access WHERE root=?", [root])
+      for target in Set(recipients) {
+        try query("INSERT INTO access VALUES(?,?)", [target, root])
+      }
+    }
   }
   func grantedBots() throws -> [String] {
     var ids = [String]()
@@ -173,7 +190,36 @@ final class DocumentIndex {
       "SELECT COUNT(DISTINCT docs.id),COUNT(parts.id),COUNT(vectors.part) FROM docs JOIN parts ON parts.doc=docs.id LEFT JOIN vectors ON part=parts.id WHERE docs.root=?",
       [root]
     ) { result = ["files": number($0), "parts": number($0, 1), "vectors": number($0, 2)] }
+    try query("SELECT COUNT(*) FROM docs WHERE root=? AND stamp=''", [root]) {
+      result["skipped"] = number($0)
+    }
     return result
+  }
+
+  func inventory(_ root: Int, filter: String, offset: Int, skippedOnly: Bool) throws -> [String:
+    Any]
+  {
+    let clause = "root=? AND instr(lower(path),lower(?))>0" + (skippedOnly ? " AND stamp=''" : "")
+    let values: [Any] = [root, String(filter.prefix(180))]
+    var count = 0
+    try query("SELECT COUNT(*) FROM docs WHERE " + clause, values) { count = number($0) }
+    let size = 25
+    let start = min(max(offset, 0) / size, max(count - 1, 0) / size) * size
+    var items = [[String: Any]]()
+    try query(
+      """
+      SELECT d.id,d.path,d.stamp,
+        (SELECT count(*) FROM parts WHERE doc=d.id),
+        (SELECT count(*) FROM parts p JOIN vectors v ON v.part=p.id WHERE p.doc=d.id)
+      FROM docs d WHERE \(clause) ORDER BY d.path COLLATE NOCASE,d.id LIMIT ? OFFSET ?
+      """, values + [size, start]
+    ) { r in
+      items.append([
+        "id": number(r), "path": str(r, 1), "skipped": str(r, 2).isEmpty,
+        "parts": number(r, 3), "vectors": number(r, 4),
+      ])
+    }
+    return ["ok": true, "items": items, "total": count, "offset": start, "size": size]
   }
   private func unit(_ model: NLEmbedding, _ text: String) -> [Float]? {
     guard let v = model.vector(for: text), v.count == model.dimension else { return nil }
@@ -198,8 +244,11 @@ final class DocumentIndex {
     guard vectors.count == parts.count else { throw IndexError.invalid }
     try transaction {
       try query("DELETE FROM docs WHERE root=? AND path=?", [root, path])
-      guard !parts.isEmpty else { return }
-      try query("INSERT INTO docs(root,path,stamp) VALUES(?,?,?)", [root, path, stamp])
+      guard !stamp.isEmpty else { return }
+      // An empty stored stamp marks an extraction with no text. Retry it on the next scan.
+      try query(
+        "INSERT INTO docs(root,path,stamp) VALUES(?,?,?)", [root, path, parts.isEmpty ? "" : stamp])
+      if parts.isEmpty { return }
       let doc = Int(sqlite3_last_insert_rowid(db))
       for (ord, item) in parts.enumerated() {
         try Task.checkCancellation()
@@ -237,11 +286,19 @@ final class DocumentIndex {
     }
     return url
   }
-  func search(bot: String, text: String, limit: Int = 5) throws -> [[String: Any]] {
+  func search(bot: String, text: String, limit: Int = 5, members: [String] = []) throws -> [[String:
+    Any]]
+  {
     let q = String(text.prefix(600)).trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !q.isEmpty, try !folders(bot: bot).isEmpty else { return [] }
+    var scope = Set(try folders(bot: bot).keys)
+    for member in Set(members) where member != bot {
+      scope.formIntersection(try folders(bot: member).keys)
+    }
+    guard !q.isEmpty, !scope.isEmpty else { return [] }
+    // Only numeric keys from SQLite, never user input.
+    let ids = scope.map(String.init).joined(separator: ",")
     let stop = Set(
-      "the for with where when how and that was you are is our an too can my to at in of from on by your do did have me what about it dans avec mon des les une est que qui sur quel quelle pour mes peux trouve donne cherche ce cet ces de du un en la le ma au aux et ou se sa tu je moi par ont son ses me il ton ta as plus elle pas ai puis pourvoir fait"
+      "the for with where when how and that was you are is our an too can my to at in of from on by your do did have me what about it dans avec mon des les une est que qui sur quel quelle pour mes peux trouve donne cherche ce cet ces de du un en la le ma au aux et ou se sa tu je moi par ont son ses me il ton ta as plus elle pas ai puis pourvoir fait search find look my passage passages pdf pdfs extrait extraits cite citation page pages fichier fichiers file files please about mes"
         .split(separator: " "))
     let tokens = q.lowercased().split { !$0.isNumber && !$0.isLetter }.filter {
       $0.count >= 2 && !stop.contains($0)
@@ -252,7 +309,7 @@ final class DocumentIndex {
       try query(
         """
         SELECT terms.rowid FROM terms JOIN parts p ON p.id=terms.rowid JOIN docs d ON p.doc=d.id
-        JOIN access a ON a.root=d.root WHERE a.bot=? AND terms MATCH ? ORDER BY bm25(terms,2,1) LIMIT 60
+        JOIN access a ON a.root=d.root WHERE a.bot=? AND d.root IN (\(ids)) AND terms MATCH ? ORDER BY bm25(terms,2,1) LIMIT 60
         """, [bot, expr]
       ) { r in ranks[number(r)] = 1.25 / (12 + Double(ranks.count)) }
     }
@@ -260,7 +317,10 @@ final class DocumentIndex {
     for (lang, m) in models { probes[lang + String(m.revision)] = unit(m, q) }
     if !probes.isEmpty {
       var near = [(id: Int, score: Float)]()
-      try query("SELECT part,model,vec FROM vectors JOIN access USING(root) WHERE bot=?", [bot]) {
+      try query(
+        "SELECT part,model,vec FROM vectors JOIN access USING(root) WHERE bot=? AND root IN (\(ids))",
+        [bot]
+      ) {
         r in
         guard let v = probes[str(r, 1)], sqlite3_column_bytes(r, 2) == v.count * 4,
           let blob = sqlite3_column_blob(r, 2)

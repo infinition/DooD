@@ -1,4 +1,4 @@
-function documentRequest(bot, operation, root = 0, text = '') {
+function documentRequest(bot, operation, root = 0, text = '', recipients = []) {
   if (!bridge) return Promise.resolve({ ok: false })
   return new Promise((resolve) => {
     const id = newID()
@@ -6,7 +6,7 @@ function documentRequest(bot, operation, root = 0, text = '') {
       pendingTools.delete(id)
       resolve(result)
     })
-    post('documents', JSON.stringify({ id, bot: bot.id, operation, root, text }))
+    post('documents', JSON.stringify({ id, bot: bot.id, operation, root, text, recipients }))
   })
 }
 
@@ -25,6 +25,46 @@ function documentIntent(text) {
   return /\b(?:pdf|documents?|factures?|devis|tutos?|tutoriels?|archives?|contrats?|re[cç]us?|tickets?|dossiers?|invoices?|receipts?|agreements?|manuals?|tutorials?|library|transcript|files?|videos?|notes?)\b|biblioth[eè]que|vidéo|dans mes|d.après mes|my (?:records|papers)|\b[A-Z]{2,6}[-_]?\d{3,}/i.test(
     text,
   )
+}
+
+function personalDocumentRequest(text) {
+  return /^\s*\/docs?\b/i.test(text) ||
+    /\b(?:mes|ma|mon|nos|notre|my|our)\s+(?:propres?\s+|own\s+)?(?:pdfs?|documents?|archives?|notes?|factures?|devis|contrats?|fichiers?|tutos?|dossiers?|biblioth[eè]que|vid[eé]os?|invoices?|receipts?|library|files?|contracts?|folder|records?|papers?)\b/i.test(text) ||
+    /\b(?:dans|in|via|search|cherche|fouille)\s+(?:(?:les?|la|the)\s+)?(?:biblioth[eè]que|library|rag|pdfs?)\b/i.test(text)
+}
+function localDocumentRoute(request) {
+  if (!bridge || request.kind === 'mission' || !personalDocumentRequest(request.text)) return false
+  const bot = byID(request.members[0])
+  return request.members.length !== 1 || !bot?.libraryRoot || !documentProvider(bot).allowed ||
+    !isLiveAI(bot) || bot.documentAuto === false || /^\s*\/docs?\b/i.test(request.text) ||
+    continuity.sensitive(request.text)
+}
+
+// Excerpts are view-only. A later model turn never sees the local result.
+const localExcerpts = new Map()
+async function localDocumentReply(request, threadObj, run) {
+  const members = request.members
+  const bot = byID(members[0])
+  const text = request.text.replace(/^\s*\/docs?\s*/i, '').trim()
+  const mine = threadObj.lines.findLast(l => l.mine && l.text===request.text && (!request.created || l.at===request.created))
+  if (mine) mine.noRecall = true
+  const result = bot && text ? await documentRequest(bot,'search',0,text,members) : {ok:false}
+  if (run.cancelled) return
+  const id = newID()
+  const hits = result.hits?.slice(0,3) || []
+  if (hits.length) {
+    localExcerpts.set(id,hits)
+    if (localExcerpts.size > 24) localExcerpts.delete(localExcerpts.keys().next().value)
+  }
+  const status = !result.ok ? 'docError' : hits.length ? 'docOnDevice' : members.length > 1 ? 'docGroupEmpty' : 'docEmpty'
+  threadObj.lines.push({activity:true,kind:'localLibrary',resultID:id,text:t(status),at:Date.now(),noRecall:true})
+  save()
+}
+function localDocumentHTML(line) {
+  const hits = localExcerpts.get(line.resultID) || []
+  return `<section class="localDocs"><strong>${esc(line.text)}</strong>${hits.map(h =>
+    `<div>${btn('source:'+Number(h.doc),esc(h.name+' · '+h.locator),'docReveal','chipBtn')}<p>${esc(h.text)}</p></div>`
+  ).join('')}${!hits.length && line.text===t('docOnDevice')?`<small>${t('docTransient')}</small>`:''}</section>`
 }
 
 async function retrieveDocuments(bot, query, threadObj, threadKey) {

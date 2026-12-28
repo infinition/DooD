@@ -428,6 +428,7 @@ function refreshInbox() {
             const line = block.line
             if (line.at) prevAt = line.at
             if (line.activity) {
+              if (line.kind==='localLibrary') return divider + localDocumentHTML(line)
               if (line.kind==='sources' && Array.isArray(line.sources)) {
                 return divider+`<div class="docSources">${line.sources.map(h=>btn('source:'+Number(h.doc),esc(h.name+' '+h.locator),'docReveal','chipBtn')).join('')}</div>`
               }
@@ -629,7 +630,7 @@ function deliver() {
   })
   const key = threadId()
   const useLive = typeof isLiveAI === 'function' && isLiveAI()
-  if (!useLive) {
+  if (!useLive && !localDocumentRoute(request)) {
     lines.pop()
     toast(t('setupAIHint'))
     if (bridge) {
