@@ -4,7 +4,7 @@
 async function sessionReply(bot, messages, run, onText) {
   const resolved = resolveProviderForBot(bot)
   const soul = botSoul(bot)
-  const identity = [bot.name, bot.role, soul.identity, soul.style, soul.rules, t('sessionSystem')]
+  const identity = [bot.name, bot.role, soul.identity, soul.style, soul.rules, nimbo.context(bot,nimbo.aboutNimbo(messages.at(-1)?.content),false), t('sessionSystem')]
     .filter(Boolean)
     .join('\n')
   let text = ''

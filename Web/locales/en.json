@@ -961,5 +961,8 @@
   "docNever": "Never",
   "docPolicy": "Excerpt sharing",
   "docAsk": "Ask me",
-  "docChanged": "The source or model changed. Search again to review the excerpts."
+  "docChanged": "The source or model changed. Search again to review the excerpts.",
+  "nimboCulture": "Doods form families around a table. They carve each new arrival’s name underneath. Large families end up eating off doors.",
+  "nimboJourney": "Our first Pods were train carriages swept away by a tide. We kept the whistle. That’s how we announce visitors.",
+  "nimboHome": "I grew up in {place}."
 }

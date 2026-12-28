@@ -1650,7 +1650,7 @@ function agentTools(allowAskDood = true, bot = state?.bots?.[0]) {
   return schemasForTools(new Set(allowedToolNames(bot || {}, allowAskDood, false)))
 }
 
-function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = null) {
+function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = null, lore = false) {
   const ctx = typeof podContext === 'function' ? podContext(bot) : null
   const soul = botSoul(bot)
   const myProvider = resolveProviderForBot(bot)
@@ -1677,6 +1677,7 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
   const langName = state.lang === 'fr' ? 'French' : 'English'
   const lines = [
     `[Identity & Soul]\nYou are ${bot.name}, an animated Dood living in the Doodarium desktop habitat on macOS.\nRole / specialty: ${defaultRole(bot)}.\nPersonality baseline: ${t(moods[bot.mood])} (${t('persona' + bot.mood)}).${soul.identity ? '\nCore soul: ' + soul.identity : ''}\nActive engine: ${myProvider.label} (${myProvider.model}).`,
+    nimbo.context(bot,lore,groupIds.length===1),
     soul.style ? `[Communication Style]\n${soul.style}` : '',
     soul.rules ? `[Rules & Boundaries]\n${soul.rules}` : '',
     bot.prompt?.trim() ? `[Standing Instructions]\n${bot.prompt.trim()}` : '',
@@ -1686,6 +1687,7 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
     ctx
       ? `Your Pod: ${ctx.habitat}. Pets: ${ctx.animals.map((a) => `${a.name} (${a.species})`).join(', ') || 'none'}. Objects: ${ctx.items.map((i) => `${i.name} x${i.count}`).join(', ') || 'none'}.`
       : '',
+    lore && groupIds.length>1 ? groupIds.map(byID).filter(Boolean).map(b=>b.name+" · "+nimbo.background(b)).join("\n") : "",
     peers.length
       ? `Other Doods living in the Doodarium with you (real teammates you can consult via ask_dood):\n${peers.join('\n')}`
       : 'You are currently the only Dood in the Doodarium.',
@@ -1710,6 +1712,9 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
 
 function buildConversationMessages(bot, threadObj, groupIds, extraNote = '', loadedTools = null, query='') {
   const {recent,summary}=continuity.context(bot,threadObj,resolveProviderForBot(bot),query)
+  const previous = threadObj?.lines?.findLast(line=>!line.mine&&!line.activity&&line.from===bot.id)
+  const followUp = previous?.tale && /^(?:et |pourquoi|comment|raconte|continue|la suite|explique|quand|ah |and |why|how|tell me more|what happened)/i.test(query.trim())
+  const lore = nimbo.aboutNimbo(query) || !!followUp
   const history = recent
     .map((l) => {
       if (l.mine) return { role: 'user', content: l.text }
@@ -1717,7 +1722,7 @@ function buildConversationMessages(bot, threadObj, groupIds, extraNote = '', loa
       const speaker = byID(l.from)?.name || 'Teammate'
       return { role: 'user', content: `[${speaker}]: ${l.text}` }
     })
-  return [{ role: 'system', content: buildSystemPrompt(bot, groupIds, [summary,extraNote].filter(Boolean).join('\n\n'), loadedTools) }, ...history]
+  return [{ role: 'system', content: buildSystemPrompt(bot, groupIds, [summary,extraNote].filter(Boolean).join('\n\n'), loadedTools,lore) }, ...history]
 }
 
 function callNativeLLM(payload, onToken, owner = activeRun) {

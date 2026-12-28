@@ -1070,3 +1070,29 @@ test('a mission keeps its provider turn through tool batches and releases it on 
   assert.ok(posted.some(e=>e.action==='llmEndTurn' && e.value===requests[0].turn))
   assert.ok(state.threads.ooze.lines.some(l=>l.text==='finished'))
 })
+test('Doods can describe Nimbo and their own journal without reading another journal',()=>{
+  const {ctx,state}=sandbox()
+  const lore=runInNewContext('nimbo',ctx)
+  const [a,b]=state.bots
+  const fr=JSON.parse(readFileSync(resolve(__dirname,'../Web/locales/fr.json'),'utf8'))
+  state.lang='fr'
+  ctx.locales.fr=fr
+  ctx.t=k=>fr[k]||k
+  lore.next(a,1,'origin')
+  state.tales[a.id].log.unshift({key:'lab4',at:2})
+  state.tales[b.id]={origin:'station',log:[{key:'station4',at:3}]}
+  a.mood=3
+  const prompt=(query,ids=[a.id])=>ctx.buildConversationMessages(a,state.threads.ooze,ids,'',null,query)[0].content
+  const full=prompt('Tu connais ton lore et les traditions de ta planète ?')
+  assert.match(full,/Nimbo.*Pip et Plo/)
+  assert.match(full,/Cap Bobine/)
+  assert.ok(full.includes(fr.nimboStory_lab4))
+  assert.ok(!full.includes(fr.nimboStory_station4))
+  assert.ok(full.includes(fr.nimboCulture))
+  assert.ok(!prompt('Répare mon script').includes(fr.nimboStory_lab4))
+  assert.ok(!prompt('Parle de Nimbo',[a.id,b.id]).includes(fr.nimboStory_lab4))
+  assert.match(prompt('Parle de Nimbo',[a.id,b.id]),/Brainy · Gare de Travers/)
+  state.ai.enabled=false
+  assert.ok(lore.localReply(a,state.threads.ooze,{kind:'conversation',members:[a.id],text:'Tu connais ton lore ?'}))
+  assert.match(state.threads.ooze.lines.at(-1).text,/Nimbo.*Pip et Plo/)
+})
