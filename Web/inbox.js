@@ -433,7 +433,18 @@ function refreshInbox() {
             if (line.activity) {
               if (line.kind==='localLibrary') return divider + localDocumentHTML(line)
               if (line.kind==='sources' && Array.isArray(line.sources)) {
-                return divider+`<div class="docSources">${line.sources.map(h=>btn('source:'+Number(h.doc),esc(h.name+' '+h.locator),'docReveal','chipBtn')).join('')}</div>`
+                const seen = new Set()
+                const unique = line.sources.filter((h) => {
+                  const k = `${Number(h.doc)}:${h.locator || ''}`
+                  if (seen.has(k)) return false
+                  seen.add(k)
+                  return true
+                })
+                const chips = unique.map((h) => btn('source:' + Number(h.doc), esc(h.name + ' ' + h.locator), 'docReveal', 'chipBtn')).join('')
+                if (unique.length > 4) {
+                  return divider + `<details class="docSourcesFold"><summary><span>${esc(t('docSourcesCount').replace('{n}', String(unique.length)))}</span>${icon('down')}</summary><div class="docSources">${chips}</div></details>`
+                }
+                return divider + `<div class="docSources alignedSources">${chips}</div>`
               }
               if (line.kind === 'todo' && Array.isArray(line.items)) {
                 const marks = { done: '✓', in_progress: '◔', pending: '○' }

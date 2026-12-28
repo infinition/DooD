@@ -32,6 +32,17 @@ actor DocumentLibrary {
     guard FileManager.default.fileExists(atPath: location.path) else { return [] }
     return try? database().grantedBots()
   }
+  func botTopics() -> [String: [String]] {
+    guard FileManager.default.fileExists(atPath: location.path),
+      let db = try? database(),
+      let bots = try? db.grantedBots()
+    else { return [:] }
+    var out = [String: [String]]()
+    for b in bots {
+      if let list = try? db.topics(bot: b), !list.isEmpty { out[b] = list }
+    }
+    return out
+  }
   private var onFolderChange: (@MainActor @Sendable () -> Void)?
   func restore(onFolderChange: (@MainActor @Sendable () -> Void)? = nil) {
     self.onFolderChange = onFolderChange
@@ -110,7 +121,23 @@ actor DocumentLibrary {
         try db.share(root, from: bot, with: recipients)
         return ["ok": true, "granted": try db.grantedBots()]
       case "search":
-        return ["ok": true, "hits": try db.search(bot: bot, text: text, members: recipients)]
+        var searchQuery = text
+        var fileFilter = ""
+        var limit = 5
+        if text.hasPrefix("{"),
+          let data = text.data(using: .utf8),
+          let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let q = obj["query"] as? String
+        {
+          searchQuery = q
+          fileFilter = (obj["file"] as? String) ?? ""
+          if let n = obj["limit"] as? Int { limit = max(1, min(n, 8)) }
+        }
+        return [
+          "ok": true,
+          "hits": try db.search(
+            bot: bot, text: searchQuery, limit: limit, fileFilter: fileFilter, members: recipients),
+        ]
       case "reveal":
         guard let file = try db.source(bot: bot, id: root) else { return ["ok": false] }
         await MainActor.run { NSWorkspace.shared.activateFileViewerSelecting([file]) }
@@ -164,7 +191,7 @@ actor DocumentLibrary {
         ])
       }
       return [
-        "ok": true, "folders": list,
+        "ok": true, "folders": list, "topics": try db.topics(bot: bot),
         "model": (UserDefaults.standard.string(forKey: "localTranscriptionModel") as NSString?)?
           .lastPathComponent ?? "",
       ]

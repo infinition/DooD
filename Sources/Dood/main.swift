@@ -145,11 +145,12 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
     Task { @MainActor in
       let granted = capture == nil ? await DocumentLibrary.shared.grantedBots() : nil
-      boot(view, granted: granted)
+      let topics = capture == nil ? await DocumentLibrary.shared.botTopics() : [:]
+      boot(view, granted: granted, topics: topics)
     }
   }
 
-  private func boot(_ view: WKWebView, granted: [String]?) {
+  private func boot(_ view: WKWebView, granted: [String]?, topics: [String: [String]] = [:]) {
     let skillsList: [[String: String]] =
       capture == nil
       ? SkillStore.list().map { ["slug": $0.slug, "name": $0.name, "description": $0.description] }
@@ -169,6 +170,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           "authStatus": authSnapshot,
           "skills": skillsList,
           "libraryBots": granted as Any? ?? NSNull(),
+          "libraryTopics": topics,
         ] as [String: Any]
       ], in: nil, in: .page
     ) { [weak self] result in

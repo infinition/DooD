@@ -286,10 +286,29 @@ final class DocumentIndex {
     }
     return url
   }
-  func search(bot: String, text: String, limit: Int = 5, members: [String] = []) throws -> [[String:
-    Any]]
-  {
+  func topics(bot: String) throws -> [String] {
+    let roots = try folders(bot: bot).sorted(by: { $0.key < $1.key })
+    var out = [String]()
+    for (id, folder) in roots {
+      var subs = [String]()
+      var seen = Set<String>()
+      try query("SELECT DISTINCT path FROM docs WHERE root=? ORDER BY path COLLATE NOCASE", [id]) { r in
+        let rel = str(r, 0)
+        if let slash = rel.firstIndex(of: "/") {
+          let sub = String(rel[..<slash])
+          if !sub.isEmpty && seen.insert(sub).inserted && subs.count < 24 { subs.append(sub) }
+        }
+      }
+      let label = folder.lastPathComponent
+      out.append(subs.isEmpty ? label : "\(label) (\(subs.joined(separator: ", ")))")
+    }
+    return out
+  }
+  func search(
+    bot: String, text: String, limit: Int = 5, fileFilter: String = "", members: [String] = []
+  ) throws -> [[String: Any]] {
     let q = String(text.prefix(600)).trimmingCharacters(in: .whitespacesAndNewlines)
+    let fileNeedle = String(fileFilter.prefix(180)).trimmingCharacters(in: .whitespacesAndNewlines)
     var scope = Set(try folders(bot: bot).keys)
     for member in Set(members) where member != bot {
       scope.formIntersection(try folders(bot: member).keys)
@@ -298,7 +317,7 @@ final class DocumentIndex {
     // Only numeric keys from SQLite, never user input.
     let ids = scope.map(String.init).joined(separator: ",")
     let stop = Set(
-      "the for with where when how and that was you are is our an too can my to at in of from on by your do did have me what about it dans avec mon des les une est que qui sur quel quelle pour mes peux trouve donne cherche ce cet ces de du un en la le ma au aux et ou se sa tu je moi par ont son ses me il ton ta as plus elle pas ai puis pourvoir fait search find look my passage passages pdf pdfs extrait extraits cite citation page pages fichier fichiers file files please about mes"
+      "the for with where when how and that was you are is our an too can my to at in of from on by your do did have me what about it dans avec mon des les une est que qui sur quel quelle pour mes peux trouve donne cherche ce cet ces de du un en la le ma au aux et ou se sa tu je moi par ont son ses me il ton ta as plus elle pas ai puis pourvoir fait search find look my passage passages pdf pdfs doc docs extrait extraits cite citation page pages fichier fichiers file files please about"
         .split(separator: " "))
     let tokens = q.lowercased().split { !$0.isNumber && !$0.isLetter }.filter {
       $0.count >= 2 && !stop.contains($0)
@@ -306,21 +325,32 @@ final class DocumentIndex {
     var ranks = [Int: Double]()
     if !tokens.isEmpty {
       let expr = tokens.map { "\"\($0)\"" }.joined(separator: " OR ")
-      try query(
-        """
-        SELECT terms.rowid FROM terms JOIN parts p ON p.id=terms.rowid JOIN docs d ON p.doc=d.id
-        JOIN access a ON a.root=d.root WHERE a.bot=? AND d.root IN (\(ids)) AND terms MATCH ? ORDER BY bm25(terms,2,1) LIMIT 60
-        """, [bot, expr]
-      ) { r in ranks[number(r)] = 1.25 / (12 + Double(ranks.count)) }
+      if fileNeedle.isEmpty {
+        try query(
+          """
+          SELECT terms.rowid FROM terms JOIN parts p ON p.id=terms.rowid JOIN docs d ON p.doc=d.id
+          JOIN access a ON a.root=d.root WHERE a.bot=? AND d.root IN (\(ids)) AND terms MATCH ? ORDER BY bm25(terms,2,1) LIMIT 60
+          """, [bot, expr]
+        ) { r in ranks[number(r)] = 1.25 / (12 + Double(ranks.count)) }
+      } else {
+        try query(
+          """
+          SELECT terms.rowid FROM terms JOIN parts p ON p.id=terms.rowid JOIN docs d ON p.doc=d.id
+          JOIN access a ON a.root=d.root WHERE a.bot=? AND d.root IN (\(ids)) AND instr(lower(d.path),lower(?))>0 AND terms MATCH ? ORDER BY bm25(terms,2,1) LIMIT 60
+          """, [bot, fileNeedle, expr]
+        ) { r in ranks[number(r)] = 1.25 / (12 + Double(ranks.count)) }
+      }
     }
     var probes = [String: [Float]]()
     for (lang, m) in models { probes[lang + String(m.revision)] = unit(m, q) }
     if !probes.isEmpty {
       var near = [(id: Int, score: Float)]()
-      try query(
-        "SELECT part,model,vec FROM vectors JOIN access USING(root) WHERE bot=? AND root IN (\(ids))",
-        [bot]
-      ) {
+      let vecSQL =
+        fileNeedle.isEmpty
+        ? "SELECT part,model,vec FROM vectors JOIN access USING(root) WHERE bot=? AND root IN (\(ids))"
+        : "SELECT v.part,v.model,v.vec FROM vectors v JOIN parts p ON p.id=v.part JOIN docs d ON d.id=p.doc JOIN access a ON a.root=v.root WHERE a.bot=? AND v.root IN (\(ids)) AND instr(lower(d.path),lower(?))>0"
+      let vecArgs: [Any] = fileNeedle.isEmpty ? [bot] : [bot, fileNeedle]
+      try query(vecSQL, vecArgs) {
         r in
         guard let v = probes[str(r, 1)], sqlite3_column_bytes(r, 2) == v.count * 4,
           let blob = sqlite3_column_blob(r, 2)
@@ -341,8 +371,14 @@ final class DocumentIndex {
     }
     var output = [[String: Any]]()
     var seen = [Int: Int]()
-    for (id, score) in ranks.sorted(by: { $0.value > $1.value }) {
+    let sorted = ranks.sorted(by: { $0.value > $1.value })
+    let topScore = sorted.first?.value ?? 0
+    let maxPerDoc = fileNeedle.isEmpty ? 2 : max(2, limit)
+    for (id, score) in sorted {
       if output.count >= limit { break }
+      if fileNeedle.isEmpty && !output.isEmpty && topScore > 0 && score < topScore * 0.42 {
+        break
+      }
       var doc = 0
       var ord = 0
       var loc = ""
@@ -357,7 +393,7 @@ final class DocumentIndex {
         body = str(r, 3)
         name = (str(r, 4) as NSString).lastPathComponent
       }
-      guard seen[doc, default: 0] < 2, try source(bot: bot, id: doc) != nil else { continue }
+      guard seen[doc, default: 0] < maxPerDoc, try source(bot: bot, id: doc) != nil else { continue }
       seen[doc, default: 0] += 1
       var before = ""
       var after = ""

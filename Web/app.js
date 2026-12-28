@@ -177,6 +177,9 @@ window.boot = (args) => {
       libraryChanged = true
     }
   }
+  if (args.libraryTopics && typeof args.libraryTopics === 'object') {
+    window.libraryTopicsByBot = args.libraryTopics
+  }
   state.edge ??= true
   state.leftEdge ??= false
   state.eyesOnly ??= false

@@ -27,7 +27,7 @@ function documentProvider(bot) {
 }
 
 function documentIntent(text) {
-  return /\b(?:pdf|documents?|factures?|devis|tutos?|tutoriels?|archives?|contrats?|re[cç]us?|tickets?|dossiers?|invoices?|receipts?|agreements?|manuals?|tutorials?|library|transcript|files?|videos?|notes?)\b|biblioth[eè]que|vidéo|dans mes|d.après mes|my (?:records|papers)|\b[A-Z]{2,6}[-_]?\d{3,}/i.test(
+  return /\b(?:pdf|docs?|documents?|factures?|devis|tutos?|tutoriels?|archives?|contrats?|re[cç]us?|tickets?|dossiers?|livres?|bouquins?|guides?|manuels?|cours|fiches?|rapports?|invoices?|receipts?|agreements?|manuals?|tutorials?|library|transcript|files?|videos?|notes?)\b|biblioth[eè]que|vidéo|dans mes|d.après mes|my (?:records|papers)|\b[A-Z]{2,6}[-_]?\d{3,}/i.test(
     text,
   )
 }
@@ -35,10 +35,10 @@ function documentIntent(text) {
 function personalDocumentRequest(text) {
   return (
     /^\s*\/docs?\b/i.test(text) ||
-    /\b(?:mes|ma|mon|nos|notre|my|our)\s+(?:propres?\s+|own\s+)?(?:pdfs?|documents?|archives?|notes?|factures?|devis|contrats?|fichiers?|tutos?|dossiers?|biblioth[eè]que|vid[eé]os?|invoices?|receipts?|library|files?|contracts?|folder|records?|papers?)\b/i.test(
+    /\b(?:mes|ma|mon|nos|notre|my|our)\s+(?:propres?\s+|own\s+)?(?:pdfs?|docs?|documents?|archives?|notes?|factures?|devis|contrats?|fichiers?|tutos?|dossiers?|livres?|bouquins?|guides?|manuels?|cours|fiches?|rapports?|biblioth[eè]que|vid[eé]os?|invoices?|receipts?|library|files?|contracts?|folder|records?|papers?)\b/i.test(
       text,
     ) ||
-    /\b(?:dans|in|via|search|cherche|fouille)\s+(?:(?:les?|la|the)\s+)?(?:biblioth[eè]que|library|rag|pdfs?)\b/i.test(
+    /\b(?:dans|in|via|search|cherche|fouille)\s+(?:(?:les?|la|the)\s+)?(?:biblioth[eè]que|library|rag|pdfs?|docs?)\b/i.test(
       text,
     )
   )
@@ -60,10 +60,15 @@ function localDocumentRoute(request) {
 // Raw passages and pending choices stay in this view. A choice never holds the chat queue open.
 const localExcerpts = new Map()
 const documentOffers = new Map()
-function documentChoice(bot, provider, mode) {
-  if (mode === 'ask') delete bot.documentConsent
-  else bot.documentConsent = mode === 'always' ? provider.key : 'deny:' + provider.key
-  documentOffers.delete(bot.id)
+function documentChoice(bot, provider, mode, applyAll = false) {
+  const targets = applyAll
+    ? (state.bots || []).filter((b) => b.libraryRoot && documentProvider(b).key === provider.key)
+    : [bot]
+  for (const target of targets) {
+    if (mode === 'ask') delete target.documentConsent
+    else target.documentConsent = mode === 'always' ? provider.key : 'deny:' + provider.key
+    documentOffers.delete(target.id)
+  }
   save()
 }
 function canOfferDocuments(bot, request) {
@@ -99,7 +104,8 @@ function documentOfferHTML(line, hits) {
   if (!offer) return ''
   const bot = byID(threadId())
   const provider = documentProvider(bot)
-  const options = ['once', 'always', 'never']
+  const multiLibrary = (state.bots || []).filter((b) => b.libraryRoot && documentProvider(b).key === provider.key).length > 1
+  const options = multiLibrary ? ['once', 'always', 'alwaysAll', 'never'] : ['once', 'always', 'never']
   return `<section class="docPrompt" aria-label="${esc(t('docPromptTitle'))}">
     <div class="docPromptHead">${thumbnail(bot)}<strong>${esc(t('docPromptTitle'))}</strong>${ib('close', 'docDismiss:' + offer.id)}</div>
     <div class="docDestination">${esc(provider.label)}<small>${esc(provider.host)}</small></div>
@@ -114,15 +120,16 @@ function documentOfferHTML(line, hits) {
   </section>`
 }
 async function resolveDocumentChoice(threadKey, id, mode) {
-  if (!['once', 'always', 'never', 'dismiss'].includes(mode)) return
+  if (!['once', 'always', 'alwaysAll', 'never', 'dismiss'].includes(mode)) return
   const offer = currentDocumentOffer(threadKey, id)
   if (!offer) return
   documentOffers.delete(threadKey)
   const bot = byID(threadKey)
   if (mode === 'always' || mode === 'never') documentChoice(bot, documentProvider(bot), mode)
+  else if (mode === 'alwaysAll') documentChoice(bot, documentProvider(bot), 'always', true)
   if (page === 'chat' && threadId() === threadKey) refreshInbox()
   if (mode === 'never' || mode === 'dismiss') return
-  await runLiveConversation(offer.request, threadKey, { ...offer, mode })
+  await runLiveConversation(offer.request, threadKey, { ...offer, mode: mode === 'alwaysAll' ? 'always' : mode })
 }
 function documentGrantValid(grant, bot) {
   if (
@@ -231,21 +238,64 @@ function localDocumentHTML(line) {
     )}${!hits.length && line.text === t('docOnDevice') ? `<small>${t('docTransient')}</small>` : ''}</section>`
 }
 
-async function retrieveDocuments(bot, query, threadObj, threadKey) {
+function mergeTurnSources(threadObj, hits) {
+  const lines = threadObj.lines || []
+  const lastMineIdx = lines.findLastIndex((l) => l.mine)
+  const incoming = hits.map(({ doc, name, locator }) => ({ doc, name, locator }))
+  let existing = null
+  for (let i = lines.length - 1; i > lastMineIdx; i--) {
+    if (lines[i].activity && lines[i].kind === 'sources') {
+      existing = lines[i]
+      break
+    }
+  }
+  const seen = new Set()
+  const merged = []
+  for (const s of [...(existing?.sources || []), ...incoming]) {
+    const k = `${Number(s.doc)}:${s.locator || ''}`
+    if (seen.has(k)) continue
+    seen.add(k)
+    merged.push(s)
+  }
+  if (existing) {
+    existing.sources = merged
+    existing.at = Date.now()
+  } else if (merged.length) {
+    lines.push({
+      activity: true,
+      kind: 'sources',
+      at: Date.now(),
+      text: t('docSources'),
+      sources: merged,
+    })
+  }
+}
+
+function moveTurnSourcesAfterReply(threadObj) {
+  const lines = threadObj?.lines
+  if (!Array.isArray(lines) || !lines.length) return
+  const lastMineIdx = lines.findLastIndex((l) => l.mine)
+  const idx = lines.findIndex((l, i) => i > lastMineIdx && l.activity && l.kind === 'sources')
+  if (idx < 0 || idx === lines.length - 1) return
+  const [srcLine] = lines.splice(idx, 1)
+  lines.push(srcLine)
+}
+
+async function retrieveDocuments(bot, query, threadObj, threadKey, opts = {}) {
   if (!bot.libraryRoot || threadKey !== bot.id || !documentProvider(bot).allowed) return { ok: false }
-  const result = await documentRequest(bot, 'search', 0, query)
+  const maxHits = clamp(Number(opts.limit) || 3, 1, 5)
+  const fileFilter = String(opts.file || '').trim()
+  const payload =
+    fileFilter || opts.limit
+      ? JSON.stringify({ query, ...(fileFilter ? { file: fileFilter } : {}), limit: maxHits })
+      : query
+  const result = await documentRequest(bot, 'search', 0, payload)
   if (!result.ok || !result.hits?.length) return result
   const hits = result.hits
-    .slice(0, 3)
+    .slice(0, maxHits)
     .map(({ name, locator, text, before, after, doc }) => ({ name, locator, text, before, after, doc }))
   if (!byID(bot.id)?.libraryRoot || !documentProvider(byID(bot.id)).allowed) return { ok: false }
-  threadObj.lines.push({
-    activity: true,
-    kind: 'sources',
-    at: Date.now(),
-    text: t('docSources'),
-    sources: hits.map(({ doc, name, locator }) => ({ doc, name, locator })),
-  })
+  mergeTurnSources(threadObj, hits)
   save()
   if (page === 'chat' && threadId() === threadKey) refreshInbox()
   return { ok: true, hits }
@@ -269,10 +319,11 @@ async function openDocuments(bot) {
   dialog.classList.add('docSheet')
   const el = (k) => dialog.querySelector(k)
   const provider = documentProvider(bot)
+  const multiLibrary = (state.bots || []).filter((b) => b.libraryRoot && documentProvider(b).key === provider.key).length > 1
   const access = provider.local
     ? `<small>${t('docLocal')}</small>`
     : `<label class="docPolicy"><span>${t('docPolicy')}<small>${esc(provider.label)} · ${esc(provider.host)}</small></span>
-    <select class="docConsent">${['ask', 'always', 'never'].map((m, i) => `<option value="${m}" ${m === provider.mode ? 'selected' : ''}>${t(['docAsk', 'docAlways', 'docNever'][i])}</option>`).join('')}</select></label>`
+    <select class="docConsent">${['ask', 'always', 'never'].map((m, i) => `<option value="${m}" ${m === provider.mode ? 'selected' : ''}>${t(['docAsk', 'docAlways', 'docNever'][i])}</option>`).join('')}</select></label>${multiLibrary ? `<button type="button" class="docApplyAll chipBtn">${t('docApplyAll')}</button>` : ''}`
   el('.docOptions').innerHTML =
     `<label><input type="checkbox" class="docAuto" ${bot.documentAuto !== false ? 'checked' : ''}>${t('docAuto')}</label>${access}<small>${t('docPrivacy')}</small>`
   el('.docAuto').onchange = (e) => {
@@ -284,6 +335,15 @@ async function openDocuments(bot) {
       const target = byID(bot.id)
       if (!target || documentProvider(target).key !== provider.key) return dialog.close()
       documentChoice(target, provider, e.target.value)
+      if (page === 'chat') refreshInbox()
+    }
+  if (el('.docApplyAll'))
+    el('.docApplyAll').onclick = () => {
+      const target = byID(bot.id)
+      const mode = el('.docConsent')?.value || provider.mode
+      if (!target || documentProvider(target).key !== provider.key) return dialog.close()
+      documentChoice(target, provider, mode, true)
+      if (typeof toast === 'function') toast(t('docAppliedAll'))
       if (page === 'chat') refreshInbox()
     }
   let timer,
@@ -311,6 +371,10 @@ async function openDocuments(bot) {
       return
     }
     const folders = result.folders || []
+    if (Array.isArray(result.topics)) {
+      window.libraryTopicsByBot ??= {}
+      window.libraryTopicsByBot[bot.id] = result.topics
+    }
     if (Boolean(bot.libraryRoot) !== Boolean(folders.length)) {
       bot.libraryRoot = folders.length > 0
       if (!folders.length) delete bot.documentConsent

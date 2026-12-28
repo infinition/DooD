@@ -226,4 +226,26 @@ final class DocumentTests: XCTestCase {
       )
     }
   }
+  func testTopicsAndFileFilterSearch() throws {
+    let root = try sample()
+    let subA = root.appendingPathComponent("survie", isDirectory: true)
+    let subB = root.appendingPathComponent("capgemini", isDirectory: true)
+    try FileManager.default.createDirectory(at: subA, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: subB, withIntermediateDirectories: true)
+    let fA = subA.appendingPathComponent("seymour.txt")
+    let fB = subB.appendingPathComponent("Dossier_PRPA.md")
+    try "Pomme de terre et choux d'hiver pour le potager".write(to: fA, atomically: true, encoding: .utf8)
+    try "Accord GEPPMM et dispositif PRPA individuel".write(to: fB, atomically: true, encoding: .utf8)
+    let db = try DocumentIndex(url: root.appendingPathComponent("topics.sqlite"), semantic: false)
+    let id = try db.grant(root, bot: "ooze")
+    try db.replace(id, path: "survie/seymour.txt", stamp: try XCTUnwrap(DocumentIndex.stamp(fA)), parts: Passage.split("Pomme de terre et choux d'hiver pour le potager", at: "p. 1"))
+    try db.replace(id, path: "capgemini/Dossier_PRPA.md", stamp: try XCTUnwrap(DocumentIndex.stamp(fB)), parts: Passage.split("Accord GEPPMM et dispositif PRPA individuel", at: "§29"))
+    let topics = try db.topics(bot: "ooze")
+    XCTAssertEqual(topics.count, 1)
+    XCTAssertTrue(topics[0].contains("capgemini"))
+    XCTAssertTrue(topics[0].contains("survie"))
+    let filtered = try db.search(bot: "ooze", text: "PRPA potager", limit: 5, fileFilter: "Dossier_PRPA")
+    XCTAssertEqual(filtered.count, 1)
+    XCTAssertEqual(filtered[0]["name"] as? String, "Dossier_PRPA.md")
+  }
 }

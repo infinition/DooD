@@ -1114,3 +1114,66 @@ test('memory rebuild skips provider errors, leaves original lines and cleans ric
   assert.equal(memory.usable(lines[1]), false)
   assert.equal(memory.usable({ mine: true, text: lines[0].text }), true)
 })
+
+test('RAG sources deduplicate across multi-step library_search, move under final reply, support doc/docs regex and apply-all consent', async () => {
+  let step = 0
+  const seenPrompts = []
+  const { ctx, state } = sandbox((req) => {
+    seenPrompts.push(req.messages[0].content)
+    step++
+    if (step === 1) {
+      return {
+        text: 'Searching PRPA.',
+        toolCalls: [
+          { id: 'ls1', name: 'library_search', arguments: JSON.stringify({ query: 'PRPA', file: 'Dossier_PRPA', limit: 5 }) },
+          { id: 'ls2', name: 'library_search', arguments: JSON.stringify({ query: 'GEPPMM', file: 'Dossier_PRPA' }) },
+        ],
+      }
+    }
+    return { text: 'Voici le bilan complet du PRPA.' }
+  })
+  assert.equal(ctx.personalDocumentRequest('Tu peux chercher dans mes doc ?'), true)
+  assert.equal(ctx.documentIntent('regarde mes guides de survie'), true)
+
+  for (const b of state.bots) b.libraryRoot = true
+  ctx.documentChoice(state.bots[0], ctx.documentProvider(state.bots[0]), 'always', true)
+  assert.equal(state.bots[0].documentConsent, state.bots[1].documentConsent)
+
+  ctx.window.libraryTopicsByBot = { ooze: ['RAG (ANSSI, Boulot Capgemini, survie)'] }
+  const native = ctx.post
+  ctx.post = (action, value) => {
+    if (action === 'documents') {
+      const req = JSON.parse(value)
+      return queueMicrotask(() =>
+        ctx.window.onToolResult(
+          JSON.stringify({
+            id: req.id,
+            result: {
+              ok: true,
+              hits: [
+                { doc: 10, name: 'Dossier_PRPA.md', locator: '§29', text: 'PRPA details' },
+                { doc: 10, name: 'Dossier_PRPA.md', locator: '§40', text: 'GEPPMM details' },
+              ],
+            },
+          }),
+        ),
+      )
+    }
+    native(action, value)
+  }
+  const th = { id: 't-rag', lines: [{ mine: true, text: 'Tu sais quoi sur le PRPA ?', at: Date.now() }] }
+  state.threads.ooze = th
+  const reply = await ctx.runDoodTurn({
+    bot: state.bots[0],
+    threadKey: 'ooze',
+    threadObj: th,
+    groupIds: ['ooze'],
+    run: { requestIds: new Set() },
+  })
+  assert.equal(reply, 'Voici le bilan complet du PRPA.')
+  assert.match(seenPrompts[0], /RAG \(ANSSI, Boulot Capgemini, survie\)/)
+  const sourceLines = th.lines.filter((l) => l.activity && l.kind === 'sources')
+  assert.equal(sourceLines.length, 1)
+  assert.equal(sourceLines[0].sources.length, 2)
+  assert.equal(th.lines.at(-1).kind, 'sources')
+})
