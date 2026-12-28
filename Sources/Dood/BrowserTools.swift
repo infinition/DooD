@@ -1312,6 +1312,7 @@ enum BrowserTools {
     """
     (() => {
       const refs = {};
+      const elToRef = new WeakMap();
       let idx = 0;
       const items = [];
       const selector = 'a[href],button,input,textarea,select,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[contenteditable="true"],summary';
@@ -1336,6 +1337,7 @@ enum BrowserTools {
           if (!isVisible(el)) continue;
           idx++;
           refs[idx] = el;
+          elToRef.set(el, idx);
           const tag = el.tagName.toLowerCase();
           const type = el.getAttribute('type') ? ':' + el.getAttribute('type') : '';
           let extra = '';
@@ -1358,6 +1360,8 @@ enum BrowserTools {
       };
       walk(document, false);
       window.__doodRefs = refs;
+      window.__doodElToRef = elToRef;
+      window.__doodRefSeq = idx;
       const bodyText = (document.body?.innerText || '').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, \(maxChars));
       return {
         url: location.href,
@@ -1374,8 +1378,9 @@ enum BrowserTools {
     """
     (() => {
       const q = \(jsString(needle.lowercased()));
-      const refs = {};
-      let idx = 0;
+      const refs = window.__doodRefs || (window.__doodRefs = {});
+      const elToRef = window.__doodElToRef || (window.__doodElToRef = new WeakMap());
+      let seq = Math.max(window.__doodRefSeq || 0, ...Object.keys(refs).map(Number).filter(Number.isFinite));
       const hits = [];
       const selector = 'a[href],button,input,textarea,select,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[contenteditable="true"],summary';
       for (const el of document.querySelectorAll(selector)) {
@@ -1386,13 +1391,18 @@ enum BrowserTools {
         if (r.width <= 1 || r.height <= 1) continue;
         const label = ((el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('placeholder') || '') + ' ' + (el.innerText || el.value || '')).replace(/\\s+/g, ' ').trim();
         if (!label.toLowerCase().includes(q)) continue;
-        idx++;
-        refs[idx] = el;
-        hits.push('ref_' + idx + ' <' + el.tagName.toLowerCase() + '> ' + label.slice(0, 100));
-        if (idx >= 40) break;
+        let id = elToRef.get(el);
+        if (!id || refs[id] !== el) {
+          seq++;
+          id = seq;
+          refs[id] = el;
+          elToRef.set(el, id);
+        }
+        hits.push('ref_' + id + ' <' + el.tagName.toLowerCase() + '> ' + label.slice(0, 100));
+        if (hits.length >= 40) break;
       }
-      window.__doodRefs = refs;
-      return { query: q, count: idx, refs: hits.join('\\n') };
+      window.__doodRefSeq = seq;
+      return { query: q, count: hits.length, refs: hits.join('\\n') };
     })()
     """
   }
@@ -1402,8 +1412,9 @@ enum BrowserTools {
     (() => {
       const vw = window.innerWidth, vh = window.innerHeight;
       const found = [];
-      const refs = window.__doodRefs || {};
-      let nextIdx = Object.keys(refs).length;
+      const refs = window.__doodRefs || (window.__doodRefs = {});
+      const elToRef = window.__doodElToRef || (window.__doodElToRef = new WeakMap());
+      let nextIdx = Math.max(window.__doodRefSeq || 0, ...Object.keys(refs).map(Number).filter(Number.isFinite));
       for (const el of document.querySelectorAll('*')) {
         if (el.id === '__dood_glow__' || el.closest?.('#__dood_glow__')) continue;
         const st = getComputedStyle(el);
@@ -1417,9 +1428,14 @@ enum BrowserTools {
         for (const b of el.querySelectorAll('button,a,[role="button"]')) {
           const txt = (b.innerText || b.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().slice(0, 60);
           if (!txt) continue;
-          nextIdx++;
-          refs[nextIdx] = b;
-          btns.push('ref_' + nextIdx + ' ' + txt);
+          let id = elToRef.get(b);
+          if (!id || refs[id] !== b) {
+            nextIdx++;
+            id = nextIdx;
+            refs[id] = b;
+            elToRef.set(b, id);
+          }
+          btns.push('ref_' + id + ' ' + txt);
           if (btns.length >= 8) break;
         }
         found.push({
@@ -1431,7 +1447,7 @@ enum BrowserTools {
         });
         if (found.length >= 6) break;
       }
-      window.__doodRefs = refs;
+      window.__doodRefSeq = nextIdx;
       const bodyLocked = getComputedStyle(document.body).overflow === 'hidden' || getComputedStyle(document.documentElement).overflow === 'hidden';
       return { bodyScrollLocked: bodyLocked, overlays: found };
     })()
@@ -1481,6 +1497,11 @@ enum BrowserTools {
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
         return { ok: true, selected: match.text.trim() };
+      }
+      const isTextControl = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable;
+      if (!isTextControl) {
+        const lbl = (el.getAttribute('aria-label') || el.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 60);
+        return { ok: false, error: 'Element ref_\(ref) (<' + el.tagName.toLowerCase() + '> ' + lbl + ') is not an editable field. Use click or pick an input/textarea/select ref.' };
       }
       if (window.__doodTypeAnim) {
         await window.__doodTypeAnim(el, text, \(animate ? "true" : "false"));

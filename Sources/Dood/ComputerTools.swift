@@ -753,15 +753,17 @@ enum ComputerTools {
       "AXLink", "AXSlider", "AXIncrementor", "AXDisclosureTriangle", "AXRow", "AXCell",
     ]
     let needle = filter?.lowercased()
-    var newRefs: [Int: AXRefEntry] = [:]
+    let existingRefs: [Int: AXRefEntry] = needle == nil ? [:] : lock.withLock { axRefs }
+    var mergedRefs: [Int: AXRefEntry] = existingRefs
+    var nextId = needle == nil ? 0 : (existingRefs.keys.max() ?? 0)
     var controlLines = [String]()
     var staticTexts = [String]()
-    var idx = 0
+    var hitCount = 0
     var truncated = false
 
     func walk(_ el: AXUIElement, depth: Int) {
-      if depth > 10 || idx >= 220 {
-        if idx >= 220 { truncated = true }
+      if depth > 10 || hitCount >= 220 {
+        if hitCount >= 220 { truncated = true }
         return
       }
       let role = axString(el, kAXRoleAttribute) ?? ""
@@ -774,14 +776,23 @@ enum ComputerTools {
       if interactiveRoles.contains(role) && (!combined.isEmpty || role == "AXTextField" || role == "AXTextArea" || role == "AXSlider") {
         let matches = needle == nil || combined.lowercased().contains(needle!) || role.lowercased().contains(needle!)
         if matches {
-          idx += 1
-          let frame = axFrame(el)
-          newRefs[idx] = AXRefEntry(
-            element: el, role: role, label: String((label.isEmpty ? val : label).prefix(80)),
-            frame: frame, pid: app.processIdentifier)
+          hitCount += 1
+          let refId: Int
+          if needle != nil,
+            let reused = mergedRefs.first(where: { $0.value.pid == app.processIdentifier && CFEqual($0.value.element, el) })?.key
+          {
+            refId = reused
+          } else {
+            nextId += 1
+            refId = nextId
+            let frame = axFrame(el)
+            mergedRefs[refId] = AXRefEntry(
+              element: el, role: role, label: String((label.isEmpty ? val : label).prefix(80)),
+              frame: frame, pid: app.processIdentifier)
+          }
           let shortRole = role.replacingOccurrences(of: "AX", with: "").lowercased()
           let valPart = (!val.isEmpty && val != label) ? " = \(val.prefix(60))" : ""
-          controlLines.append("ref_\(idx) <\(shortRole)> \(label.prefix(80))\(valPart)")
+          controlLines.append("ref_\(refId) <\(shortRole)> \(label.prefix(80))\(valPart)")
         }
       } else if needle == nil, role == "AXStaticText", !combined.isEmpty, staticTexts.count < 80 {
         staticTexts.append(String(combined.prefix(120)))
@@ -793,20 +804,20 @@ enum ComputerTools {
       {
         for child in children.prefix(80) {
           walk(child, depth: depth + 1)
-          if idx >= 220 { break }
+          if hitCount >= 220 { break }
         }
       }
     }
 
     walk(rootEl, depth: 0)
-    lock.withLock { axRefs = newRefs }
+    lock.withLock { axRefs = mergedRefs }
 
     return [
       "ok": true,
       "action": filter == nil ? "read" : "find",
       "app": appName,
       "window_title": axString(rootEl, kAXTitleAttribute) ?? "",
-      "ref_count": idx,
+      "ref_count": hitCount,
       "truncated": truncated,
       "refs": controlLines.joined(separator: "\n"),
       "static_text": staticTexts.joined(separator: "\n"),
