@@ -2484,6 +2484,7 @@ window.onModelsDiscovered = (raw) => {
     return
   }
   const pid = ev.providerId || settingsProviderId || state?.ai?.defaultProvider || 'deepseek'
+  const focusedPid = settingsProviderId || state?.ai?.defaultProvider || 'deepseek'
   if (ev.ok && Array.isArray(ev.models) && ev.models.length) {
     discoveredModels[pid] = ev.models
     discoveredInSession.add(pid)
@@ -2491,11 +2492,14 @@ window.onModelsDiscovered = (raw) => {
     const patch = { models: ev.models }
     if (!cur.model) patch.model = ev.models[0]
     updateProviderConfig(pid, patch)
+    if (pid === state?.ai?.fallbackProvider && !state?.ai?.fallbackModel) {
+      state.ai.fallbackModel = cur.model || ev.models[0]
+    }
     save()
-    aiTestMessage = t('modelsLoaded').replace('{n}', String(ev.models.length))
+    if (pid === focusedPid) aiTestMessage = t('modelsLoaded').replace('{n}', String(ev.models.length))
   } else {
     discoveredInSession.delete(pid)
-    aiTestMessage = t('aiTestFail').replace('{error}', ev.error || 'No models found')
+    if (pid === focusedPid) aiTestMessage = t('aiTestFail').replace('{error}', ev.error || 'No models found')
   }
   if (menu === 'settings' || page === 'forge' || page === 'chat') render()
 }
@@ -2547,13 +2551,14 @@ function resolveFallbackProvider(primaryResolved) {
   if (!fbId || fbId === primaryResolved.id) return null
   const cfg = getProviderConfig(fbId)
   if (!isProviderReady(cfg)) return null
+  const explicitModel = String(ai.fallbackModel || '').trim()
   return {
     id: fbId,
     label: t('preset_' + fbId),
     kind: cfg.kind,
     authMode: cfg.authMode,
     baseURL: cfg.baseURL,
-    model: cfg.model,
+    model: explicitModel || cfg.model,
     models: cfg.models || [],
   }
 }

@@ -2005,3 +2005,69 @@ test('daily memoryCurator extracts validated JSON ops, filters secrets and respe
   assert.match(systemPromptSeen, /\[Active Memory\][\s\S]*Doodarium SwiftPM/)
   assert.match(systemPromptSeen, /SQL Memory Archive: 14/)
 })
+
+test('fallback model override and forced curator batch run work cleanly', async () => {
+  const { ctx, state } = sandbox(() => ({
+    text: JSON.stringify({
+      ops: [{ action: 'add', scope: 'private', tier: 'hot', category: 'fact', content: 'Uses Codex fallback model gpt-5.4-mini.' }],
+    }),
+  }))
+
+  // Fallback model selection takes precedence over provider default
+  const aiCfg = ctx.ensureAIConfig()
+  aiCfg.defaultProvider = 'deepseek'
+  aiCfg.fallbackProvider = 'codex'
+  ctx.updateProviderConfig('codex', {
+    kind: 'openai',
+    authMode: 'oauth-codex',
+    baseURL: 'https://chatgpt.com/backend-api/codex',
+    model: 'gpt-5.4',
+    models: ['gpt-5.4', 'gpt-5.4-mini'],
+  })
+  ctx.window.onAuthStatus({
+    apiKeys: { deepseek: true },
+    hasLegacyKey: true,
+    oauth: { codex: { connected: true, account: 'tester@example.com' }, xai: { connected: false, account: '' } },
+  })
+
+  const fbDefault = ctx.resolveFallbackProvider({ id: 'deepseek' })
+  assert.equal(fbDefault.id, 'codex')
+  assert.equal(fbDefault.model, 'gpt-5.4')
+
+  aiCfg.fallbackModel = 'gpt-5.4-mini'
+  const fbOverride = ctx.resolveFallbackProvider({ id: 'deepseek' })
+  assert.equal(fbOverride.model, 'gpt-5.4-mini')
+
+  // Force curator across bots even when lastCuratedAt is already newer than thread messages
+  const now = Date.now()
+  state.bots[0].lastCuratedAt = now + 1000
+  state.threads.ooze.lines = [
+    { from: 'you', mine: true, text: 'On garde gpt-5.4-mini en secours pour le code.', at: now - 5000 },
+    { from: 'ooze', mine: false, text: 'Compris, je note cette préférence.', at: now - 4000 },
+  ]
+  const saved = []
+  const origPost = ctx.post
+  ctx.post = (action, value) => {
+    if (action === 'runTool') {
+      const req = JSON.parse(value)
+      if (req.name === 'context_memories') {
+        queueMicrotask(() => ctx.window.onToolResult(JSON.stringify({ id: req.id, result: { ok: true, core: [], hot: [], archiveCount: 0 } })))
+        return
+      }
+      if (req.name === 'remember_fact') {
+        saved.push(req.args)
+        queueMicrotask(() => ctx.window.onToolResult(JSON.stringify({ id: req.id, result: { ok: true, id: 'm-fb' } })))
+        return
+      }
+    }
+    return origPost(action, value)
+  }
+
+  const batch = await ctx.memoryCurator.curateAll({ force: true })
+  assert.equal(batch.ok, true)
+  assert.equal(batch.processed, 1)
+  assert.equal(batch.added, 1)
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].source, 'curator')
+  assert.equal(ctx.memoryCurator.isAnyRunning(), false)
+})

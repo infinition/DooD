@@ -778,6 +778,7 @@
   "nimboWriting": "Rédaction…",
   "callingMCP": "{name} a utilisé MCP ({tool})",
   "fallbackProvider": "Fournisseur de secours",
+  "fallbackModel": "Modèle de secours",
   "fallbackUsed": "Bascule vers le fournisseur de secours ({provider} · {model}).",
   "quietHours": "Heures calmes (22 h–7 h)",
   "presenceLevel": "Niveau de présence",
@@ -1644,5 +1645,9 @@
   "curatorNothingNew": "Aucun nouveau fait durable à consolider.",
   "memSectionCore": "Définitive (toujours dans le contexte)",
   "memSectionHot": "Active dans le contexte",
-  "memSectionArchive": "Archive SQL (à la demande)"
+  "memSectionArchive": "Archive SQL (à la demande)",
+  "curatorForceAll": "Forcer le curateur",
+  "curatorProgress": "Curateur {i}/{total} ({name})…",
+  "curatorAllDone": "{n} Dood(s) consolidé(s) : +{added}, {updated} maj, {archived} archivé.",
+  "curatorAllNothing": "Curateur vérifié ({n} Dood(s)) : rien de nouveau à retenir."
 }

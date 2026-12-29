@@ -779,13 +779,28 @@ function popup() {
           .join('')}</select></label>`
       : ''
   }
-  <label class="stackField">${t('modelId')}<input id="aiModel" list="aiModelList" value="${esc(pcfg.model || '')}" placeholder="deepseek-v4-flash"></label>
+  <label class="stackField">${(pcfg.models || []).length ? '' : t('modelId')}<input id="aiModel" list="aiModelList" aria-label="${esc(t('modelId'))}" value="${esc(pcfg.model || '')}" placeholder="deepseek-v4-flash"></label>
   <datalist id="aiModelList">${modelOptions}</datalist>
   ${authBlock}
   <label>${t('fallbackProvider')}<select id="aiFallback"><option value="">${esc(t('bare'))}</option>${providerList
     .filter((k) => k !== (ai.defaultProvider || ai.preset))
     .map((k) => `<option value="${k}" ${ai.fallbackProvider === k ? 'selected' : ''}>${esc(t('preset_' + k))}</option>`)
     .join('')}</select></label>
+  ${(() => {
+    const fbId = String(ai.fallbackProvider || '').trim()
+    if (!fbId) return ''
+    const fbCfg = getProviderConfig(fbId)
+    const fbCurModel = String(ai.fallbackModel || fbCfg.model || '').trim()
+    const fbModels = [...new Set([fbCurModel, fbCfg.model, ...(fbCfg.models || [])].filter(Boolean))]
+    const fbListHtml = fbModels.map((m) => `<option value="${esc(m)}">`).join('')
+    return `${
+      fbModels.length
+        ? `<label>${t('fallbackModel')}<select id="aiFallbackModelPick">${fbModels
+            .map((m) => `<option value="${esc(m)}" ${m === fbCurModel ? 'selected' : ''}>${esc(m)}</option>`)
+            .join('')}</select></label>`
+        : ''
+    }<label class="stackField">${fbModels.length ? '' : t('fallbackModel')}<input id="aiFallbackModel" list="aiFallbackModelList" aria-label="${esc(t('fallbackModel'))}" value="${esc(fbCurModel)}" placeholder="${esc(fbCfg.model || '')}"></label><datalist id="aiFallbackModelList">${fbListHtml}</datalist>`
+  })()}
   <div class="aiActions">${btn('discoverModels', t('loadModels'), 'loadModels')}${btn('testApi', t('testAI'), 'testAI')}</div>
   <small id="aiTestStatus" role="status">${esc(aiTestMessage || (ready ? t('providerReady') : t('setupAIHint')))}</small>
  </div>`
@@ -873,11 +888,19 @@ function popup() {
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
     bridge
-      ? `<div class="memLimitBox">
+      ? (() => {
+          const curatorBusy = typeof memoryCurator !== 'undefined' && memoryCurator.isAnyRunning()
+          const curatorMsg = typeof memoryCurator !== 'undefined' ? memoryCurator.getBatchStatus() : ''
+          return `<div class="memLimitBox">
    <div class="memLimitHead"><span>${esc(t('memoryContextLimit'))}</span><strong id="memLimitVal">${esc(t('memoryContextFacts').replace('{n}', String(clamp(Number(state.memoryContextLimit) || 50, 10, 100))))}</strong></div>
    <input id="memLimitSlider" type="range" min="10" max="100" step="5" value="${clamp(Number(state.memoryContextLimit) || 50, 10, 100)}" aria-label="${esc(t('memoryContextLimit'))}">
    <small class="permHint">${esc(t('memoryContextHint'))}</small>
+   <div class="memCuratorOps">
+    <small id="curatorSettingsStatus" role="status">${esc(curatorMsg || t('curatorNeverRun'))}</small>
+    <button type="button" class="chipBtn" data-action="runCuratorAll" ${curatorBusy ? 'disabled' : ''}>${esc(curatorBusy ? t('curatorRunning') : t('curatorForceAll'))}</button>
+   </div>
   </div>`
+        })()
       : ''
   }
   ${
@@ -1280,7 +1303,27 @@ function render() {
   if ($('#aiFallback'))
     $('#aiFallback').onchange = (e) => {
       const ai = ensureAIConfig()
-      ai.fallbackProvider = e.target.value
+      const nextFb = e.target.value
+      ai.fallbackProvider = nextFb
+      ai.fallbackModel = nextFb ? getProviderConfig(nextFb).model || '' : ''
+      if (nextFb && typeof maybeDiscoverModels === 'function') maybeDiscoverModels(nextFb)
+      save()
+      render()
+    }
+  if ($('#aiFallbackModelPick'))
+    $('#aiFallbackModelPick').onchange = (e) => {
+      const ai = ensureAIConfig()
+      const val = e.target.value.trim()
+      ai.fallbackModel = val
+      if ($('#aiFallbackModel')) $('#aiFallbackModel').value = val
+      save()
+    }
+  if ($('#aiFallbackModel'))
+    $('#aiFallbackModel').onchange = (e) => {
+      const ai = ensureAIConfig()
+      const val = e.target.value.trim()
+      ai.fallbackModel = val
+      if ($('#aiFallbackModelPick')) $('#aiFallbackModelPick').value = val
       save()
     }
   if ($('#aiPreset'))
@@ -1524,6 +1567,11 @@ function action(key) {
   if (k === 'openAISettings') {
     settingsTab = 'ai'
     menu = 'settings'
+    if (typeof maybeDiscoverModels === 'function') {
+      const ai = ensureAIConfig()
+      maybeDiscoverModels(settingsProviderId || ai.defaultProvider || 'deepseek')
+      if (ai.fallbackProvider) maybeDiscoverModels(ai.fallbackProvider)
+    }
     render()
     return
   }
@@ -1687,6 +1735,16 @@ function action(key) {
     }
     return
   }
+  if (k === 'runCuratorAll') {
+    if (typeof isLiveAI === 'function' && !isLiveAI()) {
+      toast(t('setupAIHint'))
+      return
+    }
+    if (typeof memoryCurator !== 'undefined') {
+      memoryCurator.curateAll({ force: true })
+    }
+    return
+  }
   if (k === 'deleteMemory') {
     const sep2 = arg.indexOf(':')
     const botId = sep2 >= 0 ? arg.slice(0, sep2) : ''
@@ -1699,6 +1757,7 @@ function action(key) {
     if (settingsTab === 'ai' && typeof maybeDiscoverModels === 'function') {
       const ai = ensureAIConfig()
       maybeDiscoverModels(settingsProviderId || ai.defaultProvider || 'deepseek')
+      if (ai.fallbackProvider) maybeDiscoverModels(ai.fallbackProvider)
     }
     render()
     return
@@ -2062,6 +2121,9 @@ function action(key) {
       'discoverModels',
       JSON.stringify({ providerId: pid, kind: cfg.kind, authMode: cfg.authMode, baseURL, apiKey: inlineKey }),
     )
+    if (ai.fallbackProvider && ai.fallbackProvider !== pid && typeof maybeDiscoverModels === 'function') {
+      maybeDiscoverModels(ai.fallbackProvider, true)
+    }
     return
   }
   if (k === 'soulPreset') {

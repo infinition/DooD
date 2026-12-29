@@ -7,6 +7,8 @@ var memoryCurator = (() => {
   const ALLOWED_CATS = new Set(['preference', 'decision', 'project', 'habit', 'constraint', 'fact'])
   const ALLOWED_TIERS = new Set(['core', 'hot', 'archive'])
   const runningBots = new Set()
+  let runningAll = false
+  let batchStatus = ''
   let schedulerTimer = 0
 
   function isEnabledFor(bot, manual = false) {
@@ -164,7 +166,7 @@ var memoryCurator = (() => {
     return out
   }
 
-  async function curateBot(bot, { manual = false } = {}) {
+  async function curateBot(bot, { manual = false, force = false, silent = false } = {}) {
     if (!bot || runningBots.has(bot.id)) return { ok: false, skipped: 'busy' }
     if (!bridge || typeof callNativeLLM !== 'function' || typeof callNativeTool !== 'function') {
       return { ok: false, skipped: 'unavailable' }
@@ -178,10 +180,11 @@ var memoryCurator = (() => {
     const sinceAt = Number(bot.lastCuratedAt || 0)
     if (!manual && now - sinceAt < DAY_MS) return { ok: false, skipped: 'cooldown' }
     const threadObj = state.threads?.[bot.id]
-    const delta = collectDeltaLines(threadObj, sinceAt)
+    let delta = collectDeltaLines(threadObj, sinceAt)
+    if (!delta.length && force) delta = collectDeltaLines(threadObj, 0, 24)
     const minLines = manual ? 1 : 4
     if (delta.length < minLines) {
-      if (manual && typeof toast === 'function') toast(t('curatorNothingNew'))
+      if (manual && !silent && typeof toast === 'function') toast(t('curatorNothingNew'))
       return { ok: true, added: 0, updated: 0, archived: 0, skipped: 'no_delta' }
     }
 
@@ -266,7 +269,7 @@ var memoryCurator = (() => {
         post('rebalanceMemories', JSON.stringify({ limit: hotLimit }))
       }
       if (typeof requestMemories === 'function') requestMemories(bot.id)
-      if (manual && typeof toast === 'function') {
+      if (manual && !silent && typeof toast === 'function') {
         const total = added + updated + archived
         toast(
           total
@@ -279,11 +282,73 @@ var memoryCurator = (() => {
       }
       return { ok: true, added, updated, archived }
     } catch {
-      if (manual && typeof toast === 'function') toast(t('runtimeError'))
+      if (manual && !silent && typeof toast === 'function') toast(t('runtimeError'))
       return { ok: false, error: 'failed' }
     } finally {
       runningBots.delete(bot.id)
       if (page === 'chat' && typeof refreshProfile === 'function') refreshProfile(true)
+    }
+  }
+
+  async function curateAll({ force = true } = {}) {
+    if (runningAll) return { ok: false, skipped: 'busy' }
+    if (!bridge || typeof callNativeLLM !== 'function' || typeof callNativeTool !== 'function') {
+      return { ok: false, skipped: 'unavailable' }
+    }
+    const bots = (state?.bots || []).filter(
+      (b) =>
+        isEnabledFor(b, true) &&
+        (typeof isLiveAI !== 'function' || isLiveAI(b)) &&
+        !(typeof isGeneratingForThread === 'function' && isGeneratingForThread(b.id)),
+    )
+    const withNew = bots.filter((b) => collectDeltaLines(state.threads?.[b.id], Number(b.lastCuratedAt || 0)).length > 0)
+    const targets = withNew.length
+      ? withNew
+      : force
+        ? bots.filter((b) => collectDeltaLines(state.threads?.[b.id], 0, 24).length > 0)
+        : []
+    if (!targets.length) {
+      batchStatus = t('curatorNothingNew')
+      if (typeof toast === 'function') toast(batchStatus)
+      if (typeof menu !== 'undefined' && menu === 'settings' && typeof render === 'function') render()
+      return { ok: true, processed: 0, added: 0, updated: 0, archived: 0 }
+    }
+
+    runningAll = true
+    let processed = 0
+    let added = 0
+    let updated = 0
+    let archived = 0
+    const useForceReplay = !withNew.length && force
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const bot = targets[i]
+        batchStatus = t('curatorProgress')
+          .replace('{i}', String(i + 1))
+          .replace('{total}', String(targets.length))
+          .replace('{name}', bot.name || bot.id)
+        if (typeof menu !== 'undefined' && menu === 'settings' && typeof render === 'function') render()
+        const r = await curateBot(bot, { manual: true, force: useForceReplay, silent: true })
+        if (r?.ok) {
+          processed++
+          added += r.added || 0
+          updated += r.updated || 0
+          archived += r.archived || 0
+        }
+      }
+      const total = added + updated + archived
+      batchStatus = total
+        ? t('curatorAllDone')
+            .replace('{n}', String(processed))
+            .replace('{added}', String(added))
+            .replace('{updated}', String(updated))
+            .replace('{archived}', String(archived))
+        : t('curatorAllNothing').replace('{n}', String(processed))
+      if (typeof toast === 'function') toast(batchStatus)
+      return { ok: true, processed, added, updated, archived }
+    } finally {
+      runningAll = false
+      if (typeof menu !== 'undefined' && menu === 'settings' && typeof render === 'function') render()
     }
   }
 
@@ -317,13 +382,29 @@ var memoryCurator = (() => {
     return runningBots.has(botId)
   }
 
+  function isRunningAll() {
+    return runningAll
+  }
+
+  function isAnyRunning() {
+    return runningAll || runningBots.size > 0
+  }
+
+  function getBatchStatus() {
+    return batchStatus
+  }
+
   return {
     collectDeltaLines,
     buildCuratorPrompt,
     parseCuratorOps,
     curateBot,
+    curateAll,
     runDailyPass,
     startScheduler,
     isRunning,
+    isRunningAll,
+    isAnyRunning,
+    getBatchStatus,
   }
 })()

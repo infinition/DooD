@@ -778,6 +778,7 @@
   "nimboWriting": "Writing…",
   "callingMCP": "{name} used MCP ({tool})",
   "fallbackProvider": "Fallback provider",
+  "fallbackModel": "Fallback model",
   "fallbackUsed": "Switched to fallback provider ({provider} · {model}).",
   "quietHours": "Quiet hours (22:00–07:00)",
   "presenceLevel": "Presence level",
@@ -1644,5 +1645,9 @@
   "curatorNothingNew": "No new durable facts to consolidate.",
   "memSectionCore": "Permanent (always in context)",
   "memSectionHot": "Active in context",
-  "memSectionArchive": "SQL archive (on demand)"
+  "memSectionArchive": "SQL archive (on demand)",
+  "curatorForceAll": "Force curator now",
+  "curatorProgress": "Curating {i}/{total} ({name})…",
+  "curatorAllDone": "Curated {n} Dood(s): +{added}, {updated} updated, {archived} archived.",
+  "curatorAllNothing": "Curator checked {n} Dood(s): nothing new to save."
 }
