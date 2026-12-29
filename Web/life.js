@@ -56,6 +56,7 @@ function setAppActive(flag) {
   soundscape.sync()
   document.body.classList.toggle('bgIdle', !appActive && !isWidget && !isPet && !isEdge)
   if (!appActive && !isWidget && !isPet && !isEdge) {
+    if (typeof schedulePlannedPreviewTick === 'function') schedulePlannedPreviewTick(false)
     finishLine()
     drag?.abort()
     duets.clear()
@@ -92,7 +93,10 @@ function setVisible(flag) {
   if(!flag){drag?.abort();duets.clear();furnishing.leave()}
   creaturePause(!flag || (!appActive && !isWidget && !isPet && !isEdge))
   if (page === 'timeline') timelineVisibility(flag)
-  if (!flag) finishLine()
+  if (!flag) {
+    if (typeof schedulePlannedPreviewTick === 'function') schedulePlannedPreviewTick(false)
+    finishLine()
+  }
   document.body.classList.toggle('paused', !visible)
   if (flag && isWidget && typeof window.flushPendingWidget === 'function') window.flushPendingWidget()
   for (const a of actors) {

@@ -1617,5 +1617,11 @@
   "githubNativeOnly": "Utilise le connecteur GitHub natif de Dood. Le terminal isolé ne permet pas de vérifier sa session. Conserve les identifiants dans le trousseau.",
   "steerQueuedNote": "Message pris en compte pour l’étape suivante.",
   "steerAppliedNote": "{name} a intégré ton message en cours de route.",
-  "steerHint": "Orienter {name} en cours de réflexion…"
+  "steerHint": "Orienter {name} en cours de réflexion…",
+  "catchUpMissed": "Rattraper les actions manquées (12 dernières heures)",
+  "missionCatchUpNote": "Rattrapage de mission manquée : {title}",
+  "plannedSoon": "Prévue · < 1 min",
+  "plannedInMin": "Prévue · dans {m} min",
+  "plannedAtRel": "Prévue · {time} ({rel})",
+  "plannedAtDay": "Prévue · {day}"
 }

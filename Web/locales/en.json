@@ -1617,5 +1617,11 @@
   "githubNativeOnly": "Use Dood’s native GitHub connector. The sandboxed shell cannot check its session. Keep credentials in the keychain.",
   "steerQueuedNote": "Message added to the active reflection for the next step.",
   "steerAppliedNote": "{name} took your follow-up message into account.",
-  "steerHint": "Steer {name} while working…"
+  "steerHint": "Steer {name} while working…",
+  "catchUpMissed": "Catch up missed actions (last 12h)",
+  "missionCatchUpNote": "Catching up missed mission: {title}",
+  "plannedSoon": "Planned · < 1m",
+  "plannedInMin": "Planned · in {m}m",
+  "plannedAtRel": "Planned · {time} ({rel})",
+  "plannedAtDay": "Planned · {day}"
 }

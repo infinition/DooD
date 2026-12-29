@@ -287,12 +287,19 @@ final class LLMClient: @unchecked Sendable {
             ids: calls.compactMap { $0["id"] as? String })
     }
     var messages = payload["messages"] as? [[String:Any]] ?? []
+    let isDeepSeek =
+      provider.lowercased() == "deepseek" || baseURL.lowercased().contains("deepseek")
+      || model.lowercased().contains("deepseek") || model.lowercased().contains("reasoner")
+    let lastUserIdx = messages.lastIndex(where: { $0["role"] as? String == "user" }) ?? -1
     if !turn.isEmpty {
       let fields = lock.withLock { continuations[turn] ?? [:] }
       for i in messages.indices where messages[i]["role"] as? String == "assistant" {
-        guard let calls = messages[i]["tool_calls"] as? [[String:Any]], !calls.isEmpty,
-              let value = fields[batch(calls)] else { continue }
-        messages[i]["reasoning_content"] = value
+        guard let calls = messages[i]["tool_calls"] as? [[String:Any]], !calls.isEmpty else { continue }
+        if let value = fields[batch(calls)] {
+          messages[i]["reasoning_content"] = value
+        } else if isDeepSeek && i > lastUserIdx {
+          messages[i]["reasoning_content"] = ""
+        }
       }
     }
     messages = Self.expandOpenAIVisionMessages(
@@ -383,7 +390,7 @@ final class LLMClient: @unchecked Sendable {
         }
 
         if let delta = first["delta"] as? [String: Any] {
-          if let chunk = delta["reasoning_content"] as? String, !turn.isEmpty {
+          if let chunk = (delta["reasoning_content"] as? String) ?? (delta["reasoning"] as? String), !turn.isEmpty {
             if continuation == nil { continuation = "" }
             continuation?.append(chunk)
           }

@@ -422,6 +422,7 @@ window.boot = (args) => {
   state.edgeAlign = ['top', 'center', 'bottom'].includes(state.edgeAlign) ? state.edgeAlign : 'center'
   state.maxBots ??= 12
   state.quietHours ??= false
+  state.catchUpMissed ??= true
   state.presence ??= 'balanced'
   ensureWidgetConfig()
   if (args.platformCapabilities && typeof args.platformCapabilities === 'object') {
@@ -858,7 +859,7 @@ function popup() {
       : ''
   }
   ${!isEdge&&!state.chatOnly?soundscape.controls():''}
-  ${['auto', 'reduce', 'skyClock', 'traces', 'quietHours', ...(bridge ? ['edge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
+  ${['auto', 'reduce', 'skyClock', 'traces', 'quietHours', 'catchUpMissed', ...(bridge ? ['edge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
     bridge && !state.chatOnly && state.edge
@@ -1592,7 +1593,7 @@ function action(key) {
   }
   if(k==='skyClock'){state.night=false;state.skyRate=1}
   if (k==='night')state.skyClock=false
-  if (['auto', 'skyClock', 'traces', 'night', 'reduce', 'quietHours', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
+  if (['auto', 'skyClock', 'traces', 'night', 'reduce', 'quietHours', 'catchUpMissed', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
   if (k === 'toggleAI') {
     state.ai.enabled = !state.ai.enabled
     aiTestMessage = ''

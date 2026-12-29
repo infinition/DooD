@@ -115,3 +115,31 @@ test('quiet hours defer late-night timestamps to 07:00 next morning', () => {
   assert.equal(deferred.getHours(), 7)
   assert.equal(deferred.getMinutes(), 0)
 })
+test('missed missions within 12h catch up by default, older than 12h or disabled skip cleanly', () => {
+  const s = studio()
+  const now = Date.now()
+  const recent = { id: 'recent', due: now - 3 * 3600000, members: ['a'], repeat: 'once' }
+  const stale = { id: 'stale', due: now - 15 * 3600000, members: ['a'], repeat: 'once' }
+  const staleDaily = s.anchorRule({ id: 'daily', due: now - 20 * 3600000, members: ['a'], repeat: 'daily' })
+  s.state.tasks.push(recent, stale, staleDaily)
+
+  assert.equal(s.reconcileMissedMissions(now), true)
+  // Within 12h: kept for catch-up
+  assert.equal(recent.cancelled, undefined)
+  assert.equal(recent.catchUp, true)
+  // Older than 12h: skipped, and recurring series advances to next future occurrence
+  assert.equal(stale.cancelled, true)
+  assert.equal(stale.missed, true)
+  assert.equal(staleDaily.cancelled, true)
+  const nextFuture = s.state.tasks.find((t) => t.seriesId === 'daily' && !t.cancelled)
+  assert.ok(nextFuture && nextFuture.due > now)
+
+  // When catchUpMissed is disabled, even a 2h-old missed mission is skipped
+  const sOff = studio()
+  sOff.state.catchUpMissed = false
+  const missedOff = { id: 'm-off', due: now - 2 * 3600000, members: ['a'], repeat: 'once' }
+  sOff.state.tasks.push(missedOff)
+  assert.equal(sOff.reconcileMissedMissions(now), true)
+  assert.equal(missedOff.cancelled, true)
+  assert.equal(missedOff.missed, true)
+})

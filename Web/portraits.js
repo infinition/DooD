@@ -2,6 +2,53 @@
 function thumbnail(bot) {
   return `<span class="avatar" data-bot="${bot.id}">${creature(bot)}</span>`
 }
+function nextPlannedTask(bot) {
+  if (!bot || !Array.isArray(state?.tasks)) return null
+  let earliest = null
+  for (const m of state.tasks) {
+    if (m.cancelled || m.start || m.paused || !Number.isFinite(m.due)) continue
+    if (!Array.isArray(m.members) || !m.members.includes(bot.id)) continue
+    if (!earliest || m.due < earliest.due) earliest = m
+  }
+  return earliest
+}
+function formatPlannedPreview(bot, now = Date.now()) {
+  const next = nextPlannedTask(bot)
+  if (!next) return t('planned')
+  const lang = state?.lang || 'en'
+  const diff = next.due - now
+  if (diff <= 60000) return t('plannedSoon')
+  if (diff < 3600000) {
+    const mins = Math.max(1, Math.ceil(diff / 60000))
+    return t('plannedInMin').replace('{m}', String(mins))
+  }
+  if (diff < 24 * 3600000) {
+    const timeStr = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }).format(new Date(next.due))
+    const totalMins = Math.round(diff / 60000)
+    const hrs = Math.floor(totalMins / 60)
+    const rem = totalMins % 60
+    const rel = lang.startsWith('fr')
+      ? (rem ? `${hrs} h ${String(rem).padStart(2, '0')}` : `${hrs} h`)
+      : (rem ? `${hrs}h${String(rem).padStart(2, '0')}` : `${hrs}h`)
+    return t('plannedAtRel').replace('{time}', timeStr).replace('{rel}', rel)
+  }
+  const dayStr = new Intl.DateTimeFormat(lang, { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(next.due))
+  return t('plannedAtDay').replace('{day}', dayStr)
+}
+let plannedPreviewTimer = 0
+function schedulePlannedPreviewTick(hasNearPlanned) {
+  clearTimeout(plannedPreviewTimer)
+  plannedPreviewTimer = 0
+  if (!hasNearPlanned) return
+  if (typeof page !== 'undefined' && page !== 'chat') return
+  if (typeof visible !== 'undefined' && !visible) return
+  if (typeof appActive !== 'undefined' && !appActive) return
+  const wait = 60000 - (Date.now() % 60000) + 120
+  plannedPreviewTimer = setTimeout(() => {
+    plannedPreviewTimer = 0
+    if (typeof refreshPortraits === 'function' && document.querySelector('[data-preview]')) refreshPortraits()
+  }, wait)
+}
 function portraitActivity(bot) {
   if (typeof liveDoodStates !== 'undefined' && liveDoodStates.has(bot.id)) {
     return liveDoodStates.get(bot.id).mode || 'working'
@@ -15,7 +62,7 @@ function portraitActivity(bot) {
     if (phaseName === 'complete' && i !== job.lead) return 'idle'
     return phaseName
   }
-  return state.tasks.some((m) => !m.cancelled && !m.start && m.members.includes(bot.id)) ? 'planned' : 'idle'
+  return nextPlannedTask(bot) ? 'planned' : 'idle'
 }
 function plainPreviewText(raw) {
   let s = String(raw || '')
@@ -46,21 +93,29 @@ function refreshPortraits() {
     if (mode === 'complete' && node.lastMode !== 'complete' && !state.reduce) express(node, 'laugh')
     node.lastMode = mode
   }
+  let hasNearPlanned = false
+  const nowTs = Date.now()
   for (const node of document.querySelectorAll('[data-preview]')) {
     const id = node.dataset.preview,
       bot = byID(id)
     const status = states.get(id)
     const liveInfo = typeof liveDoodStates !== 'undefined' ? liveDoodStates.get(id) : null
     const last = state.threads[id]?.lines.at(-1)
+    if (bot && !liveInfo && status === 'planned') {
+      const next = nextPlannedTask(bot)
+      if (next && next.due - nowTs < 24 * 3600000) hasNearPlanned = true
+    }
     const previewText = liveInfo?.label
       ? liveInfo.label
-      : bot && status !== 'idle'
-        ? t(status)
-        : last?.kind === 'handoff' && last?.targetBotId
-          ? `${last.text} ${byID(last.targetBotId)?.name || ''}`.trim()
-          : last?.kind === 'solicited' && last?.targetBotId
+      : bot && status === 'planned'
+        ? formatPlannedPreview(bot, nowTs)
+        : bot && status !== 'idle'
+          ? t(status)
+          : last?.kind === 'handoff' && last?.targetBotId
             ? `${last.text} ${byID(last.targetBotId)?.name || ''}`.trim()
-            : plainPreviewText(last?.text) || (bot ? t(moods[bot.mood]) : t('group'))
+            : last?.kind === 'solicited' && last?.targetBotId
+              ? `${last.text} ${byID(last.targetBotId)?.name || ''}`.trim()
+              : plainPreviewText(last?.text) || (bot ? t(moods[bot.mood]) : t('group'))
     node.textContent = previewText
     node.classList.toggle('livePreview', Boolean(liveInfo))
     node.parentNode.parentNode.setAttribute('aria-label', compactName(id.split('_')))
@@ -71,6 +126,7 @@ function refreshPortraits() {
       if (toggle) toggle.setAttribute('aria-pressed', String(recipients.includes(id)))
     }
   }
+  schedulePlannedPreviewTick(hasNearPlanned)
   for (const group of document.querySelectorAll('.tribeGroup[data-tribe]')) {
     const tr = (state.tribes || []).find((x) => x.id === group.dataset.tribe)
     const unread = Boolean(tr?.members?.some((id) => state.threads[id]?.unread))

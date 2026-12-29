@@ -1789,3 +1789,61 @@ test('mid-run steering injects into next tool step and falls back to follow-up t
   assert.ok(secondPhasePrompts[1].includes('Add prices too'))
   assert.ok(state.threads.ooze.lines.some((l) => l.from === 'ooze' && l.text === 'Prices included.'))
 })
+
+test('scheduled mission appends a trailing user turn even when thread ends on an assistant reply', async () => {
+  const captured = []
+  const { ctx, state } = sandbox((req) => {
+    captured.push(req.messages)
+    return { text: 'Morning brief ready.' }
+  })
+  state.threads.ooze = {
+    id: 't-ooze',
+    lines: [
+      { mine: true, text: 'ca roule ?', at: 100 },
+      { from: 'ooze', text: 'Ca roule, ouais.', at: 101 },
+    ],
+  }
+  await ctx.runLiveMission({ id: 'm-brief', members: ['ooze'], text: 'Morning Cannes digest', due: Date.now() })
+  assert.equal(captured.length, 1)
+  const last = captured[0].at(-1)
+  assert.equal(last.role, 'user')
+  assert.match(last.content, /Morning Cannes digest/)
+})
+
+test('formatPlannedPreview shows countdown or scheduled time and clears when working', () => {
+  const vm = require('node:vm')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'Web', 'locales', 'fr.json'), 'utf8'))
+  const now = new Date(2026, 11, 30, 0, 12, 0).getTime()
+  const bot = { id: 'cannois', sleep: false }
+  const liveDoodStates = new Map()
+  const ctx = vm.createContext({
+    state: {
+      lang: 'fr',
+      bots: [bot],
+      tasks: [
+        { id: 't-paused', members: ['cannois'], due: now + 5 * 60000, paused: true },
+        { id: 't-soon', members: ['cannois'], due: now + 18 * 60000 },
+      ],
+    },
+    liveDoodStates,
+    t: (k) => fr[k] || k,
+    Intl,
+    Date,
+    setTimeout,
+    clearTimeout,
+  })
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Web', 'portraits.js'), 'utf8'), ctx)
+
+  assert.equal(ctx.portraitActivity(bot), 'planned')
+  assert.equal(ctx.formatPlannedPreview(bot, now), 'Prévue · dans 18 min')
+
+  // Later same day (> 1h, < 24h): shows exact time + remaining duration
+  ctx.state.tasks = [{ id: 't-morning', members: ['cannois'], due: new Date(2026, 11, 30, 7, 30, 0).getTime() }]
+  assert.equal(ctx.formatPlannedPreview(bot, now), 'Prévue · 07:30 (7 h 18)')
+
+  // Once the Dood starts working, portraitActivity switches immediately away from 'planned'
+  liveDoodStates.set('cannois', { mode: 'working', label: 'Cannois réfléchit…' })
+  assert.equal(ctx.portraitActivity(bot), 'working')
+})

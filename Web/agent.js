@@ -3144,8 +3144,12 @@ async function performTurn({
   const messages = buildConversationMessages(bot, history, groupIds, combinedExtra, loadedTools,lastUserText)
   if (watcherPrompt) {
     messages.push({ role: 'user', content: watcherPrompt })
+  } else if (missionText) {
+    messages.push({ role: 'user', content: `[Scheduled mission]\n${missionText}` })
   } else if (directQuestion && !messages.some((m, i) => i > 0 && String(m.content || '').includes(directQuestion))) {
     messages.push({ role: 'user', content: directQuestion })
+  } else if (messages.length <= 1 || messages[messages.length - 1].role !== 'user') {
+    messages.push({ role: 'user', content: lastUserText || 'Continue.' })
   }
 
   const files = chatRequest?.files || []
@@ -4293,8 +4297,12 @@ async function runLiveMission(m) {
   missionRun = run
   if (!activeRuns.has(key)) registerRun(key, run)
   try {
-    pushActivityLine(threadObj, key, t('missionStartedNote').replace('{title}', shortSpeech(m.text, 64)))
-    const extra = `You are now executing a scheduled mission assigned to you: "${m.text}". Use your enabled tools if needed and deliver a concrete result directly.`
+    const startNoteKey = m.catchUp ? 'missionCatchUpNote' : 'missionStartedNote'
+    pushActivityLine(threadObj, key, t(startNoteKey).replace('{title}', shortSpeech(m.text, 64)))
+    const catchUpHint = m.catchUp
+      ? ` This mission was originally scheduled for ${new Date(m.due).toLocaleTimeString(state.lang || 'en', { hour: '2-digit', minute: '2-digit' })} while Dood was closed or asleep and is being caught up now.`
+      : ''
+    const extra = `You are now executing a scheduled mission assigned to you: "${m.text}".${catchUpHint} Use your enabled tools if needed and deliver a concrete result directly.`
     for (const id of m.members) {
       if (run.cancelled) break
       const bot = byID(id)

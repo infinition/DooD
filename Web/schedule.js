@@ -3,7 +3,11 @@ const repeats = ['once', 'daily', 'weekdays', 'weekly', 'monthly']
 const repeatsFor = (m) => (repeats.includes(m.repeat) ? m.repeat : 'once')
 const minute = 60000,
   hour = 60 * minute,
-  day = 24 * hour
+  day = 24 * hour,
+  CATCH_UP_WINDOW_MS = 12 * hour
+function shouldCatchUpMissed() {
+  return state?.catchUpMissed !== false
+}
 function inQuietHours(ts = Date.now()) {
   if (!state?.quietHours) return false
   const h = new Date(ts).getHours()
@@ -98,6 +102,31 @@ function changeOccurrence(m, at, values, series) {
   }
   return true
 }
+function reconcileMissedMissions(now = Date.now()) {
+  let changed = false
+  const allowCatchUp = shouldCatchUpMissed()
+  const snapshot = state.tasks.slice()
+  for (const task of snapshot) {
+    if (task.cancelled || task.start || task.paused || !Number.isFinite(task.due)) continue
+    const overdueMs = now - task.due
+    if (overdueMs <= 15000) continue
+    if (allowCatchUp && overdueMs <= CATCH_UP_WINDOW_MS) {
+      if (!task.catchUp) {
+        task.catchUp = true
+        changed = true
+      }
+    } else {
+      if (repeatsFor(task) !== 'once') {
+        const next = following(task, now)
+        if (next) state.tasks.push(next)
+      }
+      task.cancelled = true
+      task.missed = true
+      changed = true
+    }
+  }
+  return changed
+}
 function recoverMissions() {
   let changed = false
   for (const task of state.tasks) {
@@ -108,6 +137,7 @@ function recoverMissions() {
       changed = true
     }
   }
+  if (reconcileMissedMissions()) changed = true
   return changed
 }
 function taskPhase(m) {
@@ -145,6 +175,7 @@ function planNext() {
     post('scheduleWake', '')
   }
   if (missionRun || state.tasks.some((m) => m.running)) return
+  if (reconcileMissedMissions()) save()
   const queue = state.tasks.filter((m) => !m.cancelled && !m.start && !m.paused).sort((a, b) => a.due - b.due)
   const m = queue.find((m) => !m.waiting || m.members.every((id) => isLiveAI(byID(id))))
   if (!m) return

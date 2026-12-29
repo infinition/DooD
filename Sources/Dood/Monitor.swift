@@ -10,6 +10,7 @@ struct WatcherSpec: Codable, Equatable {
   let intervalMinutes: Double
   let active: Bool
   var created: Double?
+  var lastCheck: Double?
   var rule: String?
   var root: String?
   var key: String {
@@ -17,6 +18,12 @@ struct WatcherSpec: Codable, Equatable {
       Data(
         [id, botId, kind, root ?? "", target, keyword ?? "", rule ?? ""].joined(separator: "\0")
           .utf8))
+  }
+  static func == (lhs: WatcherSpec, rhs: WatcherSpec) -> Bool {
+    lhs.id == rhs.id && lhs.botId == rhs.botId && lhs.name == rhs.name && lhs.kind == rhs.kind
+      && lhs.target == rhs.target && lhs.keyword == rhs.keyword
+      && lhs.intervalMinutes == rhs.intervalMinutes && lhs.active == rhs.active
+      && lhs.created == rhs.created && lhs.rule == rhs.rule && lhs.root == rhs.root
   }
 }
 
@@ -62,14 +69,28 @@ final class WatcherMonitor: @unchecked Sendable {
       at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
     try? JSONEncoder().encode(baselines).write(to: store, options: .atomic)
   }
+  static let catchUpWindowSeconds: TimeInterval = 12 * 3600
+
+  static func shouldCatchUpTimer(_ spec: WatcherSpec, now: TimeInterval, allowCatchUp: Bool) -> Bool {
+    guard allowCatchUp, spec.kind == "timer" else { return false }
+    let interval = min(86400, max(30, spec.intervalMinutes * 60))
+    let origin = (spec.created ?? 0) / 1000
+    guard origin > 0, now - origin >= interval else { return false }
+    let elapsed = now - origin
+    let lastDue = origin + floor(elapsed / interval) * interval
+    let lastChecked = (spec.lastCheck ?? 0) / 1000
+    return lastDue > lastChecked + 1 && (now - lastDue) <= catchUpWindowSeconds
+  }
+
   func sync(json: String, studio: String) {
     queue.async { [weak self] in
       guard let self,
         let list = try? JSONDecoder().decode([WatcherSpec].self, from: Data(json.utf8))
       else { return }
+      let saved = try? JSONSerialization.jsonObject(with: Data(studio.utf8)) as? [String: Any]
+      let allowCatchUp = saved?["catchUpMissed"] as? Bool ?? true
       var active = [String: WatcherSpec]()
       if !list.isEmpty {
-        let saved = try? JSONSerialization.jsonObject(with: Data(studio.utf8)) as? [String: Any]
         let bots = saved?["bots"] as? [[String: Any]] ?? []
         for var spec in list where spec.active {
           if spec.kind == "github", saved?["githubAccess"] as? String == "off" { continue }
@@ -88,10 +109,11 @@ final class WatcherMonitor: @unchecked Sendable {
         persist()
       }
       specs = active
+      let now = Date().timeIntervalSince1970
       for (id, spec) in active where timers[id] == nil {
         let interval = min(86400, max(30, spec.intervalMinutes * 60))
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        let age = Date().timeIntervalSince1970 - (spec.created ?? 0) / 1000
+        let age = now - (spec.created ?? 0) / 1000
         let first =
           spec.created == nil
           ? interval : interval - max(0, age).truncatingRemainder(dividingBy: interval)
@@ -99,7 +121,11 @@ final class WatcherMonitor: @unchecked Sendable {
         timer.setEventHandler { [weak self] in self?.evaluate(spec, manual: false) }
         timers[id] = timer
         timer.resume()
-        if spec.kind != "timer" { evaluate(spec, manual: false) }
+        if spec.kind != "timer" {
+          if allowCatchUp { evaluate(spec, manual: false) }
+        } else if Self.shouldCatchUpTimer(spec, now: now, allowCatchUp: allowCatchUp) {
+          evaluate(spec, manual: false)
+        }
       }
     }
   }

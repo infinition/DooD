@@ -16,4 +16,37 @@ final class WatchTests: XCTestCase {
     XCTAssertEqual(old.event(after: off, rule: "up"), "watchUp")
     XCTAssertNil(old.event(after: hit, rule: "health"))
   }
+
+  func testTimerWatcherCatchUpWithin12Hours() {
+    let now: TimeInterval = 1_800_000_000
+    let sixHours: TimeInterval = 6 * 3600
+    // Created 8h ago, interval 6h -> lastDue was 2h ago (within 12h window), never checked yet
+    let missed = WatcherSpec(
+      id: "w1", botId: "ooze", name: "Check", kind: "timer", target: "Ping",
+      keyword: nil, intervalMinutes: 360, active: true,
+      created: (now - 8 * 3600) * 1000, lastCheck: nil, rule: nil, root: nil)
+    XCTAssertTrue(WatcherMonitor.shouldCatchUpTimer(missed, now: now, allowCatchUp: true))
+    XCTAssertFalse(WatcherMonitor.shouldCatchUpTimer(missed, now: now, allowCatchUp: false))
+
+    // Already checked after lastDue -> no duplicate catch-up
+    var alreadyChecked = missed
+    alreadyChecked.lastCheck = (now - 3600) * 1000
+    XCTAssertFalse(WatcherMonitor.shouldCatchUpTimer(alreadyChecked, now: now, allowCatchUp: true))
+    // Equatable ignores lastCheck so normal ticks do not reset active timers
+    XCTAssertEqual(missed, alreadyChecked)
+
+    // Daily reminder whose lastDue was 14h ago (outside 12h window) -> skip catch-up
+    let tooOld = WatcherSpec(
+      id: "w2", botId: "ooze", name: "Daily", kind: "timer", target: "Daily",
+      keyword: nil, intervalMinutes: 1440, active: true,
+      created: (now - (24 + 14) * 3600) * 1000, lastCheck: (now - 40 * 3600) * 1000, rule: nil, root: nil)
+    XCTAssertFalse(WatcherMonitor.shouldCatchUpTimer(tooOld, now: now, allowCatchUp: true))
+
+    // Non-timer watchers are handled by baseline diff, not timer catch-up
+    let urlSpec = WatcherSpec(
+      id: "w3", botId: "ooze", name: "URL", kind: "url", target: "https://example.com",
+      keyword: nil, intervalMinutes: sixHours / 60, active: true,
+      created: (now - 8 * 3600) * 1000, lastCheck: nil, rule: nil, root: nil)
+    XCTAssertFalse(WatcherMonitor.shouldCatchUpTimer(urlSpec, now: now, allowCatchUp: true))
+  }
 }
