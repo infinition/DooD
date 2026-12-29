@@ -49,6 +49,7 @@ const icons = {
   wake: 'M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0 -10M12 2v2m0 16v2M2 12h2m16 0h2',
   help: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1',
   add: 'M12 5v14M5 12h14',
+  ephemeral: 'M12 3a9 9 0 0 1 0 18M8 4l-2 1.4M4 8l-1 2M3 14l1 2M6 19l2 1M12 7v5l3 2',
   down: 'M6 9l6 6 6 -6',
   right: 'M9 5l7 7 -7 7',
   left: 'M15 5l-7 7 7 7',
@@ -1196,6 +1197,7 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if (key === 'pickFiles') return pickFiles()
   if (key === 'ghTrust') return post('repositoryApprovals', '')
   if(key==='loginItem' || key==='loginCancel'){
     if(!loginItem || loginItem==='unavailable')return

@@ -152,7 +152,6 @@ function inbox() {
   const names = compactName(recipients)
   const { html: people, archivedCount } = renderPeopleStripHTML()
   const primaryBot = byID(recipients[0])
-  const resolvedEngine = typeof resolveProviderForBot === 'function' && primaryBot ? resolveProviderForBot(primaryBot) : null
   const hint = compose === 'mission' ? t('promptMission') : t('chatHint').replace('{name}', names)
   const permMode = typeof currentPermissionMode === 'function' ? currentPermissionMode() : 'auto'
   const permHTML = `<select id="permSelect" class="permSelect ${permMode}" title="${esc(t('permTip_' + permMode))}" aria-label="${esc(t('permMode'))}">${['ask', 'auto', 'full']
@@ -169,9 +168,10 @@ function inbox() {
  <div class="threadHead">${btn('plan', thumbnail(primaryBot) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
  <div class="scrollLog"></div>
- <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${compose==='conversation'?btn('session', t(recipients.length>1?'sessionTeam':'sessionTemp'),recipients.length>1?'sessionTeam':'sessionTemp'):''}${permHTML}
- ${compose === 'mission' ? `<select id="missionRepeat" aria-label="${t('timeRepeat')}">${repeatOptions('once')}</select><input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? `<small class="liveBadge" title="${esc(resolvedEngine?.baseURL || state.ai.baseURL)}">${esc((resolvedEngine ? resolvedEngine.label + ' · ' + resolvedEngine.model : t('liveMode') + ' · ' + state.ai.model))}</small>` : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
- <div class="textRow"><textarea id="quick" rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
+ <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${compose==='conversation'?btn('session', icon(recipients.length>1?'group':'ephemeral'),recipients.length>1?'sessionTeam':'sessionTemp','tempSession'):''}${permHTML}
+ ${compose === 'mission' ? `<select id="missionRepeat" aria-label="${t('timeRepeat')}">${repeatOptions('once')}</select><input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? '' : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
+ ${compose==='conversation'?'<div id="fileDraft"></div>':''}
+ <div class="textRow">${compose==='conversation'&&bridge?btn('pickFiles',icon('add'),'pickFiles','attachFile'):''}<textarea id="quick"  rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
  <section class="agenda"></section>
  </main>`
 }
@@ -626,7 +626,7 @@ function refreshInbox() {
             const peerCls = line.peerIncoming ? ' peerIncoming' : ''
             const taleLabel = line.tale ? btn('nimboBook:'+line.tale,icon('nimbo')+t('nimboTale'),'nimboTitle','taleLabel') : ''
             const displayText = line.tale ? nimbo.replyText(sender,line.tale,line.taleTopic) : line.text
-            const bubble = `<div class="line ${line.mine ? 'mine' : ''}${peerCls}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small><span class="lineHeadRight">${formatMeta(line)}${copyBubbleButton(displayText)}</span></div>${taleLabel}<div class="mdBody">${formatBody(displayText)}</div>${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
+            const bubble = `<div class="line ${line.mine ? 'mine' : ''}${peerCls}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small><span class="lineHeadRight">${formatMeta(line)}${copyBubbleButton(displayText)}</span></div>${taleLabel}${line.files?.length?`<small class="sentFiles">${line.files.map(esc).join(' · ')}</small>`:''}<div class="mdBody">${formatBody(displayText)}</div>${line.mine && line.reactions ? `<span class="reactions">${Object.entries(line.reactions).map(([id,r])=>`<span title="${esc(byID(id)?.name||'')}">${esc(r)}</span>`).join('')}</span>` : ''}${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
             return (
               divider +
               (line.mine ? ownerRow(bubble,line.at) : sender
@@ -749,6 +749,7 @@ function draftKey() {
 }
 function wireInbox() {
   refreshInbox()
+  renderFiles()
   $('#searchBot').oninput = (e) => {
     searchText = e.target.value
     filterRows()
@@ -792,14 +793,17 @@ function wireInbox() {
   cueActivity()
 }
 function deliver() {
-  const message = $('#quick').value.trim()
+  const files = chatFiles.get(draftKey()) || []
+  if (pendingFiles === draftKey()) return toast(t('readingFiles'))
+  const message = $('#quick').value.trim() || (files.length ? t('analyzeFiles') : '')
   if (!message) return
   const date = $('#due')?.value,
     due = date ? new Date(date).getTime() : Date.now()
   if (date && (!Number.isFinite(due) || due <= Date.now())) return toast(t('invalidTime'))
   const request = envelope(message, due)
   const lines = thread().lines
-  if(nimbo.localReply(byID(recipients[0]),thread(),request)){
+  if(files.length) request.files=files
+  if(!files.length && nimbo.localReply(byID(recipients[0]),thread(),request)){
     drafts.delete(draftKey())
     $('#quick').value=''
     $('#quick').style.height='auto'
@@ -811,11 +815,12 @@ function deliver() {
     mine: true,
     text: message,
     at: request.created,
+    ...(files.length ? {files:files.map(f=>f.name)} : {}),
     task: compose === 'mission' ? request.id : null,
   })
   const key = threadId()
   const useLive = typeof isLiveAI === 'function' && isLiveAI()
-  if (!useLive && !localDocumentRoute(request)) {
+  if (!useLive && (files.length || !localDocumentRoute(request))) {
     lines.pop()
     toast(t('setupAIHint'))
     if (bridge) {
@@ -825,6 +830,8 @@ function deliver() {
     return
   }
   drafts.delete(draftKey())
+  chatFiles.delete(draftKey())
+  renderFiles()
   $('#quick').value = ''
   $('#quick').style.height = 'auto'
   if ($('#due')) $('#due').value = ''

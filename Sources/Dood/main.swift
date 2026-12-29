@@ -590,6 +590,23 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           target?.callAsyncJavaScript("window.onToolResult?.(val)", arguments:["val":str], in:nil,in:.page)
         }
       }
+    case "pickChatFiles":
+      guard let view = message.webView, let host = view.window else { return }
+      let picker = NSOpenPanel()
+      picker.canChooseDirectories = false
+      picker.allowsMultipleSelection = true
+      picker.beginSheetModal(for:host) { [weak view] response in
+        let urls = response == .OK ? picker.urls : []
+        Task { @MainActor in
+          var files = [[String:Any]]()
+          for url in urls.prefix(3) {
+            if let file = await ChatAttachment.read(url) { files.append(file) }
+          }
+          view?.callAsyncJavaScript("window.pickedFiles(key,files,count)", arguments:[
+            "key":value, "files":files, "count":urls.count
+          ],in:nil,in:.page)
+        }
+      }
     case "llmRequest":
       let targetView = message.webView
       if let data = value.data(using: .utf8),

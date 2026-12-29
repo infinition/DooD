@@ -158,6 +158,19 @@ final class LLMClient: @unchecked Sendable {
     for msg in messages {
       let role = (msg["role"] as? String) ?? ""
       if role != "tool" { flushImages() }
+      if role == "user", let images = msg["doodImages"] as? [String] {
+        let text = msg["content"] as? String ?? ""
+        if supportsVision {
+          var blocks: [[String:Any]] = [["type":"text","text":text]]
+          for jpeg in images {
+            blocks.append(["type":"image_url","image_url":["url":"data:image/jpeg;base64," + jpeg]])
+          }
+          out.append(["role":"user","content":blocks])
+        } else {
+          out.append(["role":"user","content":text + "\n[Images unavailable for this model. Use extracted text only.]"])
+        }
+        continue
+      }
       if role == "tool", let raw = msg["content"] as? String, raw.contains("[[DOOD_IMAGE:") {
         let (clean, ids) = extractVisionMarkers(raw)
         var copy = msg
@@ -519,6 +532,9 @@ final class LLMClient: @unchecked Sendable {
       } else {
         if let text = msg["content"] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
           pendingUserBlocks.append(["type": "text", "text": text])
+          for jpeg in msg["doodImages"] as? [String] ?? [] {
+            pendingUserBlocks.append(["type":"image","source":["type":"base64","media_type":"image/jpeg","data":jpeg]])
+          }
         }
       }
     }
@@ -749,7 +765,13 @@ final class LLMClient: @unchecked Sendable {
         }
       } else {
         if let text = msg["content"] as? String {
-          inputItems.append(["role": "user", "content": text])
+          if let images = msg["doodImages"] as? [String] {
+            var blocks: [[String:Any]] = [["type":"input_text","text":text]]
+            for jpeg in images { blocks.append(["type":"input_image","image_url":"data:image/jpeg;base64,"+jpeg]) }
+            inputItems.append(["role":"user","content":blocks])
+          } else {
+            inputItems.append(["role": "user", "content": text])
+          }
         }
       }
     }

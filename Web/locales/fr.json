@@ -1556,5 +1556,13 @@
   "gh_update": "Modifier une issue ou PR",
   "gh_comment": "Publier le commentaire",
   "gh_open_pr": "Ouvrir une PR",
-  "gh_merge": "Fusionner la PR"
+  "gh_merge": "Fusionner la PR",
+  "pickFiles": "Joindre un fichier ou une image",
+  "removeFile": "Retirer la pièce jointe",
+  "fileRejected": "Jusqu’à 3 fichiers de 16 Mo chacun. Vérifie le format et la taille.",
+  "readingFiles": "Lecture en cours…",
+  "fileNotice": "Envoyé aux modèles des destinataires avec ce message. Les modèles texte reçoivent le texte extrait.",
+  "draftLimit": "Envoie ou retire d’abord les pièces jointes d’un autre brouillon.",
+  "partialFile": "Extrait",
+  "analyzeFiles": "Analyse les pièces jointes."
 }

@@ -1556,5 +1556,13 @@
   "gh_update": "Edit issue or PR",
   "gh_comment": "Post comment",
   "gh_open_pr": "Open PR",
-  "gh_merge": "Merge PR"
+  "gh_merge": "Merge PR",
+  "pickFiles": "Attach a file or image",
+  "removeFile": "Remove attachment",
+  "fileRejected": "Up to 3 files of 16 MB each. Check format and size.",
+  "readingFiles": "Reading files…",
+  "fileNotice": "Sent to recipients’ models with this message. Text models receive the extracted text.",
+  "draftLimit": "Send or remove attachments from another draft first.",
+  "partialFile": "Excerpt",
+  "analyzeFiles": "Analyze the attachments."
 }

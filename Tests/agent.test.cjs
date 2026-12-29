@@ -1293,3 +1293,21 @@ test('computer tool stays gated behind mac pack with two-class observing vs acti
     assert.equal(ctx.shouldRequireApproval(bot, 'computer', { action: act }), true, `${act} must require approval`)
   }
 })
+
+test('attachments stay in the current turn and reactions belong to the triggering message', async () => {
+  const calls = []
+  const reaction = String.fromCodePoint(0x1f44d)
+  const { ctx, state } = sandbox(req => {
+    calls.push(req)
+    return { text: `[react:${reaction}] Done` }
+  })
+  const msg = {mine:true,text:'Review',at:10}
+  const thread = state.threads.ooze = {id:'test',lines:[msg]}
+  await ctx.runLiveConversation({kind:'conversation',members:['ooze'],text:'Review', created:10,
+    files:[{name:'note.txt',text:'attachment_fixture',jpeg:'testimage'}]}, 'ooze')
+  assert.match(JSON.stringify(calls),/attachment_fixture/)
+  assert.match(JSON.stringify(calls),/testimage/)
+  assert.equal(msg.reactions.ooze,reaction)
+  assert.equal(thread.lines.at(-1).text,'Done')
+  assert.doesNotMatch(JSON.stringify(thread),/attachment_fixture|testimage|react:/)
+})
