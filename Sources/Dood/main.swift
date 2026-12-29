@@ -722,6 +722,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       } else {
         perform()
       }
+    case "repositoryApprovals":
+      guard message.webView === main else { return }
+      if !value.isEmpty { RepositoryAPI.approvals.removeAll { $0 == value } }
+      main.callAsyncJavaScript("window.showApprovals(items)", arguments:["items":RepositoryAPI.approvals],in:nil,in:.page)
     case "runTool":
       let targetView = message.webView
       if let data = value.data(using: .utf8),
@@ -734,7 +738,12 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let access = bot.flatMap { ToolAccess(name:name,args:args,bot:$0) }
         Task {
           let result: [String:Any]
-          if let access {
+          if name == "github", let bot, let id = bot["id"] as? String, let api = RepositoryAPI(args), let dict = locales[locale] {
+            result = await api.perform(botID:id, botName:bot["name"] as? String ?? id, locale:dict) {
+              guard let scene = try? JSONSerialization.jsonObject(with: Data(self.studioSnapshot.scene.utf8)) as? [String:Any] else { return "off" }
+              return scene["githubAccess"] as? String ?? "write"
+            }
+          } else if let access {
             result = await ToolRunner.run(name: name, args: access.args, workspace: access.workspace)
           } else {
             result = ["ok":false,"error":"toolScopeDenied"]

@@ -25,6 +25,7 @@ struct WatchSample: Codable, Equatable {
   let hash: String
   var hit = false
   var status = 0
+  var summary: String?
   func event(after previous: Self?, rule: String) -> String? {
     guard let previous else { return nil }
     if !ok { return previous.ok && rule != "up" ? "watchDown" : nil }
@@ -71,6 +72,7 @@ final class WatcherMonitor: @unchecked Sendable {
         let saved = try? JSONSerialization.jsonObject(with: Data(studio.utf8)) as? [String: Any]
         let bots = saved?["bots"] as? [[String: Any]] ?? []
         for var spec in list where spec.active {
+          if spec.kind == "github", saved?["githubAccess"] as? String == "off" { continue }
           guard let bot = bots.first(where: { $0["id"] as? String == spec.botId }) else { continue }
           spec.root = bot["workspace"] as? String
           active[spec.id] = spec
@@ -131,6 +133,7 @@ final class WatcherMonitor: @unchecked Sendable {
           let previous = baselines[spec.key]
           let rule = spec.rule ?? ((spec.keyword ?? "").isEmpty ? "change" : "appears")
           event = result.event(after: previous, rule: rule)
+          if spec.kind == "github", previous == nil, !result.ok { event = "watchDown" }
           if previous != result && (!manual || previous == nil) {
             baselines[spec.key] = result
             persist()
@@ -143,6 +146,7 @@ final class WatcherMonitor: @unchecked Sendable {
         let payload: [String: Any] = [
           "id": spec.id, "reason": reason, "ok": result.ok, "manual": manual,
           "status": result.status, "hit": result.hit,
+          "github": result.summary ?? "",
           "at": Int64(Date().timeIntervalSince1970 * 1000),
         ]
         DispatchQueue.main.async { [weak self] in self?.onTrigger(payload) }
@@ -163,6 +167,14 @@ final class WatcherMonitor: @unchecked Sendable {
     }
     do {
       switch spec.kind {
+      case "github":
+        guard let rows = await RepositoryAPI.list(spec.target),
+          let data = try? JSONSerialization.data(withJSONObject: rows, options:.sortedKeys) else { return bad }
+        var result = sample(data, 200)
+        if let latest = rows.first, let id = latest["number"] as? Int {
+          result.summary = "#\(id) " + String((latest["title"] as? String ?? "").prefix(140))
+        }
+        return result
       case "url":
         guard let url = URL(string: spec.target),
           ["http", "https"].contains(url.scheme?.lowercased()), url.user == nil, url.password == nil

@@ -669,6 +669,9 @@ function popup() {
     .map((m) => `<option value="${m}" ${permMode === m ? 'selected' : ''}>${esc(t('perm_' + m))}</option>`)
     .join('')}</select></label>
   <p class="permExplain">${esc(t('permTip_' + permMode))}</p>
+  <label>${t('githubTools')}<select id="githubAccess">${['write','read','off'].map(k=>`<option value="${k}" ${(state.githubAccess||'write')===k?'selected':''}>${esc(t('ghAccess_'+k))}</option>`).join('')}</select></label>
+  <p class="permExplain">${t('ghTrustHelp')}</p>
+  ${!isEdge ? btn('ghTrust',t('ghTrust'),'ghTrust','chipBtn') : ''}
   <div class="settingsDivider"></div>
   <div class="permRow"><span>${t('skills')} (${(installedSkills || []).length})</span><div class="capMiniOps">${btn('importSkill', t('importSkill'), 'importSkill', 'chipBtn')}${btn('refreshSkills', t('refreshSkills'), 'refreshSkills', 'chipBtn')}${btn('openSkillsFolder', t('openSkills'), 'openSkills', 'chipBtn')}</div></div>
   <small class="permHint">${t('skillsHint')}</small>
@@ -1126,6 +1129,7 @@ function render() {
       updateProviderConfig(pid, { model: e.target.value.trim() })
       save()
     }
+  if ($('#githubAccess')) $('#githubAccess').onchange = e => { state.githubAccess = e.target.value; save() }
   if ($('#settingsPermMode'))
     $('#settingsPermMode').onchange = (e) => {
       setPermissionMode(e.target.value)
@@ -1192,6 +1196,7 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if (key === 'ghTrust') return post('repositoryApprovals', '')
   if(key==='loginItem' || key==='loginCancel'){
     if(!loginItem || loginItem==='unavailable')return
     if(loginItem==='approval' && key==='loginItem')return post('loginItem','settings')

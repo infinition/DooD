@@ -310,3 +310,23 @@ function editCommonRules() {
     dialog.close()
   }
 }
+
+function validRepo(value) {
+  return /^[a-z0-9][a-z0-9-]{0,38}\/(?!\.{1,2}$)[a-z0-9_.-]{1,100}$/i.test(value)
+}
+window.showApprovals = items => {
+  const panel = document.querySelector('.repositoryRules') || openSheet(t('ghTrust'),'<div class="repositoryRules"></div>').querySelector('.repositoryRules')
+  panel.replaceChildren()
+  if (!items.length) panel.textContent = t('ghEmpty')
+  for (const key of items) {
+    const [id, repo, level] = key.split('|')
+    const row = document.createElement('p')
+    row.textContent = [byID(id)?.name || id, repo, t('gh_'+level)].join(' · ')+' '
+    const remove = document.createElement('button')
+    remove.className = 'chipBtn'
+    remove.textContent = t('ghRevoke')
+    remove.onclick = () => post('repositoryApprovals', key)
+    row.append(remove)
+    panel.append(row)
+  }
+}

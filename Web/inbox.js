@@ -950,7 +950,7 @@ function openWatchForm(id) {
     <form class="stack watchForm">
     <select name="owner" aria-label="Dood">${opts(recipients.map(k=>[k,byID(k).name]),w.botId)}</select>
     <input required maxlength="100" name="label" placeholder="${t('name')}" value="${esc(w.name||'')}">
-    <select name="kind">${opts([['url',t('watchUrl')],['file',t('watchFile')],['timer',t('watchTimer')]],w.kind)}</select>
+    <select name="kind">${opts([['url',t('watchUrl')],...(state.githubAccess==='off'?[]:[['github',t('githubTools')]]),['file',t('watchFile')],['timer',t('watchTimer')]],w.kind)}</select>
     <input required name="target" value="${esc(w.target||'')}">
     <select name="rule">${opts(['change','appears','vanishes','health','down','up'].map(k=>[k,t('watchRule'+k)]),w.rule||(w.keyword?'appears':'change'))}</select>
     <input name="word" maxlength="160" placeholder="${t('watchWord')}" value="${esc(w.keyword||'')}">
@@ -970,6 +970,7 @@ function openWatchForm(id) {
     e.preventDefault()
     if(!label.value.trim()||!target.value.trim()||(word.required&&!word.value.trim())||
       (kind.value==='url'&&!/^https?:\/\//i.test(target.value))||
+      (kind.value==='github'&&!validRepo(target.value.trim()))||
       (kind.value==='file'&&(!byID(owner.value).workspace || target.value.split('/').includes('..') || target.value.startsWith('/')))){
       form.querySelector('small').textContent=t('watchInvalid')
       return
