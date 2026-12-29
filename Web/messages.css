@@ -757,7 +757,7 @@ body:not(.drawerMode):not(.petMode):not(.widgetMode):not(.peekMode):not(.edgeOff
   flex: 1;
   flex-direction: column;
   gap: 17px;
-  padding: 16px 3px 12px;
+  padding: 16px 3px 22px;
   overflow-anchor: none;
   overscroll-behavior: contain;
   user-select: text;
