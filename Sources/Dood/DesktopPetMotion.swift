@@ -14,7 +14,10 @@ final class DesktopPetMotion {
   private var local: Any?
   private var global: Any?
   private var swipeMonitor: Any?
+  private var localSwipeMonitor: Any?
   private var keyMonitor: Any?
+  private var localKeyMonitor: Any?
+  private var gestureStartX: CGFloat?
   private var lastSpaceDirection: Int = 0
   private var lastSpaceDirectionAt: Double = 0
   private var looking = false
@@ -64,27 +67,91 @@ final class DesktopPetMotion {
     send("pose", ["idle"])
   }
 
-  private func installSwipeMonitors() {
-    guard swipeMonitor == nil else { return }
-    swipeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-      guard let self, self.panel?.isVisible == true else { return }
+  private var naturalScroll: Bool {
+    (UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool) ?? true
+  }
+
+  private func handleNavigationEvent(_ event: NSEvent) {
+    guard panel?.isVisible == true else { return }
+    switch event.type {
+    case .beginGesture:
+      gestureStartX = nil
+    case .endGesture:
+      gestureStartX = nil
+    case .gesture:
+      let touches = event.allTouches().filter {
+        $0.phase == .began || $0.phase == .moved || $0.phase == .stationary
+      }
+      guard touches.count >= 3 else {
+        if touches.isEmpty { gestureStartX = nil }
+        return
+      }
+      let avgX = touches.reduce(CGFloat(0)) { $0 + $1.normalizedPosition.x } / CGFloat(touches.count)
+      if let startX = gestureStartX {
+        let dx = avgX - startX
+        if abs(dx) >= 0.035 {
+          let dir = naturalScroll ? (dx < 0 ? 1 : -1) : (dx > 0 ? 1 : -1)
+          recordSpaceDirection(dir)
+        }
+      } else {
+        gestureStartX = avgX
+      }
+    case .swipe:
+      let dx = event.deltaX
+      guard abs(dx) > 0.1 else { return }
+      // In AppKit swipe events, deltaX > 0 is swipe left, deltaX < 0 is swipe right.
+      let dir = naturalScroll ? (dx > 0 ? 1 : -1) : (dx < 0 ? 1 : -1)
+      recordSpaceDirection(dir)
+    case .scrollWheel:
+      guard event.momentumPhase == [], event.phase == .began || event.phase == .changed else { return }
       let dx = event.scrollingDeltaX
-      guard abs(dx) >= 8, abs(dx) > abs(event.scrollingDeltaY) * 1.25 else { return }
+      guard abs(dx) >= 8, abs(dx) > abs(event.scrollingDeltaY) * 1.35 else { return }
       let dir = event.isDirectionInvertedFromDevice ? (dx < 0 ? 1 : -1) : (dx > 0 ? 1 : -1)
-      self.recordSpaceDirection(dir)
+      recordSpaceDirection(dir)
+    case .keyDown:
+      guard event.modifierFlags.contains(.control) else { return }
+      if event.keyCode == 124 { recordSpaceDirection(1) }
+      else if event.keyCode == 123 { recordSpaceDirection(-1) }
+    default:
+      break
+    }
+  }
+
+  func syncSpaceBehavior() {
+    guard let panel else { return }
+    panel.collectionBehavior = pinned
+      ? [.canJoinAllSpaces, .fullScreenAuxiliary]
+      : [.fullScreenAuxiliary]
+  }
+
+  func installSwipeMonitors() {
+    guard swipeMonitor == nil else { return }
+    let navMask: NSEvent.EventTypeMask = [.beginGesture, .gesture, .endGesture, .swipe, .scrollWheel]
+    swipeMonitor = NSEvent.addGlobalMonitorForEvents(matching: navMask) { [weak self] event in
+      self?.handleNavigationEvent(event)
+    }
+    localSwipeMonitor = NSEvent.addLocalMonitorForEvents(matching: navMask) { [weak self] event in
+      self?.handleNavigationEvent(event)
+      return event
     }
     keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-      guard let self, self.panel?.isVisible == true, event.modifierFlags.contains(.control) else { return }
-      if event.keyCode == 124 { self.recordSpaceDirection(1) }
-      else if event.keyCode == 123 { self.recordSpaceDirection(-1) }
+      self?.handleNavigationEvent(event)
+    }
+    localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+      self?.handleNavigationEvent(event)
+      return event
     }
   }
 
   private func removeSwipeMonitors() {
-    if let swipeMonitor { NSEvent.removeMonitor(swipeMonitor) }
-    if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+    for monitor in [swipeMonitor, localSwipeMonitor, keyMonitor, localKeyMonitor].compactMap({ $0 }) {
+      NSEvent.removeMonitor(monitor)
+    }
     swipeMonitor = nil
+    localSwipeMonitor = nil
     keyMonitor = nil
+    localKeyMonitor = nil
+    gestureStartX = nil
   }
 
   func recordSpaceDirection(_ dir: Int) {
@@ -98,19 +165,26 @@ final class DesktopPetMotion {
   ) -> (startX: CGFloat, endX: CGFloat) {
     let minX = bounds.minX
     let maxX = max(minX, bounds.maxX - panelWidth)
+    let clampedTarget = min(maxX, max(minX, targetX))
+    let minRun = min(220, (maxX - minX) * 0.35)
     if direction > 0 {
-      let endX = min(maxX, max(targetX, minX + min(180, (maxX - minX) * 0.32)))
-      return (minX, endX)
+      // Moving to the right Space: enter from the left edge and run left -> right.
+      let startX = bounds.minX - panelWidth * 0.55
+      let endX = min(maxX, max(clampedTarget, minX + minRun))
+      return (startX, endX)
     }
     if direction < 0 {
-      let endX = max(minX, min(targetX, maxX - min(180, (maxX - minX) * 0.32)))
-      return (maxX, endX)
+      // Moving to the left Space: enter from the right edge and run right -> left.
+      let startX = bounds.maxX - panelWidth * 0.45
+      let endX = max(minX, min(clampedTarget, maxX - minRun))
+      return (startX, endX)
     }
-    let startX = targetX + panelWidth / 2 < bounds.midX ? maxX : minX
-    return (startX, min(maxX, max(minX, targetX)))
+    let fromRight = clampedTarget + panelWidth / 2 < bounds.midX
+    let startX = fromRight ? bounds.maxX - panelWidth * 0.45 : bounds.minX - panelWidth * 0.55
+    return (startX, clampedTarget)
   }
 
-  func visible(_ value: Bool) {
+  func visible(_ value: Bool, settle shouldSettle: Bool = true) {
     guard active != value else { return }
     active = value
     if !active {
@@ -118,10 +192,7 @@ final class DesktopPetMotion {
       for m in [local, global].compactMap({ $0 }) { NSEvent.removeMonitor(m) }
       local = nil
       global = nil
-      if arrival == nil {
-        removeSwipeMonitors()
-        held = false
-      }
+      if arrival == nil { held = false }
       return
     }
     guard arrival == nil else { return }
@@ -132,7 +203,7 @@ final class DesktopPetMotion {
     }
     global = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in self?.gaze() }
     gaze(force: true)
-    if !held { settle() }
+    if shouldSettle && !held { settle() }
   }
 
   func suspend() {
@@ -210,6 +281,7 @@ final class DesktopPetMotion {
 
   func togglePin() {
     UserDefaults.standard.set(!pinned, forKey: pinKey)
+    syncSpaceBehavior()
     settle()
   }
 
@@ -324,13 +396,13 @@ final class DesktopPetMotion {
 
   func spaceChanged() {
     guard let panel, panel.isVisible, !held, !pinned, !chatting() else { return }
-    let dir = (now - lastSpaceDirectionAt <= 1.8) ? lastSpaceDirection : 0
+    let dir = (now - lastSpaceDirectionAt <= 2.5) ? lastSpaceDirection : 0
     perchID = nil
     arrival?.invalidate()
     visible(false)
     panel.ignoresMouseEvents = true
     panel.alphaValue = 0
-    arrival = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
+    arrival = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
       guard let self, let panel = self.panel else { return }
       self.arrival = nil
       panel.ignoresMouseEvents = false
@@ -341,8 +413,11 @@ final class DesktopPetMotion {
         direction: dir, targetX: baseTarget.x, panelWidth: panel.frame.width, bounds: space.bounds)
       let endTarget = CGPoint(x: plan.endX, y: baseTarget.y)
       panel.setFrameOrigin(rush ? CGPoint(x: plan.startX, y: baseTarget.y) : baseTarget)
+      panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+      panel.orderFrontRegardless()
+      self.syncSpaceBehavior()
       panel.alphaValue = 1
-      self.visible(true)
+      self.visible(true, settle: !rush)
       if rush { self.stopMotion(); self.walk(to: endTarget, rush: true) }
     }
   }

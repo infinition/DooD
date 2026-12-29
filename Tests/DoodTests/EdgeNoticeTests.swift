@@ -352,10 +352,10 @@ final class EdgeNoticeTests: XCTestCase {
     // Space swipe arrival direction: moving right enters from left edge, moving left enters from right edge
     let bounds = CGRect(x: 0, y: 0, width: 1440, height: 900)
     let rightSwipe = DesktopPetMotion.spaceArrivalPlan(direction: 1, targetX: 600, panelWidth: 160, bounds: bounds)
-    XCTAssertEqual(rightSwipe.startX, 0)
+    XCTAssertLessThan(rightSwipe.startX, bounds.minX)
     XCTAssertGreaterThan(rightSwipe.endX, rightSwipe.startX)
     let leftSwipe = DesktopPetMotion.spaceArrivalPlan(direction: -1, targetX: 600, panelWidth: 160, bounds: bounds)
-    XCTAssertEqual(leftSwipe.startX, 1280)
+    XCTAssertGreaterThan(leftSwipe.startX + 160, bounds.maxX)
     XCTAssertLessThan(leftSwipe.endX, leftSwipe.startX)
 
     let imgId = ComputerTools.storeVisionImage(jpegBase64: "AAAA", width: 1280, height: 720)

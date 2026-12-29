@@ -454,6 +454,7 @@ window.boot = (args) => {
   }
   render()
 }
+let lastPetSig = ''
 window.setPetBot = (id) => {
   if (!state?.bots?.some((b) => b.id === id)) return
   state.petBotId = id
@@ -465,9 +466,15 @@ window.setPetBot = (id) => {
 }
 window.syncPet = (json) => {
   const incoming = JSON.parse(json)
-  const signature = (s) => JSON.stringify([petBot(s), s.auto, s.night, s.reduce])
-  if(incoming.chatOnly){clearLife();app.replaceChildren();return}
-  if (actors.length && signature(state) === signature(incoming)) return
+  const nextSig = JSON.stringify([petBot(incoming), incoming.auto, incoming.night, incoming.reduce])
+  if (incoming.chatOnly) {
+    lastPetSig = ''
+    clearLife()
+    app.replaceChildren()
+    return
+  }
+  if (actors.length && lastPetSig === nextSig) return
+  lastPetSig = nextSig
   clearLife()
   state = incoming
   document.body.className = 'petMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused') + (typeof lowPowerMode !== 'undefined' && lowPowerMode ? ' lowPower' : '')

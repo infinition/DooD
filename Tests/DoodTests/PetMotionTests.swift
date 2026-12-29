@@ -47,4 +47,17 @@ final class PetMotionTests: XCTestCase {
     XCTAssertFalse(panel.ignoresMouseEvents)
     XCTAssertEqual(panel.alphaValue,1)
   }
+
+  func testSpaceArrivalPlanEntersOffEdgeInSwipeDirection() {
+    let bounds = CGRect(x: 0, y: 40, width: 1440, height: 860)
+    let w: CGFloat = 190
+    // Moving to right Space (+1): enters off left edge and runs left -> right
+    let rightPlan = DesktopPetMotion.spaceArrivalPlan(direction: 1, targetX: 60, panelWidth: w, bounds: bounds)
+    XCTAssertLessThan(rightPlan.startX, bounds.minX)
+    XCTAssertGreaterThan(rightPlan.endX, rightPlan.startX)
+    // Moving to left Space (-1): enters off right edge and runs right -> left
+    let leftPlan = DesktopPetMotion.spaceArrivalPlan(direction: -1, targetX: 1200, panelWidth: w, bounds: bounds)
+    XCTAssertGreaterThan(leftPlan.startX + w, bounds.maxX)
+    XCTAssertLessThan(leftPlan.endX, leftPlan.startX)
+  }
 }

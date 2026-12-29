@@ -1215,7 +1215,14 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   @objc func togglePet() {
     guard !edge.chatOnly else { return }
     if let pet {
-      if pet.isVisible { pet.orderOut(nil) } else { pet.orderFrontRegardless() }
+      if pet.isVisible {
+        pet.orderOut(nil)
+      } else {
+        pet.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        pet.orderFrontRegardless()
+        companion.syncSpaceBehavior()
+        companion.installSwipeMonitors()
+      }
     } else {
       let f = window.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
       let panel = PetPanel(
@@ -1226,7 +1233,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       panel.hasShadow = false
       panel.level = .floating
       panel.hidesOnDeactivate = false
-      panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+      panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
       panel.context = { [weak self] in self?.petMenu() }
       panel.reopen = { [weak self] in
         self?.edge.dismissMenuBar()
@@ -1245,6 +1252,8 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       companion.view = mini
       companion.chatting = { [weak self] in self?.edge.menuBarOpen == true }
       panel.orderFrontRegardless()
+      companion.syncSpaceBehavior()
+      companion.installSwipeMonitors()
     }
     UserDefaults.standard.set(pet?.isVisible == true, forKey: petVisibleKey)
     visibility()
