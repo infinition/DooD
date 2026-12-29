@@ -2500,7 +2500,7 @@ window.onMemoriesLoaded = (raw) => {
       const rows = ev.offset ? memoriesByBot.get(id) || [] : []
       memoriesByBot.set(id, [...new Map([...rows, ...ev.memories].map(m => [m.id, m])).values()])
       memoryOffsets.set(id, ev.more ? ev.offset + 25 : 0)
-      if (page === 'chat' && detailView === 'memory' && recipients.length === 1 && recipients[0] === id) refreshInbox()
+      if (page === 'chat' && detailView === 'memory' && recipients.length === 1 && recipients[0] === id) refreshProfile(true)
     }
   } catch {}
 }

@@ -327,9 +327,9 @@ function renderPodThumbList(c) {
   }
   return rows.length ? `<ul class="podThumbList">${rows.join('')}</ul>` : `<p>${esc(t('emptyRoom'))}</p>`
 }
-function profile(tasks, watchersHTML = '') {
+function profile(tasks, watchersHTML = '', contentOnly = false) {
   const bots = recipients.map(byID)
-  const contexts = bots.map(podContext)
+  const contexts = detailView === 'memory' ? [] : bots.map(podContext)
   const singleBot = bots.length === 1 ? bots[0] : null
   const isEditingAbout = Boolean(singleBot && editingAboutBotId === singleBot.id)
   const list = contexts
@@ -384,17 +384,19 @@ function profile(tasks, watchersHTML = '') {
       : ''
   const creationsHTML = detailView === 'library' && singleBot ? renderCreationsSection(singleBot) : ''
   const isArchived = !!state.threads[threadId()]?.archived
-  return `<div class="detailTop"><div class="detailLeftOps">${btn('archiveThread:' + threadId(), icon('archive'), isArchived ? 'unarchiveThread' : 'archiveThread', 'square')}${ib('erase', 'clearThread')}</div>${ib('close', 'plan')}</div>
- <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
- <div class="profileNameRow"><h3>${esc(compactName(recipients))}</h3>${singleBot ? btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</div>
- <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
- ${detailView==='memory' && bots.length===1 && !isEdge ? btn('shareOwner:'+bots[0].id,icon('person')+t('ownerAccess'),'ownerAccess','roomLink'):''}
+  const content = ` ${detailView==='memory' && bots.length===1 && !isEdge ? btn('shareOwner:'+bots[0].id,icon('person')+t('ownerAccess'),'ownerAccess','roomLink'):''}
  ${detailView==='library' && !state.chatOnly && bots.length===1 && !isEdge ? btn('nimboBook',icon('nimbo')+t('nimboTitle'),'nimboTitle','roomLink'):''}
  ${detailView==='library' && bots.length===1 && bridge && !isEdge ? btn('documents',icon('plan')+t('docTitle'),'docTitle','roomLink')+btn('documentCenter',icon('library')+t('docCenter'),'docCenter','roomLink'):''}
  ${creationsHTML}
  ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : state.chatOnly?'library':'pods')}${detailView === 'activity' && singleBot && !isEditingAbout ? ' ' + btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</h4>${list}`}
  ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML}${singleCaps}` : ''}
  ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
+  if (contentOnly) return content
+  return `<div class="detailTop"><div class="detailLeftOps">${btn('archiveThread:' + threadId(), icon('archive'), isArchived ? 'unarchiveThread' : 'archiveThread', 'square')}${ib('erase', 'clearThread')}</div>${ib('close', 'plan')}</div>
+ <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
+ <div class="profileNameRow"><h3>${esc(compactName(recipients))}</h3>${singleBot ? btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</div>
+ <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
+ <div class="profileContent">${content}</div>`
 }
 function filterRows() {
   for (const row of document.querySelectorAll('.personRow')) {
@@ -660,8 +662,25 @@ function refreshInbox() {
   }
   reading.restore(log)
   observeReplies()
+  refreshProfile()
+  const strip = $('.peopleStrip')
+  if (strip) {
+    const prevScroll = strip.scrollTop
+    const markup=renderPeopleStripHTML().html
+    if(strip._rows!==markup){
+      strip.innerHTML=markup
+      strip._rows=markup
+    }
+    strip.scrollTop = prevScroll
+  }
+  refreshPortraits()
+  filterRows()
+}
+function refreshProfile(tabOnly = false) {
+  const agenda = $('.agenda')
+  if (!agenda) return
   const phases = { working: 0, collab: 0, queued: 1, timeWait: 1, planned: 1 }
-  const tasks = state.tasks
+  const tasks = (detailView === 'activity' ? state.tasks : [])
     .filter((m) => m.members.some((id) => recipients.includes(id)))
     .map((m) => {
       const status = taskPhase(m)
@@ -669,7 +688,7 @@ function refreshInbox() {
     })
     .sort((a, b) => a.rank - b.rank || (a.rank === 1 ? a.m.due - b.m.due : b.m.due - a.m.due))
     .slice(0, 3)
-  const watchers = (state.watchers || [])
+  const watchers = (detailView === 'activity' && state.watchers || [])
     .filter((w) => recipients.includes(w.botId))
     .slice()
     .reverse()
@@ -678,7 +697,7 @@ function refreshInbox() {
         `<article class="watcherCard"><strong>${esc(w.name)}</strong><p>${esc(w.kind + ' · ' + w.target)}</p><small>${esc(w.lastSummary || t('everyMins').replace('{n}', w.intervalMinutes.toLocaleString(state.lang)))}${w.lastCheck ? ' · ' + stamp(w.lastCheck) : ''}</small><div class="watcherOps">${btn('watchEdit:'+w.id,t('watchEdit'),'watchEdit')}${w.active ? btn('checkWatcher:' + w.id, t('checkNow'), 'checkNow'):''}${btn('toggleWatcher:' + w.id, t(w.active ? 'pause' : 'resume'), w.active ? 'pause' : 'resume')}${btn('delWatcher:' + w.id, t('delete'), 'delete', 'danger')}</div></article>`,
     )
     .join('')
-  const agenda = $('.agenda')
+
   const taskDate = new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const viewer = detailView === 'memory' && recipients.length === 1 ? recipients[0] : null
   const keepDraft = viewer && memoryViewer === viewer && agenda.querySelector('#memInput')
@@ -686,7 +705,18 @@ function refreshInbox() {
   const top = agenda.scrollTop
   if (viewer !== memoryViewer && viewer) requestMemories(viewer)
   memoryViewer = viewer
-  agenda.innerHTML = profile(
+  const target = agenda.querySelector('.profileContent')
+  const reuse = tabOnly && target
+  if (reuse) {
+    for (const tab of agenda.querySelectorAll('.detailTabs button')) {
+      const current = tab.dataset.action === 'profile:' + detailView
+      tab.classList.toggle('active',current)
+      tab.setAttribute('aria-pressed',String(current))
+    }
+    if (!keepDraft) agenda.scrollTop = 0
+  }
+  const content = reuse ? target : agenda
+  content.innerHTML = profile(
     tasks.map(({ m, status, rank }) => {
       const names = m.members.length > 1 || recipients.length > 1
         ? m.members.map((id) => byID(id)?.name || t('noAgent')).join(', ') : ''
@@ -696,7 +726,7 @@ function refreshInbox() {
         ${names ? '<small>' + esc(names) + '</small>' : ''}
         ${rank < 2 ? btn('abort:' + m.id, t('stop'), 'stop', 'danger') : ''}</article>`
     }).join(''),
-    watchers,
+    watchers, reuse,
   )
   if (keepDraft && agenda.querySelector('#memInput')) {
     agenda.querySelector('#memInput').value = keepDraft.value
@@ -731,18 +761,6 @@ function refreshInbox() {
       render()
     }
   }
-  const strip = $('.peopleStrip')
-  if (strip) {
-    const prevScroll = strip.scrollTop
-    const markup=renderPeopleStripHTML().html
-    if(strip._rows!==markup){
-      strip.innerHTML=markup
-      strip._rows=markup
-    }
-    strip.scrollTop = prevScroll
-  }
-  refreshPortraits()
-  filterRows()
 }
 function draftKey() {
   return threadId() + compose
@@ -862,9 +880,11 @@ function inboxAction(k, v) {
       recipients = v.split('_').filter(byID)
       break
     case 'profile':
-      detailView = v
-
-      break
+      if (detailView !== v) {
+        detailView = v
+        refreshProfile(true)
+      }
+      return true
     case 'recipient': {
       const id = state.bots[+v].id
       if (recipients.includes(id)) {
