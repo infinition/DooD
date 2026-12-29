@@ -13,16 +13,21 @@
   --line: #ffffff13;
   color: #ededed;
 }
-body:not(.drawerMode):not(.petMode):not(.widgetMode) #app {
+body:not(.drawerMode):not(.petMode):not(.widgetMode):not(.peekMode):not(.edgeOff) #app {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
   background: #111;
 }
-body:not(.messagesView):not(.drawerMode):not(.petMode):not(.widgetMode) #app > main {
+body.peekMode #app,
+body.edgeOff #app {
+  background: transparent;
+  padding: 0;
+}
+body:not(.messagesView):not(.drawerMode):not(.petMode):not(.widgetMode):not(.peekMode):not(.edgeOff) #app > main {
   padding: var(--gap) max(env(safe-area-inset-right), var(--gap))
     max(env(safe-area-inset-bottom), var(--gap)) max(env(safe-area-inset-left), var(--gap));
 }
-body:not(.drawerMode):not(.petMode):not(.widgetMode) #app > header {
+body:not(.drawerMode):not(.petMode):not(.widgetMode):not(.peekMode):not(.edgeOff) #app > header {
   height: 56px;
   padding: 0 max(env(safe-area-inset-right), var(--gap)) 0 max(env(safe-area-inset-left), var(--gap));
   border-bottom: 1px solid #ffffff13;
