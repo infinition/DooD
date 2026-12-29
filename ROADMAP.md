@@ -4,9 +4,27 @@
 
 **Prochaine étape**
 
-Validation longue durée sur Mac réel (réveil après veille prolongée, corpus de dizaines de milliers de documents réels et fournisseurs OAuth/distants en conditions prolongées). Les cases cochées correspondent au code vérifié et testé sur la branche locale `main` (0.2.3).
+Validation longue durée sur Mac réel (réveil après veille prolongée, corpus de dizaines de milliers de documents réels et fournisseurs OAuth/distants en conditions prolongées). Les cases cochées correspondent au code vérifié et testé sur la branche locale `main` (0.3.0).
 
 Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit rester accessible depuis le fil. L’animation doit refléter un événement réel quand elle indique du travail. Une promenade ou une sieste ne consomme aucun jeton.
+
+## Version locale 0.3.0 · Nimbo
+
+- [x] Réunir Doodarium, Pods et Forge sur la carte de Nimbo. Garder Messages, Planning et DoodMeet en accès direct. Ouvrir un Pod depuis la vignette du résident. Préserver le mode Discussions uniquement.
+- [x] Rendre la Doodpédia consultable depuis la carte, le carnet, le contexte du Pod et les réglages. Rechercher un lieu ou une histoire en français et en anglais.
+- [x] Étendre le catalogue à 17 décors de Pod, 4 espaces communs, 58 objets et 22 compagnons. Garder les anciens indices. Adapter la lumière à l’heure du Mac.
+- [x] Animer les pas, les accessoires, les regards, les gestes au contact et les poses selon le caractère. Interrompre les scènes quand le travail reprend. Réagir au survol du bord, y compris pendant une sieste, et conserver le mode yeux seuls.
+- [x] Enchaîner les interactions locales, par exemple frigo, cuisson, table et compagnon. Gérer les réservations d’objets, les perchoirs et les réactions du robot aspirateur. Ajouter sept tempéraments de compagnon et les affinités avec les visiteurs.
+- [x] Mémoriser les trois derniers objets choisis lors des routines manuelles, les rencontres et les tours joués. Permettre de suspendre ces habitudes dans le carnet. Distinguer une visite fictive et une discussion de groupe.
+- [x] Combiner 40 thèmes d’incidents et de dialogues avec le lieu, l’heure, les objets, les rencontres et le caractère. Limiter le carnet à 40 entrées par Dood et les petits accidents à un par Dood en trois heures. Faire repousser 12 variétés de fruits et renouveler le miel même après un changement de Pod.
+- [x] Réserver les nouvelles fictives au CRT libre et au carnet. Aucun SMS réel, aucune requête de modèle automatique pour animer les lieux. Une demande explicite reste disponible dans le carnet.
+- [x] Contrôler le catalogue et les textes dans les deux langues, les cycles de récolte, les visites, les interruptions et le passage au mode discussion. Vérifier la carte et la Doodpédia en fenêtres large et étroite.
+
+### À approfondir
+
+- [ ] Mesurer les temps de trame sur plusieurs générations de Mac, en particulier à 24 Doods, avec accessoires vectoriels complexes, écran externe et économie d’énergie.
+- [ ] Étendre les gestes partagés au service des repas à plusieurs et aux prises à deux mains adaptées aux pièces dessinées. Ajouter des variantes propres à chaque espèce.
+- [ ] Tester sur plusieurs semaines la fréquence des coïncidences, des visites et des répliques locales. Aucun rattrapage de tâches fictives à l’ouverture.
 
 ## Livraison 0.2.3
 
@@ -118,7 +136,7 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Planète et culture communes, histoire propre à chaque Dood, anecdotes rares pendant les temps libres. Réglage de fréquence et désactivation. Séparer strictement la fiction, les faits personnels et les sources documentaires. Aucune interruption des missions.
 
 
-- [ ] Développer de nouveaux récits en fonction des relations entre Doods et des lieux visités. Garder la fiction hors des outils, des résumés et des souvenirs réels.
+- [x] Développer de nouveaux récits en fonction des relations entre Doods et des lieux visités. Garder la fiction hors des outils, des résumés et des souvenirs réels.
 
 ### Éléments des Pods (intégrés en 0.2.0)
 
@@ -144,7 +162,7 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Trois niveaux de présence configurables (Calme, Équilibré, Vif) respectant le mode de mouvement réduit.
 - [x] Relier les outils réels des agents au décor des Pods (télescope pour la recherche web, console ou CRT pour le code, cuve pour la mémoire, réaction visuelle en cas d’échec ou de réussite).
 - [x] Objets utilitaires cliquables en second clic dans le Pod (télescope vers les veilles, cuve vers la mémoire, console vers les worktrees Git, CRT vers la mission/conversation).
-- [ ] Préférences et relations qui évoluent avec l’usage, sous contrôle de l’utilisateur. Aucun score d’engagement ni récompense artificielle.
+- [x] Préférences et relations qui évoluent avec l’usage, sous contrôle de l’utilisateur. Aucun score d’engagement ni récompense artificielle.
 
 ## P7. Partage et distribution
 
