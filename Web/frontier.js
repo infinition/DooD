@@ -232,5 +232,5 @@ function roomAnchors(room, bot) {
     const x = spots.find((x) => used.every((u) => Math.abs(u - x) > 0.037)) ?? spots[0]
     return { kind: k, x, y: 0.795 }
   })
-  return fixtures.filter((f) => !bot.items.some((o) => o.kind === f.kind))
+  return fixtures.filter((f) => !bot.removedFixtures?.[room]?.includes(f.kind) && !bot.items.some((o) => o.kind === f.kind))
 }

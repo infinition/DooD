@@ -370,3 +370,23 @@ test('each biome preserves furniture and pet positions through an export round t
   b.layouts[16].items[0].kind=15
   assert.throws(()=>ctx.portableBot(b))
 })
+
+test('each common venue keeps independent objects, including deletion of a fixture',()=>{
+ const ctx=nimboWorld()
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../Web/furnish.js'),'utf8'),ctx)
+ ctx.page='home'
+ ctx.state.common=1
+ const train=ctx.habitatStore()
+ train.items.splice(0,1)
+ train.items.push({kind:42,x:.36,y:.87})
+ ctx.state.common=3
+ assert.ok(!ctx.habitatStore().items.some(o=>o.kind===42))
+ ctx.state=JSON.parse(JSON.stringify(ctx.state))
+ ctx.state.common=1
+ assert.equal(ctx.habitatStore().items.length,2)
+ assert.equal(ctx.habitatStore().items.at(-1).x,.36)
+ const bot={room:0,items:[]}
+ ctx.current=()=>bot
+ ctx.page='pods'
+ assert.equal(ctx.habitatStore(),bot)
+})

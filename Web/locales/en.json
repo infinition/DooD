@@ -1510,5 +1510,11 @@
   "soundHint": "Only in foreground pods and the Doodarium.",
   "soundError": "Music playback unavailable.",
   "petTalk": "Talk to this Dood",
-  "petHide": "Hide desktop Dood"
+  "petHide": "Hide desktop Dood",
+  "furnish": "Furnish",
+  "findProp": "Search objects",
+  "furnishHint": "Drag an object into the scene or select it and click to place it.",
+  "dropHere": "Place here",
+  "noProps": "No objects found.",
+  "moveProps": "Move objects"
 }

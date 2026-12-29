@@ -60,6 +60,8 @@ const icons = {
   room: 'M12 22q8 -9 8 -13a8 8 0 0 0 -16 0q0 4 8 13M9 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
   library: 'M4 4h4v16H4zm4 2h4v14H8zm5 0 4-1 4 14-4 1z',
   returnPath: 'M20 12H4m7-7-7 7 7 7',
+  moveProps: 'M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3m14-6 3 3-3 3M9 19l3 3 3-3',
+  furnish: 'M4 13V8q0-4 4-4h8q4 0 4 4v5M6 17v4m12-4v4M2 12a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v6H2z',
   archive: 'M3 5h18v4H3ZM5 9v11h14V9M10 13h4',
   widget: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM4 13h16M11 13v6',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5Z',
@@ -408,6 +410,7 @@ window.syncWidget = (json) => {
   const sig = JSON.stringify([
     page,
     room,
+    pod?null:state.sharedLayouts?.[room],
     state.night, state.skyClock, state.skyStart, state.skyRate, state.weather,
     state.reduce,
     w.size,
@@ -766,7 +769,7 @@ function scene() {
  <div id="stage">${pod ? landscape(room, true) : commonRoom(room)}</div>${podTools(pod)}
  ${activeJob ? btn('quick', t(phase()), 'openChat', 'glass jobControl') : ''}
  <div class="hud">${btn('rooms', icon('room') + t((pod ? worlds : venues)[room]) + icon('down'), 'room', 'glass')}<div>${btn('skySettings',icon('night')+'<span></span>','nimboClock','glass skyButton')}${ib('help', 'help', 'glass')}</div></div>
- </section>${pod ? `<section class="furniture">${furnitureBar()}</section>` : ''}
+ ${isWidget?'':furnitureBar()}</section>
  <footer></footer></main>`
 }
 function controls() {
@@ -1851,20 +1854,7 @@ function action(key) {
     controls()
     return
   }
-  if (k === 'place') {
-    let bag = current().items
-    if (isAnimal(i) && !hasPetSpace(current())) {toast(t('fullHabitat'));return}
-    if (bag.length >= 48) {
-      toast(t('limit'))
-      return
-    }
-    if (isAnimal(i)) {
-      makeAnimal(i)
-      return
-    }
-    placeObject({ kind: i })
-    erase = false
-  }
+  if (k === 'place') return furnishing.start(i)
   if (k === 'erase') {
     erase = !erase
     if (erase) toast(t('eraseHint'))

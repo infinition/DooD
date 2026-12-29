@@ -9,6 +9,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 const positions = new WeakMap()
 function clearLife() {
+  furnishing.reset()
   recap.leave()
   clearTimeout(skyTimer)
   document.querySelector('.objectChoice')?.close()
@@ -307,7 +308,7 @@ function routine(a) {
   const pets = staged.filter(
     (p) => isAnimal(p.kind) && !p.locked && !p.napping && !p.ball && drag?.object !== p,
   )
-  if (page === 'pods' && pets.length && a.steps % 3 === 1) {
+  if (pets.length && a.steps % 3 === 1) {
     const pet = pick(pets)
     const turns = a.steps
     bond(a, pet, pet.kind === 16 ? 'fetch' : 'petting')
@@ -519,20 +520,26 @@ function addProp(stage, kind, x, y, item, owner = current()) {
 }
 function activate(obj, direct = false) {
   if(!direct)soundscape.cue()
-  if (erase && obj.item) {
+  if (erase) {
+    furnishing.leave()
+    const store=habitatStore()
+    if(page==='pods'&&podFixtures[store.room]?.includes(obj.kind)){
+      store.removedFixtures??={}
+      store.removedFixtures[store.room]=[...new Set([...(store.removedFixtures[store.room]||[]),obj.kind])]
+    }
     if(obj.reserved)daily.cancel(obj.reserved)
     detachShelf(obj)
-    current().items = current().items.filter((p) => p !== obj.item)
-    if (obj.kind === CRT) current().noScreen = true
+    store.items=store.items.filter(p=>p!==obj.item)
+    if(page==='pods'&&obj.kind===CRT)store.noScreen=true
     render()
-    save()
+    saveScene()
     return
   }
   if (isAnimal(obj.kind)) {
     petActions(obj)
     return
   }
-  if (!direct && page === 'pods' && objectChoices(obj)) return
+  if (!direct && objectChoices(obj)) return
   if (obj.kind === CRT) {
     if (typeof openScreenThread === 'function') openScreenThread(obj.owner || current())
     else enterChat(state.selected)
@@ -609,7 +616,7 @@ function beginDrag(e, actor, object, stage) {
     }
     moved = true
     node.classList.add('held')
-    a.x = clamp(x + dx / r.width, page === 'pods' ? 0.032 : 0.09, page === 'pods' ? 0.968 : 0.91)
+    a.x = clamp(x + dx / r.width, 0.032, 0.968)
     a.y = clamp(y + dy / r.height, Math.min(0.67, node.offsetHeight / stage.clientHeight + 0.05), 0.98)
     position(a)
     for (const [z,offset] of object?.load || []) {
@@ -693,21 +700,15 @@ function startStage(stage) {
   const list = pod ? [current()] : state.bots
   setSky()
   if(pod)for(const o of roomAnchors(room,current()))addProp(stage,o.kind,o.x,o.y)
-  else {
-    addProp(stage,fixtures[room][0],.322,.79)
-    addProp(stage,fixtures[room][1],.678,.795)
+  const inv=pod?podInventory(current()):habitatStore().items
+  for(const item of inv)addProp(stage,item.kind,item.x,item.y,item,current())
+  if(!isWidget&&!isPet&&!isEdge){
+    const now=Date.now()
+    let changed=false
+    while(surprises.grow(null,now))changed=true
+    if(changed)saveScene()
   }
-  if (pod) {
-    const inv = typeof podInventory === 'function' ? podInventory(current()) : current().items
-    for (const item of inv) addProp(stage, item.kind, item.x, item.y, item, current())
-    if(!isWidget&&!isPet&&!isEdge){
-      const now=Date.now()
-      let changed=false
-      while(surprises.grow(null,now))changed=true
-      if(changed)saveScene()
-    }
-  }
-  if (pod) for (const o of staged) {
+  for(const o of staged){
     if (!o.item) continue
     o.base = supportAt(o)
     position(o)

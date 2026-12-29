@@ -168,7 +168,7 @@ function feedPet(p, bowl) {
   )
 }
 function interactOrchard(obj, choice, targetPet = null) {
-  const a = actors[0]
+  const a = actors.find(z=>z.bot===current())||actors[0]
   if (!a) return
   if(choice==='watchBees')return surprises.play(a,14,obj)
   if (choice === 'climb') {
@@ -197,7 +197,7 @@ function interactOrchard(obj, choice, targetPet = null) {
         { duration: 730 },
       )
     if (choice === 'harvest'||choice==='gatherHoney') {
-      if (current().items.length + (obj.item ? 1 : 2) > 48) {
+      if (habitatStore().items.length + (obj.item ? 1 : 2) > 48) {
         toast(t('limit'))
         return
       }
@@ -208,18 +208,18 @@ function interactOrchard(obj, choice, targetPet = null) {
         x: clamp(obj.x + (obj.x > a.x ? -0.039 : 0.039), 0.035, 0.965),
         y: obj.y - 0.29,
       }
-      current().items.push(item)
+      habitatStore().items.push(item)
       addProp(a.stage, item.kind, item.x, item.y, item)
       fallToFloor(staged.at(-1), false)
       if (!obj.item) {
         obj.item={kind:obj.kind,x:obj.x,y:obj.y,fruit:0}
-        current().items.push(obj.item)
+        habitatStore().items.push(obj.item)
         obj.el.classList.add('placed')
       }
       obj.item.bloomAt=Date.now()+1000*(75+Math.floor(Math.random()*105))
       toggleProp(obj)
     } else if (choice === 'eatPear'||choice==='tasteHoney') {
-      current().items = current().items.filter((i) => i !== obj.item)
+      habitatStore().items = habitatStore().items.filter((i) => i !== obj.item)
       staged.splice(staged.indexOf(obj), 1)
       obj.el.remove()
     } else if (choice === 'waterTree' || choice === 'fillBowl') {

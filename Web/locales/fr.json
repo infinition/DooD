@@ -1510,5 +1510,11 @@
   "soundHint": "Dans les pods et le Doodarium, uniquement au premier plan.",
   "soundError": "Lecture de la musique impossible.",
   "petTalk": "Parler à ce Dood",
-  "petHide": "Masquer le Dood du bureau"
+  "petHide": "Masquer le Dood du bureau",
+  "furnish": "Aménager",
+  "findProp": "Rechercher un objet",
+  "furnishHint": "Glisse un objet dans le décor ou sélectionne-le puis clique pour le poser.",
+  "dropHere": "Poser ici",
+  "noProps": "Aucun objet trouvé.",
+  "moveProps": "Déplacer les objets"
 }

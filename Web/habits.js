@@ -108,7 +108,7 @@ function petStep(p) {
   }
   p.turn = (p.turn || 0) + 1
   const temper=daily.trait(p.item)
-  if(page==='pods' && p.turn===1){
+  if(actors.length&&p.turn===1){
     const owner=actors[0]
     const friends=actors.filter(a=>!a.bot.sleep&&!a.motion&&!a.scene&&!a.duet&&!a.busy&&!a.social&&!daily.working(a))
     const familiar=daily.learns(owner.bot)?friends.filter(z=>p.item.pal===z.bot.id||z.guest&&daily.bondType(z.bot,owner.bot)>1):[]
@@ -129,7 +129,7 @@ function petStep(p) {
       return
     }
   }
-  if (p.turn===2 && page==='pods') {
+  if (p.turn===2) {
     const bowl=staged.find(z=>z.kind===BOWL&&z.on&&!z.base&&z!==drag?.object)
     if (bowl) return feedPet(p,bowl)
     const perch=staged.find(z=>z.kind===PERCH&&z!==drag?.object)
@@ -207,7 +207,7 @@ function petActions(p) {
     if (!staged.includes(p)) return
     p.locked = false
     if (k === 'change') {
-      makeAnimal(p.kind, current().items.indexOf(p.item))
+      makeAnimal(p.kind, habitatStore().items.indexOf(p.item))
       petLater(p)
       return
     }
@@ -219,7 +219,7 @@ function petActions(p) {
       petSleep(p, false)
       return
     }
-    const a = actors[0]
+    const a = actors.find(z=>z.bot===current())||actors[0]
     if(k==='plugIn'){
       const station=staged.find(o=>[1,18,47].includes(o.kind))
       trot(p,clamp((station?.x||a.x)+.05,.05,.95),.89,()=>{

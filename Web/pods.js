@@ -158,19 +158,7 @@ function podTools(pod = true) {
  ${ib('left', 'panLeft') + btn('zoomOut', icon('minus'), 'zoomOut', 'square') + btn('resetZoom', '', 'resetZoom', 'zoomValue') + btn('zoomIn', icon('add'), 'zoomIn', 'square') + ib('right', 'panRight') + ib('fit') + ib('focus') + btn('follow', icon('follow'), 'follow', 'square')}
  </div>${pod ? `<div class="contextBox">${btn('context', icon('context') + '<span>' + t('context') + '</span>', 'context', 'glass')}<article hidden class="contextCard"></article></div>` : expressionBar()}`
 }
-function furnitureBar() {
-  return `<select id="category" aria-label="${t('category')}">${categories.map((k, i) => `<option value="${i}" ${shelf === i ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>
- <div class="catalog">${groups[shelf].map((i) => btn('place:' + i, prop(i) + '<span>' + t(objects[i]) + '</span>', objects[i])).join('')}</div>
- ${ib('erase', 'erase', erase ? 'active' : '')}`
-}
-function wireShelf() {
-  $('#category').onchange = (e) => {
-    shelf = +e.target.value
-    $('.furniture').innerHTML = furnitureBar()
-    wireShelf()
-  }
-}
-function makeAnimal(kind, index = -1) {
+function makeAnimal(kind, index = -1, spot = null) {
   petIndex = index
   petDraft =
     index < 0
@@ -181,7 +169,7 @@ function makeAnimal(kind, index = -1) {
           pattern: 1,
           collar: 3,
         }
-      : { ...current().items[index] }
+      : { ...habitatStore().items[index] }
   const overlay = document.createElement('div')
   overlay.className = 'petEditor'
   overlay.innerHTML = `<div class="shade"></div><aside class="popup">
@@ -226,36 +214,15 @@ function makeAnimal(kind, index = -1) {
   overlay.querySelector('.shade').onclick = overlay.querySelector('.cancel').onclick = () => overlay.remove()
   overlay.querySelector('.primary').onclick = () => {
     petDraft.name = overlay.querySelector('input').value.trim() || t('animal' + kind)
-    if (petIndex < 0) placeObject(petDraft)
-    else current().items[petIndex] = petDraft
     overlay.remove()
-    erase = false
-    save()
-    render()
-  }
-}
-function placeObject(item) {
-  const bag = current().items
-  if(item.kind===28)Object.assign(item,{fruit:Math.floor(Math.random()*12),pickedAt:Date.now()})
-  if (item.kind === CRT) delete current().noScreen
-  const x = lens?.x ?? 0.5
-  const spread = Math.min(0.09, 0.28 * (lens?.view ?? 0.32))
-  let spot
-  const rows = item.kind === RUG || item.kind === MAT ? [0.9, 0.82, 0.74] : [0.88, 0.73, 0.96]
-  for (const y of rows) {
-    for (const delta of [1, -1, 1.7, -1.7, -2.5, 2.5, -3.4, 3.4, -4.4, 4.4, -5.3, 5.3]) {
-      spot = { x: clamp(x + spread * delta, 0.036, 0.964), y }
-      if (
-        ![...bag, ...staged.filter((p) => !p.item || p.item.virtual), ...actors].some(
-          (p) => Math.abs(p.x - spot.x) < 0.049 && Math.abs(p.y - y) < 0.17,
-        )
-      ) {
-        bag.push({ ...item, ...spot, on: item.kind === CRT })
-        return
-      }
+    erase=false
+    if(petIndex<0)placeObject(petDraft,spot)
+    else {
+      habitatStore().items[petIndex]=petDraft
+      saveScene()
+      render()
     }
   }
-  bag.push({ ...item, ...spot, on: item.kind === CRT })
 }
 function setupCamera(stage) {
   const frame = stage.parentElement
@@ -372,7 +339,7 @@ function setupCamera(stage) {
     return
   }
   refreshContext()
-  if (page === 'pods') wireShelf()
+  furnishing.wire(stage)
   stage.onpointerdown = (e) => {
     if (e.target !== stage || e.button !== 0) return
     origin = { x: cam.x, y: cam.y, px: e.clientX, py: e.clientY }
@@ -404,7 +371,7 @@ function setupCamera(stage) {
   frame.addEventListener(
     'wheel',
     (e) => {
-      if (e.target.closest('.contextCard,.camera')) return
+      if (e.target.closest('.contextCard,.camera,.furnishPanel,.dropActions')) return
       e.preventDefault()
       const rect = frame.getBoundingClientRect()
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {

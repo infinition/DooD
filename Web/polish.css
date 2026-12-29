@@ -147,3 +147,38 @@ header .brandLink:hover,header .returnHabitat:hover{opacity:1;background:#ffffff
 .audioControls small{color:#aaa;font-size:12px;line-height:1.45}
 .audioControls input[type=checkbox]{width:17px;height:17px;min-height:0;accent-color:#cafa97}
 .audioControls input[type=range]{width:130px;max-width:60%;accent-color:#cafa97}
+
+.shelfToggle,.furnishPanel,.dropActions{position:absolute;right:13px;bottom:12px;z-index:174}
+.shelfToggle{font-size:12px;gap:7px;min-height:34px;padding:0 12px}
+.frame:has(.visitBar) .shelfToggle{bottom:76px}
+.furnishPanel,.dropActions{background:#161616fa;border:1px solid #ffffff24;border-radius:20px;box-shadow:0 8px 26px #0005;padding:14px;max-width:calc(100% - 24px)}
+.furnishPanel:not([hidden]){display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:10px;width:min(486px,calc(100% - 24px));height:min(398px,89%);animation:showStock .22s ease-out}
+@keyframes showStock{from{transform:translateY(12px);opacity:0}}
+.stockTools,.dropActions:not([hidden]){display:flex;align-items:center;gap:6px}
+.stockTools .square{flex:none;width:33px;height:33px;min-height:0}
+.stockTools :is(select,input){border:1px solid #ffffff19;color:#eee;background:#262626;border-radius:10px;min-width:0;height:35px;padding:0 8px;font-size:13px}
+.stockTools select{width:36%}
+.stockTools input{flex:1}
+.furnishPanel small{color:#bbb;font-size:12px;text-align:left;line-height:1.35}
+.stockGrid{overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px;align-content:start;padding:2px}
+.stockGrid button{flex-direction:column;justify-content:center;min-height:100px;height:auto;gap:4px;padding:7px 4px;touch-action:none;cursor:grab;background:#242424;color:#eee;font-size:12px;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+.stockGrid button:hover{background:#343434}
+.stockGrid svg{width:56px;height:56px;pointer-events:none}
+.stockGrid svg *{animation:none!important}
+.frame.draggingStock .furnishPanel{opacity:0;pointer-events:none}
+.frame:is(.placing,:has(.erasing)) :is(.shelfToggle,.expressions,.visitBar,.recap){visibility:hidden}
+.frame.placing #stage,.frame.placing #stage *{cursor:crosshair}
+.frame.placing .ghostProp{z-index:9999!important;opacity:.86;pointer-events:none;filter:drop-shadow(0 3px 4px #0005)}
+.ghostProp[hidden],.dropActions button[hidden]{display:none}
+.ghostProp:after{content:'';position:absolute;bottom:0;left:8%;width:84%;height:4%;border:2px solid #fffc;border-radius:100%;background:#0005}
+.ghostProp.onShelf:after{border-color:var(--accent)}
+.dropActions{padding:5px 6px 5px 14px;font-size:13px;bottom:auto;top:66px;max-width:calc(100% - 26px)}
+.dropActions span{overflow:hidden;text-overflow:ellipsis}
+.dropActions .acceptDrop{color:var(--accent);white-space:nowrap;flex:none}
+@media(max-width:890px){.dropActions{top:116px}}
+@media(max-width:720px){.shelfToggle span{display:none}.shelfToggle{padding:0 9px}.publicRoom>.expressions{max-width:calc(100% - 114px);overflow:auto;justify-content:flex-start}.stockGrid{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}}
+@media(pointer:coarse){.stockGrid{gap:12px;padding-right:20px}.stockGrid button span{touch-action:pan-y}}
+#stage.movingProps .actor,.frame.placing .actor{pointer-events:none;opacity:.35}
+.frame:has(.movingProps) .shelfToggle{visibility:hidden}
+.erasing .object:not(.placed){outline:2px dashed #ff8e9c}
+@media(max-width:510px){.stockTools{flex-wrap:wrap}.stockTools input{order:1;flex:1 0 100%}.stockTools select{flex:1}.furnishPanel:not([hidden]){height:min(464px,95%)}}

@@ -66,6 +66,13 @@ function portableBot(source, personality = false) {
     return item
   }
   bot.items=list(source.items,48).map(readItem)
+  if(source.removedFixtures){
+    bot.removedFixtures={}
+    worlds.forEach((_,i)=>{
+      const hidden=source.removedFixtures[i]
+      if(Array.isArray(hidden))bot.removedFixtures[i]=podFixtures[i].filter(k=>hidden.includes(k))
+    })
+  }
   if(source.layouts){
     bot.layouts={}
     const pets=bot.items.filter(o=>isAnimal(o.kind)).length
