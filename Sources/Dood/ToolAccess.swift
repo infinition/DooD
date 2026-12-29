@@ -9,7 +9,7 @@ struct ToolAccess {
     var checked = args
     var folder: String?
     switch name {
-    case "remember_fact", "forget_memory", "recall_memory":
+    case "remember_fact", "forget_memory", "recall_memory", "context_memories", "set_memory_tier":
       checked["bot_id"] = id
       checked["project_scope"] = MemoryStore.projectScope(
         botId: id, workspace: bot["workspace"] as? String)

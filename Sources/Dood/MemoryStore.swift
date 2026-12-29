@@ -60,7 +60,8 @@ final class MemoryStore: @unchecked Sendable {
           superseded_by TEXT,
           source TEXT NOT NULL DEFAULT 'agent',
           last_recalled_at REAL NOT NULL DEFAULT 0,
-          embedding BLOB
+          embedding BLOB,
+          tier TEXT NOT NULL DEFAULT 'hot'
         );
         CREATE INDEX IF NOT EXISTS idx_memories_scope ON memories(scope, superseded_by, strength DESC);
         CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
@@ -73,6 +74,23 @@ final class MemoryStore: @unchecked Sendable {
       ensureColumnLocked("source", definition: "TEXT NOT NULL DEFAULT 'agent'")
       ensureColumnLocked("last_recalled_at", definition: "REAL NOT NULL DEFAULT 0")
       ensureColumnLocked("embedding", definition: "BLOB")
+      ensureColumnLocked("tier", definition: "TEXT NOT NULL DEFAULT 'hot'")
+    }
+  }
+
+  static func normalizeTier(_ raw: String?) -> String {
+    switch (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+    case "core": return "core"
+    case "archive": return "archive"
+    default: return "hot"
+    }
+  }
+
+  private static func tierRank(_ tier: String) -> Int {
+    switch tier {
+    case "core": return 2
+    case "hot": return 1
+    default: return 0
     }
   }
 
@@ -105,7 +123,8 @@ final class MemoryStore: @unchecked Sendable {
     category: String = "fact",
     content: String,
     supersedeId: String? = nil,
-    source: String = "agent"
+    source: String = "agent",
+    tier: String = "hot"
   ) -> [String: Any] {
     let cleanScope = scope.trimmingCharacters(in: .whitespacesAndNewlines)
     let cleanCat =
@@ -113,6 +132,7 @@ final class MemoryStore: @unchecked Sendable {
       ? "fact" : category.trimmingCharacters(in: .whitespacesAndNewlines)
     let cleanContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
     let cleanSource = source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "agent" : source
+    let cleanTier = Self.normalizeTier(tier)
     guard !cleanScope.isEmpty, !cleanContent.isEmpty else {
       return ["ok": false, "error": "scope and content are required"]
     }
@@ -122,24 +142,27 @@ final class MemoryStore: @unchecked Sendable {
       let now = Date().timeIntervalSince1970
 
       // Reinforce instead of duplicating identical active memory in same scope.
-      if let existingId = findExactActiveLocked(scope: cleanScope, content: cleanContent) {
+      if let existing = findExactActiveLocked(scope: cleanScope, content: cleanContent) {
+        let nextTier = Self.tierRank(cleanTier) > Self.tierRank(existing.tier) ? cleanTier : existing.tier
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(
           db,
-          "UPDATE memories SET strength = MIN(5.0, strength + 0.3), updated_at = ? WHERE id = ?",
+          "UPDATE memories SET strength = MIN(5.0, strength + 0.3), tier = ?, updated_at = ? WHERE id = ?",
           -1, &stmt, nil) == SQLITE_OK
         {
-          sqlite3_bind_double(stmt, 1, now)
-          sqlite3_bind_text(stmt, 2, existingId, -1, sqliteTransient)
+          sqlite3_bind_text(stmt, 1, nextTier, -1, sqliteTransient)
+          sqlite3_bind_double(stmt, 2, now)
+          sqlite3_bind_text(stmt, 3, existing.id, -1, sqliteTransient)
           sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
         return [
           "ok": true,
-          "id": existingId,
+          "id": existing.id,
           "scope": cleanScope,
           "category": cleanCat,
           "content": cleanContent,
+          "tier": nextTier,
           "reinforced": true,
         ]
       }
@@ -153,9 +176,10 @@ final class MemoryStore: @unchecked Sendable {
         : nil
 
       let id = UUID().uuidString
+      let initialStrength: Double = cleanTier == "core" ? 2.0 : 1.0
       var stmt: OpaquePointer?
       let insertSQL =
-        "INSERT INTO memories (id, scope, category, content, strength, recall_count, created_at, updated_at, source, last_recalled_at, embedding) VALUES (?, ?, ?, ?, 1.0, 0, ?, ?, ?, ?, ?)"
+        "INSERT INTO memories (id, scope, category, content, strength, recall_count, created_at, updated_at, source, last_recalled_at, embedding, tier) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)"
       guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else {
         return ["ok": false, "error": "Failed to prepare insert"]
       }
@@ -163,13 +187,15 @@ final class MemoryStore: @unchecked Sendable {
       sqlite3_bind_text(stmt, 2, cleanScope, -1, sqliteTransient)
       sqlite3_bind_text(stmt, 3, cleanCat, -1, sqliteTransient)
       sqlite3_bind_text(stmt, 4, cleanContent, -1, sqliteTransient)
-      sqlite3_bind_double(stmt, 5, now)
+      sqlite3_bind_double(stmt, 5, initialStrength)
       sqlite3_bind_double(stmt, 6, now)
-      sqlite3_bind_text(stmt, 7, cleanSource, -1, sqliteTransient)
-      sqlite3_bind_double(stmt, 8, now)
+      sqlite3_bind_double(stmt, 7, now)
+      sqlite3_bind_text(stmt, 8, cleanSource, -1, sqliteTransient)
+      sqlite3_bind_double(stmt, 9, now)
       _ = blob.withUnsafeBytes { raw in
-        sqlite3_bind_blob(stmt, 9, raw.baseAddress, Int32(raw.count), sqliteTransient)
+        sqlite3_bind_blob(stmt, 10, raw.baseAddress, Int32(raw.count), sqliteTransient)
       }
+      sqlite3_bind_text(stmt, 11, cleanTier, -1, sqliteTransient)
       let ok = sqlite3_step(stmt) == SQLITE_DONE
       sqlite3_finalize(stmt)
       guard ok else { return ["ok": false, "error": "Failed to store memory"] }
@@ -203,6 +229,7 @@ final class MemoryStore: @unchecked Sendable {
         "category": cleanCat,
         "content": cleanContent,
         "source": cleanSource,
+        "tier": cleanTier,
       ]
       if let resolvedOld {
         result["superseded"] = resolvedOld
@@ -256,17 +283,159 @@ final class MemoryStore: @unchecked Sendable {
     }
   }
 
-  @discardableResult
-  func consolidate(now: Double = Date().timeIntervalSince1970) -> [String: Int] {
+  func setTier(
+    id: String,
+    tier: String,
+    scope: String,
+    project: String? = nil,
+    includeShared: Bool = false
+  ) -> Bool {
+    let cleanId = id.trimmingCharacters(in: .whitespacesAndNewlines)
+    let cleanTier = Self.normalizeTier(tier)
+    guard !cleanId.isEmpty else { return false }
     return lock.withLock {
-      guard let db else { return ["decayed": 0, "merged": 0] }
+      guard let db else { return false }
+      let now = Date().timeIntervalSince1970
+      let minStrength: Double = cleanTier == "core" ? 2.0 : (cleanTier == "hot" ? 1.0 : 0.0)
+      var stmt: OpaquePointer?
+      let sql =
+        "UPDATE memories SET tier = ?, strength = MAX(strength, ?), updated_at = ? WHERE id = ? AND superseded_by IS NULL AND (scope = ? OR scope = ? OR (scope = 'shared' AND ? = 1))"
+      guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return false }
+      sqlite3_bind_text(stmt, 1, cleanTier, -1, sqliteTransient)
+      sqlite3_bind_double(stmt, 2, minStrength)
+      sqlite3_bind_double(stmt, 3, now)
+      sqlite3_bind_text(stmt, 4, cleanId, -1, sqliteTransient)
+      sqlite3_bind_text(stmt, 5, scope, -1, sqliteTransient)
+      sqlite3_bind_text(stmt, 6, project ?? scope, -1, sqliteTransient)
+      sqlite3_bind_int(stmt, 7, includeShared ? 1 : 0)
+      let changed = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1
+      sqlite3_finalize(stmt)
+      return changed
+    }
+  }
+
+  @discardableResult
+  func rebalanceAll(maxHot: Int) -> Int {
+    let cap = max(5, min(100, maxHot))
+    return lock.withLock {
+      archiveExcessHotLocked(maxHotPerScope: cap)
+    }
+  }
+
+  private func archiveExcessHotLocked(maxHotPerScope: Int) -> Int {
+    guard let db, maxHotPerScope > 0 else { return 0 }
+    var scopes = [String]()
+    var sStmt: OpaquePointer?
+    if sqlite3_prepare_v2(
+      db,
+      "SELECT DISTINCT scope FROM memories WHERE superseded_by IS NULL AND tier = 'hot'",
+      -1, &sStmt, nil) == SQLITE_OK
+    {
+      while sqlite3_step(sStmt) == SQLITE_ROW {
+        if let c = sqlite3_column_text(sStmt, 0) { scopes.append(String(cString: c)) }
+      }
+    }
+    sqlite3_finalize(sStmt)
+
+    var archived = 0
+    for scope in scopes {
+      let sql = """
+        UPDATE memories
+        SET tier = 'archive'
+        WHERE id IN (
+          SELECT id FROM memories
+          WHERE superseded_by IS NULL AND scope = ? AND tier = 'hot'
+          ORDER BY strength DESC, updated_at DESC, id
+          LIMIT -1 OFFSET ?
+        )
+        """
+      var stmt: OpaquePointer?
+      if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+        sqlite3_bind_text(stmt, 1, scope, -1, sqliteTransient)
+        sqlite3_bind_int(stmt, 2, Int32(maxHotPerScope))
+        if sqlite3_step(stmt) == SQLITE_DONE {
+          archived += Int(sqlite3_changes(db))
+        }
+      }
+      sqlite3_finalize(stmt)
+    }
+    return archived
+  }
+
+  func contextPack(botId: String, project: String? = nil, limit: Int = 50) -> [String: Any] {
+    let hotCap = max(5, min(100, limit))
+    return lock.withLock {
+      guard let db else { return ["ok": true, "core": [], "hot": [], "archiveCount": 0] }
+      var coreRows = [[String: Any]]()
+      let coreSQL = """
+        SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at, tier
+        FROM memories
+        WHERE superseded_by IS NULL AND tier = 'core' AND scope IN (?, 'shared', ?)
+        ORDER BY CASE WHEN scope = 'shared' THEN 0 ELSE 1 END, strength DESC, updated_at DESC, id
+        LIMIT 80
+        """
+      var cStmt: OpaquePointer?
+      if sqlite3_prepare_v2(db, coreSQL, -1, &cStmt, nil) == SQLITE_OK {
+        sqlite3_bind_text(cStmt, 1, botId, -1, sqliteTransient)
+        sqlite3_bind_text(cStmt, 2, project ?? botId, -1, sqliteTransient)
+        while sqlite3_step(cStmt) == SQLITE_ROW {
+          coreRows.append(readMemoryRow(cStmt))
+        }
+      }
+      sqlite3_finalize(cStmt)
+
+      var hotRows = [[String: Any]]()
+      let hotSQL = """
+        SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at, tier
+        FROM memories
+        WHERE superseded_by IS NULL AND tier = 'hot' AND scope IN (?, 'shared', ?)
+        ORDER BY CASE WHEN scope = ? THEN 0 ELSE 1 END, strength DESC, updated_at DESC, id
+        LIMIT ?
+        """
+      var hStmt: OpaquePointer?
+      if sqlite3_prepare_v2(db, hotSQL, -1, &hStmt, nil) == SQLITE_OK {
+        sqlite3_bind_text(hStmt, 1, botId, -1, sqliteTransient)
+        sqlite3_bind_text(hStmt, 2, project ?? botId, -1, sqliteTransient)
+        sqlite3_bind_text(hStmt, 3, botId, -1, sqliteTransient)
+        sqlite3_bind_int(hStmt, 4, Int32(hotCap))
+        while sqlite3_step(hStmt) == SQLITE_ROW {
+          hotRows.append(readMemoryRow(hStmt))
+        }
+      }
+      sqlite3_finalize(hStmt)
+
+      var archiveCount = 0
+      var aStmt: OpaquePointer?
+      let aSQL =
+        "SELECT COUNT(*) FROM memories WHERE superseded_by IS NULL AND tier = 'archive' AND scope IN (?, 'shared', ?)"
+      if sqlite3_prepare_v2(db, aSQL, -1, &aStmt, nil) == SQLITE_OK {
+        sqlite3_bind_text(aStmt, 1, botId, -1, sqliteTransient)
+        sqlite3_bind_text(aStmt, 2, project ?? botId, -1, sqliteTransient)
+        if sqlite3_step(aStmt) == SQLITE_ROW {
+          archiveCount = Int(sqlite3_column_int(aStmt, 0))
+        }
+      }
+      sqlite3_finalize(aStmt)
+      return [
+        "ok": true,
+        "core": coreRows,
+        "hot": hotRows,
+        "archiveCount": archiveCount,
+      ]
+    }
+  }
+
+  @discardableResult
+  func consolidate(now: Double = Date().timeIntervalSince1970, maxHotPerScope: Int = 50) -> [String: Int] {
+    return lock.withLock {
+      guard let db else { return ["decayed": 0, "merged": 0, "archived": 0] }
       let staleCutoff = now - 14 * 86400
       var decayed = 0
       var stmt: OpaquePointer?
       let decaySQL = """
         UPDATE memories
         SET strength = MAX(CASE WHEN source = 'user' THEN 0.25 ELSE 0.15 END, strength * 0.92)
-        WHERE superseded_by IS NULL AND MAX(updated_at, last_recalled_at) < ? AND strength > 0.25
+        WHERE superseded_by IS NULL AND tier != 'core' AND MAX(updated_at, last_recalled_at) < ? AND strength > 0.25
         """
       if sqlite3_prepare_v2(db, decaySQL, -1, &stmt, nil) == SQLITE_OK {
         sqlite3_bind_double(stmt, 1, staleCutoff)
@@ -276,12 +445,29 @@ final class MemoryStore: @unchecked Sendable {
       }
       sqlite3_finalize(stmt)
 
+      // Auto-archive stale low-strength hot facts (never core) into SQL archive.
+      var archived = 0
+      let archiveCutoff = now - 21 * 86400
+      var archStmt: OpaquePointer?
+      let archiveSQL = """
+        UPDATE memories
+        SET tier = 'archive'
+        WHERE superseded_by IS NULL AND tier = 'hot' AND MAX(updated_at, last_recalled_at) < ? AND strength <= 0.35
+        """
+      if sqlite3_prepare_v2(db, archiveSQL, -1, &archStmt, nil) == SQLITE_OK {
+        sqlite3_bind_double(archStmt, 1, archiveCutoff)
+        if sqlite3_step(archStmt) == SQLITE_DONE {
+          archived += Int(sqlite3_changes(db))
+        }
+      }
+      sqlite3_finalize(archStmt)
+
       // Merge near-duplicate active facts inside each scope.
       var merged = 0
-      var activeByScope = [String: [(id: String, content: String, vec: [Float], strength: Double)]]()
+      var activeByScope = [String: [(id: String, content: String, vec: [Float], strength: Double, tier: String)]]()
       var scan: OpaquePointer?
       let scanSQL =
-        "SELECT id, scope, content, strength, embedding FROM memories WHERE superseded_by IS NULL ORDER BY updated_at DESC"
+        "SELECT id, scope, content, strength, embedding, tier FROM memories WHERE superseded_by IS NULL ORDER BY CASE tier WHEN 'core' THEN 0 WHEN 'hot' THEN 1 ELSE 2 END, updated_at DESC"
       if sqlite3_prepare_v2(db, scanSQL, -1, &scan, nil) == SQLITE_OK {
         while sqlite3_step(scan) == SQLITE_ROW {
           guard let idC = sqlite3_column_text(scan, 0),
@@ -293,22 +479,25 @@ final class MemoryStore: @unchecked Sendable {
           let content = String(cString: contentC)
           let strength = sqlite3_column_double(scan, 3)
           let vec = readVectorColumn(scan, index: 4, fallbackText: content)
-          activeByScope[scope, default: []].append((id, content, vec, strength))
+          let tier = sqlite3_column_text(scan, 5).map { String(cString: $0) } ?? "hot"
+          activeByScope[scope, default: []].append((id, content, vec, strength, tier))
         }
       }
       sqlite3_finalize(scan)
 
       for (_, items) in activeByScope where items.count > 1 {
-        var kept = [(id: String, content: String, vec: [Float], strength: Double)]()
+        var kept = [(id: String, content: String, vec: [Float], strength: Double, tier: String)]()
         for item in items {
           if let hit = kept.first(where: { Self.cosine($0.vec, item.vec) >= 0.88 }) {
             supersedeLocked(oldId: item.id, newId: hit.id, now: now)
+            let bestTier = Self.tierRank(item.tier) > Self.tierRank(hit.tier) ? item.tier : hit.tier
             var boost: OpaquePointer?
             if sqlite3_prepare_v2(
-              db, "UPDATE memories SET strength = MIN(5.0, strength + 0.2) WHERE id = ?",
+              db, "UPDATE memories SET strength = MIN(5.0, strength + 0.2), tier = ? WHERE id = ?",
               -1, &boost, nil) == SQLITE_OK
             {
-              sqlite3_bind_text(boost, 1, hit.id, -1, sqliteTransient)
+              sqlite3_bind_text(boost, 1, bestTier, -1, sqliteTransient)
+              sqlite3_bind_text(boost, 2, hit.id, -1, sqliteTransient)
               sqlite3_step(boost)
             }
             sqlite3_finalize(boost)
@@ -318,7 +507,10 @@ final class MemoryStore: @unchecked Sendable {
           }
         }
       }
-      return ["decayed": decayed, "merged": merged]
+      if maxHotPerScope > 0 {
+        archived += archiveExcessHotLocked(maxHotPerScope: maxHotPerScope)
+      }
+      return ["decayed": decayed, "merged": merged, "archived": archived]
     }
   }
 
@@ -336,7 +528,7 @@ final class MemoryStore: @unchecked Sendable {
 
       if !ftsQuery.isEmpty {
         let sql = """
-          SELECT m.id, m.scope, m.category, m.content, m.strength, m.recall_count, m.updated_at, m.source, m.created_at
+          SELECT m.id, m.scope, m.category, m.content, m.strength, m.recall_count, m.updated_at, m.source, m.created_at, m.tier
           FROM memories_fts f
           JOIN memories m ON m.id = f.id
           WHERE memories_fts MATCH ? AND m.superseded_by IS NULL AND m.scope IN (?, 'shared', ?)
@@ -366,11 +558,11 @@ final class MemoryStore: @unchecked Sendable {
       // Local semantic similarity pass across allowed scopes (catches synonyms, inflections & typos).
       if let qv = queryVec {
         let sql = """
-          SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at, embedding
+          SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at, tier, embedding
           FROM memories
           WHERE superseded_by IS NULL AND scope IN (?, 'shared', ?)
           ORDER BY strength DESC, updated_at DESC
-          LIMIT 250
+          LIMIT 400
           """
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
@@ -379,7 +571,7 @@ final class MemoryStore: @unchecked Sendable {
           while sqlite3_step(stmt) == SQLITE_ROW {
             let row = readMemoryRow(stmt)
             guard let id = row["id"] as? String, let text = row["content"] as? String else { continue }
-            let vec = readVectorColumn(stmt, index: 9, fallbackText: text)
+            let vec = readVectorColumn(stmt, index: 10, fallbackText: text)
             let sim = Double(Self.cosine(qv, vec))
             if sim >= 0.24 || scored[id] != nil {
               let strength = row["strength"] as? Double ?? 1.0
@@ -400,10 +592,10 @@ final class MemoryStore: @unchecked Sendable {
       // Fill with top Hebbian memories if query was empty or had few matches
       if !relevantOnly && rows.count < min(3, cap) {
         let sql = """
-          SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at
+          SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at, tier
           FROM memories
           WHERE superseded_by IS NULL AND scope IN (?, 'shared', ?)
-          ORDER BY strength DESC, updated_at DESC
+          ORDER BY CASE tier WHEN 'core' THEN 0 WHEN 'hot' THEN 1 ELSE 2 END, strength DESC, updated_at DESC
           LIMIT ?
           """
         var stmt: OpaquePointer?
@@ -429,7 +621,7 @@ final class MemoryStore: @unchecked Sendable {
             var upd: OpaquePointer?
             if sqlite3_prepare_v2(
               db,
-              "UPDATE memories SET recall_count = recall_count + 1, strength = MIN(5.0, strength + 0.15), last_recalled_at = ?, updated_at = ? WHERE id = ?",
+              "UPDATE memories SET recall_count = recall_count + 1, strength = MIN(5.0, strength + 0.15), tier = CASE WHEN tier = 'archive' AND recall_count + 1 >= 2 THEN 'hot' ELSE tier END, last_recalled_at = ?, updated_at = ? WHERE id = ?",
               -1, &upd, nil) == SQLITE_OK
             {
               sqlite3_bind_double(upd, 1, now)
@@ -446,15 +638,15 @@ final class MemoryStore: @unchecked Sendable {
   }
 
   func list(botId: String, project: String? = nil, limit: Int = 50, offset: Int = 0, shared: Bool? = nil) -> [[String: Any]] {
-    let cap = max(1, min(100, limit))
+    let cap = max(1, min(200, limit))
     return lock.withLock {
       guard let db else { return [] }
       let sql = """
-        SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at
+        SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at, tier
         FROM memories
         WHERE superseded_by IS NULL AND scope IN (?, 'shared', ?)
           AND (?6 IS NULL OR (scope = 'shared') = ?6)
-        ORDER BY CASE WHEN scope = ?3 THEN 0 ELSE 1 END, strength DESC, updated_at DESC, id
+        ORDER BY CASE tier WHEN 'core' THEN 0 WHEN 'hot' THEN 1 ELSE 2 END, CASE WHEN scope = ?3 THEN 0 ELSE 1 END, strength DESC, updated_at DESC, id
         LIMIT ?4 OFFSET ?5
         """
       var rows = [[String: Any]]()
@@ -507,19 +699,20 @@ final class MemoryStore: @unchecked Sendable {
     }
   }
 
-  private func findExactActiveLocked(scope: String, content: String) -> String? {
+  private func findExactActiveLocked(scope: String, content: String) -> (id: String, tier: String)? {
     guard let db else { return nil }
     var stmt: OpaquePointer?
-    var found: String?
+    var found: (id: String, tier: String)?
     if sqlite3_prepare_v2(
       db,
-      "SELECT id FROM memories WHERE scope = ? AND lower(content) = lower(?) AND superseded_by IS NULL LIMIT 1",
+      "SELECT id, tier FROM memories WHERE scope = ? AND lower(content) = lower(?) AND superseded_by IS NULL LIMIT 1",
       -1, &stmt, nil) == SQLITE_OK
     {
       sqlite3_bind_text(stmt, 1, scope, -1, sqliteTransient)
       sqlite3_bind_text(stmt, 2, content, -1, sqliteTransient)
       if sqlite3_step(stmt) == SQLITE_ROW, let c = sqlite3_column_text(stmt, 0) {
-        found = String(cString: c)
+        let tier = sqlite3_column_text(stmt, 1).map { String(cString: $0) } ?? "hot"
+        found = (String(cString: c), tier)
       }
     }
     sqlite3_finalize(stmt)
@@ -561,6 +754,7 @@ final class MemoryStore: @unchecked Sendable {
     let cols = sqlite3_column_count(stmt)
     let source = cols > 7 ? colStr(7) : "agent"
     let createdAt = cols > 8 ? Int64(sqlite3_column_double(stmt, 8) * 1000) : Int64(sqlite3_column_double(stmt, 6) * 1000)
+    let tier = cols > 9 && sqlite3_column_type(stmt, 9) == SQLITE_TEXT ? Self.normalizeTier(colStr(9)) : "hot"
     return [
       "id": colStr(0),
       "scope": colStr(1),
@@ -571,6 +765,7 @@ final class MemoryStore: @unchecked Sendable {
       "updatedAt": Int64(sqlite3_column_double(stmt, 6) * 1000),
       "source": source.isEmpty ? "agent" : source,
       "createdAt": createdAt,
+      "tier": tier,
     ]
   }
 

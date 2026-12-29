@@ -407,4 +407,63 @@ final class AccessTests: XCTestCase {
       XCTAssertFalse(body.lowercased().contains("laruche"), "External ref found in \(slug)")
     }
   }
+
+  func testMemoryThreeTiersSliderRebalanceAndCoreProtection() throws {
+    let fm = FileManager.default
+    let dir = fm.temporaryDirectory.appendingPathComponent("dood-memtier-\(UUID().uuidString)")
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: dir) }
+
+    let store = MemoryStore(path: dir.appendingPathComponent("mem.sqlite"))
+    let core = store.remember(
+      scope: "shared", category: "preference",
+      content: "User lives in Cannes and writes SwiftPM + Rust open-source apps.",
+      source: "user", tier: "core")
+    let coreId = core["id"] as? String ?? ""
+    XCTAssertEqual(core["tier"] as? String, "core")
+
+    // Add 8 hot facts for ooze
+    var hotIds = [String]()
+    for i in 1...8 {
+      let r = store.remember(
+        scope: "ooze", category: "project",
+        content: "Active project milestone alpha-\(i) for Doodarium testing.",
+        source: "curator", tier: "hot")
+      if let id = r["id"] as? String { hotIds.append(id) }
+    }
+
+    // Lower slider to 5 -> excess 3 hot facts move cleanly into SQL archive with zero deletion
+    let archived = store.rebalanceAll(maxHot: 5)
+    XCTAssertEqual(archived, 3)
+
+    let pack = store.contextPack(botId: "ooze", limit: 5)
+    let coreRows = pack["core"] as? [[String: Any]] ?? []
+    let hotRows = pack["hot"] as? [[String: Any]] ?? []
+    XCTAssertEqual(coreRows.count, 1)
+    XCTAssertEqual(coreRows.first?["id"] as? String, coreId)
+    XCTAssertEqual(hotRows.count, 5)
+    XCTAssertEqual(pack["archiveCount"] as? Int, 3)
+
+    // Archived facts are STILL recallable on demand via SQL search, and repeated recall promotes back to hot
+    let archivedId = hotIds.first { id in !hotRows.contains { ($0["id"] as? String) == id } }!
+    let targetNum = hotIds.firstIndex(of: archivedId)! + 1
+    let firstRecall = store.recall(botId: "ooze", query: "alpha-\(targetNum)", limit: 5, reinforce: true)
+    XCTAssertTrue(firstRecall.contains { ($0["id"] as? String) == archivedId })
+    _ = store.recall(botId: "ooze", query: "alpha-\(targetNum)", limit: 5, reinforce: true)
+    let afterPromote = store.list(botId: "ooze", limit: 20)
+    let promoted = afterPromote.first { ($0["id"] as? String) == archivedId }
+    XCTAssertEqual(promoted?["tier"] as? String, "hot")
+
+    // Core memory never decays or auto-archives even 60 days later
+    _ = store.consolidate(now: Date().timeIntervalSince1970 + 60 * 86400, maxHotPerScope: 50)
+    let afterDecay = store.list(botId: "ooze", limit: 20)
+    let coreAfter = afterDecay.first { ($0["id"] as? String) == coreId }
+    XCTAssertEqual(coreAfter?["tier"] as? String, "core")
+    XCTAssertGreaterThanOrEqual(coreAfter?["strength"] as? Double ?? 0, 2.0)
+
+    // User can manually pin and archive via setTier
+    XCTAssertTrue(store.setTier(id: hotIds[0], tier: "core", scope: "ooze", includeShared: true))
+    let pinned = store.list(botId: "ooze", limit: 20).first { ($0["id"] as? String) == hotIds[0] }
+    XCTAssertEqual(pinned?["tier"] as? String, "core")
+  }
 }

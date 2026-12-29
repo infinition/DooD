@@ -152,8 +152,15 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           self?.main.evaluateJavaScript("window.dispatchEvent(new Event('documentsChanged'))")
         }
       }
+      let configuredHotLimit: Int = {
+        guard let data = studioSnapshot.scene.data(using: .utf8),
+          let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let n = obj["memoryContextLimit"] as? Int
+        else { return 50 }
+        return max(10, min(100, n))
+      }()
       DispatchQueue.global(qos: .utility).async {
-        _ = MemoryStore.shared.consolidate()
+        _ = MemoryStore.shared.consolidate(maxHotPerScope: configuredHotLimit)
         _ = CheckpointStore.shared.prune()
       }
     }
@@ -966,11 +973,11 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       let offset = max(0, query["offset"] as? Int ?? 0)
       let project = projectScope(botId)
       let rows = [true, false].map {
-        MemoryStore.shared.list(botId: botId, project: project, limit: 26, offset: offset, shared: $0)
+        MemoryStore.shared.list(botId: botId, project: project, limit: 60, offset: offset, shared: $0)
       }
       let payload: [String: Any] = [
-        "botId": botId, "memories": rows.flatMap { $0.prefix(25) },
-        "offset": offset, "more": rows.contains { $0.count > 25 }
+        "botId": botId, "memories": rows.flatMap { $0.prefix(59) },
+        "offset": offset, "more": rows.contains { $0.count > 59 }
       ]
       if let json = try? JSONSerialization.data(withJSONObject: payload),
         let str = String(data: json, encoding: .utf8)
@@ -986,8 +993,28 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       {
         let shared = obj["shared"] as? Bool ?? false
         let category = (obj["category"] as? String) ?? "fact"
+        let tier = (obj["tier"] as? String) ?? "hot"
         _ = MemoryStore.shared.remember(
-          scope: shared ? "shared" : (obj["project"] as? Bool == true ? projectScope(botId) ?? "" : botId), category: category, content: content, source: "user")
+          scope: shared ? "shared" : (obj["project"] as? Bool == true ? projectScope(botId) ?? "" : botId), category: category, content: content, source: "user", tier: tier)
+        broadcastJS("window.invalidateMemories?.()")
+      }
+    case "setMemoryTier":
+      if let data = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let id = obj["id"] as? String,
+        let botId = obj["botId"] as? String,
+        let tier = obj["tier"] as? String
+      {
+        _ = MemoryStore.shared.setTier(
+          id: id, tier: tier, scope: botId, project: projectScope(botId), includeShared: true)
+        broadcastJS("window.invalidateMemories?.()")
+      }
+    case "rebalanceMemories":
+      if let data = value.data(using: .utf8),
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let limit = obj["limit"] as? Int
+      {
+        _ = MemoryStore.shared.rebalanceAll(maxHot: max(10, min(100, limit)))
         broadcastJS("window.invalidateMemories?.()")
       }
     case "deleteMemory":

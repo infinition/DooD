@@ -68,6 +68,12 @@ function sandbox(llmHandler) {
           queueMicrotask(() =>
             ctx.window.onToolResult(JSON.stringify({ id: req.id, result: { ok: true, memories: [] } })),
           )
+        } else if (req.name === 'context_memories') {
+          queueMicrotask(() =>
+            ctx.window.onToolResult(
+              JSON.stringify({ id: req.id, result: { ok: true, core: [], hot: [], archiveCount: 0 } }),
+            ),
+          )
         }
       }
       if (action === 'llmRequest' && llmHandler) {
@@ -92,6 +98,7 @@ function sandbox(llmHandler) {
   runInNewContext(readFileSync(resolve(__dirname, '../Web/runtime.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, "../Web/sessions.js"), "utf8"), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/continuity.js'), 'utf8'), ctx)
+  runInNewContext(readFileSync(resolve(__dirname, '../Web/curator.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/documents.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/identity.js'), 'utf8'), ctx)
   runInNewContext(readFileSync(resolve(__dirname, '../Web/tales.js'), 'utf8'), ctx)
@@ -1846,4 +1853,155 @@ test('formatPlannedPreview shows countdown or scheduled time and clears when wor
   // Once the Dood starts working, portraitActivity switches immediately away from 'planned'
   liveDoodStates.set('cannois', { mode: 'working', label: 'Cannois réfléchit…' })
   assert.equal(ctx.portraitActivity(bot), 'working')
+})
+
+test('daily memoryCurator extracts validated JSON ops, filters secrets and respects toggle + EN/FR parity', async () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const en = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'Web', 'locales', 'en.json'), 'utf8'))
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'Web', 'locales', 'fr.json'), 'utf8'))
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(fr).sort(), 'EN and FR locale keys must stay in parity')
+
+  const recorded = []
+  const tiered = []
+  const { ctx, state } = sandbox(() => ({
+    text: JSON.stringify({
+      ops: [
+        {
+          action: 'add',
+          scope: 'shared',
+          tier: 'core',
+          category: 'preference',
+          content: 'Prefers concise French without em dashes.',
+        },
+        {
+          action: 'add',
+          scope: 'private',
+          tier: 'hot',
+          category: 'project',
+          content: 'Password is sk-secret1234567890abcdef',
+        },
+        {
+          action: 'supersede',
+          id: 'm-old',
+          scope: 'private',
+          tier: 'hot',
+          category: 'project',
+          content: 'Migrated Doodarium engine to Rust.',
+        },
+        {
+          action: 'set_tier',
+          id: 'm-old2',
+          tier: 'archive',
+        },
+      ],
+    }),
+  }))
+
+  // 1. parseCuratorOps rejects secret lines and preserves clean core/hot/archive ops
+  const ops = ctx.memoryCurator.parseCuratorOps(
+    '```json\n{"ops":[{"action":"add","scope":"shared","tier":"core","category":"preference","content":"Lives in Cannes and builds macOS apps."},{"action":"add","scope":"shared","tier":"hot","category":"fact","content":"my api_key is sk-1234567890abcdef"}]}\n```',
+  )
+  assert.equal(ops.length, 1)
+  assert.equal(ops[0].tier, 'core')
+  assert.equal(ops[0].scope, 'shared')
+
+  // 2. Respects memoryCurator=false when automatic
+  state.memoryCurator = false
+  const skipped = await ctx.memoryCurator.curateBot(state.bots[0], { manual: false })
+  assert.equal(skipped.skipped, 'disabled')
+
+  // 3. Full curateBot pass executes add, supersede, set_tier and updates lastCuratedAt
+  state.memoryCurator = true
+  state.threads.ooze.lines = [
+    { mine: true, text: 'Je veux un ton concis en français sans em dash', at: 1000 },
+    { from: 'ooze', text: 'Noté, je garde un style court et direct.', at: 1010 },
+    { mine: true, text: 'On a migré le moteur de Doodarium en Rust', at: 1020 },
+    { from: 'ooze', text: 'Parfait, c est bien enregistré pour le projet.', at: 1030 },
+  ]
+  const origPost = ctx.post
+  ctx.post = (action, value) => {
+    if (action === 'runTool') {
+      const req = JSON.parse(value)
+      if (req.name === 'context_memories') {
+        queueMicrotask(() =>
+          ctx.window.onToolResult(
+            JSON.stringify({
+              id: req.id,
+              result: {
+                ok: true,
+                core: [],
+                hot: [
+                  { id: 'm-old', scope: 'ooze', tier: 'hot', category: 'project', content: 'Old engine note' },
+                  { id: 'm-old2', scope: 'ooze', tier: 'hot', category: 'fact', content: 'Finished old task' },
+                ],
+                archiveCount: 0,
+              },
+            }),
+          ),
+        )
+        return
+      }
+      if (req.name === 'remember_fact') {
+        recorded.push(req.args)
+        queueMicrotask(() => ctx.window.onToolResult(JSON.stringify({ id: req.id, result: { ok: true, id: 'm-new' } })))
+        return
+      }
+      if (req.name === 'set_memory_tier') {
+        tiered.push(req.args)
+        queueMicrotask(() => ctx.window.onToolResult(JSON.stringify({ id: req.id, result: { ok: true } })))
+        return
+      }
+    }
+    return origPost(action, value)
+  }
+
+  const res = await ctx.memoryCurator.curateBot(state.bots[0], { manual: false })
+  assert.equal(res.ok, true)
+  assert.equal(res.added, 1)
+  assert.equal(res.updated, 1)
+  assert.equal(res.archived, 1)
+  assert.equal(recorded.length, 2)
+  assert.equal(recorded[0].tier, 'core')
+  assert.equal(recorded[0].shared, true)
+  assert.equal(recorded[0].source, 'curator')
+  assert.equal(recorded[1].supersede_id, 'm-old')
+  assert.equal(tiered[0].id, 'm-old2')
+  assert.equal(tiered[0].tier, 'archive')
+  assert.ok(state.bots[0].lastCuratedAt > 0)
+
+  // 4. Context injection includes Core Memory + Active Memory + SQL archive hint
+  let systemPromptSeen = ''
+  const { ctx: ctx2, state: state2 } = sandbox((req) => {
+    systemPromptSeen = req.messages[0].content
+    return { text: 'Ok!' }
+  })
+  const origPost2 = ctx2.post
+  ctx2.post = (action, value) => {
+    if (action === 'runTool') {
+      const req = JSON.parse(value)
+      if (req.name === 'recall_memory') {
+        queueMicrotask(() =>
+          ctx2.window.onToolResult(
+            JSON.stringify({
+              id: req.id,
+              result: {
+                ok: true,
+                memories: [],
+                core: [{ id: 'c1', scope: 'shared', tier: 'core', category: 'preference', content: 'Always concise FR' }],
+                hot: [{ id: 'h1', scope: 'ooze', tier: 'hot', category: 'project', content: 'Doodarium SwiftPM' }],
+                archiveCount: 14,
+              },
+            }),
+          ),
+        )
+        return
+      }
+    }
+    return origPost2(action, value)
+  }
+  await ctx2.runLiveConversation({ id: 'r-ctx', kind: 'conversation', members: ['ooze'], text: 'Salut', created: 10 }, 'ooze')
+  assert.match(systemPromptSeen, /\[Core Memory \(permanent\)\][\s\S]*Always concise FR/)
+  assert.match(systemPromptSeen, /\[Active Memory\][\s\S]*Doodarium SwiftPM/)
+  assert.match(systemPromptSeen, /SQL Memory Archive: 14/)
 })

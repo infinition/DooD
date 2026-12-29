@@ -567,20 +567,58 @@ function profile(tasks, watchersHTML = '', contentOnly = false) {
       ? (() => {
           const b = bots[0]
           const rows = typeof memoriesByBot !== 'undefined' ? memoriesByBot.get(b.id) || [] : []
-          const itemsHTML = rows.length
-            ? rows
-                .map(
-                  (m) => {
-                    const src = m.source === 'user' ? t('memSrcUser') : t('memSrcAgent')
-                    const when = m.updatedAt
-                      ? new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short' }).format(new Date(m.updatedAt))
-                      : ''
-                    return `<article class="memItem"><div class="memHead"><span class="memBadge ${m.scope === 'shared' ? 'shared' : ''}">${t(m.scope === 'shared' ? 'memShared' : m.scope.startsWith('project:') ? 'memProject' : 'memPrivate')} · ${esc(m.category)}</span><span class="memStrength">×${Number(m.strength || 1).toFixed(1)}</span>${bridge ? btn('editMemory:' + b.id + ':' + m.id, icon('change'), 'editMemory', 'miniDel') : ''}${bridge && m.scope !== 'shared' && state.bots.length > 1 ? btn('shareFact:' + b.id + ':' + m.id, icon('group'), 'shareFact', 'miniDel') : ''}${btn('deleteMemory:' + b.id + ':' + m.id, icon('close'), 'delete', 'miniDel')}</div><p>${esc(m.content)}</p><small class="memMeta">${esc([src, when].filter(Boolean).join(' · '))}</small></article>`
-                  },
-                )
-                .join('')
-            : `<small class="capEmpty">${t('noMemories')}</small>`
-          return `${btn('commonRules',icon('change')+t('commonRules'),'commonRules','roomLink')}<h4>${t('memory')}</h4><div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps"><select id="memScope" aria-label="${t('memScope')}" class="chipToggle"><option value="private">${t('memPrivate')}</option>${b.workspace?`<option value="project">${t('memProject')}</option>`:''}<option value="shared">${t('memShared')}</option></select>${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}${memoryOffsets.get(b.id) ? btn('memoryMore',t('memoryMore'),'memoryMore','chipBtn') : ''}`
+          const hotLimit = clamp(Number(state.memoryContextLimit) || 50, 10, 100)
+          const coreRows = rows.filter((m) => m.tier === 'core')
+          const hotRows = rows.filter((m) => (m.tier || 'hot') === 'hot')
+          const archiveRows = rows.filter((m) => m.tier === 'archive')
+          const renderMemCard = (m) => {
+            const tier = m.tier || 'hot'
+            const src =
+              m.source === 'user'
+                ? t('memSrcUser')
+                : m.source === 'curator'
+                  ? t('memSrcCurator')
+                  : t('memSrcAgent')
+            const when = m.updatedAt
+              ? new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short' }).format(new Date(m.updatedAt))
+              : ''
+            const pinNext = tier === 'core' ? 'hot' : 'core'
+            const pinTip = tier === 'core' ? 'memUnpinCore' : 'memPinCore'
+            const archNext = tier === 'archive' ? 'hot' : 'archive'
+            const archTip = tier === 'archive' ? 'memActivate' : 'memArchive'
+            return `<article class="memItem memTier_${esc(tier)}"><div class="memHead"><span class="memBadge ${m.scope === 'shared' ? 'shared' : ''}">${t(m.scope === 'shared' ? 'memShared' : m.scope.startsWith('project:') ? 'memProject' : 'memPrivate')} · ${esc(m.category)}</span>${tier === 'core' ? `<span class="memBadge core">${esc(t('memTierCore'))}</span>` : ''}<span class="memStrength">×${Number(m.strength || 1).toFixed(1)}</span>${bridge ? btn(`setMemoryTier:${b.id}:${m.id}:${pinNext}`, icon('pin'), pinTip, `miniDel miniPin ${tier === 'core' ? 'active' : ''}`) : ''}${bridge && tier !== 'core' ? btn(`setMemoryTier:${b.id}:${m.id}:${archNext}`, icon('archive'), archTip, 'miniDel') : ''}${bridge ? btn('editMemory:' + b.id + ':' + m.id, icon('change'), 'editMemory', 'miniDel') : ''}${bridge && m.scope !== 'shared' && state.bots.length > 1 ? btn('shareFact:' + b.id + ':' + m.id, icon('group'), 'shareFact', 'miniDel') : ''}${btn('deleteMemory:' + b.id + ':' + m.id, icon('close'), 'delete', 'miniDel')}</div><p>${esc(m.content)}</p><small class="memMeta">${esc([src, when].filter(Boolean).join(' · '))}</small></article>`
+          }
+          const curatorBusy = typeof memoryCurator !== 'undefined' && memoryCurator.isRunning(b.id)
+          const lastAt = b.lastCuratedSummary?.at || b.lastCuratedAt || 0
+          const lastWhen = lastAt
+            ? new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(lastAt))
+            : ''
+          const sum = b.lastCuratedSummary
+          const sumStats =
+            sum && (sum.added || sum.updated || sum.archived)
+              ? ` (+${sum.added || 0}, ${sum.updated || 0} maj, ${sum.archived || 0} arch.)`
+              : ''
+          const curatorBar = bridge
+            ? `<div class="memCuratorBar"><small>${esc(lastWhen ? t('curatorLastRun').replace('{when}', lastWhen) + sumStats : t('curatorNeverRun'))}</small>${typeof isLiveAI === 'function' && isLiveAI(b) ? btn('runCurator:' + b.id, esc(curatorBusy ? t('curatorRunning') : t('curatorRunNow')), 'curatorRunNow', 'chipBtn') : ''}</div>`
+            : ''
+          const blocks = []
+          if (coreRows.length) {
+            blocks.push(
+              `<div class="memTierGroup"><div class="memTierHead"><span>${esc(t('memSectionCore'))}</span><small>${coreRows.length}</small></div>${coreRows.map(renderMemCard).join('')}</div>`,
+            )
+          }
+          if (hotRows.length) {
+            blocks.push(
+              `<div class="memTierGroup"><div class="memTierHead"><span>${esc(t('memSectionHot'))}</span><small>${hotRows.length}/${hotLimit}</small></div>${hotRows.map(renderMemCard).join('')}</div>`,
+            )
+          }
+          if (archiveRows.length) {
+            blocks.push(
+              `<details class="memTierArchive"><summary><span>${esc(t('memSectionArchive'))}</span><small>${archiveRows.length}</small>${icon('down')}</summary>${archiveRows.map(renderMemCard).join('')}</details>`,
+            )
+          }
+          const itemsHTML = blocks.length ? blocks.join('') : `<small class="capEmpty">${t('noMemories')}</small>`
+          return `${btn('commonRules',icon('change')+t('commonRules'),'commonRules','roomLink')}<h4>${t('memory')}</h4>${curatorBar}<div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps"><select id="memScope" aria-label="${t('memScope')}" class="chipToggle"><option value="private">${t('memPrivate')}</option>${b.workspace?`<option value="project">${t('memProject')}</option>`:''}<option value="shared">${t('memShared')}</option></select><select id="memTier" aria-label="${t('memTierCore')}" class="chipToggle"><option value="hot">${t('memTierHot')}</option><option value="core">${t('memTierCore')}</option></select>${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}${memoryOffsets.get(b.id) ? btn('memoryMore',t('memoryMore'),'memoryMore','chipBtn') : ''}`
         })()
       : ''
   const creationsHTML = detailView === 'library' && singleBot ? renderCreationsSection(singleBot) : ''

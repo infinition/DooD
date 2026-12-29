@@ -423,6 +423,8 @@ window.boot = (args) => {
   state.maxBots ??= 12
   state.quietHours ??= false
   state.catchUpMissed ??= true
+  state.memoryCurator ??= true
+  state.memoryContextLimit = clamp(Math.round(Number(state.memoryContextLimit) || 50), 10, 100)
   state.presence ??= 'balanced'
   ensureWidgetConfig()
   if (args.platformCapabilities && typeof args.platformCapabilities === 'object') {
@@ -446,6 +448,7 @@ window.boot = (args) => {
   else {
     planNext()
     if (typeof syncWatchersNative === 'function') syncWatchersNative()
+    if (typeof memoryCurator !== 'undefined') memoryCurator.startScheduler()
   }
   document.body.classList.toggle('native', !!bridge)
   if (bridge) {
@@ -859,8 +862,17 @@ function popup() {
       : ''
   }
   ${!isEdge&&!state.chatOnly?soundscape.controls():''}
-  ${['auto', 'reduce', 'skyClock', 'traces', 'quietHours', 'catchUpMissed', ...(bridge ? ['edge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
+  ${['auto', 'reduce', 'skyClock', 'traces', 'quietHours', 'catchUpMissed', 'memoryCurator', ...(bridge ? ['edge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
+  ${
+    bridge
+      ? `<div class="memLimitBox">
+   <div class="memLimitHead"><span>${esc(t('memoryContextLimit'))}</span><strong id="memLimitVal">${esc(t('memoryContextFacts').replace('{n}', String(clamp(Number(state.memoryContextLimit) || 50, 10, 100))))}</strong></div>
+   <input id="memLimitSlider" type="range" min="10" max="100" step="5" value="${clamp(Number(state.memoryContextLimit) || 50, 10, 100)}" aria-label="${esc(t('memoryContextLimit'))}">
+   <small class="permHint">${esc(t('memoryContextHint'))}</small>
+  </div>`
+      : ''
+  }
   ${
     bridge && !state.chatOnly && state.edge
       ? (() => {
@@ -1224,6 +1236,19 @@ function render() {
       save()
       render()
     }
+  if ($('#memLimitSlider')) {
+    $('#memLimitSlider').oninput = (e) => {
+      const val = clamp(Math.round(Number(e.target.value) || 50), 10, 100)
+      const label = $('#memLimitVal')
+      if (label) label.textContent = t('memoryContextFacts').replace('{n}', String(val))
+    }
+    $('#memLimitSlider').onchange = (e) => {
+      const val = clamp(Math.round(Number(e.target.value) || 50), 10, 100)
+      state.memoryContextLimit = val
+      save()
+      if (bridge) post('rebalanceMemories', JSON.stringify({ limit: val }))
+    }
+  }
   if ($('#browserPort'))
     $('#browserPort').onchange = (e) => {
       const p = clamp(Number(e.target.value) || 18419, 1024, 65535)
@@ -1593,7 +1618,7 @@ function action(key) {
   }
   if(k==='skyClock'){state.night=false;state.skyRate=1}
   if (k==='night')state.skyClock=false
-  if (['auto', 'skyClock', 'traces', 'night', 'reduce', 'quietHours', 'catchUpMissed', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
+  if (['auto', 'skyClock', 'traces', 'night', 'reduce', 'quietHours', 'catchUpMissed', 'memoryCurator', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
   if (k === 'toggleAI') {
     state.ai.enabled = !state.ai.enabled
     aiTestMessage = ''
@@ -1615,9 +1640,27 @@ function action(key) {
     const text = $('#memInput')?.value?.trim() || ''
     if (!text) return
     if (bridge) {
-      post('addMemory', JSON.stringify({ botId: v, content: text, shared: $('#memScope').value==='shared', project: $('#memScope').value==='project', category: 'fact' }))
+      const tier = $('#memTier')?.value === 'core' ? 'core' : 'hot'
+      post('addMemory', JSON.stringify({ botId: v, content: text, shared: $('#memScope').value==='shared', project: $('#memScope').value==='project', category: 'fact', tier }))
     }
     if ($('#memInput')) $('#memInput').value = ''
+    return
+  }
+  if (k === 'setMemoryTier') {
+    const parts = arg.split(':')
+    const botId = parts[0] || ''
+    const tier = parts.pop() || 'hot'
+    const id = parts.slice(1).join(':')
+    if (bridge && botId && id) {
+      post('setMemoryTier', JSON.stringify({ botId, id, tier }))
+    }
+    return
+  }
+  if (k === 'runCurator') {
+    const targetBot = byID(v)
+    if (targetBot && typeof memoryCurator !== 'undefined') {
+      memoryCurator.curateBot(targetBot, { manual: true })
+    }
     return
   }
   if (k === 'deleteMemory') {

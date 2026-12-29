@@ -210,18 +210,44 @@ enum ToolRunner {
       let shared = args["shared"] as? Bool ?? false
       let botId = (args["bot_id"] as? String ?? "shared")
       let supersede = args["supersede_id"] as? String
+      let tier = (args["tier"] as? String ?? "hot")
+      let source = (args["source"] as? String ?? "agent")
       return MemoryStore.shared.remember(
         scope: shared ? "shared" : (args["project"] as? Bool == true ? args["project_scope"] as? String ?? "" : botId), category: category, content: content,
-        supersedeId: supersede)
+        supersedeId: supersede, source: source, tier: tier)
+
+    case "context_memories":
+      let botId = (args["bot_id"] as? String ?? "shared")
+      let limit = max(5, min(100, args["limit"] as? Int ?? 50))
+      return MemoryStore.shared.contextPack(
+        botId: botId, project: args["project_scope"] as? String, limit: limit)
+
+    case "set_memory_tier":
+      let id = (args["id"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let tier = (args["tier"] as? String ?? "hot")
+      guard !id.isEmpty else { return ["ok": false, "error": "Memory id is required"] }
+      let ok = MemoryStore.shared.setTier(
+        id: id, tier: tier, scope: args["bot_id"] as? String ?? "",
+        project: args["project_scope"] as? String, includeShared: true)
+      return ["ok": ok, "id": id, "tier": MemoryStore.normalizeTier(tier)]
 
     case "recall_memory":
       let query = (args["query"] as? String ?? "")
       let botId = (args["bot_id"] as? String ?? "shared")
       let limit = max(1, min(15, args["limit"] as? Int ?? 6))
       let reinforce = args["reinforce"] as? Bool ?? true
+      let project = args["project_scope"] as? String
       let rows = MemoryStore.shared.recall(
-        botId: botId, query: query, project:args["project_scope"] as? String, limit: limit, reinforce: reinforce, relevantOnly: args["relevant_only"] as? Bool ?? false)
-      return ["ok": true, "memories": rows]
+        botId: botId, query: query, project: project, limit: limit, reinforce: reinforce, relevantOnly: args["relevant_only"] as? Bool ?? false)
+      var out: [String: Any] = ["ok": true, "memories": rows]
+      if args["include_context"] as? Bool == true {
+        let ctxLimit = max(5, min(100, args["context_limit"] as? Int ?? 50))
+        let pack = MemoryStore.shared.contextPack(botId: botId, project: project, limit: ctxLimit)
+        out["core"] = pack["core"] ?? []
+        out["hot"] = pack["hot"] ?? []
+        out["archiveCount"] = pack["archiveCount"] ?? 0
+      }
+      return out
 
     case "forget_memory":
       let id = (args["id"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
