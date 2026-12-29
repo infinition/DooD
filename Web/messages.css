@@ -67,7 +67,15 @@
 .inbox {
   position: relative;
   display: grid;
-  grid-template-columns: clamp(225px, 21.5vw, 318px) minmax(0, 1fr) clamp(254px, 23vw, 324px);
+  grid-template-columns: clamp(225px, 21.5vw, 318px) minmax(0, 1fr);
+}
+.agenda {
+  display: none;
+}
+.inbox.details .threadHead [data-action='plan'] {
+  background: #2b2b2b;
+  color: #fff;
+  border-color: #ffffff28;
 }
 .people,
 .thread,
@@ -272,6 +280,14 @@
 .identity .icon {
   width: 12px;
 }
+.logWrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
 .scrollLog {
   display: flex;
   flex: 1;
@@ -282,6 +298,40 @@
   overscroll-behavior: contain;
   user-select: text;
   -webkit-user-select: text;
+}
+.jumpBottom {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #222222eb;
+  color: #e6e6e6;
+  border: 1px solid #ffffff1f;
+  box-shadow: 0 6px 18px #0000007a;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.jumpBottom:hover {
+  background: #2d2d2d;
+  border-color: #ffffff38;
+  color: #fff;
+}
+.jumpBottom[hidden] {
+  display: none;
+}
+.jumpBottom .icon {
+  width: 16px;
+  height: 16px;
 }
 .chatStart {
   margin: auto;
@@ -446,10 +496,10 @@
 }
 @media (min-width: 1051px) {
   .inbox.details {
-    grid-template-columns: clamp(225px, 21.5vw, 318px) minmax(0, 1fr);
+    grid-template-columns: clamp(225px, 21.5vw, 318px) minmax(0, 1fr) clamp(254px, 23vw, 324px);
   }
   .inbox.details .agenda {
-    display: none;
+    display: block;
   }
 }
 @media (max-width: 1110px) {
@@ -460,9 +510,6 @@
 @media (max-width: 1050px) {
   .inbox {
     grid-template-columns: 220px minmax(0, 1fr);
-  }
-  .agenda {
-    display: none;
   }
   .inbox.details .agenda {
     display: block;
@@ -541,6 +588,12 @@
   }
   .scrollLog {
     padding-top: 8px;
+  }
+  .jumpBottom {
+    bottom: 10px;
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
   }
   .compactThreadOps {
     display: inline-flex;

@@ -168,7 +168,7 @@ function inbox() {
  <section class="thread">
  <div class="threadHead">${btn('plan', thumbnail(primaryBot) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
- <div class="scrollLog"></div>
+ <div class="logWrap"><div class="scrollLog"></div><button type="button" class="jumpBottom" data-action="jumpBottom" title="${esc(t('jumpBottom'))}" aria-label="${esc(t('jumpBottom'))}" hidden>${icon('down')}</button></div>
  <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${compose==='conversation'?btn('session', icon(recipients.length>1?'group':'ephemeral'),recipients.length>1?'sessionTeam':'sessionTemp','tempSession'):''}${permHTML}
  ${compose === 'mission' ? `<select id="missionRepeat" aria-label="${t('timeRepeat')}">${repeatOptions('once')}</select><input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? '' : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
  ${compose==='conversation'?'<div id="fileDraft"></div>':''}
@@ -426,11 +426,32 @@ const reading = {
     this.pinned = false
     refreshInbox(true)
   },
+  syncJump() {
+    const btnEl = $('.jumpBottom')
+    const log = this.log
+    if (!btnEl || !log || !log.isConnected) return
+    const gap = log.scrollHeight - log.scrollTop - log.clientHeight
+    btnEl.hidden = this.pinned || gap <= 40
+  },
+  jumpBottom() {
+    const log = this.log
+    if (!log || !log.isConnected) return
+    this.pinned = true
+    this.top = Math.max(0, log.scrollTop)
+    this.syncJump()
+    if (typeof log.scrollTo === 'function' && !state.reduce) {
+      log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' })
+    } else {
+      log.scrollTop = log.scrollHeight
+      this.top = Math.max(0, log.scrollTop)
+    }
+  },
   follow(log) {
     if (log && log === this.log && this.pinned && log.isConnected) {
       log.scrollTop = log.scrollHeight
       this.top = log.scrollTop
     }
+    if (log && log === this.log) this.syncJump()
   },
   attach(log, key) {
     if (this.log === log && this.key === key) return
@@ -443,15 +464,19 @@ const reading = {
     }
     this.log = log
     log.onwheel = e => {
-      if (e.deltaY < 0 && log.scrollTop > 0) this.pinned = false
+      if (e.deltaY < 0 && log.scrollTop > 0) {
+        this.pinned = false
+        this.syncJump()
+      }
     }
     log.onscroll = () => {
       if (this.log !== log) return
       const top = Math.max(0, log.scrollTop)
       if (top < this.top || !this.pinned)
-        this.pinned = log.scrollHeight - top - log.clientHeight <= 1
+        this.pinned = log.scrollHeight - top - log.clientHeight <= 4
       const rising = top < this.top
       this.top = top
+      this.syncJump()
       if (rising && !this.pinned && top < 110 && this.first) this.earlier()
     }
     this.size = new ResizeObserver(() => this.follow(log))
@@ -459,7 +484,10 @@ const reading = {
   },
   restore(log) {
     if (this.pinned) this.follow(log)
-    else log.scrollTop = this.top
+    else {
+      log.scrollTop = this.top
+      this.syncJump()
+    }
   },
   detach() {
     this.size?.disconnect()
@@ -734,7 +762,7 @@ function refreshInbox(older = false) {
 }
 function refreshProfile(tabOnly = false) {
   const agenda = $('.agenda')
-  if (!agenda) return
+  if (!agenda || !agendaOpen) return
   const phases = { working: 0, collab: 0, queued: 1, timeWait: 1, planned: 1 }
   const tasks = (detailView === 'activity' ? state.tasks : [])
     .filter((m) => m.members.some((id) => recipients.includes(id)))
@@ -936,6 +964,7 @@ function deliver() {
   $('#quick').style.height = 'auto'
   if ($('#due')) $('#due').value = ''
   save()
+  reading.pinned = true
   if (recipients.length > 1 && !document.querySelector('[data-action="reopen:' + threadId() + '"]')) render()
   else refreshInbox()
   runLiveConversation(request, key)
@@ -962,6 +991,7 @@ function inboxAction(k, v) {
       recipients = v.split('_').filter(byID)
       break
     case 'older': reading.earlier(); return true
+    case 'jumpBottom': reading.jumpBottom(); return true
     case 'profile':
       if (detailView !== v) {
         detailView = v
