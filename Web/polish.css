@@ -122,3 +122,23 @@ header .brandLink,header .returnHabitat{background:none;padding:0;min-height:0;b
 header .returnHabitat{order:-1;flex:none;color:#ccc;border-radius:50%;width:30px;height:30px;margin-right:6px}
 header .brandLink:hover,header .returnHabitat:hover{opacity:1;background:#ffffff0c}
 @media(max-width:850px){header .returnHabitat{width:24px;margin:0}}
+
+.skyOptions{display:grid;gap:16px;margin-top:14px}
+.skyOptions label,.audioControls label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:14px}
+.skyOptions select{max-width:100%;padding:5px;border:1px solid #444;background:#252525;border-radius:8px;color:#eee}
+.skyOptions small{line-height:1.55;color:#bababa}
+.skyButton,.mapTime{font-variant-numeric:tabular-nums}
+.hud .skyButton{width:auto;gap:6px;padding:0 10px;font-size:12px}
+.mapTime{position:absolute;left:12px;bottom:10px;font-size:12px;background:#131313ec;color:#eee;padding:5px 9px;border-radius:15px}
+.atlasMap[data-sky=noon]{background:radial-gradient(ellipse at 42% 42%,#507995,#233b57 60%,#151f35)}
+.atlasMap:is([data-sky=dawn],[data-sky=sunset]){background:radial-gradient(ellipse at 60% 83%,#c06a59,#4f3555 55%,#191a33)}
+.atlasMap[data-sky=noon] .starThread{opacity:.16}
+.skyRain,.skyView{pointer-events:none}
+.drizzle{animation:drizzle .64s linear infinite}
+[data-kind=snow] .drizzle{animation-name:flurries;animation-duration:3.3s}
+@keyframes drizzle{to{transform:translate(-34px,110px)}}
+@keyframes flurries{50%{transform:translate(11px,55px)}to{transform:translateY(110px)}}
+.skyTint,.skyStars{transition:opacity 1.5s,fill 3s}
+@media(max-width:600px){.mapTime{font-size:10px;left:3px;bottom:3px;background:#15151599;padding:2px}.hud .skyButton span{display:none}}
+@media(min-width:601px){.contextBox{right:163px}}
+@media(min-width:891px) and (max-width:945px){.contextBox button span{display:none}}

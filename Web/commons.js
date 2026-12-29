@@ -33,8 +33,8 @@ function commonRoom(index) {
   const distantLayer = train
     ? `<g class="passing">${distant}${group(3000, 0, distant)}</g><g class="passing fast">${mountains}${group(3000, 0, mountains)}</g>`
     : distant
-  let art = `<defs>${sky}${gradient('deck', '#53445e', '#25233e')}${gradient('neon', '#ffbc78', '#fb5a91')}</defs>${round(0, 0, 3000, 400, 'url(#skyline)', 0)}${night}
- ${seq(3, (i) => group(i * 1000 + 693, 144, point(0, 0, 73, 'url(#neon)') + '<ellipse rx="101" ry="14" stroke="#ffe0a6" stroke-width="7" fill="none" transform="rotate(-23)"/>'))}<g class="shuttle">${seq(3, (i) => group(i * 1000 + 60, 156 + (i % 2) * 71, '<path d="M-109 0H-20" stroke="#f497d6" stroke-width="2"/>' + point(0, -6, 16, '#7fdce2') + round(-37, -6, 74, 14, ink, 8) + round(-28, -1, 56, 4, '#ffe690')))}</g>${distantLayer}
+  let art = `<defs>${sky}${gradient('deck', '#53445e', '#25233e')}${gradient('neon', '#ffbc78', '#fb5a91')}</defs>${round(0, 0, 3000, 400, 'url(#skyline)', 0)}${night}<g class="skyView"/>
+ ${seq(3, (i) => group(i * 1000 + 693, 144, point(0, 0, 73, 'url(#neon)') + '<ellipse rx="101" ry="14" stroke="#ffe0a6" stroke-width="7" fill="none" transform="rotate(-23)"/>'))}<g class="shuttle">${seq(3, (i) => group(i * 1000 + 60, 156 + (i % 2) * 71, '<path d="M-109 0H-20" stroke="#f497d6" stroke-width="2"/>' + point(0, -6, 16, '#7fdce2') + round(-37, -6, 74, 14, ink, 8) + round(-28, -1, 56, 4, '#ffe690')))}</g>${distantLayer}<g class="skyRain"/>
  ${round(0, 0, 3000, 52, ink)}${round(0, 34, 3000, 18, edge)}
  ${seq(10, (i) => group(300 * i - 10, 0, round(0, 0, 24, 395, ink) + round(3, 0, 9, 355, edge) + round(48, 22, 195, 6, '#ffb1ba')))}
  ${round(0, 325, 3000, 82, ink)}${round(0, 338, 3000, 34, sill)}${round(0, 397, 3000, 170, 'url(#deck)', 0)}

@@ -154,10 +154,6 @@ function frontier(n, wide, id, rand) {
       ),
     )
   }
-  if (n === 10 || n === 6 || n === 11) {
-    const snow = n === 10
-    middle += `<g class="weatherFall">${seq(165, () => (snow ? c(rand(3070), rand(500) - 112, rand(2.4) + 0.7, '#ebffffcc') : line(`M${rand(3090)} ${rand(500) - 107}l-5 16`, '#abdcff66', 1.8)))}</g>`
-  }
   if (windowed) {
     near += r(0, -8, 3000, 39, stroke, 0) + r(0, 343, 3000, 69, trim, 0) + r(0, 345, 3000, 11, stroke, 0)
     for (const x of [12, 511, 996, 2004, 2489, 2988]) {
@@ -216,7 +212,7 @@ function frontier(n, wide, id, rand) {
           `<g transform="rotate(${x > 1500 ? 27 : -27} 0 -151)">${line('M-103-184Q-11-47 103-184Z', trim, 7, '#b1b2d8')}${line('M0-123V-220', trim, 9)}${c(0, -222, 11, light)}</g>`,
       )
   }
-  art += `<g class="orbitDepth">${far}</g><g class="middleDepth">${middle}</g>${near}${r(0, 400, 3000, 161, url('deck'), 0)}`
+  art += `<g class="orbitDepth">${far}</g><g class="skyView"/><g class="middleDepth">${middle}</g><g class="skyRain"/>${near}${r(0, 400, 3000, 161, url('deck'), 0)}`
   art +=
     seq(26, (i) => line(`M${i * 120} 400l${(i - 12.5) * 26} 161`, stroke + '66', 3)) +
     line('M0 445H3000M0 511H3000', stroke + '77', 3) +
@@ -226,19 +222,7 @@ function frontier(n, wide, id, rand) {
 }
 
 let skyTimer
-function setSky() {
-  clearTimeout(skyTimer)
-  const stage = document.getElementById('stage')
-  if (!stage?.dataset.view || !daily.enabled() || !stage.querySelector('.scenery,.hall')) return
-  const d = new Date(),
-    hour = d.getHours()
-  const phase = hour < 6 || hour >= 22 ? 'late' : hour < 9 ? 'dawn' : hour >= 18 ? 'sunset' : 'noon'
-  stage.dataset.sky = state.skyClock && !state.night ? phase : 'noon'
-  if (state.skyClock && !state.night) {
-    d.setHours(hour + 1, 0, 1, 0)
-    skyTimer = setTimeout(setSky, d.getTime() - Date.now())
-  }
-}
+function setSky() { nimboSky.update() }
 function roomAnchors(room, bot) {
   const used = bot.items.filter(o=>!isAnimal(o.kind)&&![22,25].includes(o.kind)).map(o=>o.x)
   const types = podFixtures[room] || podFixtures[0]

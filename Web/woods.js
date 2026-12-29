@@ -10,9 +10,7 @@ function forestSky(wide, id, rand) {
   let art = `<defs>${sky('fog', '#183e53', '#7cd7a5', '#ffdf87')}${sky('moss', '#4e9e71', '#25595b', '#173148')}${sky('ray', '#ffefb677', '#fff3ad00')}${sky('oak', '#274d50', '#162c41')}</defs>${r(0, 0, 3000, 430, paint('fog'), 0)}`
   art +=
     '<g class="orbitDepth">' +
-    p(1610, 137, 109, '#fff7b330') +
-    p(1610, 137, 83, '#fffaaf') +
-    p(1474, 111, 24, '#c7fcde') +
+    (wide?'<g class="skyView"/>':p(1610,137,83,'#fffaaf')) +
     seq(3, (i) =>
       path(
         'M-300 415' + seq(26, (j) => `L${j * 150 - 280} ${208 + 50 * i - rand(84)}`) + 'V420Z',
@@ -31,6 +29,7 @@ function forestSky(wide, id, rand) {
     ) +
     seq(17, (i) => path(`M${i * 204} 0h${44 + rand(85)}l-280 420h-185Z`, paint('ray'))) +
     '</g>'
+  art += '<g class="skyRain"/>'
   const bough = `<path d="M0 316Q9 176-124 126M0 262Q8 102 139 77" stroke="#1b3642" stroke-width="19" fill="none"/>`
   for (const x of [70, 394, 790, 1110, 1890, 2210, 2610, 2940]) {
     art += g(

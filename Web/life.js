@@ -70,6 +70,7 @@ function setLowPower(flag) {
   const next = Boolean(flag)
   if (lowPowerMode === next) return
   lowPowerMode = next
+  setSky()
   document.body.classList.toggle('lowPower', lowPowerMode)
 }
 window.setAppActive = setAppActive

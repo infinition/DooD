@@ -30,6 +30,7 @@ const atlas = (() => {
     <circle cx="380" cy="214" r="170" fill="#6078ff1b"/>
     <ellipse cx="380" cy="214" rx="304" ry="76" transform="rotate(-16 380 214)" stroke="#ceadf3" stroke-width="12" fill="none"/>
     <circle cx="380" cy="214" r="154" fill="url(#atlasSea)" stroke="#aaddff" stroke-width="5"/>
+    ${nimboSky.bodies()}${group(135,130,nimboSky.stars,.68)}${group(627,259,nimboSky.stars,.72)}
     <g clip-path="url(#globeFrame)">
       <g fill="#72ca82" stroke="#22778d" stroke-width="4">
         <path d="M199 142Q223 62 350 62Q458 93 432 132Q406 139 386 122Q360 135 337 119Q314 114 312 153Q331 182 269 186L201 183Z"/>
@@ -37,16 +38,15 @@ const atlas = (() => {
         <path d="M519 130C442 150 451 177 412 201Q381 221 431 236Q452 239 436 263Q387 302 435 325Q485 352 519 272Z"/>
       </g>
       <path d="M267 98q27 25 76 2t73 9M255 220q27-29 65 7M469 191l32-28" stroke="#c6ed83" fill="none" stroke-width="12" stroke-linecap="round"/>
+      <g class="mapTide"><path d="M165 0q25 -10 50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0v300H165Z" stroke="#92fffc" fill="#55ceff66" stroke-width="2"/></g>
       <path d="M474 67C563 221 385 396 216 284L279 388H550V60Z" fill="#18225555"/>
       <path d="M270 196Q378 183 378 114M384 134Q386 222 471 238M300 226Q352 292 449 267" stroke="#fff4b6" stroke-dasharray="4 10" stroke-width="3" stroke-linecap="round" fill="none"/>
     </g>
     <path d="M88 298C129 381 731 179 670 122" stroke="#e1c4ff" fill="none" stroke-width="13" stroke-linecap="round"/>
-    ${station(377, 99, town, '#8adbb6', 0.82)}
+    <g class="liftTown">${station(377, 99, town, '#8adbb6', 0.82)}</g>
     ${station(259, 225, docks, '#ffc075', 0.81)}
     ${station(380,334,library,'#ffd57c',.76)}
     ${station(493, 217, science, '#c0d55c', 0.68)}
-    <g class="satellite">${point(139, 86, 33, '#f3a55a')}${point(128, 78, 26, '#ffdb85')}${point(132, 70, 7, '#edab68')}${point(118, 84, 4, '#edab68')}</g>
-    ${point(649, 308, 21, '#ad84ec')}${point(643, 302, 16, '#cfb0fc')}
     <g class="tinyShip" stroke="${ink}" stroke-width="3">${point(565, 90, 17, '#92ecff')}${round(533, 88, 64, 16, '#fd7a6a', 10)}${seq(3, (i) => point(551 + i * 14, 96, 4, '#ffea8b'))}</g>
   </svg>`
   }
@@ -55,13 +55,15 @@ const atlas = (() => {
     const keys = ['home', 'pods', 'forge','library']
     const d = openSheet(
       t('planetOpen'),
-      `<section class="atlasMap">${globe()}
+      `<section class="atlasMap">${globe()}<small class="mapTime"></small>
    ${keys.map((k) => `<button type="button" class="landmark lm${k}" data-go="${k}"><span>${icon(k)}${esc(t(k))}</span></button>`).join('')}
    </section>
    <div class="tripFoot"><strong>${esc(t('mapHomes'))}</strong><button class="readAtlas" type="button">${icon('nimbo')}${esc(t('doodpedia'))}</button></div>
    <div class="homeList">${state.bots.map((bot, i) => `<button type="button" data-home="${i}">${thumbnail(bot)}<span>${esc(bot.name)}<small>${esc(t(worlds[bot.room]))}</small></span></button>`).join('')}</div>`,
     )
     d.classList.add('atlasSheet')
+    setSky()
+    d.addEventListener('close',setSky,{once:true})
     d.querySelector('.readAtlas').onclick = () => {
       d.close()
       openBook()

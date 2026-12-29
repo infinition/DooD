@@ -91,6 +91,7 @@ function landscape(n, wide = false) {
       kitchen ? 0.74 : 1,
     )+'</g>'
   }
+  art += '<g class="skyView"/>'
   if (wild) {
     art += seq(
       21,
@@ -103,6 +104,7 @@ function landscape(n, wide = false) {
         seq(22, (i) => `L${i * 147} ${150 + rand(117) + j * 84}`) +
         'V420Z"/>',
     )
+    art += '<g class="skyRain"/>'
     if (garden) {
       art += `<g fill="none" stroke="#c1fff563"><path d="M0 118Q1500 -60 3000 118M0 247Q1500 134 3000 247" stroke-width="5"/>${seq(11, (i) => `<path d="M${i * 320 - 100} 405Q${i * 287 + 60} 160 ${i * 242 + 290} -30" stroke-width="10"/>`)}</g>`
       for (const x of [490, 1280, 2120, 2720])
@@ -227,7 +229,7 @@ function landscape(n, wide = false) {
           round(-21, -6, 26, 6, '#ffd582'),
       ),
     )
-    art +=
+    art += '<g class="skyRain"/>' +
       band(0, 26, stroke) +
       band(22, 11, kitchen ? '#966172' : '#535275') +
       band(337, 70, stroke) +

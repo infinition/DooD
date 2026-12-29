@@ -408,7 +408,7 @@ window.syncWidget = (json) => {
   const sig = JSON.stringify([
     page,
     room,
-    state.night,
+    state.night, state.skyClock, state.skyStart, state.skyRate, state.weather,
     state.reduce,
     w.size,
     w.floating,
@@ -764,7 +764,7 @@ function scene() {
   return `<main class="habitat"><section class="frame panorama ${pod ? 'privateRoom' : 'publicRoom'} ${state.night ? 'night' : ''}">
  <div id="stage">${pod ? landscape(room, true) : commonRoom(room)}</div>${podTools(pod)}
  ${activeJob ? btn('quick', t(phase()), 'openChat', 'glass jobControl') : ''}
- <div class="hud">${btn('rooms', icon('room') + t((pod ? worlds : venues)[room]) + icon('down'), 'room', 'glass')}<div>${ib(state.night ? 'day' : 'night', 'night', 'glass')}${ib('help', 'help', 'glass')}</div></div>
+ <div class="hud">${btn('rooms', icon('room') + t((pod ? worlds : venues)[room]) + icon('down'), 'room', 'glass')}<div>${btn('skySettings',icon('night')+'<span></span>','nimboClock','glass skyButton')}${ib('help', 'help', 'glass')}</div></div>
  </section>${pod ? `<section class="furniture">${furnitureBar()}</section>` : ''}
  <footer></footer></main>`
 }
@@ -1152,6 +1152,7 @@ window.pageTo = function (p, create = false) {
 }
 function action(key) {
   if(key==='backHabitat')return returnHabitat()
+  if(key==='skySettings')return nimboSky.options()
   if(key==='pastMeet')return meetings.browse()
   if(key.startsWith('docDecision:') && page==='chat'){
     const [,mode,id]=key.split(':')
@@ -1399,6 +1400,7 @@ function action(key) {
     else state.common = i
     menu = ''
   }
+  if(k==='skyClock'){state.night=false;state.skyRate=1}
   if (k==='night')state.skyClock=false
   if (['auto', 'skyClock', 'traces', 'night', 'reduce', 'quietHours', 'edge', 'leftEdge', 'eyesOnly', 'edgeRecent'].includes(k)) state[k] = !state[k]
   if (k === 'toggleAI') {

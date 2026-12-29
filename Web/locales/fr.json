@@ -1489,5 +1489,19 @@
   "pinLimit": "Tu as déjà trois favoris. Détache un Dood pour en épingler un autre.",
   "edgeSlots": "Doods visibles avant défilement",
   "knowledge": "Souvenirs par Dood",
-  "backHabitat": "Retour à {name}"
+  "backHabitat": "Retour à {name}",
+  "nimboClock": "Ciel et ambiance",
+  "skyDay": "Jour fixe",
+  "skyNight": "Nuit fixe",
+  "skyLocal": "Heure de ce Mac",
+  "skyRate": "Cycle de Nimbo",
+  "localWeather": "Météo",
+  "sky_variable": "Variable",
+  "sky_dry": "Temps sec",
+  "sky_rain": "Pluie",
+  "sky_snow": "Neige",
+  "skyRule": "Pip et Plo soulèvent la mer. Quand les deux lunes s’alignent au zénith, les maisons montent aussi. Le planning garde l’heure réelle.",
+  "highTide": "Marée haute",
+  "lowTide": "Marée basse",
+  "midTide": "Mi-marée"
 }

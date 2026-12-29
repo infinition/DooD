@@ -1489,5 +1489,19 @@
   "pinLimit": "Three favorites already. Unpin one to add another.",
   "edgeSlots": "Doods visible before scrolling",
   "knowledge": "Memories by Dood",
-  "backHabitat": "Back to {name}"
+  "backHabitat": "Back to {name}",
+  "nimboClock": "Sky and sound",
+  "skyDay": "Always day",
+  "skyNight": "Always night",
+  "skyLocal": "Mac time",
+  "skyRate": "Nimbo cycle",
+  "localWeather": "Weather",
+  "sky_variable": "Variable",
+  "sky_dry": "Dry",
+  "sky_rain": "Rain",
+  "sky_snow": "Snow",
+  "skyRule": "Pip and Plo lift the sea. When both moons line up overhead, the houses rise too. The planner stays on real time.",
+  "highTide": "High tide",
+  "lowTide": "Low tide",
+  "midTide": "Half tide"
 }
