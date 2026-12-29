@@ -2219,6 +2219,9 @@ details.activityPill.handoffLine summary:hover {
 .nimboLiveToggle input{accent-color:#c5ed97;width:15px;height:15px}
 .watchForm input[type=number]{max-width:45%}
 .watchForm :is(select,input){width:100%;max-width:100%}
+.watchForm label.watchToggle{display:flex;align-items:center;gap:8px;cursor:pointer;color:#d6d6d6}
+.watchForm input[type=checkbox]{width:15px;max-width:15px;height:15px;accent-color:#c5ed97;flex:none}
+.watcherCard .watchInstr{display:block;margin-top:4px;color:#b8b8b8;font-style:italic}
 .sessionSheet{overscroll-behavior:contain}
 .docBody .docSync {margin-top:8px}
 

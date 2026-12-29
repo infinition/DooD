@@ -1328,3 +1328,96 @@ test('a follow-up about a repository uses the connector and keeps shell credenti
   state.githubAccess='off'
   assert(!ctx.allowedToolNames(state.bots[0]).includes('github'))
 })
+
+test('watchers wake the owning Dood by default on alert and stay silent when autoReact is false', async () => {
+  const calls = []
+  const { ctx, state, posted } = sandbox((req) => {
+    calls.push(req)
+    return { text: 'Issue #26 checked and summarized.' }
+  })
+  state.edge = true
+  state.selected = 0
+  state.watchers = [
+    {
+      id: 'w-gh',
+      name: 'capybara issues',
+      kind: 'github',
+      target: 'infinition/capybara',
+      botId: 'ooze',
+      active: true,
+      instructions: 'Summarize new issues briefly',
+    },
+    {
+      id: 'w-silent',
+      name: 'quiet feed',
+      kind: 'url',
+      target: 'https://example.com/status',
+      botId: 'brainy',
+      active: true,
+      autoReact: false,
+    },
+  ]
+
+  await ctx.window.onWatcherFired(
+    JSON.stringify({ id: 'w-gh', reason: 'watchChange', github: '#26 test issue for workflow', status: 200, at: 1000 }),
+  )
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].tools[0].function.name, 'github')
+  const userTurn = calls[0].messages.at(-1)
+  assert.equal(userTurn.role, 'user')
+  assert.match(userTurn.content, /capybara issues/)
+  assert.match(userTurn.content, /#26 test issue for workflow/)
+  assert.match(userTurn.content, /Summarize new issues briefly/)
+  const oozeLines = state.threads.ooze.lines
+  assert.equal(oozeLines.at(-2).watchEvent, true)
+  assert.equal(oozeLines.at(-2).activity, true)
+  assert.equal(oozeLines.at(-1).from, 'ooze')
+  assert.equal(oozeLines.at(-1).text, 'Issue #26 checked and summarized.')
+
+  await ctx.window.onWatcherFired(
+    JSON.stringify({ id: 'w-silent', summary: 'Updated', status: 200, at: 2000 }),
+  )
+  assert.equal(calls.length, 1)
+  assert.equal(state.threads.brainy.lines.at(-1).watchEvent, true)
+  assert.equal(state.threads.brainy.lines.at(-1).activity, true)
+
+  const notices = posted.filter((e) => e.action === 'notifyEdge').map((e) => JSON.parse(e.value))
+  assert.deepEqual(notices, [
+    { sender: 'ooze', thread: 'ooze', reading: 'no' },
+    { sender: 'brainy', thread: 'brainy', reading: 'no' },
+  ])
+})
+
+test('create_watcher and update_watcher persist autoReact (default true) and instructions', async () => {
+  const { ctx, state } = sandbox(() => ({ text: 'ok' }))
+  const bot = state.bots[0]
+  const thread = state.threads.ooze
+  const run = { requestIds: new Set(), cancelled: false }
+  const created = await ctx.executeAgentTool(
+    'create_watcher',
+    {
+      name: 'Docs monitor',
+      kind: 'url',
+      target: 'https://example.com/changelog',
+      instructions: 'Highlight breaking changes',
+    },
+    { bot, threadObj: thread, threadKey: 'ooze', run },
+  )
+  assert.equal(created.ok, true)
+  assert.equal(created.autoReact, true)
+  assert.equal(created.instructions, 'Highlight breaking changes')
+
+  const updated = await ctx.executeAgentTool(
+    'update_watcher',
+    { name: 'Docs monitor', auto_react: false, instructions: 'Only log silently' },
+    { bot, threadObj: thread, threadKey: 'ooze', run },
+  )
+  assert.equal(updated.ok, true)
+  assert.equal(updated.autoReact, false)
+  assert.equal(updated.instructions, 'Only log silently')
+
+  const sched = await ctx.executeAgentTool('list_schedule', {}, { bot, threadObj: thread, threadKey: 'ooze', run })
+  const item = sched.watchers.find((w) => w.name === 'Docs monitor')
+  assert.equal(item.autoReact, false)
+  assert.equal(item.instructions, 'Only log silently')
+})

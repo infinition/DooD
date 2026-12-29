@@ -750,7 +750,7 @@ function refreshProfile(tabOnly = false) {
     .reverse()
     .map(
       (w) =>
-        `<article class="watcherCard"><strong>${esc(w.name)}</strong><p>${esc(w.kind + ' · ' + w.target)}</p><small>${esc(w.lastSummary || t('everyMins').replace('{n}', w.intervalMinutes.toLocaleString(state.lang)))}${w.lastCheck ? ' · ' + stamp(w.lastCheck) : ''}</small><div class="watcherOps">${btn('watchEdit:'+w.id,t('watchEdit'),'watchEdit')}${w.active ? btn('checkWatcher:' + w.id, t('checkNow'), 'checkNow'):''}${btn('toggleWatcher:' + w.id, t(w.active ? 'pause' : 'resume'), w.active ? 'pause' : 'resume')}${btn('delWatcher:' + w.id, t('delete'), 'delete', 'danger')}</div></article>`,
+        `<article class="watcherCard"><strong>${esc(w.name)}</strong><p>${esc(w.kind + ' · ' + w.target)}</p><small>${esc(w.lastSummary || t('everyMins').replace('{n}', w.intervalMinutes.toLocaleString(state.lang)))}${w.lastCheck ? ' · ' + stamp(w.lastCheck) : ''} · ${esc(t(w.autoReact === false ? 'watchModeSilent' : 'watchModeAuto'))}</small>${w.instructions ? `<small class="watchInstr">${esc(shortSpeech(w.instructions, 90))}</small>` : ''}<div class="watcherOps">${btn('watchEdit:'+w.id,t('watchEdit'),'watchEdit')}${w.active ? btn('checkWatcher:' + w.id, t('checkNow'), 'checkNow'):''}${btn('toggleWatcher:' + w.id, t(w.active ? 'pause' : 'resume'), w.active ? 'pause' : 'resume')}${btn('delWatcher:' + w.id, t('delete'), 'delete', 'danger')}</div></article>`,
     )
     .join('')
 
@@ -1065,15 +1065,18 @@ function openWatchForm(id) {
     <select name="rule">${opts(['change','appears','vanishes','health','down','up'].map(k=>[k,t('watchRule'+k)]),w.rule||(w.keyword?'appears':'change'))}</select>
     <input name="word" maxlength="160" placeholder="${t('watchWord')}" value="${esc(w.keyword||'')}">
     <label>${t('watchMinutes')} <input type="number" step="0.5" min="0.5" max="1440" name="mins" required value="${w.intervalMinutes||5}"></label>
+    <label class="watchToggle"><input type="checkbox" name="autoReact" ${w.autoReact===false?'':'checked'}><span>${t('watchAutoReact')}</span></label>
+    <input name="instructions" maxlength="400" placeholder="${t('watchInstructions')}" value="${esc(w.instructions||'')}">
     <small role="alert"></small><button>${t('save')}</button></form>`)
   const form=dialog.querySelector('form')
-  const {kind,target,rule,word,label,owner,mins}=form.elements
+  const {kind,target,rule,word,label,owner,mins,autoReact,instructions}=form.elements
   form.onchange=()=>{
     target.type=kind.value==='url'?'url':'text'
     target.placeholder=t('watchHint'+kind.value)
     rule.hidden=kind.value==='timer'
     word.required=!rule.hidden && ['appears','vanishes'].includes(rule.value)
     word.hidden=!word.required
+    instructions.hidden=!autoReact.checked
   }
   form.onchange()
   form.onsubmit=async e=>{
@@ -1085,8 +1088,12 @@ function openWatchForm(id) {
       form.querySelector('small').textContent=t('watchInvalid')
       return
     }
+    const targetChanged = w.id && (w.kind !== kind.value || w.target !== target.value.trim() || w.rule !== rule.value || (w.keyword || '') !== (word.hidden ? '' : word.value.trim()))
     const spec={id:w.id||newID(),name:label.value.trim(),botId:owner.value,kind:kind.value,target:target.value.trim(),
-      keyword:word.hidden?'':word.value.trim(),rule:rule.value,intervalMinutes:Number(mins.value),active:w.active!==false,created:Date.now(),lastSummary:'',lastCheck:null}
+      keyword:word.hidden?'':word.value.trim(),rule:rule.value,intervalMinutes:Number(mins.value),
+      autoReact:Boolean(autoReact.checked),instructions:autoReact.checked?instructions.value.trim().slice(0,400):'',
+      active:w.active!==false,created:w.created||Date.now(),
+      lastSummary:targetChanged?'':(w.lastSummary||''),lastCheck:targetChanged?null:(w.lastCheck||null)}
     if(spec.kind==='github' && spec.active){
       const status=form.querySelector('small'), submit=form.querySelector('button')
       if(submit.disabled)return
