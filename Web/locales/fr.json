@@ -1488,5 +1488,6 @@
   "unpinChat": "Détacher ce Dood",
   "pinLimit": "Tu as déjà trois favoris. Détache un Dood pour en épingler un autre.",
   "edgeSlots": "Doods visibles avant défilement",
-  "knowledge": "Souvenirs par Dood"
+  "knowledge": "Souvenirs par Dood",
+  "backHabitat": "Retour à {name}"
 }

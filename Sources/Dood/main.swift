@@ -975,8 +975,15 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       panel.level = .floating
       panel.hidesOnDeactivate = false
       panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-      panel.reopen = { [weak self] in self?.present() }
-      panel.react = { [weak self] in self?.mini?.evaluateJavaScript("window.reactPet()") }
+      panel.reopen = { [weak self] in
+        self?.edge.dismissMenuBar()
+        self?.present()
+      }
+      panel.react = { [weak self, weak panel] in
+        guard let self, let panel, let screen = panel.screen ?? NSScreen.main else { return }
+        self.mini?.evaluateJavaScript("window.reactPet()")
+        self.edge.toggleMenuBar(anchor: panel.frame, on: screen, besidePet: true)
+      }
       panel.delegate = self
       pet = panel
       mini = makeWeb(panel)

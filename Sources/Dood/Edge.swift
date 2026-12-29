@@ -45,6 +45,7 @@ final class EdgeController {
   private var suppressed = false
   private var viewReady = false
   private var pendingDrawer: (selection: Int, fromMenuBar: Bool)?
+  private var directChat = false
   private var menuBarOpen = false
   private var menuBarAnchor: NSRect?
   private(set) var drawer = false
@@ -357,7 +358,7 @@ final class EdgeController {
   }
 
   private func showDrawer(_ selection: Int, menu: Bool) {
-    let key = (allIds.indices.contains(selection) ? notices.thread(forBotId: allIds[selection]) : nil) ?? ""
+    let key = directChat ? "" : (allIds.indices.contains(selection) ? notices.thread(forBotId: allIds[selection]) : nil) ?? ""
     if selection >= 0 {
       preview = nil
       previewTask?.cancel()
@@ -415,6 +416,7 @@ final class EdgeController {
     cancelHover()
     hideTask?.cancel()
     hideTask = nil
+    directChat = false
     menuBarOpen = false
     menuBarAnchor = nil
     clearPopoverMonitors()
@@ -446,7 +448,7 @@ final class EdgeController {
     onVisibility()
   }
 
-  func toggleMenuBar(anchor: NSRect, on display: NSScreen) {
+  func toggleMenuBar(anchor: NSRect, on display: NSScreen, besidePet: Bool = false) {
     if menuBarOpen && panel?.isVisible == true {
       dismiss()
       return
@@ -455,7 +457,14 @@ final class EdgeController {
     hideTask?.cancel()
     hideTask = nil
     screen = display
-    let frame = MenuBarLayout(visible: display.visibleFrame, anchor: anchor).panelFrame()
+    let bounds = display.visibleFrame
+    var frame = MenuBarLayout(visible: bounds, anchor: anchor).panelFrame()
+    directChat = besidePet
+    if besidePet {
+      let x = anchor.midX > bounds.midX ? anchor.minX - frame.width : anchor.maxX
+      frame.origin.x = max(bounds.minX, min(bounds.maxX - frame.width, x))
+      frame.origin.y = max(bounds.minY, min(bounds.maxY - frame.height, anchor.midY - frame.height/2))
+    }
     let panel = ensurePanel(frame: frame)
     drawer = true
     passive = false
@@ -498,6 +507,7 @@ final class EdgeController {
     hideTask = nil
     clearPopoverMonitors()
     let wasMenuBar = menuBarOpen
+    directChat = false
     menuBarOpen = false
     menuBarAnchor = nil
     pendingDrawer = nil

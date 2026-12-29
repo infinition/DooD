@@ -1488,5 +1488,6 @@
   "unpinChat": "Unpin this Dood",
   "pinLimit": "Three favorites already. Unpin one to add another.",
   "edgeSlots": "Doods visible before scrolling",
-  "knowledge": "Memories by Dood"
+  "knowledge": "Memories by Dood",
+  "backHabitat": "Back to {name}"
 }

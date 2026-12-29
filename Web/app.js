@@ -59,6 +59,7 @@ const icons = {
   send: 'M3 3l18 9 -18 9 3 -9ZM6 12h11',
   room: 'M12 22q8 -9 8 -13a8 8 0 0 0 -16 0q0 4 8 13M9 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
   library: 'M4 4h4v16H4zm4 2h4v14H8zm5 0 4-1 4 14-4 1z',
+  returnPath: 'M20 12H4m7-7-7 7 7 7',
   archive: 'M3 5h18v4H3ZM5 9v11h14V9M10 13h4',
   widget: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM4 13h16M11 13v6',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5Z',
@@ -525,11 +526,25 @@ if (!bridge)
         reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
       }),
   )
+let lastHabitat=null
+function returnHabitat(){
+  if(state.chatOnly)return pageTo('chat')
+  const target=lastHabitat
+  if(!target||!byID(target.id))return pageTo('home')
+  state.selected=state.bots.indexOf(byID(target.id))
+  if(target.page==='home')state.common=target.room
+  save()
+  pageTo(target.page)
+}
 function header() {
   if (isEdge)
     return `<header><nav>${['chat', 'home', 'pods'].map((k) => btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav><div class="tools">${btn('studio', icon('float'), 'studio', 'square')}${ib('close', 'hideEdge')}</div></header>`
   const pages = state.chatOnly ? ['chat','timeline'] : ['planetNav', 'chat', 'timeline', 'meet']
-  return `<header><div class="brand"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></div>
+  const back=lastHabitat&&!state.chatOnly&&!['home','pods'].includes(page)&&byID(lastHabitat.id)
+  const target=back?t((lastHabitat.page==='home'?venues:worlds)[lastHabitat.room]):t(state.chatOnly?'chat':'home')
+  const label=esc(t('backHabitat').replace('{name}',target))
+  return `<header><div class="brand"><button type="button" class="brandLink" data-action="backHabitat" title="${label}" aria-label="${label}"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></button></div>
+ ${back?`<button type="button" class="returnHabitat" data-action="backHabitat" title="${label}" aria-label="${label}">${icon('returnPath')}</button>`:''}
  <nav>${pages.map((k) => k==='planetNav'?btn('planetNav',icon('nimbo')+t(k),k,['home','pods','forge'].includes(page)?'active':''):btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
  <div class="tools">${platformCaps.desktopWidget ? ib('widget', 'toggleWidget', widgetActive ? 'active' : '') : ''}${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
 }
@@ -1123,6 +1138,10 @@ function prepare(edit) {
 }
 window.pageTo = function (p, create = false) {
   menu = ''
+  if(!isEdge&&['home','pods'].includes(page)&&!['home','pods'].includes(p)){
+    const host=actors.find(a=>!a.guest)?.bot||current()
+    lastHabitat={page,id:page==='home'?current().id:host.id,room:page==='home'?state.common:host.room}
+  }
   page = p
   erase = false
   if (p === 'forge') {
@@ -1132,6 +1151,7 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if(key==='backHabitat')return returnHabitat()
   if(key==='pastMeet')return meetings.browse()
   if(key.startsWith('docDecision:') && page==='chat'){
     const [,mode,id]=key.split(':')
@@ -2109,6 +2129,7 @@ window.showDrawer = (selection, fromMenuBar = false, threadKey = '') => {
   else if (threadKey && state.threads[threadKey])
     openThread(JSON.stringify({ recipients: threadKey.split('_') }))
   else enterChat(selection)
+  if(selection>=0)requestAnimationFrame(()=>$('#quick')?.focus({preventScroll:true}))
 }
 
 window.addEventListener('blur',()=>drag?.abort())
