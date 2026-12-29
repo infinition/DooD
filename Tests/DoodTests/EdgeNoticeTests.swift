@@ -90,6 +90,17 @@ final class EdgeNoticeTests: XCTestCase {
     XCTAssertEqual(layout.visibleCount, 8)
     let frame = layout.noticeFrame(display: display, index: 11, left: false, eyesOnly: false)
     XCTAssertTrue(display.contains(frame))
+
+    let visible = CGRect(x: 0, y: 40, width: 1440, height: 840)
+    let topLayout = EdgeLayout(visible: visible, count: 3, align: .top)
+    let midLayout = EdgeLayout(visible: visible, count: 3, align: .center)
+    let botLayout = EdgeLayout(visible: visible, count: 3, align: .bottom)
+    XCTAssertGreaterThan(topLayout.stackMinY, midLayout.stackMinY)
+    XCTAssertGreaterThan(midLayout.stackMinY, botLayout.stackMinY)
+    XCTAssertTrue(topLayout.triggers(at: visible.maxY - 40))
+    XCTAssertFalse(topLayout.triggers(at: visible.minY + 40))
+    XCTAssertTrue(botLayout.triggers(at: visible.minY + 40))
+    XCTAssertFalse(botLayout.triggers(at: visible.maxY - 40))
   }
 
   func testDesktopWidgetPlacementClampingAndMagneticSnap() {

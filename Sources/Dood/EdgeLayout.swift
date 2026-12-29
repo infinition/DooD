@@ -1,13 +1,46 @@
 import Foundation
 
+enum EdgeVerticalAlign: String, CaseIterable {
+  case top
+  case center
+  case bottom
+}
+
 struct EdgeLayout {
   let visible: CGRect
   let count: Int
+  let align: EdgeVerticalAlign
+
+  init(visible: CGRect, count: Int, align: EdgeVerticalAlign = .center) {
+    self.visible = visible
+    self.count = count
+    self.align = align
+  }
 
   var visibleCount: Int { max(1, min(count, 8)) }
   var stackHeight: CGFloat { min(visible.height - 20, CGFloat(visibleCount) * 102 + 58) }
   var rowHeight: CGFloat { (stackHeight - 58) / CGFloat(visibleCount) }
-  var top: CGFloat { visible.midY + stackHeight / 2 }
+  var stackMinY: CGFloat {
+    let margin: CGFloat = 10
+    switch align {
+    case .top:
+      return max(visible.minY + margin, visible.maxY - margin - stackHeight)
+    case .center:
+      return visible.midY - stackHeight / 2
+    case .bottom:
+      return min(visible.maxY - margin - stackHeight, visible.minY + margin)
+    }
+  }
+  var top: CGFloat { stackMinY + stackHeight }
+  func drawerMinY(height: CGFloat) -> CGFloat {
+    let margin: CGFloat = 10
+    let maxY = max(visible.minY + margin, visible.maxY - margin - height)
+    switch align {
+    case .top: return maxY
+    case .center: return min(maxY, max(visible.minY + margin, visible.midY - height / 2))
+    case .bottom: return min(maxY, visible.minY + margin)
+    }
+  }
   func center(of index: Int) -> CGFloat {
     let slot = max(0, min(index, visibleCount - 1))
     return top - (CGFloat(slot) + 0.5) * rowHeight
@@ -21,8 +54,15 @@ struct EdgeLayout {
   }
 
   func triggers(at y: CGFloat) -> Bool {
-    // Limit activation to the middle of the display, including the pull handle.
-    abs(y - visible.midY) <= min(stackHeight / 2, visible.height * 0.36)
+    let zone = min(stackHeight, visible.height * 0.44)
+    switch align {
+    case .top:
+      return y >= top - zone && y <= visible.maxY
+    case .center:
+      return abs(y - visible.midY) <= min(stackHeight / 2, visible.height * 0.36)
+    case .bottom:
+      return y >= visible.minY && y <= stackMinY + zone
+    }
   }
 }
 

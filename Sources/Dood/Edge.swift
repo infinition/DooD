@@ -40,6 +40,7 @@ final class EdgeController {
   private(set) var chatOnly = false
   private var enabled = false
   private var left = false
+  private var align: EdgeVerticalAlign = .center
   private var eyesOnly = false
   private var slots = 6
   private var count = 3
@@ -69,6 +70,7 @@ final class EdgeController {
     chatOnly = settings?["chatOnly"] as? Bool ?? false
     let nextEnabled = !chatOnly && (settings?["edge"] as? Bool ?? true)
     let nextLeft = settings?["leftEdge"] as? Bool ?? false
+    let nextAlign = EdgeVerticalAlign(rawValue: settings?["edgeAlign"] as? String ?? "") ?? .center
     let previousStyle = eyesOnly
     eyesOnly = settings?["eyesOnly"] as? Bool ?? false
     let oldCount = count
@@ -91,8 +93,9 @@ final class EdgeController {
     if let preview, !notices.effectiveRoster.contains(preview) { self.preview = nil }
     let rawSelected = settings?["selected"] as? Int ?? 0
     selected = max(0, min(rawSelected, max(0, allIds.count - 1)))
-    if nextLeft != left {
+    if nextLeft != left || nextAlign != align {
       left = nextLeft
+      align = nextAlign
       if !menuBarOpen { dismiss(restore: false) }
     }
     let job = settings?["job"] as? [String: Any]
@@ -119,7 +122,7 @@ final class EdgeController {
         oldCount == count
       {
         // Keep the sender and hover anchor in place while changing the crop.
-        let layout = EdgeLayout(visible: screen.visibleFrame, count: count)
+        let layout = EdgeLayout(visible: screen.visibleFrame, count: count, align: align)
         let frame = layout.noticeFrame(
           display: screen.frame, index: lead, left: left, eyesOnly: eyesOnly)
         panel?.setFrame(frame, display: true)
@@ -268,7 +271,7 @@ final class EdgeController {
     }
     let onNotice = passive && panel?.frame.contains(p) == true
     let distance = abs(p.x - (left ? display.frame.minX : display.frame.maxX))
-    let layout = EdgeLayout(visible: display.visibleFrame, count: count)
+    let layout = EdgeLayout(visible: display.visibleFrame, count: count, align: align)
     guard onNotice || (distance <= margin && layout.triggers(at: p.y)) else {
       cancelHover()
       suppressed = false
@@ -294,7 +297,7 @@ final class EdgeController {
       let live = NSEvent.mouseLocation
       guard let currentDisplay = self.displays.first(where: { $0.frame.contains(live) }) else { return }
       let liveDist = abs(live.x - (self.left ? currentDisplay.frame.minX : currentDisplay.frame.maxX))
-      let liveLayout = EdgeLayout(visible: currentDisplay.visibleFrame, count: self.count)
+      let liveLayout = EdgeLayout(visible: currentDisplay.visibleFrame, count: self.count, align: self.align)
       guard liveDist <= self.margin, liveLayout.triggers(at: live.y) else { return }
       self.cursor = live
       self.screen = currentDisplay
@@ -430,7 +433,7 @@ final class EdgeController {
     menuBarAnchor = nil
     clearPopoverMonitors()
     let visible = display.visibleFrame
-    let layout = EdgeLayout(visible: visible, count: count)
+    let layout = EdgeLayout(visible: visible, count: count, align: align)
     let lead = self.lead ?? 0
     let frame: NSRect
     if notice {
@@ -440,8 +443,9 @@ final class EdgeController {
       let outer = expanded ? visible : display.frame
       let width: CGFloat = expanded ? min(492, visible.width - 12) : 278
       let height = expanded ? min(visible.height - 20, 664) : layout.stackHeight
+      let y = expanded ? layout.drawerMinY(height: height) : layout.stackMinY
       frame = NSRect(
-        x: left ? outer.minX : outer.maxX - width, y: visible.midY - height / 2,
+        x: left ? outer.minX : outer.maxX - width, y: y,
         width: width, height: height)
     }
     let panel = ensurePanel(frame: frame)

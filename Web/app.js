@@ -419,6 +419,7 @@ window.boot = (args) => {
     state.petBotId = args.petBotId
   }
   state.edgeSlots = clamp(Math.round(Number(state.edgeSlots)||6),1,8)
+  state.edgeAlign = ['top', 'center', 'bottom'].includes(state.edgeAlign) ? state.edgeAlign : 'center'
   state.maxBots ??= 12
   state.quietHours ??= false
   state.presence ??= 'balanced'
@@ -839,13 +840,16 @@ function popup() {
       : ''
   }
   ${!isEdge&&!state.chatOnly?soundscape.controls():''}
-  ${['auto', 'reduce', 'skyClock', 'traces', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
+  ${['auto', 'reduce', 'skyClock', 'traces', 'quietHours', ...(bridge ? ['edge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
     bridge && !state.chatOnly && state.edge
       ? (() => {
           const ordered = orderedEdgeCandidates()
+          const curAlign = ['top', 'center', 'bottom'].includes(state.edgeAlign) ? state.edgeAlign : 'center'
           return `<div class="edgePicker">
+   <label>${t('edgeSide')}<select id="edgeSide"><option value="right" ${!state.leftEdge ? 'selected' : ''}>${esc(t('edgeSideRight'))}</option><option value="left" ${state.leftEdge ? 'selected' : ''}>${esc(t('edgeSideLeft'))}</option></select></label>
+   <label>${t('edgeAlign')}<select id="edgeAlign">${['top', 'center', 'bottom'].map((k) => `<option value="${k}" ${curAlign === k ? 'selected' : ''}>${esc(t('edgeAlign_' + k))}</option>`).join('')}</select></label>
    <label>${t('edgeSlots')}<select id="edgeSlots">${[1,2,3,4,5,6,7,8].map(n=>`<option ${n===state.edgeSlots?'selected':''}>${n}</option>`).join('')}</select></label>
    <span class="capLabel">${t('edgeRosterLabel')} (${edgeRoster().length}/${state.bots.length})</span>
    <div class="edgeOrderList">${ordered
@@ -1183,6 +1187,16 @@ function render() {
       }
       save()
       render()
+    }
+  if ($('#edgeSide'))
+    $('#edgeSide').onchange = (e) => {
+      state.leftEdge = e.target.value === 'left'
+      save()
+    }
+  if ($('#edgeAlign'))
+    $('#edgeAlign').onchange = (e) => {
+      state.edgeAlign = ['top', 'center', 'bottom'].includes(e.target.value) ? e.target.value : 'center'
+      save()
     }
   if ($('#edgeSlots')) $('#edgeSlots').onchange=e=>{state.edgeSlots=+e.target.value;save()}
   if ($('#maxBots'))
