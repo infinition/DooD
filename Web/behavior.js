@@ -69,13 +69,14 @@ const daily = (() => {
     nextLine = Date.now() + Math.round(23000 * presenceFactor())
     clearTimeout(a.reaction)
     node.textContent = line
+    recap.add(a,line)
     a.el.classList.add('talk')
     a.reaction = setTimeout(
       () => {
         node.textContent = ''
         if (sceneSpeech?.actor !== a) a.el.classList.remove('talk', 'happy')
       },
-      clamp(line.length * 51, 2400, 4800),
+      readTime(line),
     )
     return true
   }

@@ -343,3 +343,30 @@ test('a prank survives a reload, resolves once and leaves the conversation uncha
   assert.deepEqual(ctx.state.threads,{})
   assert.equal(ctx.state.lastTaleAt,undefined)
 })
+
+test('each biome preserves furniture and pet positions through an export round trip',()=>{
+  const ctx=loadDecorContext()
+  let b={name:'Zor',color:0,hat:0,room:2,draw:[],noScreen:true,items:[
+    {kind:42,x:.32,y:.88,on:true},{kind:15,x:.6,y:.92,name:'Minou',coat:8}
+  ]}
+  ctx.switchBiome(b,16)
+  assert.equal(b.items.length,1)
+  assert.equal(b.items[0].name,'Minou')
+  assert.equal(b.noScreen,false)
+  b.items[0].x=.47
+  b.items.push({kind:42,x:.81,y:.86})
+  b=ctx.portableBot(JSON.parse(JSON.stringify(b)))
+  ctx.switchBiome(b,2)
+  assert.equal(b.items.find(o=>o.kind===42).x,.32)
+  assert.equal(b.items.find(o=>o.kind===15).x,.6)
+  assert.equal(b.noScreen,true)
+  b.items.pop()
+  ctx.switchBiome(b,16)
+  assert.equal(b.items.length,1)
+  assert.equal(b.items[0].x,.81)
+  assert.equal(b.layouts[16],undefined)
+  ctx.switchBiome(b,2)
+  assert.equal(b.items.length,1)
+  b.layouts[16].items[0].kind=15
+  assert.throws(()=>ctx.portableBot(b))
+})

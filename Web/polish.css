@@ -1,0 +1,22 @@
+.layoutHelp{display:block;color:var(--muted);font-size:13px;line-height:1.45;padding:8px;grid-column:1/-1}
+.recap{position:absolute;left:12px;bottom:12px;z-index:171;opacity:0;transition:opacity .32s ease}
+.recap[hidden],.recap section[hidden]{display:none}
+.frame:has(.visitBar) .recap{bottom:76px}
+.recap.hint{opacity:.82}
+.recap:hover,.recap:focus-within,.recap:has(section:not([hidden])){opacity:1}
+.recap button{width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:#272727;flex:none;color:#eee}
+.recap .recapHandle{background:#121212db;border:1px solid #fff3;width:37px;height:37px}
+.recap button:hover{background:#393939}
+.recap .icon{width:17px;height:17px}
+.recap section{position:absolute;bottom:0;left:0;width:min(327px,calc(100vw - 72px));background:#151515f7;box-shadow:0 10px 24px #0005;border:1px solid #ffffff24;border-radius:18px;overflow:hidden;text-align:left}
+.recapTitle{display:flex;align-items:center;gap:7px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.recapTitle strong{margin-right:auto;overflow-wrap:anywhere}
+.recapList{max-height:min(290px,32vh);overflow-y:auto;overscroll-behavior:contain;padding:0 14px;user-select:text;-webkit-user-select:text}
+.recapList article{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.recapList article:last-child{border:0}
+.recapList strong,.recapList time{font-size:12px}
+.recapList time{color:#aaa;margin-left:9px}
+.recapList p{margin:4px 0 0;color:#e3e3e3;font-size:14px;line-height:1.4;white-space:pre-wrap}
+@media (hover:none){.recap{opacity:.72}}
+@media(max-height:560px){.recapList{max-height:21vh}}
+

@@ -9,6 +9,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 const positions = new WeakMap()
 function clearLife() {
+  recap.leave()
   clearTimeout(skyTimer)
   document.querySelector('.objectChoice')?.close()
   duets.clear()
@@ -213,11 +214,12 @@ function animate(a, type = 'pet', phrase = '') {
   }
   const bubble = el.querySelector('.speech')
   bubble.textContent = phrase
+  recap.add(a,phrase)
   if (phrase) el.classList.add('talk')
   a.reaction = setTimeout(() => {
     el.classList.remove('happy', 'talk')
     bubble.textContent = ''
-  }, 2400)
+  }, phrase ? readTime(phrase):2400)
 }
 function walk(a, x, y, arrive, maxTime = 4900) {
   stop(a)
@@ -579,7 +581,7 @@ function beginDrag(e, actor, object, stage) {
   drag = { actor, object, abort }
   let moved = false
   node.onpointermove = (ev) => {
-    if (!drag || (!actor && !object.item) || (erase && object)) return
+    if (!drag || (!actor && !object.item && (page!=='pods'||current().items.length>=48)) || (erase && object)) return
     let dx = ev.clientX - e.clientX,
       dy = ev.clientY - e.clientY
     if (!moved && Math.hypot(dx, dy) < 5) return
@@ -640,7 +642,12 @@ function beginDrag(e, actor, object, stage) {
       walk(a, spot.x, ground, () => {
         animate(a, 'pet')
       })
-    } else if (object.item) {
+    } else if (object.item || page==='pods') {
+      if(!object.item){
+        object.item={kind:object.kind,x:a.x,y:a.y,on:object.on}
+        current().items.push(object.item)
+        object.el.classList.add('placed')
+      }
       if (object.item.virtual && current().items.length < 48) {
         delete object.item.virtual
         object.el.classList.remove("wallMount")
@@ -664,6 +671,7 @@ function beginDrag(e, actor, object, stage) {
 function startStage(stage) {
   const pod = page === 'pods'
   stage.dataset.view = page
+  recap.mount(stage.parentElement)
   const room = pod ? current().room : state.common
   const list = pod ? [current()] : state.bots
   setSky()

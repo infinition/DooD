@@ -534,7 +534,7 @@ function popup() {
   if (!menu) return ''
   let html = ''
   if (menu === 'room')
-    html = (page === 'home' ? venues : worlds)
+    html = (page==='pods'?`<small class="layoutHelp">${esc(t('layoutHelp'))}</small>`:'') + (page === 'home' ? venues : worlds)
       .map((k, i) =>
         btn(
           'room:' + i,
@@ -1329,7 +1329,7 @@ function action(key) {
   if (k === 'dismiss') menu = ''
   if (['settings', 'help', 'rooms', 'delete'].includes(k)) menu = { rooms: 'room', delete: 'confirm' }[k] || k
   if (k === 'room') {
-    if (page === 'pods') current().room = i
+    if (page === 'pods') switchBiome(current(),i)
     else state.common = i
     menu = ''
   }
@@ -1780,6 +1780,7 @@ function action(key) {
   }
   if (k === 'place') {
     let bag = current().items
+    if (isAnimal(i) && !hasPetSpace(current())) {toast(t('fullHabitat'));return}
     if (bag.length >= 48) {
       toast(t('limit'))
       return
@@ -1925,6 +1926,8 @@ window.syncStudio = (json) => {
     state.selected = state.bots.indexOf(byID(draft.id))
     draft.items = clone(current().items)
     draft.room = current().room
+    draft.layouts = clone(current().layouts || {})
+    draft.noScreen = current().noScreen
     draft.sleep = current().sleep
   }
   planNext()

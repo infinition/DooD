@@ -1461,5 +1461,20 @@
   "localPost4": "My mug asked for coffee. What do I do?",
   "localPost5": "Meet at the station before yesterday?",
   "localPost6": "The postman delivered himself. Do you have the receipt?",
-  "localPost7": "I taught your fridge to whistle. Sorry."
+  "localPost7": "I taught your fridge to whistle. Sorry.",
+  "layoutHelp": "Each place keeps its furniture. Your companions come along.",
+  "fullHabitat": "One of your rooms is full. Free a spot so your companion can come along.",
+  "sceneRecap": "Recent lines",
+  "sceneClear": "Clear recent lines",
+  "forgePick": "Choose a Dood to edit",
+  "forgeFresh": "Create a new Dood",
+  "forgeCreate": "New Dood",
+  "forgeExisting": "Edit {name}",
+  "forgeTarget": "Switch Dood",
+  "forgeSave": "Save changes",
+  "forgeStart": "Create this Dood",
+  "forgeModels": "Starting looks",
+  "forgeDiscard": "Discard your unsaved changes?",
+  "forgeLeave": "Discard",
+  "forgeKeep": "Keep editing"
 }

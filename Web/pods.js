@@ -426,3 +426,35 @@ function setupCamera(stage) {
     zoom(previous * e.scale)
   })
 }
+
+// The active room stays compatible with existing saves. Inactive layouts only store furniture.
+// A companion has one identity and a separate starting point in each room.
+function switchBiome(bot, room) {
+  if (!Number.isInteger(room) || !worlds[room] || room === bot.room) return
+  const previous = bot.room
+  const layouts = (bot.layouts ??= {})
+  const next = layouts[room] || { items: [] }
+  const pets = bot.items.filter(o => isAnimal(o.kind))
+  layouts[previous] = { items: bot.items.filter(o => !isAnimal(o.kind)), noScreen: !!bot.noScreen }
+  delete layouts[room]
+  bot.room = room
+  bot.noScreen = !!next.noScreen
+  bot.items = [...next.items]
+  pets.forEach((pet,i) => {
+    const spots = (pet.spots ??= {})
+    spots[previous] = { x:pet.x, y:pet.y }
+    const row = Math.floor(i / 12)
+    const side = (room+i)%2 ? 1 : -1
+    const start = spots[room] || {
+      x: .5 + side*(.067 + Math.floor((i%12)/2)*.061 + (room%4)*.009),
+      y: .94 - row*.063
+    }
+    delete spots[room]
+    Object.assign(pet,start)
+    bot.items.push(pet)
+  })
+}
+function hasPetSpace(bot){
+  const count=bot.items.filter(o=>isAnimal(o.kind)).length
+  return Object.values(bot.layouts||{}).every(layout=>layout.items.length+count<48)
+}

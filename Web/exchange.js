@@ -45,19 +45,38 @@ function portableBot(source, personality = false) {
     const rawVal = key === 'hair' && source[key] === undefined ? 0 : source[key]
     bot[key] = index(rawVal, options)
   }
-  bot.items = list(source.items, 48).map((it) => {
+  const readItem = (it) => {
     const item = { kind: index(it.kind, objects), x: num(it.x, 0, 1), y: num(it.y, 0, 1), on: it.on === true }
     if([27,70].includes(item.kind)&&item.on)item.bloomAt=Number.isFinite(it.bloomAt)?Math.min(it.bloomAt,Date.now()+180000):Date.now()
     if([27,28].includes(item.kind)&&Number.isInteger(it.fruit)&&it.fruit>=0&&it.fruit<12)item.fruit=it.fruit
     if (isAnimal(item.kind)) {
       if(Number.isInteger(it.temper)&&it.temper>=0&&it.temper<7)item.temper=it.temper
+      if(it.spots){
+        item.spots={}
+        worlds.forEach((_,i)=>{
+          const spot=it.spots[i]
+          if(spot && i!==bot.room)item.spots[i]={x:num(spot.x,0,1),y:num(spot.y,0,1)}
+        })
+      }
       item.name = word(it.name || '', 64)
       item.coat = index(it.coat ?? 0, coats)
       item.pattern = index(it.pattern ?? 1, patterns)
       item.collar = index(it.collar ?? 3, collars)
     }
     return item
-  })
+  }
+  bot.items=list(source.items,48).map(readItem)
+  if(source.layouts){
+    bot.layouts={}
+    const pets=bot.items.filter(o=>isAnimal(o.kind)).length
+    worlds.forEach((_,i)=>{
+      const layout=source.layouts[i]
+      if (!layout || i===bot.room)return
+      const items=list(layout.items,48-pets).map(readItem)
+      requireValue(!items.some(o=>isAnimal(o.kind)))
+      bot.layouts[i]={items,noScreen:layout.noScreen===true}
+    })
+  }
   let budget = 40000
   for (const key of Object.keys(pivots)) {
     const slot = source.rig?.[key]

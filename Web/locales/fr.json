@@ -1461,5 +1461,20 @@
   "localPost4": "Ma tasse a demandé un café. Je fais quoi ?",
   "localPost5": "On se retrouve à la gare avant hier ?",
   "localPost6": "Le facteur s’est livré lui-même. Tu as le reçu ?",
-  "localPost7": "J’ai appris à ton frigo à siffler. Désolé."
+  "localPost7": "J’ai appris à ton frigo à siffler. Désolé.",
+  "layoutHelp": "Chaque lieu garde ses meubles. Tes compagnons te suivent.",
+  "fullHabitat": "Un de tes décors est plein. Libère une place pour que le compagnon puisse te suivre.",
+  "sceneRecap": "Dernières répliques",
+  "sceneClear": "Effacer les répliques",
+  "forgePick": "Choisis un Dood à modifier",
+  "forgeFresh": "Créer un nouveau Dood",
+  "forgeCreate": "Nouveau Dood",
+  "forgeExisting": "Modifier {name}",
+  "forgeTarget": "Changer de Dood",
+  "forgeSave": "Enregistrer les modifications",
+  "forgeStart": "Créer ce Dood",
+  "forgeModels": "Apparences de départ",
+  "forgeDiscard": "Abandonner les modifications en cours ?",
+  "forgeLeave": "Abandonner",
+  "forgeKeep": "Continuer à modifier"
 }

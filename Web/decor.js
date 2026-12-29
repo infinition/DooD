@@ -88,7 +88,8 @@ function podInventory(bot) {
   if (!bot) return []
   const items = Array.isArray(bot.items) ? bot.items : []
   if (bot.noScreen || items.length >= 48 || items.some((i) => i.kind === CRT)) return items
-  const x = [0.424, 0.58, 0.505, 0.35, 0.66].find((cx) =>
+  const side=(bot.room||0)%2 ? 0.58:0.424
+  const x = [side,0.424, 0.58, 0.505, 0.35, 0.66].find((cx) =>
     items.every((o) => Math.abs(o.x - cx) > 0.072 || Math.abs(o.y - 0.58) > 0.22),
   )
   return x ? [...items, { kind: CRT, x, y: 0.58, on: true, virtual: true }] : items

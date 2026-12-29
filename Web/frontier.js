@@ -243,7 +243,8 @@ function roomAnchors(room, bot) {
   const used = bot.items.filter(o=>!isAnimal(o.kind)&&![22,25].includes(o.kind)).map(o=>o.x)
   const types = podFixtures[room] || podFixtures[0]
   const fixtures = types.map((k, i) => {
-    const spots = i ? [0.648, 0.731, 0.828, 0.936] : [0.352, 0.269, 0.172, 0.064]
+    const offset=((room*7+i*3)%11-5)*.008
+    const spots = i ? [.645+offset,.731,.828,.936] : [.355+offset,.269,.172,.064]
     const x = spots.find((x) => used.every((u) => Math.abs(u - x) > 0.037)) ?? spots[0]
     return { kind: k, x, y: 0.795 }
   })

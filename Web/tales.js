@@ -299,11 +299,12 @@ const nimbo = (() => {
     node.dataset.action = 'nimbo'
     node.innerHTML = `<strong>${esc(t('nimboTale'))}</strong><span>${esc(text(entry))}</span>`
     frame.append(node)
+    recap.add(a,text(entry))
     sceneSpeech = { actor: a, node, frame }
     a.el.classList.add('talk')
     if (!state.reduce) express(a.el, 'laugh')
     positionSpeech()
-    const duration = Math.max(5500, text(entry).length * 55)
+    const duration = readTime(text(entry))
     speechTimer = setTimeout(finishLine, duration)
     schedule(a, duration + 1000)
     saveScene()
