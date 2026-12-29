@@ -772,6 +772,13 @@ function popup() {
     .join('')}</select></label>
   ${!isDefault ? btn('setDefaultProvider:' + activePid, t('setDefaultProvider'), 'setDefaultProvider', 'chipBtn') : `<small class="defaultTag">${t('defaultProviderBadge')}</small>`}
   ${pcfg.authMode !== 'oauth-codex' ? `<label class="stackField">${t('apiUrl')}<input id="aiUrl" value="${esc(pcfg.baseURL || '')}" placeholder="https://api.deepseek.com"></label>` : ''}
+  ${
+    (pcfg.models || []).length
+      ? `<label>${t('modelId')}<select id="aiModelPick">${[...new Set([pcfg.model, ...(pcfg.models || [])].filter(Boolean))]
+          .map((m) => `<option value="${esc(m)}" ${m === pcfg.model ? 'selected' : ''}>${esc(m)}</option>`)
+          .join('')}</select></label>`
+      : ''
+  }
   <label class="stackField">${t('modelId')}<input id="aiModel" list="aiModelList" value="${esc(pcfg.model || '')}" placeholder="deepseek-v4-flash"></label>
   <datalist id="aiModelList">${modelOptions}</datalist>
   ${authBlock}
@@ -1060,7 +1067,14 @@ function wireForge() {
   if ($('#doodProvider'))
     $('#doodProvider').onchange = (e) => {
       draft.providerId = e.target.value
+      const targetPid = draft.providerId || ensureAIConfig().defaultProvider || 'deepseek'
+      if (typeof maybeDiscoverModels === 'function') maybeDiscoverModels(targetPid)
       render()
+    }
+  if ($('#doodModelPick'))
+    $('#doodModelPick').onchange = (e) => {
+      draft.model = e.target.value
+      if ($('#doodModel')) $('#doodModel').value = draft.model
     }
   if ($('#doodModel')) $('#doodModel').oninput = (e) => (draft.model = e.target.value)
   document.querySelectorAll('.swatch').forEach((v, i) => {
@@ -1273,7 +1287,17 @@ function render() {
     $('#aiPreset').onchange = (e) => {
       settingsProviderId = e.target.value
       aiTestMessage = ''
+      if (typeof maybeDiscoverModels === 'function') maybeDiscoverModels(settingsProviderId)
       render()
+    }
+  if ($('#aiModelPick'))
+    $('#aiModelPick').onchange = (e) => {
+      const ai = ensureAIConfig()
+      const pid = settingsProviderId || ai.defaultProvider || 'deepseek'
+      const val = e.target.value.trim()
+      updateProviderConfig(pid, { model: val })
+      if ($('#aiModel')) $('#aiModel').value = val
+      save()
     }
   if ($('#aiUrl'))
     $('#aiUrl').onchange = (e) => {
@@ -1672,6 +1696,10 @@ function action(key) {
   }
   if (k === 'settingsTab') {
     settingsTab = v || 'general'
+    if (settingsTab === 'ai' && typeof maybeDiscoverModels === 'function') {
+      const ai = ensureAIConfig()
+      maybeDiscoverModels(settingsProviderId || ai.defaultProvider || 'deepseek')
+    }
     render()
     return
   }
@@ -2027,6 +2055,7 @@ function action(key) {
     const inlineKey = $('#aiKey')?.value?.trim() || ''
     updateProviderConfig(pid, { baseURL })
     save()
+    if (typeof discoveredInSession !== 'undefined') discoveredInSession.delete(pid)
     aiTestMessage = t('loadingModels')
     if ($('#aiTestStatus')) $('#aiTestStatus').textContent = aiTestMessage
     post(

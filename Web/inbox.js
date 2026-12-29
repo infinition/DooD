@@ -383,7 +383,9 @@ function engineSelectorHTML(bot, targetKey) {
   const resolved = typeof resolveProviderForBot === 'function' ? resolveProviderForBot(bot) : { id: defaultPid, model: '', models: [] }
   const providerList = typeof PROVIDER_ORDER !== 'undefined' ? PROVIDER_ORDER : ['deepseek', 'openai', 'ollama', 'custom']
   const listId = targetKey === 'draft' ? 'doodModelList' : 'profileModelList'
-  const models = (resolved.models || []).map((m) => `<option value="${esc(m)}"></option>`).join('')
+  const pickId = targetKey === 'draft' ? 'doodModelPick' : 'profileModelPick'
+  const modelChoices = [...new Set([bot?.model, ...(resolved.models || [])].filter(Boolean))]
+  const models = modelChoices.map((m) => `<option value="${esc(m)}"></option>`).join('')
   const selectId = targetKey === 'draft' ? 'doodProvider' : 'profileProvider'
   const inputId = targetKey === 'draft' ? 'doodModel' : 'profileModel'
   return `<div class="engineRow">
@@ -397,6 +399,13 @@ function engineSelectorHTML(bot, targetKey) {
       })
       .join('')}
    </select></label>
+   ${
+     modelChoices.length
+       ? `<label>${t('modelOverride')}<select id="${pickId}" data-bot="${esc(targetKey)}"><option value="" ${!bot?.model ? 'selected' : ''}>${esc(resolved.model || '')}</option>${modelChoices
+           .map((m) => `<option value="${esc(m)}" ${bot?.model === m ? 'selected' : ''}>${esc(m)}</option>`)
+           .join('')}</select></label>`
+       : ''
+   }
    <label>${t('modelOverride')}<input id="${inputId}" data-bot="${esc(targetKey)}" list="${listId}" maxlength="80" value="${esc(bot?.model || '')}" placeholder="${esc(resolved.model || '')}"></label>
    <datalist id="${listId}">${models}</datalist>
   </div>`
@@ -1087,6 +1096,19 @@ function refreshProfile(tabOnly = false) {
       const bot = byID(pProv.dataset.bot)
       if (!bot) return
       bot.providerId = e.target.value
+      const targetPid = bot.providerId || ensureAIConfig().defaultProvider || 'deepseek'
+      if (typeof maybeDiscoverModels === 'function') maybeDiscoverModels(targetPid)
+      save()
+      render()
+    }
+  }
+  const pPick = $('#profileModelPick')
+  if (pPick) {
+    pPick.onchange = (e) => {
+      const bot = byID(pPick.dataset.bot)
+      if (!bot) return
+      bot.model = e.target.value.trim()
+      if ($('#profileModel')) $('#profileModel').value = bot.model
       save()
       render()
     }

@@ -1744,6 +1744,7 @@ let authStatus = {
 let oauthFlow = null
 let settingsProviderId = ''
 let discoveredModels = {}
+const discoveredInSession = new Set()
 let aiTestMessage = ''
 const activeRuns = new Map()
 let activeRun = null
@@ -2435,6 +2436,18 @@ window.onAuthStatus = (raw) => {
   if (menu === 'settings' || page === 'chat' || page === 'meet' || page === 'forge') render()
 }
 
+function maybeDiscoverModels(providerId, force = false) {
+  if (!bridge || !providerId) return
+  const cfg = getProviderConfig(providerId)
+  if (!isProviderReady(cfg)) return
+  if (!force && discoveredInSession.has(providerId)) return
+  discoveredInSession.add(providerId)
+  post(
+    'discoverModels',
+    JSON.stringify({ providerId, kind: cfg.kind, authMode: cfg.authMode, baseURL: cfg.baseURL, apiKey: '' }),
+  )
+}
+
 window.onOAuthEvent = (raw) => {
   let ev
   try {
@@ -2446,8 +2459,13 @@ window.onOAuthEvent = (raw) => {
     oauthFlow = { provider: ev.provider, status: 'code', url: ev.url || '', code: ev.code || '' }
   } else if (ev.status === 'connected') {
     oauthFlow = null
+    const pid = ev.provider === 'xai' ? 'xai-oauth' : ev.provider
+    if (authStatus.oauth?.[ev.provider]) {
+      authStatus.oauth[ev.provider] = { connected: true, account: ev.account || '' }
+    }
     aiTestMessage = t('oauthConnected').replace('{account}', ev.account || ev.provider)
     toast(aiTestMessage)
+    maybeDiscoverModels(pid, true)
   } else if (ev.status === 'cancelled') {
     oauthFlow = null
   } else if (ev.status === 'error') {
@@ -2468,10 +2486,15 @@ window.onModelsDiscovered = (raw) => {
   const pid = ev.providerId || settingsProviderId || state?.ai?.defaultProvider || 'deepseek'
   if (ev.ok && Array.isArray(ev.models) && ev.models.length) {
     discoveredModels[pid] = ev.models
-    updateProviderConfig(pid, { models: ev.models })
+    discoveredInSession.add(pid)
+    const cur = getProviderConfig(pid)
+    const patch = { models: ev.models }
+    if (!cur.model) patch.model = ev.models[0]
+    updateProviderConfig(pid, patch)
     save()
     aiTestMessage = t('modelsLoaded').replace('{n}', String(ev.models.length))
   } else {
+    discoveredInSession.delete(pid)
     aiTestMessage = t('aiTestFail').replace('{error}', ev.error || 'No models found')
   }
   if (menu === 'settings' || page === 'forge' || page === 'chat') render()

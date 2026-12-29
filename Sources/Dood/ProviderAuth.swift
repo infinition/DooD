@@ -616,7 +616,7 @@ final class ProviderAuthManager: @unchecked Sendable {
         guard status >= 200 && status < 300,
           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return ["ok": false, "error": "HTTP \(status)"] }
-        return ["ok": true, "models": parseModelList(obj)]
+        return ["ok": true, "models": parseCodexModelList(obj)]
       }
 
       if kind == "anthropic" {
@@ -633,7 +633,7 @@ final class ProviderAuthManager: @unchecked Sendable {
         guard status >= 200 && status < 300,
           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return ["ok": false, "error": "HTTP \(status)"] }
-        return ["ok": true, "models": parseModelList(obj)]
+        return ["ok": true, "models": parseCodexModelList(obj)]
       }
 
       // Ollama native /api/tags fallback first when pointing at port 11434
@@ -687,6 +687,39 @@ final class ProviderAuthManager: @unchecked Sendable {
     }
   }
 
+  /// Parses `GET /backend-api/codex/models` identically to codex-rs / LaRuche:
+  /// keeps `supported_in_api != false`, filters `visibility == "list"` (with fallback),
+  /// sorts by ascending `priority`, and deduplicates slugs.
+  static func parseCodexModelList(_ obj: [String: Any]) -> [String] {
+    guard let entries = obj["models"] as? [[String: Any]] else {
+      return parseModelList(obj)
+    }
+    func collect(onlyListed: Bool) -> [(priority: Int, idx: Int, slug: String)] {
+      var rows = [(priority: Int, idx: Int, slug: String)]()
+      for (idx, item) in entries.enumerated() {
+        if let supported = item["supported_in_api"] as? Bool, !supported { continue }
+        guard let raw = (item["slug"] as? String) ?? (item["id"] as? String) else { continue }
+        let slug = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if slug.isEmpty { continue }
+        if onlyListed, let vis = item["visibility"] as? String, vis != "list" { continue }
+        let prio = item["priority"] as? Int ?? Int.max
+        rows.append((priority: prio, idx: idx, slug: slug))
+      }
+      return rows
+    }
+    var rows = collect(onlyListed: true)
+    if rows.isEmpty { rows = collect(onlyListed: false) }
+    rows.sort { a, b in
+      if a.priority != b.priority { return a.priority < b.priority }
+      return a.idx < b.idx
+    }
+    var out = [String]()
+    for row in rows where !out.contains(row.slug) {
+      out.append(row.slug)
+    }
+    return Array(out.prefix(60))
+  }
+
   static func parseModelList(_ obj: [String: Any]) -> [String] {
     var out = [String]()
     let entries = (obj["data"] as? [[String: Any]]) ?? (obj["models"] as? [[String: Any]]) ?? []
@@ -698,7 +731,8 @@ final class ProviderAuthManager: @unchecked Sendable {
       if clean.isEmpty { continue }
       let lower = clean.lowercased()
       if lower.contains("embed") || lower.contains("whisper") || lower.contains("tts")
-        || lower.contains("dall-e") || lower.contains("imagine") || lower.contains("moderation")
+        || lower.contains("dall-e") || lower.contains("imagine") || lower.contains("image")
+        || lower.contains("video") || lower.contains("moderation")
       {
         continue
       }

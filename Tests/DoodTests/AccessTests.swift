@@ -466,4 +466,35 @@ final class AccessTests: XCTestCase {
     let pinned = store.list(botId: "ooze", limit: 20).first { ($0["id"] as? String) == hotIds[0] }
     XCTAssertEqual(pinned?["tier"] as? String, "core")
   }
+
+  func testCodexAndGenericModelDiscoveryParsing() {
+    let codexPayload: [String: Any] = [
+      "models": [
+        ["slug": "hidden-beta", "visibility": "hidden", "priority": 0, "supported_in_api": true],
+        ["slug": "gpt-5.3-codex", "visibility": "list", "priority": 2, "supported_in_api": true],
+        ["slug": "gpt-5.4", "visibility": "list", "priority": 1, "supported_in_api": true],
+        ["slug": "unsupported-old", "visibility": "list", "priority": 0, "supported_in_api": false],
+        ["slug": "gpt-5.4", "visibility": "list", "priority": 5, "supported_in_api": true],
+      ]
+    ]
+    XCTAssertEqual(ProviderAuthManager.parseCodexModelList(codexPayload), ["gpt-5.4", "gpt-5.3-codex"])
+
+    let allHidden: [String: Any] = [
+      "models": [
+        ["slug": "gpt-5.4-mini", "visibility": "hidden", "priority": 2],
+        ["slug": "gpt-5.4", "visibility": "hidden", "priority": 1],
+      ]
+    ]
+    XCTAssertEqual(ProviderAuthManager.parseCodexModelList(allHidden), ["gpt-5.4", "gpt-5.4-mini"])
+
+    let xaiPayload: [String: Any] = [
+      "data": [
+        ["id": "grok-4-fast"],
+        ["id": "grok-2-image-1212"],
+        ["id": "grok-video-1"],
+        ["id": "grok-4"],
+      ]
+    ]
+    XCTAssertEqual(ProviderAuthManager.parseModelList(xaiPayload), ["grok-4-fast", "grok-4"])
+  }
 }
