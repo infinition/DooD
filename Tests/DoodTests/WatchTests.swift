@@ -35,6 +35,13 @@ final class WatchTests: XCTestCase {
     // Equatable ignores lastCheck so normal ticks do not reset active timers
     XCTAssertEqual(missed, alreadyChecked)
 
+    // 6h reminder missed 5h ago -> next occurrence is only 1h away (<= 25% of 6h), skip catch-up
+    let nearNext = WatcherSpec(
+      id: "w-near", botId: "ooze", name: "Near", kind: "timer", target: "Ping",
+      keyword: nil, intervalMinutes: 360, active: true,
+      created: (now - 11 * 3600) * 1000, lastCheck: nil, rule: nil, root: nil)
+    XCTAssertFalse(WatcherMonitor.shouldCatchUpTimer(nearNext, now: now, allowCatchUp: true))
+
     // Daily reminder whose lastDue was 14h ago (outside 12h window) -> skip catch-up
     let tooOld = WatcherSpec(
       id: "w2", botId: "ooze", name: "Daily", kind: "timer", target: "Daily",

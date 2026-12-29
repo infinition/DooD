@@ -79,7 +79,10 @@ final class WatcherMonitor: @unchecked Sendable {
     let elapsed = now - origin
     let lastDue = origin + floor(elapsed / interval) * interval
     let lastChecked = (spec.lastCheck ?? 0) / 1000
-    return lastDue > lastChecked + 1 && (now - lastDue) <= catchUpWindowSeconds
+    guard lastDue > lastChecked + 1 && (now - lastDue) <= catchUpWindowSeconds else { return false }
+    let nextDue = lastDue + interval
+    let nearThreshold = min(2 * 3600, max(120, interval * 0.25))
+    return (nextDue - now) > nearThreshold
   }
 
   func sync(json: String, studio: String) {

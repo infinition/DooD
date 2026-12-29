@@ -142,4 +142,16 @@ test('missed missions within 12h catch up by default, older than 12h or disabled
   assert.equal(sOff.reconcileMissedMissions(now), true)
   assert.equal(missedOff.cancelled, true)
   assert.equal(missedOff.missed, true)
+
+  // Recurring mission missed within 12h whose next occurrence is < 2h away skips catch-up to avoid double run
+  const sNear = studio()
+  const nearNow = new Date(2026, 5, 10, 6, 30, 0).getTime()
+  const dailyNear = sNear.anchorRule({ id: 'daily-near', due: new Date(2026, 5, 9, 7, 30, 0).getTime(), repeat: 'daily', members: ['a'] })
+  // Deferred to 22:30 the previous evening (8h overdue at 06:30), while next 07:30 slot is only 1h away
+  dailyNear.due = new Date(2026, 5, 9, 22, 30, 0).getTime()
+  sNear.state.tasks.push(dailyNear)
+  assert.equal(sNear.reconcileMissedMissions(nearNow), true)
+  assert.equal(dailyNear.cancelled, true)
+  const advanced = sNear.state.tasks.find((t) => t.seriesId === 'daily-near' && !t.cancelled)
+  assert.ok(advanced && advanced.due === new Date(2026, 5, 10, 7, 30, 0).getTime())
 })

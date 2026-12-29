@@ -102,6 +102,15 @@ function changeOccurrence(m, at, values, series) {
   }
   return true
 }
+function isNextOccurrenceNear(task, next, now) {
+  if (!next || !Number.isFinite(next.due)) return false
+  const remaining = next.due - now
+  if (remaining <= 0) return true
+  const rule = repeatsFor(task)
+  const periodMs = rule === 'weekly' ? 7 * day : rule === 'monthly' ? 30 * day : day
+  const threshold = Math.min(2 * hour, Math.max(15 * minute, periodMs * 0.25))
+  return remaining <= threshold
+}
 function reconcileMissedMissions(now = Date.now()) {
   let changed = false
   const allowCatchUp = shouldCatchUpMissed()
@@ -110,16 +119,15 @@ function reconcileMissedMissions(now = Date.now()) {
     if (task.cancelled || task.start || task.paused || !Number.isFinite(task.due)) continue
     const overdueMs = now - task.due
     if (overdueMs <= 15000) continue
-    if (allowCatchUp && overdueMs <= CATCH_UP_WINDOW_MS) {
+    const next = repeatsFor(task) !== 'once' ? following(task, now) : null
+    const nearNext = next && isNextOccurrenceNear(task, next, now)
+    if (allowCatchUp && overdueMs <= CATCH_UP_WINDOW_MS && !nearNext) {
       if (!task.catchUp) {
         task.catchUp = true
         changed = true
       }
     } else {
-      if (repeatsFor(task) !== 'once') {
-        const next = following(task, now)
-        if (next) state.tasks.push(next)
-      }
+      if (next) state.tasks.push(next)
       task.cancelled = true
       task.missed = true
       changed = true
