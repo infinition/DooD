@@ -18,6 +18,7 @@ final class DesktopPetMotion {
   private var keyMonitor: Any?
   private var localKeyMonitor: Any?
   private var gestureStartX: CGFloat?
+  private var lastSpaceID: Int?
   private var lastSpaceDirection: Int = 0
   private var lastSpaceDirectionAt: Double = 0
   private var looking = false
@@ -117,8 +118,58 @@ final class DesktopPetMotion {
     }
   }
 
+  private static let managedSpacesQuery: (() -> [[String: Any]]?) = {
+    typealias MainConnFn = @convention(c) () -> UInt32
+    typealias CopySpacesFn = @convention(c) (UInt32) -> Unmanaged<CFArray>?
+    guard let handle = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY),
+      let mainSym = dlsym(handle, "CGSMainConnectionID"),
+      let copySym = dlsym(handle, "CGSCopyManagedDisplaySpaces")
+    else { return { nil } }
+    let mainConn = unsafeBitCast(mainSym, to: MainConnFn.self)
+    let copySpaces = unsafeBitCast(copySym, to: CopySpacesFn.self)
+    return {
+      copySpaces(mainConn())?.takeRetainedValue() as? [[String: Any]]
+    }
+  }()
+
+  private static func displayUUID(for screen: NSScreen?) -> String? {
+    guard let num = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+      return nil
+    }
+    guard let uuid = CGDisplayCreateUUIDFromDisplayID(CGDirectDisplayID(num.uint32Value))?.takeRetainedValue() else {
+      return nil
+    }
+    return CFUUIDCreateString(nil, uuid) as String
+  }
+
+  private func currentDisplaySpaces() -> (current: Int, ordered: [Int])? {
+    guard let list = Self.managedSpacesQuery() else { return nil }
+    let uuid = Self.displayUUID(for: panel?.screen ?? NSScreen.main)
+    let entry =
+      list.first(where: { ($0["Display Identifier"] as? String) == uuid })
+      ?? list.first(where: { ($0["Display Identifier"] as? String) == "Main" })
+      ?? list.first
+    guard let entry,
+      let cur = (entry["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? Int,
+      let spaces = entry["Spaces"] as? [[String: Any]]
+    else { return nil }
+    let ids = spaces.compactMap { $0["ManagedSpaceID"] as? Int }
+    return ids.isEmpty ? nil : (cur, ids)
+  }
+
+  static func directionFromSpaceChange(previousID: Int?, currentID: Int, orderedIDs: [Int]) -> Int {
+    guard let previousID, previousID != currentID,
+      let oldIdx = orderedIDs.firstIndex(of: previousID),
+      let newIdx = orderedIDs.firstIndex(of: currentID)
+    else { return 0 }
+    return newIdx > oldIdx ? 1 : -1
+  }
+
   func syncSpaceBehavior() {
     guard let panel else { return }
+    if lastSpaceID == nil, let snapshot = currentDisplaySpaces() {
+      lastSpaceID = snapshot.current
+    }
     panel.collectionBehavior = pinned
       ? [.canJoinAllSpaces, .fullScreenAuxiliary]
       : [.fullScreenAuxiliary]
@@ -395,8 +446,15 @@ final class DesktopPetMotion {
   }
 
   func spaceChanged() {
+    var spaceDir = 0
+    if let snapshot = currentDisplaySpaces() {
+      spaceDir = Self.directionFromSpaceChange(
+        previousID: lastSpaceID, currentID: snapshot.current, orderedIDs: snapshot.ordered)
+      lastSpaceID = snapshot.current
+    }
     guard let panel, panel.isVisible, !held, !pinned, !chatting() else { return }
-    let dir = (now - lastSpaceDirectionAt <= 2.5) ? lastSpaceDirection : 0
+    let fallbackDir = (now - lastSpaceDirectionAt <= 2.5) ? lastSpaceDirection : 0
+    let dir = spaceDir != 0 ? spaceDir : fallbackDir
     perchID = nil
     arrival?.invalidate()
     visible(false)

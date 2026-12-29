@@ -59,5 +59,9 @@ final class PetMotionTests: XCTestCase {
     let leftPlan = DesktopPetMotion.spaceArrivalPlan(direction: -1, targetX: 1200, panelWidth: w, bounds: bounds)
     XCTAssertGreaterThan(leftPlan.startX + w, bounds.maxX)
     XCTAssertLessThan(leftPlan.endX, leftPlan.startX)
+    // Space ID index delta determines exact direction regardless of gesture source
+    XCTAssertEqual(DesktopPetMotion.directionFromSpaceChange(previousID: 4, currentID: 5, orderedIDs: [4, 5, 6]), 1)
+    XCTAssertEqual(DesktopPetMotion.directionFromSpaceChange(previousID: 5, currentID: 4, orderedIDs: [4, 5, 6]), -1)
+    XCTAssertEqual(DesktopPetMotion.directionFromSpaceChange(previousID: 5, currentID: 5, orderedIDs: [4, 5, 6]), 0)
   }
 }
