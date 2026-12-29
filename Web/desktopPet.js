@@ -14,12 +14,51 @@ window.desktopPet = (() => {
     const a = actor()
     if (!a) return
     pose('idle')
+    fit()
     bridge?.postMessage({
       action: 'petMotionReady',
       auto: state.auto ? '1' : '0',
       sleep: a.bot.sleep ? '1' : '0',
       reduce: state.reduce ? '1' : '0',
     })
+  }
+  // Measure the full SVG including accessories outside the nominal viewBox.
+  // Leave the contact point of the feet in place when a tall rig needs scaling.
+  function fit() {
+    const a = actor()
+    if (!a) return
+    const svg = a.el.querySelector('.toon')
+    const box = svg?.getBBox()
+    if (!box || !box.height || !svg.clientWidth) return
+    const unit = svg.clientWidth / 200
+    const pivot = a.el.getBoundingClientRect().top + 186 * unit
+    const scale = Math.min(1, (pivot - 0.14 * innerHeight) / (Math.max(1, 186 - box.y) * unit))
+    svg.style.transformOrigin = '50% 93%'
+    svg.style.scale = String(scale)
+    a.headroom = pivot - (186 - box.y) * unit * scale
+  }
+  window.addEventListener('resize', () => {
+    if (isPet) fit()
+  })
+  function jump(big) {
+    const a = actor()
+    if (!a) return
+    const el = a.el.querySelector('.bounce')
+    a.leap?.cancel()
+    if (el.closest('[data-desktop="drag"],[data-desktop="fall"]')) return
+    const room = Math.max(0, (a.headroom || 0) - innerHeight * 0.085 - 4)
+    const lift = Math.min(room, innerHeight * (big ? 0.19 : 0.092))
+    const lean = lift > 3 ? 3 : 0
+    a.leap = el.animate(
+      [
+        { transform: 'none' },
+        { transform: 'scale(1.05,.91)', offset: 0.15 },
+        { transform: `translateY(-${lift}px) rotate(-${lean}deg)`, offset: 0.46 },
+        { transform: 'scale(1.06,.9)', offset: 0.8 },
+        { transform: 'none' },
+      ],
+      { duration: big ? 810 : 560, easing: 'ease-in-out' },
+    )
   }
   function look(x, y) {
     const a = actor()
@@ -33,6 +72,7 @@ window.desktopPet = (() => {
     cancelAnimationFrame(frame)
     frame = speed = angle = target = 0
     const el = a.el
+    if (mode !== 'idle') a.leap?.cancel()
     el.querySelector('.bounce').style.rotate = ''
     for (const animation of animations) animation.cancel()
     animations = []
@@ -115,5 +155,5 @@ window.desktopPet = (() => {
       frame = requestAnimationFrame(pendulum)
     }
   }
-  return { sync, pose, look, swing }
+  return { sync, pose, look, swing, jump }
 })()

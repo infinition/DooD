@@ -35,7 +35,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>com.infinition.Dood</string>
 <key>CFBundleExecutable</key><string>Dood</string>
 <key>CFBundleIconFile</key><string>Dood.icns</string>
-<key>CFBundleVersion</key><string>11</string>
+<key>CFBundleVersion</key><string>12</string>
 <key>CFBundleShortVersionString</key><string>0.3.3</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>fr</string>

@@ -210,7 +210,8 @@ function animate(a, type = 'pet', phrase = '') {
     if (type !== 'sleep') {
       el.classList.add('happy')
       const height = type === 'play' ? 64 : 22
-      el.querySelector('.bounce').animate(
+      if (isPet) desktopPet.jump(type === 'play')
+      else el.querySelector('.bounce').animate(
         [
           { transform: 'scale(1)' },
           { transform: 'scale(1.13,.83)', offset: 0.15 },
