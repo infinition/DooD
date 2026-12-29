@@ -653,7 +653,7 @@
   "skillActivate": "Save and enable",
   "skillSaved": "Procedure saved.",
   "shareFact": "Share a copy",
-  "shareFactHint": "The selected Dood will keep its own copy even if you delete the original.",
+  "shareFactHint": "Choose a Dood to receive a private copy or all Doods to create a shared memory. The original is kept.",
   "doodExport": "Export Dood",
   "doodImport": "Import Dood",
   "doodInvalid": "Unreadable, invalid or oversized Dood file.",
@@ -1526,5 +1526,9 @@
   "loginError": "Could not update this setting. Check Login Items in System Settings.",
   "seatTaken": "Someone’s already sitting there.",
   "playTogether": "Play together",
-  "noPlaymate": "No playmate available or not enough room to play."
+  "noPlaymate": "No playmate available or not enough room to play.",
+  "commonRules": "Instructions for all Doods",
+  "commonRulesHint": "These instructions are included in conversations and missions for every Dood and sent to the selected models. Avoid secrets. Clear the text to turn them off.",
+  "memoryMore": "Show more memories",
+  "memoryEveryone": "All Doods"
 }

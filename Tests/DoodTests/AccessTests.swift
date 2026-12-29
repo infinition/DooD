@@ -4,6 +4,23 @@ import XCTest
 @testable import Dood
 
 final class AccessTests: XCTestCase {
+  func testSharedListHasIndependentPages() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = MemoryStore(path: dir.appendingPathComponent("mem.sqlite"))
+    _ = store.remember(scope: "a", content: "private apple")
+    _ = store.remember(scope: "b", content: "private banana")
+    _ = store.remember(scope: "shared", content: "everyone")
+    for bot in ["a", "b"] {
+      let common = store.list(botId: bot, limit: 1, shared: true)
+      XCTAssertEqual(common.first?["content"] as? String, "everyone")
+      XCTAssertEqual(store.list(botId: bot, shared: false).map { $0["scope"] as? String }, [bot])
+      XCTAssertTrue(store.list(botId: bot, offset: 1, shared: true).isEmpty)
+      XCTAssertEqual(store.list(botId: bot).count, 2)
+    }
+  }
+
   func testScopedRecall() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

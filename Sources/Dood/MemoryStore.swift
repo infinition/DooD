@@ -445,7 +445,7 @@ final class MemoryStore: @unchecked Sendable {
     }
   }
 
-  func list(botId: String, project: String? = nil, limit: Int = 50, offset: Int = 0) -> [[String: Any]] {
+  func list(botId: String, project: String? = nil, limit: Int = 50, offset: Int = 0, shared: Bool? = nil) -> [[String: Any]] {
     let cap = max(1, min(100, limit))
     return lock.withLock {
       guard let db else { return [] }
@@ -453,8 +453,9 @@ final class MemoryStore: @unchecked Sendable {
         SELECT id, scope, category, content, strength, recall_count, updated_at, source, created_at
         FROM memories
         WHERE superseded_by IS NULL AND scope IN (?, 'shared', ?)
-        ORDER BY CASE WHEN scope = ? THEN 0 ELSE 1 END, strength DESC, updated_at DESC, id
-        LIMIT ? OFFSET ?
+          AND (?6 IS NULL OR (scope = 'shared') = ?6)
+        ORDER BY CASE WHEN scope = ?3 THEN 0 ELSE 1 END, strength DESC, updated_at DESC, id
+        LIMIT ?4 OFFSET ?5
         """
       var rows = [[String: Any]]()
       var stmt: OpaquePointer?
@@ -464,6 +465,7 @@ final class MemoryStore: @unchecked Sendable {
         sqlite3_bind_text(stmt, 3, botId, -1, sqliteTransient)
         sqlite3_bind_int(stmt, 4, Int32(cap))
         sqlite3_bind_int64(stmt, 5, Int64(max(0,offset)))
+        if let shared { sqlite3_bind_int(stmt, 6, shared ? 1 : 0) }
         while sqlite3_step(stmt) == SQLITE_ROW {
           rows.append(readMemoryRow(stmt))
         }

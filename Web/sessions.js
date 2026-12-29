@@ -185,16 +185,16 @@ function shareFact(id, factId) {
     <form><select aria-label="${t('timeWho')}">${state.bots
       .filter((b) => b.id !== id)
       .map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`)
-      .join('')}</select>
+      .join('')}<option value="">${t('memoryEveryone')}</option></select>
     <button type="submit" class="chipBtn">${t('shareFact')}</button></form>`,
   )
   dialog.querySelector('form').onsubmit = (e) => {
     e.preventDefault()
     const target = dialog.querySelector('select').value
-    if (!byID(target) || target === id) return
+    if (target && (!byID(target) || target === id)) return
     post(
       'addMemory',
-      JSON.stringify({ botId: target, content: fact.content, category: byID(id).name, shared: false }),
+      JSON.stringify({ botId: target || id, content: fact.content, category: byID(id).name, shared: !target }),
     )
     dialog.close()
   }
@@ -296,4 +296,17 @@ function renderWorktreeSheet(botId, actionName, result) {
       post('worktreeOp', JSON.stringify({ botId, args }))
     }
   })
+}
+
+function editCommonRules() {
+  const dialog = openSheet(t('commonRules'), `<form class="stack">
+    <small>${t('commonRulesHint')}</small>
+    <textarea maxlength="4000" rows="10" aria-label="${t('commonRules')}">${esc(state.commonPrompt || '')}</textarea>
+    <button class="chipBtn" type="submit">${t('save')}</button></form>`)
+  dialog.querySelector('form').onsubmit = e => {
+    e.preventDefault()
+    state.commonPrompt = dialog.querySelector('textarea').value.trim().slice(0,4000)
+    save()
+    dialog.close()
+  }
 }

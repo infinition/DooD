@@ -834,9 +834,17 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     case "openSkillsFolder":
       SkillStore.openFolder()
     case "listMemories":
-      let botId = value.trimmingCharacters(in: .whitespacesAndNewlines)
-      let rows = MemoryStore.shared.list(botId: botId, project:projectScope(botId))
-      let payload: [String: Any] = ["botId": botId, "memories": rows]
+      guard let query = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],
+        let botId = query["botId"] as? String, storedBot(botId) != nil else { return }
+      let offset = max(0, query["offset"] as? Int ?? 0)
+      let project = projectScope(botId)
+      let rows = [true, false].map {
+        MemoryStore.shared.list(botId: botId, project: project, limit: 26, offset: offset, shared: $0)
+      }
+      let payload: [String: Any] = [
+        "botId": botId, "memories": rows.flatMap { $0.prefix(25) },
+        "offset": offset, "more": rows.contains { $0.count > 25 }
+      ]
       if let json = try? JSONSerialization.data(withJSONObject: payload),
         let str = String(data: json, encoding: .utf8)
       {
@@ -853,13 +861,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let category = (obj["category"] as? String) ?? "fact"
         _ = MemoryStore.shared.remember(
           scope: shared ? "shared" : (obj["project"] as? Bool == true ? projectScope(botId) ?? "" : botId), category: category, content: content, source: "user")
-        let rows = MemoryStore.shared.list(botId: botId, project:projectScope(botId))
-        let payload: [String: Any] = ["botId": botId, "memories": rows]
-        if let json = try? JSONSerialization.data(withJSONObject: payload),
-          let str = String(data: json, encoding: .utf8)
-        {
-          broadcastJS("window.onMemoriesLoaded?.(val)", arg: str)
-        }
+        broadcastJS("window.invalidateMemories?.()")
       }
     case "deleteMemory":
       if let data = value.data(using: .utf8),
@@ -868,13 +870,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let botId = obj["botId"] as? String
       {
         _ = MemoryStore.shared.forget(id: id,scope:botId,project:projectScope(botId),includeShared:true)
-        let rows = MemoryStore.shared.list(botId: botId, project:projectScope(botId))
-        let payload: [String: Any] = ["botId": botId, "memories": rows]
-        if let json = try? JSONSerialization.data(withJSONObject: payload),
-          let str = String(data: json, encoding: .utf8)
-        {
-          broadcastJS("window.onMemoriesLoaded?.(val)", arg: str)
-        }
+        broadcastJS("window.invalidateMemories?.()")
       }
     case "updateMemory":
       if let data = value.data(using: .utf8),
@@ -885,13 +881,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       {
         _ = MemoryStore.shared.update(
           id: id, content: content, scope: botId, project: projectScope(botId), includeShared: true)
-        let rows = MemoryStore.shared.list(botId: botId, project: projectScope(botId))
-        let payload: [String: Any] = ["botId": botId, "memories": rows]
-        if let json = try? JSONSerialization.data(withJSONObject: payload),
-          let str = String(data: json, encoding: .utf8)
-        {
-          broadcastJS("window.onMemoriesLoaded?.(val)", arg: str)
-        }
+        broadcastJS("window.invalidateMemories?.()")
       }
     case "listMCP":
       let servers = MCPClient.shared.allServers()

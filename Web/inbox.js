@@ -379,7 +379,7 @@ function profile(tasks, watchersHTML = '') {
                 )
                 .join('')
             : `<small class="capEmpty">${t('noMemories')}</small>`
-          return `<h4>${t('memory')}</h4><div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps"><select id="memScope" aria-label="${t('memScope')}" class="chipToggle"><option value="private">${t('memPrivate')}</option>${b.workspace?`<option value="project">${t('memProject')}</option>`:''}<option value="shared">${t('memShared')}</option></select>${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}`
+          return `${btn('commonRules',icon('change')+t('commonRules'),'commonRules','roomLink')}<h4>${t('memory')}</h4><div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps"><select id="memScope" aria-label="${t('memScope')}" class="chipToggle"><option value="private">${t('memPrivate')}</option>${b.workspace?`<option value="project">${t('memProject')}</option>`:''}<option value="shared">${t('memShared')}</option></select>${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}${memoryOffsets.get(b.id) ? btn('memoryMore',t('memoryMore'),'memoryMore','chipBtn') : ''}`
         })()
       : ''
   const creationsHTML = detailView === 'library' && singleBot ? renderCreationsSection(singleBot) : ''
@@ -680,6 +680,12 @@ function refreshInbox() {
     .join('')
   const agenda = $('.agenda')
   const taskDate = new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const viewer = detailView === 'memory' && recipients.length === 1 ? recipients[0] : null
+  const keepDraft = viewer && memoryViewer === viewer && agenda.querySelector('#memInput')
+  const scope = agenda.querySelector('#memScope')?.value
+  const top = agenda.scrollTop
+  if (viewer !== memoryViewer && viewer) requestMemories(viewer)
+  memoryViewer = viewer
   agenda.innerHTML = profile(
     tasks.map(({ m, status, rank }) => {
       const names = m.members.length > 1 || recipients.length > 1
@@ -692,6 +698,11 @@ function refreshInbox() {
     }).join(''),
     watchers,
   )
+  if (keepDraft && agenda.querySelector('#memInput')) {
+    agenda.querySelector('#memInput').value = keepDraft.value
+    if (scope) agenda.querySelector('#memScope').value = scope
+    agenda.scrollTop = top
+  }
   const options = agenda.querySelector('.botOptions')
   if (options) {
     options.ontoggle = () => {
@@ -845,9 +856,7 @@ function inboxAction(k, v) {
       break
     case 'profile':
       detailView = v
-      if (v === 'memory' && recipients.length === 1 && typeof requestMemories === 'function') {
-        requestMemories(recipients[0])
-      }
+
       break
     case 'recipient': {
       const id = state.bots[+v].id

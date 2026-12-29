@@ -2222,6 +2222,7 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
     nimbo.context(bot,lore,groupIds.length===1),
     soul.style ? `[Communication Style]\n${soul.style}` : '',
     soul.rules ? `[Rules & Boundaries]\n${soul.rules}` : '',
+    state.commonPrompt?.trim() ? `[Standing Instructions for all Doods]\n${state.commonPrompt.trim().slice(0,4000)}` : '',
     bot.prompt?.trim() ? `[Standing Instructions]\n${bot.prompt.trim()}` : '',
     bot.workspace?.trim()
       ? `Pod Workspace: ${bot.workspace.trim()} (relative file paths, shell commands and git tools default to this folder).`
@@ -2459,17 +2460,28 @@ function resolveFallbackProvider(primaryResolved) {
   }
 }
 
-function requestMemories(botId) {
+const memoryOffsets = new Map()
+let memoryViewer = null
+window.invalidateMemories = () => {
+  memoriesByBot.clear()
+  memoryOffsets.clear()
+  if (page === 'chat' && detailView === 'memory' && recipients.length === 1) requestMemories(recipients[0])
+}
+function requestMemories(botId, offset = 0) {
   if (!bridge || !botId) return
-  post('listMemories', botId)
+  post('listMemories', JSON.stringify({ botId, offset }))
 }
 
 window.onMemoriesLoaded = (raw) => {
   try {
     const ev = typeof raw === 'string' ? JSON.parse(raw) : raw
     if (ev?.botId && Array.isArray(ev.memories)) {
-      memoriesByBot.set(ev.botId, ev.memories)
-      if (page === 'chat' && detailView === 'memory') refreshInbox()
+      const id = ev.botId
+      if (ev.offset && memoryOffsets.get(id) !== ev.offset) return
+      const rows = ev.offset ? memoriesByBot.get(id) || [] : []
+      memoriesByBot.set(id, [...new Map([...rows, ...ev.memories].map(m => [m.id, m])).values()])
+      memoryOffsets.set(id, ev.more ? ev.offset + 25 : 0)
+      if (page === 'chat' && detailView === 'memory' && recipients.length === 1 && recipients[0] === id) refreshInbox()
     }
   } catch {}
 }

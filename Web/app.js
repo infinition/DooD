@@ -1215,6 +1215,8 @@ function action(key) {
   if(key==='doodImport')return post('importDood')
   if(key==='doodExport')return exportDood()
   if(key==='session')return openSession()
+  if (key === 'commonRules') return editCommonRules()
+  if (key === 'memoryMore') return requestMemories(recipients[0], memoryOffsets.get(recipients[0]))
   if(key.startsWith('shareFact:'))return shareFact(...key.split(':').slice(1))
   if(key.startsWith('newProcedure:'))return newProcedure(key.slice(13))
   const sep = key.indexOf(':')

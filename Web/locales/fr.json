@@ -653,7 +653,7 @@
   "skillActivate": "Enregistrer et activer",
   "skillSaved": "Procédure enregistrée.",
   "shareFact": "Partager une copie",
-  "shareFactHint": "Le Dood choisi gardera sa propre copie, même si tu effaces l’original.",
+  "shareFactHint": "Choisis un Dood pour lui donner une copie privée ou tous les Doods pour créer un souvenir partagé. L’original est conservé.",
   "doodExport": "Exporter un Dood",
   "doodImport": "Importer un Dood",
   "doodInvalid": "Fichier Dood illisible, invalide ou trop volumineux.",
@@ -1526,5 +1526,9 @@
   "loginError": "Modification impossible. Vérifie les éléments d’ouverture dans les Réglages Système.",
   "seatTaken": "Cette place est déjà prise.",
   "playTogether": "Jouer à deux",
-  "noPlaymate": "Aucun compagnon disponible ou trop peu de place pour jouer."
+  "noPlaymate": "Aucun compagnon disponible ou trop peu de place pour jouer.",
+  "commonRules": "Consignes pour tous les Doods",
+  "commonRulesHint": "Ces consignes sont ajoutées aux conversations et missions de tous les Doods. Elles sont envoyées aux modèles choisis. Évite les secrets. Efface le texte pour les désactiver.",
+  "memoryMore": "Voir plus de souvenirs",
+  "memoryEveryone": "Tous les Doods"
 }
