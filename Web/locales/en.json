@@ -451,6 +451,7 @@
   "tribeOneDood": "1 Dood",
   "tribeManyDoods": "{n} Doods",
   "tribeOther": "In {name}",
+  "tribeDropOut": "Drop here to remove from tribe",
   "deleteTribe": "Delete tribe",
   "setupAIHint": "Connect an API key or local model in Settings to chat with your Doods.",
   "openAISettings": "Configure AI model",

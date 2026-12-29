@@ -1464,3 +1464,49 @@ test('tribes monogram and cartoon SVG badge stay safe and handle multi-word name
   assert.match(svg, />VW</)
   assert.doesNotMatch(svg, /<Web>/)
 })
+
+test('sidebar drag helpers reorder favorites, tribes, ungrouped Doods and move Doods in/out of tribes', () => {
+  const vm = require('node:vm')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const state = {
+    bots: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }],
+    favorites: ['a', 'b', 'c'],
+    tribes: [
+      { id: 't1', name: 'One', members: ['d'], collapsed: true },
+      { id: 't2', name: 'Two', members: [], collapsed: true },
+    ],
+    threads: {},
+    chatOrder: [],
+  }
+  const ctx = vm.createContext({
+    state,
+    byID: (id) => state.bots.find((b) => b.id === id),
+    favoriteIds: () => state.favorites.filter((id) => state.bots.some((b) => b.id === id)),
+  })
+  const src = fs.readFileSync(path.join(__dirname, '..', 'Web', 'inbox.js'), 'utf8')
+  const start = src.indexOf('function reorderList(')
+  const end = src.indexOf('function renderPeopleStripHTML(')
+  vm.runInContext(src.slice(start, end), ctx)
+
+  assert.equal(ctx.reorderFavorite('c', 'a', false), true)
+  assert.deepEqual([...state.favorites], ['c', 'a', 'b'])
+
+  assert.equal(ctx.reorderTribe('t2', 't1', false), true)
+  assert.deepEqual([...state.tribes.map((t) => t.id)], ['t2', 't1'])
+
+  // Move solo Dood 'b' into tribe t2 -> expands t2 and adds 'b'
+  assert.equal(ctx.moveChatItem('b', { kind: 'tribe', tribeId: 't2' }), true)
+  assert.deepEqual([...state.tribes[0].members], ['b'])
+  assert.equal(state.tribes[0].collapsed, false)
+
+  // Move 'd' from tribe t1 into tribe t2 before 'b'
+  assert.equal(ctx.moveChatItem('d', { kind: 'tribe', tribeId: 't2', beforeId: 'b', after: false }), true)
+  assert.deepEqual([...state.tribes[0].members], ['d', 'b'])
+  assert.deepEqual([...state.tribes[1].members], [])
+
+  // Drag 'd' out of tribe t2 to ungrouped
+  assert.equal(ctx.moveChatItem('d', { kind: 'ungrouped' }), true)
+  assert.deepEqual([...state.tribes[0].members], ['b'])
+  assert.equal(state.chatOrder.includes('d'), true)
+})

@@ -451,6 +451,7 @@
   "tribeOneDood": "1 Dood",
   "tribeManyDoods": "{n} Doods",
   "tribeOther": "Dans {name}",
+  "tribeDropOut": "Déposer ici pour sortir de la tribu",
   "deleteTribe": "Supprimer la tribu",
   "setupAIHint": "Configure une clé API ou un modèle local dans Réglages pour discuter avec tes Doods.",
   "openAISettings": "Configurer le modèle IA",

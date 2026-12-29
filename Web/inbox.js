@@ -13,6 +13,7 @@ function migrate() {
   state.watchers ??= []
   state.threads ??= {}
   state.tribes ??= []
+  state.chatOrder ??= []
   state.follow ??= true
   state.common ??= 0
   state.ai ??= typeof defaultAI === 'function'
@@ -200,6 +201,91 @@ function tribeCountLabel(n) {
 function botTribe(botId) {
   return (state.tribes || []).find((tr) => Array.isArray(tr.members) && tr.members.includes(botId)) || null
 }
+function reorderList(list, fromId, toId, after = false) {
+  const arr = list.filter((x) => x !== fromId)
+  const idx = arr.indexOf(toId)
+  if (idx < 0) {
+    arr.push(fromId)
+    return arr
+  }
+  arr.splice(idx + (after ? 1 : 0), 0, fromId)
+  return arr
+}
+function orderedUngroupedRows(rows) {
+  const order = Array.isArray(state.chatOrder) ? state.chatOrder : []
+  if (!order.length) return rows
+  const rank = new Map(order.map((k, i) => [k, i]))
+  return rows.slice().sort((a, b) => {
+    const ra = rank.has(a.key) ? rank.get(a.key) : Infinity
+    const rb = rank.has(b.key) ? rank.get(b.key) : Infinity
+    return ra - rb
+  })
+}
+function reorderFavorite(fromId, toId, after = false) {
+  if (!fromId || !toId || fromId === toId) return false
+  const pins = favoriteIds()
+  if (!pins.includes(fromId) || !pins.includes(toId)) return false
+  state.favorites = reorderList(pins, fromId, toId, after)
+  return true
+}
+function reorderTribe(fromId, toId, after = false) {
+  if (!fromId || !toId || fromId === toId) return false
+  const tribes = Array.isArray(state.tribes) ? state.tribes : []
+  const byId = new Map(tribes.map((tr) => [tr.id, tr]))
+  if (!byId.has(fromId) || !byId.has(toId)) return false
+  const nextIds = reorderList(tribes.map((tr) => tr.id), fromId, toId, after)
+  state.tribes = nextIds.map((id) => byId.get(id)).filter(Boolean)
+  return true
+}
+function currentUngroupedKeys() {
+  const groupKeys = Object.keys(state.threads || {}).filter((k) => k.includes('_') && k.split('_').every(byID))
+  const allKeys = [...state.bots.map((b) => b.id), ...groupKeys].filter((k) => !state.threads[k]?.archived)
+  const assigned = new Set((state.tribes || []).flatMap((tr) => tr.members || []))
+  const pins = new Set(favoriteIds())
+  const base = allKeys.filter((k) => !assigned.has(k) && !pins.has(k))
+  const order = Array.isArray(state.chatOrder) ? state.chatOrder : []
+  const rank = new Map(order.map((k, i) => [k, i]))
+  return base.sort((a, b) => (rank.has(a) ? rank.get(a) : Infinity) - (rank.has(b) ? rank.get(b) : Infinity))
+}
+function moveChatItem(key, target) {
+  if (!key || !target) return false
+  const isSolo = !key.includes('_') && Boolean(byID(key))
+  state.tribes ??= []
+  if (target.kind === 'tribe') {
+    if (!isSolo) return false
+    const dest = state.tribes.find((tr) => tr.id === target.tribeId)
+    if (!dest) return false
+    for (const tr of state.tribes) {
+      if (tr.id !== dest.id && Array.isArray(tr.members)) {
+        tr.members = tr.members.filter((m) => m !== key)
+      }
+    }
+    const existing = [...new Set(dest.members || [])].filter(byID)
+    if (target.beforeId && target.beforeId !== key && existing.includes(target.beforeId)) {
+      dest.members = reorderList(existing, key, target.beforeId, Boolean(target.after))
+    } else if (!existing.includes(key)) {
+      dest.members = [...existing, key]
+    }
+    dest.collapsed = false
+    return true
+  }
+  if (target.kind === 'ungrouped') {
+    for (const tr of state.tribes) {
+      if (Array.isArray(tr.members)) {
+        tr.members = tr.members.filter((m) => m !== key)
+      }
+    }
+    const base = currentUngroupedKeys()
+    if (!base.includes(key)) base.push(key)
+    if (target.beforeKey && target.beforeKey !== key && base.includes(target.beforeKey)) {
+      state.chatOrder = reorderList(base, key, target.beforeKey, Boolean(target.after))
+    } else {
+      state.chatOrder = [...base.filter((k) => k !== key), key]
+    }
+    return true
+  }
+  return false
+}
 function renderPeopleStripHTML() {
   const groupKeys = Object.keys(state.threads || {}).filter((k) => k.includes('_') && k.split('_').every(byID))
   const allRows = [
@@ -247,10 +333,10 @@ function renderPeopleStripHTML() {
       </section>`
     })
     .join('')
-  const ungrouped = visibleRows
-    .filter((r) => !assigned.has(r.key) && !pins.includes(r.key))
-    .map((r) => botRow(r.ids, r.action, r.idx))
-    .join('')
+  const ungroupedRows = orderedUngroupedRows(
+    visibleRows.filter((r) => !assigned.has(r.key) && !pins.includes(r.key)),
+  )
+  const ungrouped = `<div class="ungroupedList">${ungroupedRows.map((r) => botRow(r.ids, r.action, r.idx)).join('')}</div>${tribes.length ? `<div class="ungroupedDropZone">${esc(t('tribeDropOut'))}</div>` : ''}`
   const html = visibleRows.length || tribes.length
     ? top + tribesHTML + ungrouped
     : `<small class="emptyListNote">${t('noActiveChats')}</small>`
@@ -990,6 +1076,7 @@ function wireInbox() {
     }
   }
   wirePortraits()
+  wireSidebarDrag($('.peopleStrip'))
   const field = $('#quick'),
     key = draftKey()
   field.value = drafts.get(key)?.text || ''
@@ -1405,4 +1492,195 @@ function openTribeForm(id) {
     dialog.close()
     refreshInbox()
   }
+}
+function wireSidebarDrag(strip) {
+  if (!strip || strip._dragWired) return
+  strip._dragWired = true
+  let dragState = null
+
+  const clearIndicators = () => {
+    strip.classList.remove('isDragging', 'draggingFromTribe')
+    strip.querySelectorAll('.draggingItem,.dropBefore,.dropAfter,.dropInto,.activeDrop').forEach((el) => {
+      el.classList.remove('draggingItem', 'dropBefore', 'dropAfter', 'dropInto', 'activeDrop')
+    })
+  }
+
+  const resolveDrop = (clientX, clientY) => {
+    if (!dragState) return null
+    const hit = document.elementFromPoint(clientX, clientY)
+    if (!hit || !strip.contains(hit)) return null
+    if (dragState.kind === 'favorite') {
+      const targetRow = hit.closest('.favorites .personRow.pinned')
+      if (!targetRow || targetRow.dataset.thread === dragState.id) return null
+      const rect = targetRow.getBoundingClientRect()
+      const after = clientX > rect.left + rect.width / 2
+      return { el: targetRow, mode: after ? 'dropAfter' : 'dropBefore', apply: () => reorderFavorite(dragState.id, targetRow.dataset.thread, after) }
+    }
+    if (dragState.kind === 'tribe') {
+      const targetGroup = hit.closest('.tribeGroup')
+      if (!targetGroup || targetGroup.dataset.tribe === dragState.id) return null
+      const rect = targetGroup.getBoundingClientRect()
+      const compact = matchMedia('(max-width:760px)').matches
+      const after = compact ? clientX > rect.left + rect.width / 2 : clientY > rect.top + rect.height / 2
+      return { el: targetGroup, mode: after ? 'dropAfter' : 'dropBefore', apply: () => reorderTribe(dragState.id, targetGroup.dataset.tribe, after) }
+    }
+    if (dragState.kind === 'row') {
+      const isSolo = !dragState.id.includes('_')
+      if (isSolo) {
+        const memberRow = hit.closest('.tribeMembers .personRow')
+        if (memberRow && memberRow.dataset.thread !== dragState.id) {
+          const group = memberRow.closest('.tribeGroup')
+          const rect = memberRow.getBoundingClientRect()
+          const after = clientY > rect.top + rect.height / 2
+          return {
+            el: memberRow,
+            mode: after ? 'dropAfter' : 'dropBefore',
+            group,
+            apply: () => moveChatItem(dragState.id, { kind: 'tribe', tribeId: group.dataset.tribe, beforeId: memberRow.dataset.thread, after }),
+          }
+        }
+        const tribeHead = hit.closest('.tribeHead')
+        const tribeBody = hit.closest('.tribeMembers')
+        const group = (tribeHead || tribeBody)?.closest('.tribeGroup')
+        if (group) {
+          return {
+            el: group,
+            mode: 'dropInto',
+            apply: () => moveChatItem(dragState.id, { kind: 'tribe', tribeId: group.dataset.tribe }),
+          }
+        }
+      }
+      const ungroupedRow = hit.closest('.ungroupedList .personRow')
+      if (ungroupedRow && ungroupedRow.dataset.thread !== dragState.id) {
+        const rect = ungroupedRow.getBoundingClientRect()
+        const compact = matchMedia('(max-width:760px)').matches
+        const after = compact ? clientX > rect.left + rect.width / 2 : clientY > rect.top + rect.height / 2
+        return {
+          el: ungroupedRow,
+          mode: after ? 'dropAfter' : 'dropBefore',
+          apply: () => moveChatItem(dragState.id, { kind: 'ungrouped', beforeKey: ungroupedRow.dataset.thread, after }),
+        }
+      }
+      const dropZone = hit.closest('.ungroupedDropZone')
+      if (dropZone || (dragState.fromTribe && !hit.closest('.tribeGroup') && !hit.closest('.favorites'))) {
+        const zone = strip.querySelector('.ungroupedDropZone')
+        return {
+          el: zone || strip,
+          mode: zone ? 'activeDrop' : null,
+          apply: () => moveChatItem(dragState.id, { kind: 'ungrouped' }),
+        }
+      }
+    }
+    return null
+  }
+
+  const onMove = (e) => {
+    if (!dragState) return
+    const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY)
+    if (!dragState.active) {
+      if (dist < 6) return
+      dragState.active = true
+      dragState.sourceEl.classList.add('draggingItem')
+      strip.classList.add('isDragging')
+      if (dragState.fromTribe) strip.classList.add('draggingFromTribe')
+      const ghost = document.createElement('div')
+      ghost.className = 'sidebarDragGhost'
+      ghost.textContent = dragState.label
+      document.body.append(ghost)
+      dragState.ghost = ghost
+    }
+    if (dragState.ghost) {
+      dragState.ghost.style.transform = `translate(${Math.round(e.clientX + 12)}px, ${Math.round(e.clientY - 14)}px)`
+    }
+    clearIndicators()
+    dragState.sourceEl.classList.add('draggingItem')
+    strip.classList.add('isDragging')
+    if (dragState.fromTribe) strip.classList.add('draggingFromTribe')
+    const drop = resolveDrop(e.clientX, e.clientY)
+    dragState.drop = drop
+    if (drop) {
+      if (drop.mode) drop.el.classList.add(drop.mode)
+      if (drop.group) drop.group.classList.add('dropInto')
+    }
+  }
+
+  const finish = (commit) => {
+    if (!dragState) return
+    const current = dragState
+    dragState = null
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onCancel)
+    current.ghost?.remove()
+    clearIndicators()
+    if (!current.active) return
+    const swallowClick = (ev) => {
+      ev.preventDefault()
+      ev.stopPropagation()
+    }
+    window.addEventListener('click', swallowClick, { capture: true, once: true })
+    setTimeout(() => window.removeEventListener('click', swallowClick, { capture: true }), 80)
+    if (commit && current.drop?.apply()) {
+      save()
+      refreshInbox()
+    }
+  }
+
+  const onUp = () => finish(true)
+  const onCancel = () => finish(false)
+
+  strip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || showArchived || searchText.trim()) return
+    if (e.target.closest('.rowMiniBtn, .include, .tribeEditBtn')) return
+    const pinnedRow = e.target.closest('.favorites .personRow.pinned')
+    const tribeHead = e.target.closest('.tribeHead')
+    const normalRow = e.target.closest('.personRow:not(.pinned)')
+    if (pinnedRow) {
+      dragState = {
+        kind: 'favorite',
+        id: pinnedRow.dataset.thread,
+        sourceEl: pinnedRow,
+        label: pinnedRow.querySelector('.personCopy')?.firstChild?.textContent || '',
+        fromTribe: false,
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+        drop: null,
+        ghost: null,
+      }
+    } else if (tribeHead) {
+      const group = tribeHead.closest('.tribeGroup')
+      if (!group) return
+      dragState = {
+        kind: 'tribe',
+        id: group.dataset.tribe,
+        sourceEl: group,
+        label: group.querySelector('.tribeName')?.textContent || '',
+        fromTribe: false,
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+        drop: null,
+        ghost: null,
+      }
+    } else if (normalRow) {
+      dragState = {
+        kind: 'row',
+        id: normalRow.dataset.thread,
+        sourceEl: normalRow,
+        label: normalRow.querySelector('.personCopy')?.firstChild?.textContent || '',
+        fromTribe: Boolean(normalRow.closest('.tribeMembers')),
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+        drop: null,
+        ghost: null,
+      }
+    } else {
+      return
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+  })
 }
