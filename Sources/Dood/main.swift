@@ -63,6 +63,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private var locale = "en"
   private var locales = [String: [String: String]]()
   private var state = ""
+  private let studioWrites = DispatchQueue(label: "com.infinition.Dood.studio-writes", qos: .utility)
   private let web = Bundle.main.resourceURL!.appendingPathComponent("Web")
   private let file = FileManager.default.urls(
     for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -154,6 +155,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     monitor.stop()
     edge.stop()
     desktopWidget.stop()
+    studioWrites.sync {}
   }
   func applicationDidChangeScreenParameters(_ note: Notification) {
     edge.screensChanged()
@@ -306,13 +308,24 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     else { return }
     let value = data["value"] ?? ""
     switch action {
-    case "save":
+    case "save", "saveScene":
       guard capture == nil, value != state else { return }
-      do {
-        try FileManager.default.createDirectory(
-          at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try value.write(to: file, atomically: true, encoding: .utf8)
-        state = value
+      state = value
+      // Keep snapshots ordered, including when a full save follows an object interaction.
+      studioWrites.async { [weak self, file] in
+        do {
+          try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+          try value.write(to: file, atomically: true, encoding: .utf8)
+        } catch {
+          DispatchQueue.main.async { [weak self] in
+            self?.main.evaluateJavaScript("window.saveError()")
+          }
+        }
+      }
+      if action == "saveScene" {
+        desktopWidget.syncScene(json: value)
+      } else {
         let wasChatOnly = edge.chatOnly
         edge.configure(json: value)
         if edge.chatOnly != wasChatOnly {
@@ -321,13 +334,13 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           visibility()
         }
         desktopWidget.configure(json: value)
-        for view in [main, edge.view].compactMap({ $0 }) where view !== message.webView {
-          view.callAsyncJavaScript(
-            "window.syncStudio?.(value)", arguments: ["value": state], in: nil, in: .page)
-        }
-        mini?.callAsyncJavaScript(
-          "window.syncPet(value)", arguments: ["value": state], in: nil, in: .page)
-      } catch { main.evaluateJavaScript("window.saveError()") }
+      }
+      for view in [main, edge.view].compactMap({ $0 }) where view !== message.webView {
+        view.callAsyncJavaScript(
+          "window.syncStudio?.(value)", arguments: ["value": state], in: nil, in: .page)
+      }
+      mini?.callAsyncJavaScript(
+        "window.syncPet(value)", arguments: ["value": state], in: nil, in: .page)
     case "widgetStartDrag":
       desktopWidget.beginNativeDrag()
     case "widgetStartResize":

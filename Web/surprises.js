@@ -418,7 +418,7 @@ const surprises = (() => {
       tube.append(bulletin)
       s.nodes.push(bulletin)
     }
-    save()
+    saveScene()
     s.wait(state.reduce ? 2700 : 4360, s.end)
     return true
   }
@@ -472,7 +472,7 @@ const surprises = (() => {
     const now = Date.now(),
       tree = grow(a, now)
     if (!manual && (book.mode === 'off' || (book.nextOdd || 0) > now || (!tree && Math.random() > 0.22))) {
-      if (tree) save()
+      if (tree) saveScene()
       return false
     }
     const night = state.night || a.stage.dataset.sky === 'late'

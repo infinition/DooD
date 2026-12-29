@@ -32,7 +32,7 @@ const daily = (() => {
     const book = nimbo.record(b)
     if (book.favorites?.[0] === k) return
     book.favorites = [k, ...(book.favorites || []).filter((n) => n !== k)].slice(0, 3)
-    save()
+    saveScene()
   }
   function bondType(a, b) {
     if (!learns(a) || !learns(b)) return 0

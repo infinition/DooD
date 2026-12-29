@@ -146,7 +146,21 @@ function edgeRoster() {
   }
   return visible.map((x) => x.b)
 }
+// A single contact can change the prop, a preference and a journal entry.
+let sceneDirty = false
+function saveScene(){
+  if(sceneDirty || isWidget || isPet)return
+  sceneDirty=true
+  queueMicrotask(()=>{
+    if(!sceneDirty)return
+    sceneDirty=false
+    const json=JSON.stringify(state)
+    if(bridge)post('saveScene',json)
+    else localStorage.setItem('studio',json)
+  })
+}
 const save = () => {
+  sceneDirty=false
   planNext()
   if (state?.bots) state.edgeOrder = edgeRoster().map((b) => b.id)
   const json = JSON.stringify(state)

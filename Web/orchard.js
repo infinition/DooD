@@ -121,7 +121,7 @@ function liftPet(p, base) {
       if (actor) {
         if(!isWidget&&!isPet&&!isEdge&&base.guest&&daily.learns(current())&&daily.learns(base.bot)&&p.item.pal!==base.bot.id){
           p.item.pal=base.bot.id
-          save()
+          saveScene()
         }
         animate(base,'pet',state.tales?.[base.bot.id]?.mode==='off'?'':t('onShoulder'))
       }
@@ -231,12 +231,12 @@ function interactOrchard(obj, choice, targetPet = null) {
       })
     }
     refreshContext()
-    save()
+    saveScene()
     animate(a, 'pet', t('use' + obj.kind))
   })
 }
 function objectChoices(obj) {
-  if ([TREE,70].includes(obj.kind) && obj.on && obj.item?.bloomAt<=Date.now() && !isWidget && surprises.grow(actors[0],Date.now(),obj))save()
+  if ([TREE,70].includes(obj.kind) && obj.on && obj.item?.bloomAt<=Date.now() && !isWidget && surprises.grow(actors[0],Date.now(),obj))saveScene()
   const freePets = staged.filter((z) => isAnimal(z.kind) && !z.locked)
   const pet = freePets.length > 0
   const hasSurface = surfaceHeightFor(obj) > 0

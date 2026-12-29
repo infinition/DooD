@@ -306,7 +306,7 @@ const nimbo = (() => {
     const duration = Math.max(5500, text(entry).length * 55)
     speechTimer = setTimeout(finishLine, duration)
     schedule(a, duration + 1000)
-    save()
+    saveScene()
     return true
   }
   function open(bot, key) {

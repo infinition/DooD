@@ -166,7 +166,7 @@ function wake(a) {
   a.steps = 0
   if (a.bot.sleep) {
     a.bot.sleep = false
-    save()
+    saveScene()
   }
   updateSleep(a)
 }
@@ -467,7 +467,7 @@ function toggleProp(obj, persist = true, subtle = false) {
     }
     obj.item.on = obj.on
     refreshContext()
-    save()
+    saveScene()
   }
 }
 function addProp(stage, kind, x, y, item, owner = current()) {
@@ -657,7 +657,7 @@ function beginDrag(e, actor, object, stage) {
       object.load = null
       Object.assign(object.item, { x: a.x, y: a.y })
       if (isAnimal(object.kind)) petLater(object)
-      save()
+      saveScene()
     }
   }
 }
@@ -679,7 +679,7 @@ function startStage(stage) {
       const now=Date.now()
       let changed=false
       while(surprises.grow(null,now))changed=true
-      if(changed)save()
+      if(changed)saveScene()
     }
   }
   if (pod) for (const o of staged) {

@@ -349,7 +349,7 @@ const duets = (() => {
         )
           return
         remember(a.bot, b.bot, move, counter)
-        save()
+        saveScene()
       }, 1300)
     }
     if (speak) {

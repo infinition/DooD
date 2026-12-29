@@ -248,6 +248,13 @@ final class DesktopWidgetController {
 
   var isVisible: Bool { panel?.isVisible == true }
 
+  func syncScene(json: String) {
+    lastJSON = json
+    guard enabled else { return }
+    view?.callAsyncJavaScript(
+      "window.syncWidget?.(value)", arguments: ["value": json], in: nil, in: .page)
+  }
+
   func configure(json: String) {
     lastJSON = json
     let root = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
