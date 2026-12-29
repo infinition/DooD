@@ -47,6 +47,8 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private var main: WKWebView!
   private var pet: PetPanel?
   private var mini: WKWebView?
+  private let terminal = ChatTerminal()
+  private let htmlPreview = HTMLPreview()
   private let companion = DesktopPetMotion()
   private var screensAsleep = false
   private var statusItem: NSStatusItem?
@@ -179,6 +181,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     BrowserBridge.shared.stop()
     engine.stop()
     llm.cancelAll()
+    terminal.stop()
     companion.suspend()
     monitor.stop()
     edge.stop()
@@ -424,7 +427,13 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       present()
       main.callAsyncJavaScript(
         "window.openFromWidget?.(val)", arguments: ["val": value], in: nil, in: .page)
-    case "revealFile":
+    case "terminal":
+      guard let view = message.webView, let args = try? JSONDecoder().decode([String:String].self,from:Data(value.utf8)) else { return }
+      terminal.handle(args, in:view, bot:storedBot(args["bot"] ?? ""))
+    case "previewHTML":
+      guard let host = message.webView?.window, let title = locales[locale]?["previewTitle"], value.utf8.count <= 2097152 else { return }
+      htmlPreview.show(value,on:host,title:title)
+    case "revealFile", "previewFile":
       guard capture == nil,
         let d = value.data(using: .utf8),
         let req = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
@@ -437,7 +446,15 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       let target = URL(fileURLWithPath: ToolRunner.resolvePath(rawPath, workspace: root.path))
         .resolvingSymlinksInPath().standardizedFileURL
       if ToolAccess.inside(target, root: root), FileManager.default.fileExists(atPath: target.path) {
-        NSWorkspace.shared.activateFileViewerSelecting([target])
+        if action == "previewFile" {
+          guard let host = message.webView?.window, let title = locales[locale]?["previewTitle"],
+            ["htm","html"].contains(target.pathExtension.lowercased()),
+            let info = try? target.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey]),
+            info.isRegularFile == true, (info.fileSize ?? Int.max) <= 2097152,
+            let source = try? String(contentsOf:target,encoding:.utf8)
+          else { message.webView?.evaluateJavaScript("toast(t('previewError'))"); return }
+          htmlPreview.show(source,on:host,title:title)
+        } else { NSWorkspace.shared.activateFileViewerSelecting([target]) }
       }
     case "openChromeExtension":
       let path = BrowserBridge.extensionFolderPath()

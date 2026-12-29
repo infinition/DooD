@@ -2369,3 +2369,22 @@ details.activityPill.handoffLine summary:hover {
 #fileDraft small,.sentFiles { display:block;flex-basis:100%;overflow-wrap:anywhere;font-size:11px;line-height:1.45 }
 .reactions { display:flex;justify-content:flex-end;gap:3px;margin-top:3px }
 .reactions span { font-size:15px;line-height:22px;border-radius:12px;background:#ffffff0b;padding:0 6px }
+
+.delta { white-space:nowrap; font: 12px ui-monospace,monospace }
+.delta b:first-child { color:#8cdb9c }
+.delta b:last-child { color:#ff9895 }
+.mdCode .codeHead { gap:6px; flex-wrap:wrap }
+.codeHead .codeAction { margin-left:auto }
+@media (hover:hover) {
+  .mdCode:not(:hover):not(:focus-within) .codeAction { opacity:0 }
+  .codeHead .codeAction { transition:opacity .12s }
+}
+dialog.terminalPanel { width:min(770px,94vw);max-width:94vw }
+.sessionSheet .terminalForm { display:flex;flex-direction:column;align-items:stretch;gap:12px }
+.terminalForm :is(pre,textarea) { white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain;
+  max-height:30dvh; padding:12px; background:#101010; border-radius:12px;margin:0 }
+.sessionSheet .terminalForm :is(pre,textarea) { font:13px/1.5 ui-monospace,monospace;color:#e5e5e5 }
+.sessionSheet .terminalForm textarea { min-height:100px }
+.terminalOps { display:flex;align-items:center;gap:10px;flex-wrap:wrap }
+.terminalOps output { flex:1;font-size:12px;color:#ccc }
+.terminalPanel .terminalOps button[type=button] { background:#3a2727;color:#ffbdbd }

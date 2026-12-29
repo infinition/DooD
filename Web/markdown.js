@@ -98,7 +98,7 @@ function renderMarkdown(source) {
     const langTag = lang ? `<span class="codeLang">${escapeHTML(lang)}</span>` : ''
     const copyLabel = typeof t === 'function' ? t('copy') : 'Copy'
     codeBlocks.push(
-      `<div class="mdCode"><div class="codeHead">${langTag}<button type="button" class="copyCode" data-copy-code="1">${escapeHTML(copyLabel)}</button></div><pre><code>${escapeHTML(cleanCode)}</code></pre></div>`,
+      `<div class="mdCode"><div class="codeHead">${langTag}${typeof codeActions==='function'?codeActions(lang,cleanCode):''}<button type="button" class="copyCode"  data-copy-code="1">${escapeHTML(copyLabel)}</button></div><pre><code>${escapeHTML(cleanCode)}</code></pre></div>`,
     )
     return `\n\u0000B${idx}\u0000\n`
   })

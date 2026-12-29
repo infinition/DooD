@@ -301,12 +301,12 @@ function renderCreationsSection(bot) {
         const sub = entry.keyFiles
           .map(
             (f) =>
-              `<li><span title="${esc(f.path)}">${esc(f.path.slice(entry.folder.length + 1))}</span>${bridge ? btn('revealFile:' + bot.id + ':' + encodeURIComponent(f.path), t('open'), 'open', 'chipBtn') : ''}</li>`,
+              `<li><span title="${esc(f.path)}">${esc(f.path.slice(entry.folder.length + 1))}</span>${previewLink(bot.id,f.path)}${bridge ? btn('revealFile:' + bot.id + ':' + encodeURIComponent(f.path), t('open'), 'open', 'chipBtn') : ''}</li>`,
           )
           .join('')
         return `<details class="creationProject"><summary><span class="creationProjHead"><strong>${esc(entry.folder)}/</strong><small>${esc(t('filesCount').replace('{n}', entry.count.toLocaleString(state.lang)))}</small></span>${bridge ? btn('revealFile:' + bot.id + ':' + encodeURIComponent(entry.folder), t('openFolder'), 'openFolder', 'chipBtn') : ''}</summary><ul class="creationSubList">${sub}</ul></details>`
       }
-      return `<div class="creationItem"><span title="${esc(entry.path)}">${esc(entry.path)}</span>${bridge ? btn('revealFile:' + bot.id + ':' + encodeURIComponent(entry.path), t('open'), 'open', 'chipBtn') : ''}</div>`
+      return `<div class="creationItem"><span title="${esc(entry.path)}">${esc(entry.path)}</span>${previewLink(bot.id,entry.path)}${bridge ? btn('revealFile:' + bot.id + ':' + encodeURIComponent(entry.path), t('open'), 'open', 'chipBtn') : ''}</div>`
     })
     .join('')
   return `<h4>${t('creationsTitle')} ${btn('clearCreations:' + bot.id, t('clearKey'), 'clearKey', 'chipBtn')}</h4><div class="creationsList">${rows}</div>`
@@ -502,6 +502,12 @@ function refreshInbox() {
         })()
       : ''
   const isGroupableActivity = (l) => Boolean(l && l.activity && !l.kind)
+  const changes = items => {
+    const edits = items.filter(item=>item.delta && !item.undone)
+    if (!edits.length) return ''
+    const sum = key => edits.reduce((n,item)=>n + Number(item.delta[key]),0).toLocaleString(state.lang)
+    return `<span class="delta"><b>+${sum('added')}</b> <b>-${sum('removed')}</b></span>`
+  }
   const renderActivityItem = (line, stepKey) => {
     const undoAction = line.checkpointId
       ? line.undone
@@ -511,9 +517,9 @@ function refreshInbox() {
     if (line.detail) {
       const isOpen = stepKey && openActivitySteps.has(stepKey) ? ' open' : ''
       const attr = stepKey ? ` data-step-key="${esc(stepKey)}"` : ''
-      return `<details class="activityPill expandable"${attr}${isOpen}><summary><span>${esc(line.text)}</span><span class="pillRight">${undoAction}${icon('down')}</span></summary><div class="activityDetail mdBody">${formatBody(line.detail)}</div></details>`
+      return `<details class="activityPill expandable"${attr}${isOpen}><summary><span>${esc(line.text)}</span><span class="pillRight">${changes([line])}${line.filePath?previewLink(line.fileBot||recipients[0],line.filePath):''}${undoAction}${icon('down')}</span></summary><div class="activityDetail mdBody">${formatBody(line.detail)}</div></details>`
     }
-    return `<div class="activityPill"><span>${esc(line.text)}</span>${undoAction}</div>`
+    return `<div class="activityPill"><span>${esc(line.text)}</span>${changes([line])}${line.filePath?previewLink(line.fileBot||recipients[0],line.filePath):''}${undoAction}</div>`
   }
   const blocks = []
   for (let idx = 0; idx < lines.length; idx++) {
@@ -563,7 +569,7 @@ function refreshInbox() {
                 .map((it, j) => renderActivityItem(it, `${groupKey}:${j}`))
                 .join('')
               const isOpen = openActivityGroups.has(groupKey) ? ' open' : ''
-              return `${divider}<details class="activityGroup${isLive ? ' live' : ''}" data-group-key="${esc(groupKey)}"${isOpen}><summary><span class="agLeft"><span class="agDot"></span><span class="agCount">${esc(t('stepsCount').replace('{n}', String(block.items.length)))}</span><span class="agTicker${changed && !state.reduce ? ' tickerIn' : ''}">${esc(latest.text)}</span></span><span class="pillRight">${quickUndo}${icon('down')}</span></summary><div class="activityGroupBody">${inner}</div></details>`
+              return `${divider}<details class="activityGroup${isLive ? ' live' : ''}" data-group-key="${esc(groupKey)}"${isOpen}><summary><span class="agLeft"><span class="agDot"></span><span class="agCount">${esc(t('stepsCount').replace('{n}', String(block.items.length)))}</span><span class="agTicker${changed && !state.reduce ? ' tickerIn' : ''}">${esc(latest.text)}</span></span><span class="pillRight">${changes(block.items)}${quickUndo}${icon('down')}</span></summary><div class="activityGroupBody">${inner}</div></details>`
             }
             const line = block.line
             if (line.at) prevAt = line.at

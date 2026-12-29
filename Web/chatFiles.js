@@ -52,3 +52,82 @@ function renderFiles(){
     target.append(note)
   }
 }
+
+let activeTerminal = null
+function codeActions(lang, code) {
+  if (!bridge) return ''
+  const html = /^html?$/i.test(lang) || (!lang && /^\s*<(?:!doctype html|html[ >])/i.test(code))
+  const shell = /^(?:sh|shell|zsh|bash|console|terminal)$/i.test(lang)
+  if (!html && !shell) return ''
+  const op = html ? 'previewHTML' : 'openTerminal'
+  return `<button type="button" class="copyCode codeAction" data-code-action="${op}">${esc(t(op))}</button>`
+}
+function previewLink(bot,path) {
+  if (!bridge || !/\.html?$/i.test(path)) return ''
+  return btn('previewFile:'+bot+':'+encodeURIComponent(path),t('previewHTML'),'previewHTML','chipBtn')
+}
+function showCodeAction(button) {
+  const block = button.closest('.mdCode')
+  const code = block?.querySelector('pre code')?.textContent || ''
+  if(!code.trim())return
+  if(button.dataset.codeAction==='previewHTML'){
+    if(new Blob([code]).size>2097152)return toast(t('previewError'))
+    return post('previewHTML',code)
+  }
+  if(activeTerminal)return
+  const sender = block.closest('.answerRow')?.querySelector('.avatar')?.dataset.bot
+  const bot = byID(sender || recipients[0])
+  if(!bot?.workspace || !hasPack(bot,'dev'))return toast(t('terminalWorkspace'))
+  const workspace = bot.workspace
+  const dialog = openSheet(t('openTerminal'), `
+    <small>${esc(bot.name)} · zsh · ${esc(workspace)}</small>
+    <small>${t('terminalNotice')}</small>
+    <form class="terminalForm"><textarea spellcheck="false" aria-label="${t('commandText')}" maxlength="32768"></textarea>
+      <pre tabindex="0" aria-live="off" hidden></pre>
+      <div class="terminalOps"><output></output><button type="button" hidden>${t('stop')}</button><button type="submit">${t('commandRun')}</button></div>
+    </form>`)
+  dialog.classList.add('terminalPanel')
+  const form=dialog.querySelector('form'), field=form.querySelector('textarea')
+  const result=form.querySelector('pre'), status=form.querySelector('output')
+  const [stop,run]=form.querySelectorAll('button')
+  field.value=code.replace(/^\s*\$ /gm,'').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'')
+  field.focus()
+  const id=newID()
+  const send=(op,text='')=>post('terminal',JSON.stringify({op,text,bot:bot.id,id,workspace}))
+  let busy=false,original=''
+  function end(){
+    if(!busy)return
+    busy=false
+    field.value=original
+    stop.hidden=true
+    run.textContent=t('commandRun')
+  }
+  activeTerminal={id, update(output,exit,clipped) {
+    const following=result.scrollHeight-result.scrollTop-result.clientHeight<=2
+    result.hidden=false
+    result.textContent=output.replace(/\x1b\[[0-9;]*m/g,'')
+    if(following)result.scrollTop=result.scrollHeight
+    if(exit===-1)return
+    end()
+    status.textContent=(exit===-2?t('terminalWorkspace'):t('commandExit').replace('{n}',exit))+(clipped?' · '+t('partialFile'):'')
+  }}
+  form.onsubmit=e=>{
+    e.preventDefault()
+    if(busy){send('input',field.value);field.value='';return}
+    if(!field.value.trim())return
+    original=field.value
+    busy=true
+    stop.hidden=false
+    run.textContent=t('terminalInput')
+    status.textContent=t('terminalRunning')
+    field.value=''
+    result.textContent=''
+    result.hidden=false
+    send('run',original)
+  }
+  stop.onclick=()=>send('stop')
+  dialog.addEventListener('close',()=>{if(busy)send('stop');activeTerminal=null},{once:true})
+}
+window.terminalOutput=(id,...args)=>{
+  if(id===activeTerminal?.id)activeTerminal.update(...args)
+}

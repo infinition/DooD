@@ -970,16 +970,12 @@ enum ToolRunner {
         updated = current
       }
       let checkpointId = try CheckpointStore.shared.commit(url: URL(fileURLWithPath: full), expected: Data(current.utf8), replacement: Data(updated.utf8))
-      let removedLines = target.components(separatedBy: .newlines).count * (replaceAll ? occurrences : 1)
-      let addedLines = replacement.components(separatedBy: .newlines).count * (replaceAll ? occurrences : 1)
-      return [
-        "ok": true,
-        "path": full,
-        "replacements": replaceAll ? occurrences : 1,
-        "addedLines": addedLines,
-        "removedLines": removedLines,
-        "checkpointId": checkpointId,
-      ]
+      var result: [String:Any] = ["ok":true,"path":full,"replacements":replaceAll ? occurrences : 1,"checkpointId":checkpointId]
+      if let delta = LineDelta.count(Data(current.utf8),Data(updated.utf8)) {
+        result["addedLines"] = delta.added
+        result["removedLines"] = delta.removed
+      }
+      return result
     } catch {
       return ["ok": false, "error": error.localizedDescription]
     }
@@ -989,8 +985,14 @@ enum ToolRunner {
     let full = expand(path)
     let url = URL(fileURLWithPath: full)
     do {
-      let checkpointId = try CheckpointStore.shared.commit(url: url, replacement: Data(content.utf8))
-      return ["ok": true, "path": full, "bytes": content.utf8.count, "checkpointId": checkpointId]
+      let data = Data(content.utf8)
+      let change = try CheckpointStore.shared.write(url:url,replacement:data)
+      var result: [String:Any] = ["ok":true,"path":full,"bytes":data.count,"checkpointId":change.id]
+      if let delta = LineDelta.count(change.before,data) {
+        result["addedLines"] = delta.added
+        result["removedLines"] = delta.removed
+      }
+      return result
     } catch {
       return ["ok": false, "error": error.localizedDescription]
     }
@@ -1056,7 +1058,7 @@ enum ToolRunner {
     path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
   }
 
-  private static func buildSandboxProfile(workspace: String, allowNetwork: Bool) -> String {
+  static func buildSandboxProfile(workspace: String, allowNetwork: Bool) -> String {
     let resolvedWS = URL(fileURLWithPath: workspace).resolvingSymlinksInPath().standardizedFileURL.path
     let home = URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath().standardizedFileURL.path
     let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath().standardizedFileURL.path
@@ -1077,7 +1079,7 @@ enum ToolRunner {
     return rules.joined(separator: "\n")
   }
 
-  private static func terminateTree(pid: Int32) {
+  static func terminateTree(pid: Int32) {
     guard pid > 0 else { return }
     let killer = Process()
     killer.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")

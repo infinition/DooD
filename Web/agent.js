@@ -3447,7 +3447,10 @@ async function executeAgentTool(name, args, ctx) {
     if (pill) {
       pill.detail = formatToolDetail(name, args, res)
       if (res?.ok && res?.checkpointId) {
+        if(Number.isInteger(res.addedLines) && Number.isInteger(res.removedLines))
+          pill.delta = {added:res.addedLines,removed:res.removedLines}
         pill.checkpointId = res.checkpointId
+        pill.fileBot = bot.id
         pill.filePath = res.path || args.path || ''
       }
       save()

@@ -1564,5 +1564,16 @@
   "fileNotice": "Envoyé aux modèles des destinataires avec ce message. Les modèles texte reçoivent le texte extrait.",
   "draftLimit": "Envoie ou retire d’abord les pièces jointes d’un autre brouillon.",
   "partialFile": "Extrait",
-  "analyzeFiles": "Analyse les pièces jointes."
+  "analyzeFiles": "Analyse les pièces jointes.",
+  "previewHTML": "Aperçu",
+  "previewTitle": "Aperçu HTML local · scripts et réseau désactivés",
+  "previewError": "Aperçu indisponible. Choisis un fichier HTML UTF-8 de moins de 2 Mo.",
+  "openTerminal": "Terminal",
+  "terminalWorkspace": "Vérifie le dossier du projet et active les outils de développement de ce Dood.",
+  "terminalNotice": "Relis la commande avant de la lancer. Elle peut modifier le projet et accéder au réseau. Arrêt après 2 minutes. Ne saisis aucun secret.",
+  "commandText": "Commande",
+  "commandRun": "Exécuter",
+  "commandExit": "Code de sortie {n}",
+  "terminalRunning": "En cours…",
+  "terminalInput": "Envoyer"
 }

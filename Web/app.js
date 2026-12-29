@@ -1379,12 +1379,12 @@ function action(key) {
     }
     return
   }
-  if (k === 'revealFile') {
+  if (k === 'revealFile' || k === 'previewFile') {
     const sep2 = arg.indexOf(':')
     if (sep2 > 0) {
       const botId = arg.slice(0, sep2)
       const rel = decodeURIComponent(arg.slice(sep2 + 1))
-      post('revealFile', JSON.stringify({ botId, path: rel }))
+      post(k, JSON.stringify({ botId, path: rel }))
     }
     return
   }
@@ -2018,6 +2018,8 @@ app.onclick = (e) => {
     }, 1400)
     return
   }
+  const codeAction = e.target.closest('[data-code-action]')
+  if(codeAction)return showCodeAction(codeAction)
   const copyBtn = e.target.closest('[data-copy-code]')
   if (copyBtn) {
     const code = copyBtn.closest('.mdCode')?.querySelector('pre code')?.textContent || ''

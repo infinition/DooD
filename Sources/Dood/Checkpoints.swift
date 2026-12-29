@@ -32,6 +32,10 @@ final class CheckpointStore: @unchecked Sendable {
   }
 
   func commit(url: URL, expected: Data? = nil, replacement: Data) throws -> String {
+    try write(url:url,expected:expected,replacement:replacement).id
+  }
+
+  func write(url: URL, expected: Data? = nil, replacement: Data) throws -> (id:String, before:Data?) {
     try lock.withLock {
       let fm = FileManager.default
       let previous = try read(url)
@@ -60,7 +64,7 @@ final class CheckpointStore: @unchecked Sendable {
         try fm.setAttributes([.posixPermissions: mode & 0o777], ofItemAtPath: target.path)
       }
       _ = pruneLocked(maxAgeDays: 14, maxCount: 100, now: Date().timeIntervalSince1970)
-      return id
+      return (id,previous)
     }
   }
 

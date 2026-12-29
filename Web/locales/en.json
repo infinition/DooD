@@ -1564,5 +1564,16 @@
   "fileNotice": "Sent to recipients’ models with this message. Text models receive the extracted text.",
   "draftLimit": "Send or remove attachments from another draft first.",
   "partialFile": "Excerpt",
-  "analyzeFiles": "Analyze the attachments."
+  "analyzeFiles": "Analyze the attachments.",
+  "previewHTML": "Preview",
+  "previewTitle": "Local HTML preview · scripts and network disabled",
+  "previewError": "Preview unavailable. Choose a UTF-8 HTML file under 2 MB.",
+  "openTerminal": "Terminal",
+  "terminalWorkspace": "Check the workspace and enable development tools for this Dood.",
+  "terminalNotice": "Review before running. Commands can modify the project and use the network. Stops after 2 minutes. Do not enter secrets.",
+  "commandText": "Command",
+  "commandRun": "Run",
+  "commandExit": "Exit code {n}",
+  "terminalRunning": "Running…",
+  "terminalInput": "Send"
 }
