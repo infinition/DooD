@@ -766,7 +766,7 @@ body.widgetMode #app {
   overflow: hidden;
 }
 .petMode #stage {
-  --size: 170px;
+  --size: min(89.474vw, 81.731vh);
 }
 .widgetFrame {
   position: relative;

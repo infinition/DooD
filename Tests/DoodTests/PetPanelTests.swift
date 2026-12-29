@@ -13,6 +13,22 @@ final class PetPanelTests: XCTestCase {
     }
   }
 
+  func testSizePreservesFeetAndStaysInsideCurrentScreen() {
+    let display = CGRect(x: -1440, y: -350, width: 1440, height: 876)
+    let original = CGRect(x: -800, y: -260, width: 190, height: 208)
+    XCTAssertEqual(PetSize.frame(0, in: display, previous: original), original)
+    for percent in PetSize.options {
+      let size = PetSize.frame(percent, in: display, previous: original)
+      XCTAssertEqual(size.midX, original.midX)
+      XCTAssertEqual(size.minY, original.minY)
+      XCTAssertEqual(size.width, floor(190 * CGFloat(percent) / 100))
+      let corner = CGRect(x: -54, y: 493, width: 90, height: 120)
+      XCTAssertTrue(display.contains(PetSize.frame(percent, in: display, previous: corner)))
+    }
+    let small = CGRect(x: 0, y: 0, width: 300, height: 200)
+    XCTAssertTrue(small.contains(PetSize.frame(200, in: small)))
+  }
+
   @MainActor
   func testDesktopClicksAreIndependent() async throws {
     _ = NSApplication.shared

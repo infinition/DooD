@@ -1517,5 +1517,6 @@
   "dropHere": "Poser ici",
   "noProps": "Aucun objet trouvé.",
   "moveProps": "Déplacer les objets",
-  "meetEraseHint": "Les messages de cet appel seront aussi supprimés de ton historique local."
+  "meetEraseHint": "Les messages de cet appel seront aussi supprimés de ton historique local.",
+  "petSize": "Taille du Dood"
 }

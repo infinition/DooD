@@ -1517,5 +1517,6 @@
   "dropHere": "Place here",
   "noProps": "No objects found.",
   "moveProps": "Move objects",
-  "meetEraseHint": "This call’s messages will also be removed from local history."
+  "meetEraseHint": "This call’s messages will also be removed from local history.",
+  "petSize": "Dood size"
 }

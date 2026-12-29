@@ -984,12 +984,43 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     pet?.react?()
   }
 
+  private let petSizeKey = "desktopDoodPercent"
+
+  private var petPercent: Int {
+    PetSize.validated(UserDefaults.standard.integer(forKey: petSizeKey))
+  }
+
+  @objc private func resizePet(_ sender: NSMenuItem) {
+    guard let pet, let screen = pet.screen ?? NSScreen.main else { return }
+    let percent = PetSize.validated(sender.tag)
+    UserDefaults.standard.set(percent, forKey: petSizeKey)
+    edge.dismissMenuBar()
+    let frame = PetSize.frame(percent, in: screen.visibleFrame, previous: pet.frame)
+    pet.setFrame(frame, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+  }
+
   private func petMenu() -> NSMenu? {
     guard let dict = locales[locale] else { return nil }
     let menu = NSMenu()
     for (key, selector) in [("petTalk", #selector(talkToPet)), ("open", #selector(present)),
       ("petHide", #selector(togglePet))] {
-      if key == "petHide" { menu.addItem(.separator()) }
+      if key == "petHide" {
+        let title = dict["petSize"]!
+        let sizes = NSMenu(title: title)
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: locale)
+        formatter.numberStyle = .percent
+        let current = petPercent
+        for percent in PetSize.options {
+          guard let label = formatter.string(from: NSNumber(value: Double(percent) / 100)) else { continue }
+          let item = sizes.addItem(withTitle: label, action: #selector(resizePet(_:)), keyEquivalent: "")
+          item.target = self
+          item.tag = percent
+          item.state = percent == current ? .on : .off
+        }
+        menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = sizes
+        menu.addItem(.separator())
+      }
       menu.addItem(withTitle: dict[key]!, action: selector, keyEquivalent: "").target = self
     }
     return menu
@@ -1002,7 +1033,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     } else {
       let f = window.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
       let panel = PetPanel(
-        contentRect: NSRect(x: f.maxX - 208, y: f.minY + 30, width: 190, height: 208),
+        contentRect: PetSize.frame(petPercent, in: f),
         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
       panel.isOpaque = false
       panel.backgroundColor = .clear
