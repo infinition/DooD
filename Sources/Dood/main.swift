@@ -95,6 +95,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private var studioSnapshot = StudioSnapshot()
   private var unreadableStudio: String?
   private var state: String { unreadableStudio ?? studioSnapshot.json }
+  private let webDataStore = WKWebsiteDataStore.nonPersistent()
   private let studioWrites = DispatchQueue(label: "com.infinition.Dood.studio-writes", qos: .utility)
   private let web = Bundle.main.resourceURL!.appendingPathComponent("Web")
   private let file = FileManager.default.urls(
@@ -218,7 +219,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private func makeWeb(_ host: NSWindow) -> WKWebView {
     host.delegate = self
     let config = WKWebViewConfiguration()
-    config.websiteDataStore = .nonPersistent()
+    config.websiteDataStore = webDataStore
     if host === window { config.mediaTypesRequiringUserActionForPlayback = [] }
     config.userContentController.add(self, name: "studio")
     let view = HabitatWebView(frame: host.contentView!.bounds, configuration: config)

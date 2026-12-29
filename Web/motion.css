@@ -257,7 +257,7 @@ dialog.objectChoice,
 }
 body.lowPower :is(.env-motes,.env-steam,.env-spin,.env-swaySlow),
 body.lowPower.widgetMode :is(.scenery,.hall,.critter) * {
-  animation-play-state: paused !important;
+  animation: none !important;
 }
 .miniSky {
   width: 26px;

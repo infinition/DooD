@@ -26,7 +26,7 @@ function creaturePause(hidden) {
 }
 function petLater(p, ms) {
   clearTimeout(p.timer)
-  if (!daily.enabled() || !state.auto || !staged.includes(p) || p === drag?.object || p.locked) return
+  if (!visible || (!appActive && !isWidget && !isPet && !isEdge) || !daily.enabled() || !state.auto || !staged.includes(p) || p === drag?.object || p.locked) return
   const pace = {sprint:.66,doze:1.55,shy:1.22}[daily.trait(p.item)] || 1
   p.timer = setTimeout(() => petStep(p), ms ?? (p.napping ? 14000 : (3100 + Math.random() * 4900)*pace*presenceFactor()))
 }

@@ -508,15 +508,33 @@ window.setWidgetHud = (show) => {
     if (document.activeElement?.closest?.('.widgetFrame')) document.activeElement.blur()
   }, 2400)
 }
+let pendingWidgetJSON = ''
+window.flushPendingWidget = () => {
+  if (!isWidget || !visible || !pendingWidgetJSON) return
+  const latest = pendingWidgetJSON
+  pendingWidgetJSON = ''
+  window.syncWidget(latest)
+}
 window.setWidgetPaused = (p) => {
   setVisible(!p)
   if (!isWidget) return
-  if (!p && $('#stage') && !actors.length) {
-    startStage($('#stage'))
-    cueActivity()
+  if (!p) {
+    if (pendingWidgetJSON) {
+      window.flushPendingWidget()
+      return
+    }
+    if ($('#stage') && !actors.length) {
+      startStage($('#stage'))
+      cueActivity()
+    }
   }
 }
 window.syncWidget = (json) => {
+  if (isWidget && !visible && $('#stage')) {
+    pendingWidgetJSON = json
+    return
+  }
+  pendingWidgetJSON = ''
   const incoming = JSON.parse(json)
   incoming.threads??=state?.threads||{}
   state = incoming
@@ -578,7 +596,7 @@ window.syncWidget = (json) => {
   const stageEl = $('#stage')
   if (stageEl) {
     startStage(stageEl)
-    cueActivity()
+    if (visible) cueActivity()
   }
   const wireDrag = (el) => {
     if (!el || w.locked) return

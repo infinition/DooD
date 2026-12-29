@@ -271,12 +271,16 @@ final class DesktopPetMotion {
   }
 
   private func gaze(force: Bool = false) {
-    guard active, ready, let frame = panel?.frame, !held else { return }
+    guard active, ready, !held else { return }
+    let time = now
+    if !force && time - lastLook < (looking ? 0.033 : 0.05) { return }
+    guard let frame = panel?.frame else { return }
     let p = NSEvent.mouseLocation
     let near = !asleep && !quiet && frame.insetBy(dx: -185, dy: -185).contains(p)
-    guard near || looking else { return }
-    let time = now
-    if near && !force && time - lastLook < 0.032 { return }
+    if !near && !looking {
+      lastLook = time
+      return
+    }
     lastLook = time
     looking = near
     if near { send("look", [p.x - frame.minX, frame.maxY - p.y]) }
@@ -351,15 +355,15 @@ final class DesktopPetMotion {
   }
 
   private func track() {
-    guard let id = perchID, let panel, let space = space() else { return }
+    guard active, let id = perchID, let panel, let space = space() else { return }
     let list = windows()
     if let window = list.first(where: { $0.id == id }) {
       let p = space.clamp(CGPoint(x: window.frame.minX + offset, y: window.frame.maxY))
       if space.supports(window, at: p.x, among: list) {
         if panel.frame.origin != p { panel.setFrameOrigin(p); gaze(force: true) }
         if perch == nil {
-          perch = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in self?.track() }
-          perch?.tolerance = 0.16
+          perch = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in self?.track() }
+          perch?.tolerance = 0.35
           idle()
         }
         return

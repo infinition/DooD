@@ -54,8 +54,8 @@ function setAppActive(flag) {
   appActive = next
   setSky()
   soundscape.sync()
-  document.body.classList.toggle('bgIdle', !appActive && !isWidget && !isPet)
-  if (!appActive && !isWidget && !isPet) {
+  document.body.classList.toggle('bgIdle', !appActive && !isWidget && !isPet && !isEdge)
+  if (!appActive && !isWidget && !isPet && !isEdge) {
     finishLine()
     drag?.abort()
     duets.clear()
@@ -90,12 +90,13 @@ function setVisible(flag) {
   setSky()
   soundscape.sync()
   if(!flag){drag?.abort();duets.clear();furnishing.leave()}
-  creaturePause(!flag || (!appActive && !isWidget && !isPet))
+  creaturePause(!flag || (!appActive && !isWidget && !isPet && !isEdge))
   if (page === 'timeline') timelineVisibility(flag)
   if (!flag) finishLine()
   document.body.classList.toggle('paused', !visible)
+  if (flag && isWidget && typeof window.flushPendingWidget === 'function') window.flushPendingWidget()
   for (const a of actors) {
-    if (flag && (appActive || isWidget || isPet)) {
+    if (flag && (appActive || isWidget || isPet || isEdge)) {
       a.motion?.play()
       followActor(a)
       if (!a.motion) schedule(a)
@@ -111,7 +112,7 @@ function presenceFactor() {
 }
 function schedule(a, delay) {
   clearTimeout(a.timer)
-  if (isPet || !daily.enabled() || !state.auto || a.scene || daily.working(a) || a.motion || a.duet || a.social || a.busy || a.bot.sleep || !actors.includes(a) || a === drag?.actor) return
+  if (!visible || (!appActive && !isWidget && !isPet && !isEdge) || isPet || !daily.enabled() || !state.auto || a.scene || daily.working(a) || a.motion || a.duet || a.social || a.busy || a.bot.sleep || !actors.includes(a) || a === drag?.actor) return
   const base = a.nap
     ? 15000 + Math.random() * 18000
     : [4300, 8900, 3300, 7400][a.bot.mood] + Math.random() * 5700

@@ -242,8 +242,8 @@ body:not(.drawerMode):not(.petMode):not(.widgetMode):not(.peekMode):not(.noticeM
   width: 11px;
   height: 11px;
 }
-body:not(.reduce) .tribeGroup.hasUnread .tribeThumb .unreadDot {
-  animation: unreadPulse 2.2s ease-in-out infinite;
+body:not(.reduced):not(.lowPower) .tribeGroup.hasUnread .tribeThumb .unreadDot {
+  animation: unreadPulse 2.4s ease-in-out infinite;
 }
 .tribeGroup.hasUnread .tribeName {
   color: #d8f8a8;

@@ -221,9 +221,9 @@ final class EdgeController {
 
   private func handle(_ event: NSEvent) {
     guard !NSApp.isHidden else { return }
-    let p = NSEvent.mouseLocation
     if event.type != .mouseMoved {
       if let panel, panel.isVisible, !passive {
+        let p = NSEvent.mouseLocation
         if let anchor = menuBarAnchor, anchor.contains(p) { return }
         if !panel.frame.contains(p) || (!drawer && event.type == .rightMouseDown) {
           dismiss()
@@ -237,7 +237,7 @@ final class EdgeController {
       if now - lastProbe < 0.04 { return }
       lastProbe = now
     }
-    move(to: p)
+    move(to: NSEvent.mouseLocation)
   }
 
   func move(to p: NSPoint) {

@@ -103,8 +103,8 @@
 .favorites .pinned.hasUnread .unreadDot{right:auto;left:2px;top:2px;width:12px;height:12px;border-width:2px}
 .favorites .pinned.hasUnread .portrait{border-radius:50%;box-shadow:0 0 0 2px #bcfb66,0 0 12px #bcfb6645}
 .favorites .pinned.hasUnread .personCopy{color:#d8f8a8;font-weight:650}
-body:not(.reduce) .personRow.hasUnread .unreadDot{animation:unreadPulse 2.2s ease-in-out infinite}
-@keyframes unreadPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 #bcfb6666}50%{transform:scale(1.12);box-shadow:0 0 0 4px #bcfb6600}}
+body:not(.reduced):not(.lowPower) .personRow.hasUnread .unreadDot{animation:unreadPulse 2.4s ease-in-out infinite}
+@keyframes unreadPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.16);opacity:.72}}
 @media (max-width:760px){
  .favorites{padding:0 6px 0 0;margin:0;border-bottom:0;border-right:1px solid #333}
  .favorites .pinned{flex:none;max-width:none;width:64px}
