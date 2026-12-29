@@ -11,6 +11,7 @@ final class DesktopPetMotion {
   private var rest: Timer?
   private var perch: Timer?
   private var arrival: Timer?
+  private var arriving = false
   private var local: Any?
   private var global: Any?
   private var swipeMonitor: Any?
@@ -19,6 +20,7 @@ final class DesktopPetMotion {
   private var localKeyMonitor: Any?
   private var gestureStartX: CGFloat?
   private var lastSpaceID: Int?
+  private var lastSpaceChangedAt: Double = 0
   private var lastSpaceDirection: Int = 0
   private var lastSpaceDirectionAt: Double = 0
   private var looking = false
@@ -40,6 +42,12 @@ final class DesktopPetMotion {
   private var quiet: Bool { reduced || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   private var wander: Bool { active && auto && !held && !quiet && !asleep && !pinned }
   private var now: Double { ProcessInfo.processInfo.systemUptime }
+
+  init() {
+    if let snapshot = currentDisplaySpaces() {
+      lastSpaceID = snapshot.current
+    }
+  }
 
   private func send(_ method: String, _ args: [Any] = []) {
     view?.callAsyncJavaScript("window.desktopPet?.[method](...args)",
@@ -102,12 +110,6 @@ final class DesktopPetMotion {
       guard abs(dx) > 0.1 else { return }
       // In AppKit swipe events, deltaX > 0 is swipe left, deltaX < 0 is swipe right.
       let dir = naturalScroll ? (dx > 0 ? 1 : -1) : (dx < 0 ? 1 : -1)
-      recordSpaceDirection(dir)
-    case .scrollWheel:
-      guard event.momentumPhase == [], event.phase == .began || event.phase == .changed else { return }
-      let dx = event.scrollingDeltaX
-      guard abs(dx) >= 8, abs(dx) > abs(event.scrollingDeltaY) * 1.35 else { return }
-      let dir = event.isDirectionInvertedFromDevice ? (dx < 0 ? 1 : -1) : (dx > 0 ? 1 : -1)
       recordSpaceDirection(dir)
     case .keyDown:
       guard event.modifierFlags.contains(.control) else { return }
@@ -177,7 +179,7 @@ final class DesktopPetMotion {
 
   func installSwipeMonitors() {
     guard swipeMonitor == nil else { return }
-    let navMask: NSEvent.EventTypeMask = [.beginGesture, .gesture, .endGesture, .swipe, .scrollWheel]
+    let navMask: NSEvent.EventTypeMask = [.beginGesture, .gesture, .endGesture, .swipe]
     swipeMonitor = NSEvent.addGlobalMonitorForEvents(matching: navMask) { [weak self] event in
       self?.handleNavigationEvent(event)
     }
@@ -216,22 +218,22 @@ final class DesktopPetMotion {
   ) -> (startX: CGFloat, endX: CGFloat) {
     let minX = bounds.minX
     let maxX = max(minX, bounds.maxX - panelWidth)
+    let span = max(0, maxX - minX)
     let clampedTarget = min(maxX, max(minX, targetX))
-    let minRun = min(220, (maxX - minX) * 0.35)
     if direction > 0 {
-      // Moving to the right Space: enter from the left edge and run left -> right.
-      let startX = bounds.minX - panelWidth * 0.55
-      let endX = min(maxX, max(clampedTarget, minX + minRun))
+      // Moving to the right Space: enter from the left edge and sprint left -> right.
+      let startX = bounds.minX - panelWidth * 0.5
+      let endX = min(maxX, max(clampedTarget, minX + span * 0.58))
       return (startX, endX)
     }
     if direction < 0 {
-      // Moving to the left Space: enter from the right edge and run right -> left.
-      let startX = bounds.maxX - panelWidth * 0.45
-      let endX = max(minX, min(clampedTarget, maxX - minRun))
+      // Moving to the left Space: enter from the right edge and sprint right -> left.
+      let startX = bounds.maxX - panelWidth * 0.5
+      let endX = max(minX, min(clampedTarget, maxX - span * 0.58))
       return (startX, endX)
     }
     let fromRight = clampedTarget + panelWidth / 2 < bounds.midX
-    let startX = fromRight ? bounds.maxX - panelWidth * 0.45 : bounds.minX - panelWidth * 0.55
+    let startX = fromRight ? bounds.maxX - panelWidth * 0.5 : bounds.minX - panelWidth * 0.5
     return (startX, clampedTarget)
   }
 
@@ -260,6 +262,7 @@ final class DesktopPetMotion {
   func suspend() {
     arrival?.invalidate()
     arrival = nil
+    arriving = false
     removeSwipeMonitors()
     visible(false)
     panel?.alphaValue = 1
@@ -432,7 +435,10 @@ final class DesktopPetMotion {
     guard let panel else { return }
     let start = panel.frame.origin
     let dx = end.x - start.x
-    let duration = rush ? 1.65 : abs(dx) / (panel.frame.width * 0.66)
+    let sprintSpeed = max(840.0, panel.frame.width * 4.5)
+    let duration = rush
+      ? max(0.68, min(1.35, Double(abs(dx)) / sprintSpeed))
+      : Double(abs(dx)) / Double(panel.frame.width * 0.66)
     let height = min(36, panel.frame.height * 0.16)
     send("pose", [rush ? "rush" : "walk", dx])
     animate(seconds: duration, position: { t in
@@ -448,9 +454,16 @@ final class DesktopPetMotion {
   func spaceChanged() {
     var spaceDir = 0
     if let snapshot = currentDisplaySpaces() {
+      if let prev = lastSpaceID, prev == snapshot.current,
+        arrival != nil || arriving || (lastSpaceChangedAt > 0 && now - lastSpaceChangedAt < 2.5)
+      {
+        // Ignore duplicate activeSpaceDidChange notifications for the same Space.
+        return
+      }
       spaceDir = Self.directionFromSpaceChange(
         previousID: lastSpaceID, currentID: snapshot.current, orderedIDs: snapshot.ordered)
       lastSpaceID = snapshot.current
+      lastSpaceChangedAt = now
     }
     guard let panel, panel.isVisible, !held, !pinned, !chatting() else { return }
     let fallbackDir = (now - lastSpaceDirectionAt <= 2.5) ? lastSpaceDirection : 0
@@ -460,25 +473,32 @@ final class DesktopPetMotion {
     visible(false)
     panel.ignoresMouseEvents = true
     panel.alphaValue = 0
-    arrival = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
+    arrival = Timer.scheduledTimer(withTimeInterval: 1.1, repeats: false) { [weak self] _ in
       guard let self, let panel = self.panel else { return }
       self.arrival = nil
+      self.arriving = true
       panel.ignoresMouseEvents = false
-      guard panel.isVisible, let space = self.space() else { panel.alphaValue = 1; return }
+      guard panel.isVisible, let space = self.space() else {
+        self.arriving = false
+        panel.alphaValue = 1
+        return
+      }
       let baseTarget = space.clamp(CGPoint(x: panel.frame.minX, y: space.bounds.minY))
       let rush = self.auto && !self.quiet && !self.asleep && self.ready
       let plan = Self.spaceArrivalPlan(
         direction: dir, targetX: baseTarget.x, panelWidth: panel.frame.width, bounds: space.bounds)
       let endTarget = CGPoint(x: plan.endX, y: baseTarget.y)
-      panel.setFrameOrigin(rush ? CGPoint(x: plan.startX, y: baseTarget.y) : baseTarget)
       panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
       panel.orderFrontRegardless()
       self.syncSpaceBehavior()
+      panel.setFrameOrigin(rush ? CGPoint(x: plan.startX, y: baseTarget.y) : baseTarget)
+      self.view?.evaluateJavaScript("window.setVisible?.(true)")
       panel.alphaValue = 1
+      self.arriving = false
       self.visible(true, settle: !rush)
       if rush { self.stopMotion(); self.walk(to: endTarget, rush: true) }
     }
   }
 
-  var changingSpace: Bool { arrival != nil }
+  var changingSpace: Bool { arrival != nil || arriving }
 }

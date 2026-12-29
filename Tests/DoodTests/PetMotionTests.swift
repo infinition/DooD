@@ -51,14 +51,14 @@ final class PetMotionTests: XCTestCase {
   func testSpaceArrivalPlanEntersOffEdgeInSwipeDirection() {
     let bounds = CGRect(x: 0, y: 40, width: 1440, height: 860)
     let w: CGFloat = 190
-    // Moving to right Space (+1): enters off left edge and runs left -> right
+    // Moving to right Space (+1): enters off left edge and sprints across >50% of screen
     let rightPlan = DesktopPetMotion.spaceArrivalPlan(direction: 1, targetX: 60, panelWidth: w, bounds: bounds)
     XCTAssertLessThan(rightPlan.startX, bounds.minX)
-    XCTAssertGreaterThan(rightPlan.endX, rightPlan.startX)
-    // Moving to left Space (-1): enters off right edge and runs right -> left
+    XCTAssertGreaterThan(rightPlan.endX - rightPlan.startX, bounds.width * 0.5)
+    // Moving to left Space (-1): enters off right edge and sprints across >50% of screen
     let leftPlan = DesktopPetMotion.spaceArrivalPlan(direction: -1, targetX: 1200, panelWidth: w, bounds: bounds)
     XCTAssertGreaterThan(leftPlan.startX + w, bounds.maxX)
-    XCTAssertLessThan(leftPlan.endX, leftPlan.startX)
+    XCTAssertGreaterThan(leftPlan.startX - leftPlan.endX, bounds.width * 0.5)
     // Space ID index delta determines exact direction regardless of gesture source
     XCTAssertEqual(DesktopPetMotion.directionFromSpaceChange(previousID: 4, currentID: 5, orderedIDs: [4, 5, 6]), 1)
     XCTAssertEqual(DesktopPetMotion.directionFromSpaceChange(previousID: 5, currentID: 4, orderedIDs: [4, 5, 6]), -1)
