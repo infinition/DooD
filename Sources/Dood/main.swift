@@ -40,6 +40,23 @@ final class PetPanel: NSPanel {
   }
 }
 
+private final class MainStudioWindow: NSWindow {
+  override func sendEvent(_ event: NSEvent) {
+    if event.type == .leftMouseDown,
+      event.locationInWindow.y >= frame.height - 20,
+      event.locationInWindow.x >= 78
+    {
+      if event.clickCount == 2 {
+        zoom(nil)
+      } else {
+        performDrag(with: event)
+      }
+      return
+    }
+    super.sendEvent(event)
+  }
+}
+
 final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler,
   NSWindowDelegate
 {
@@ -112,7 +129,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       capture == nil
       ? CGSize(width: min(1230, visible.width * 0.92), height: min(810, visible.height * 0.91))
       : CGSize(width: 1200, height: 800)
-    window = NSWindow(
+    window = MainStudioWindow(
       contentRect: NSRect(origin: .zero, size: size),
       styleMask: [.titled, .resizable, .closable, .miniaturizable, .fullSizeContentView],
       backing: .buffered, defer: false)
@@ -401,6 +418,27 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       }
       mini?.callAsyncJavaScript(
         "window.syncPet(value)", arguments: ["value": value], in: nil, in: .page)
+    case "dragMainWindow":
+      guard let win = message.webView?.window, win === window,
+        (NSEvent.pressedMouseButtons & 1) != 0
+      else { return }
+      let startMouse = NSEvent.mouseLocation
+      let startOrigin = win.frame.origin
+      while let ev = NSApp.nextEvent(
+        matching: [.leftMouseDragged, .leftMouseUp],
+        until: Date().addingTimeInterval(30),
+        inMode: .eventTracking,
+        dequeue: true
+      ) {
+        if ev.type == .leftMouseUp { break }
+        let cur = NSEvent.mouseLocation
+        win.setFrameOrigin(
+          NSPoint(x: startOrigin.x + (cur.x - startMouse.x), y: startOrigin.y + (cur.y - startMouse.y)))
+      }
+    case "zoomMainWindow":
+      if let win = message.webView?.window, win === window {
+        win.zoom(nil)
+      }
     case "widgetStartDrag":
       desktopWidget.beginNativeDrag()
     case "widgetStartResize":

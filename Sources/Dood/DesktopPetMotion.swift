@@ -13,6 +13,10 @@ final class DesktopPetMotion {
   private var arrival: Timer?
   private var local: Any?
   private var global: Any?
+  private var swipeMonitor: Any?
+  private var keyMonitor: Any?
+  private var lastSpaceDirection: Int = 0
+  private var lastSpaceDirectionAt: Double = 0
   private var looking = false
   private var active = false
   private var held = false
@@ -60,6 +64,52 @@ final class DesktopPetMotion {
     send("pose", ["idle"])
   }
 
+  private func installSwipeMonitors() {
+    guard swipeMonitor == nil else { return }
+    swipeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+      guard let self, self.panel?.isVisible == true else { return }
+      let dx = event.scrollingDeltaX
+      guard abs(dx) >= 8, abs(dx) > abs(event.scrollingDeltaY) * 1.25 else { return }
+      let dir = event.isDirectionInvertedFromDevice ? (dx < 0 ? 1 : -1) : (dx > 0 ? 1 : -1)
+      self.recordSpaceDirection(dir)
+    }
+    keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+      guard let self, self.panel?.isVisible == true, event.modifierFlags.contains(.control) else { return }
+      if event.keyCode == 124 { self.recordSpaceDirection(1) }
+      else if event.keyCode == 123 { self.recordSpaceDirection(-1) }
+    }
+  }
+
+  private func removeSwipeMonitors() {
+    if let swipeMonitor { NSEvent.removeMonitor(swipeMonitor) }
+    if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+    swipeMonitor = nil
+    keyMonitor = nil
+  }
+
+  func recordSpaceDirection(_ dir: Int) {
+    guard dir == 1 || dir == -1 else { return }
+    lastSpaceDirection = dir
+    lastSpaceDirectionAt = now
+  }
+
+  static func spaceArrivalPlan(
+    direction: Int, targetX: CGFloat, panelWidth: CGFloat, bounds: CGRect
+  ) -> (startX: CGFloat, endX: CGFloat) {
+    let minX = bounds.minX
+    let maxX = max(minX, bounds.maxX - panelWidth)
+    if direction > 0 {
+      let endX = min(maxX, max(targetX, minX + min(180, (maxX - minX) * 0.32)))
+      return (minX, endX)
+    }
+    if direction < 0 {
+      let endX = max(minX, min(targetX, maxX - min(180, (maxX - minX) * 0.32)))
+      return (maxX, endX)
+    }
+    let startX = targetX + panelWidth / 2 < bounds.midX ? maxX : minX
+    return (startX, min(maxX, max(minX, targetX)))
+  }
+
   func visible(_ value: Bool) {
     guard active != value else { return }
     active = value
@@ -68,10 +118,14 @@ final class DesktopPetMotion {
       for m in [local, global].compactMap({ $0 }) { NSEvent.removeMonitor(m) }
       local = nil
       global = nil
-      if arrival == nil { held = false }
+      if arrival == nil {
+        removeSwipeMonitors()
+        held = false
+      }
       return
     }
     guard arrival == nil else { return }
+    installSwipeMonitors()
     local = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in
       self?.gaze()
       return e
@@ -84,6 +138,7 @@ final class DesktopPetMotion {
   func suspend() {
     arrival?.invalidate()
     arrival = nil
+    removeSwipeMonitors()
     visible(false)
     panel?.alphaValue = 1
     panel?.ignoresMouseEvents = false
@@ -269,6 +324,7 @@ final class DesktopPetMotion {
 
   func spaceChanged() {
     guard let panel, panel.isVisible, !held, !pinned, !chatting() else { return }
+    let dir = (now - lastSpaceDirectionAt <= 1.8) ? lastSpaceDirection : 0
     perchID = nil
     arrival?.invalidate()
     visible(false)
@@ -279,14 +335,15 @@ final class DesktopPetMotion {
       self.arrival = nil
       panel.ignoresMouseEvents = false
       guard panel.isVisible, let space = self.space() else { panel.alphaValue = 1; return }
-      let target = space.clamp(CGPoint(x: panel.frame.minX, y: space.bounds.minY))
+      let baseTarget = space.clamp(CGPoint(x: panel.frame.minX, y: space.bounds.minY))
       let rush = self.auto && !self.quiet && !self.asleep && self.ready
-      let x = target.x + panel.frame.width / 2 < space.bounds.midX
-        ? space.bounds.maxX - panel.frame.width : space.bounds.minX
-      panel.setFrameOrigin(rush ? CGPoint(x: x, y: target.y) : target)
+      let plan = Self.spaceArrivalPlan(
+        direction: dir, targetX: baseTarget.x, panelWidth: panel.frame.width, bounds: space.bounds)
+      let endTarget = CGPoint(x: plan.endX, y: baseTarget.y)
+      panel.setFrameOrigin(rush ? CGPoint(x: plan.startX, y: baseTarget.y) : baseTarget)
       panel.alphaValue = 1
       self.visible(true)
-      if rush { self.stopMotion(); self.walk(to: target, rush: true) }
+      if rush { self.stopMotion(); self.walk(to: endTarget, rush: true) }
     }
   }
 

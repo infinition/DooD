@@ -118,10 +118,12 @@
 
 .docSheet .docBody>.docMembers{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 
-header .brandLink,header .returnHabitat{background:none;padding:0;min-height:0;border:none;opacity:.8}
-header .returnHabitat{order:-1;flex:none;color:#ccc;border-radius:50%;width:30px;height:30px;margin-right:6px}
+header .brandLink,header .returnHabitat{background:none;padding:0;min-height:0;border:none;opacity:.82}
+header .returnHabitat,header .returnHabitatSlot{flex:none;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center}
+header .returnHabitat{color:#ccc;border-radius:50%}
+header .returnHabitatSlot{pointer-events:none;visibility:hidden}
 header .brandLink:hover,header .returnHabitat:hover{opacity:1;background:#ffffff0c}
-@media(max-width:850px){header .returnHabitat{width:24px;margin:0}}
+@media(max-width:850px){header .returnHabitat,header .returnHabitatSlot{width:24px;height:24px}}
 
 .skyOptions{display:grid;gap:16px;margin-top:14px}
 .skyOptions label,.audioControls label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:14px}

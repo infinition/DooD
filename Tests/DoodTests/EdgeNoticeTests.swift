@@ -334,10 +334,20 @@ final class EdgeNoticeTests: XCTestCase {
     let screens = ComputerTools.listScreens()
     XCTAssertEqual(screens["ok"] as? Bool, true)
 
-    // 3. Multimodal vision expansion: attaches image for Claude/OpenAI/Gemma4, strips safely for DeepSeek
-    XCTAssertFalse(LLMClient.supportsVision(providerId: "deepseek", baseURL: "https://api.deepseek.com", model: "deepseek-v4-flash"))
+    // 3. Multimodal vision expansion: attaches image for DeepSeek v4/Claude/OpenAI/Gemma4, strips safely for text-only DeepSeek
+    XCTAssertTrue(LLMClient.supportsVision(providerId: "deepseek", baseURL: "https://api.deepseek.com", model: "deepseek-v4-flash"))
+    XCTAssertFalse(LLMClient.supportsVision(providerId: "deepseek", baseURL: "https://api.deepseek.com", model: "deepseek-chat"))
     XCTAssertTrue(LLMClient.supportsVision(providerId: "anthropic", baseURL: "https://api.anthropic.com", model: "claude-sonnet-4-6"))
     XCTAssertTrue(LLMClient.supportsVision(providerId: "ollama", baseURL: "http://127.0.0.1:11434/v1", model: "gemma4:e4b"))
+
+    // Space swipe arrival direction: moving right enters from left edge, moving left enters from right edge
+    let bounds = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let rightSwipe = DesktopPetMotion.spaceArrivalPlan(direction: 1, targetX: 600, panelWidth: 160, bounds: bounds)
+    XCTAssertEqual(rightSwipe.startX, 0)
+    XCTAssertGreaterThan(rightSwipe.endX, rightSwipe.startX)
+    let leftSwipe = DesktopPetMotion.spaceArrivalPlan(direction: -1, targetX: 600, panelWidth: 160, bounds: bounds)
+    XCTAssertEqual(leftSwipe.startX, 1280)
+    XCTAssertLessThan(leftSwipe.endX, leftSwipe.startX)
 
     let imgId = ComputerTools.storeVisionImage(jpegBase64: "AAAA", width: 1280, height: 720)
     let msgs: [[String: Any]] = [

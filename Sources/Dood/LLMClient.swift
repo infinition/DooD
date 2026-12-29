@@ -95,6 +95,9 @@ final class LLMClient: @unchecked Sendable {
     let url = baseURL.lowercased()
     let m = model.lowercased()
     if pid == "deepseek" || url.contains("api.deepseek.com") || m.hasPrefix("deepseek") {
+      if m.contains("v4") || m.contains("vl") || m.contains("vision") || m.contains("janus") {
+        return true
+      }
       return false
     }
     if pid == "anthropic" || pid == "openai" || pid == "gemini" || pid == "xai"

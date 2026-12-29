@@ -655,7 +655,13 @@ function refreshInbox(older = false) {
             const peerCls = line.peerIncoming ? ' peerIncoming' : ''
             const taleLabel = line.tale ? btn('nimboBook:'+line.tale,icon('nimbo')+t('nimboTale'),'nimboTitle','taleLabel') : ''
             const displayText = line.tale ? nimbo.replyText(sender,line.tale,line.taleTopic) : line.text
-            const bubble = `<div class="line ${line.mine ? 'mine' : ''}${peerCls}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small><span class="lineHeadRight">${formatMeta(line)}${copyBubbleButton(displayText)}</span></div>${taleLabel}${line.files?.length?`<small class="sentFiles">${line.files.map(esc).join(' · ')}</small>`:''}<div class="mdBody">${formatBody(displayText)}</div>${line.mine && line.reactions ? `<span class="reactions">${Object.entries(line.reactions).map(([id,r])=>`<span title="${esc(byID(id)?.name||'')}">${esc(r)}</span>`).join('')}</span>` : ''}${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
+            const sentThumbs = Array.isArray(line.thumbs) && line.thumbs.length
+              ? `<div class="sentThumbs">${line.thumbs.map((im) => `<button type="button" class="sentThumbBtn" data-thumb-view="1" title="${esc(im.name || '')}"><img src="data:image/jpeg;base64,${im.jpeg}" alt="${esc(im.name || '')}" loading="lazy"></button>`).join('')}</div>`
+              : ''
+            const nonImgFiles = Array.isArray(line.files)
+              ? line.files.filter((n) => !Array.isArray(line.thumbs) || !line.thumbs.some((im) => im.name === n))
+              : []
+            const bubble = `<div class="line ${line.mine ? 'mine' : ''}${peerCls}"${streamAttr}><div class="lineHead"><small>${esc(who)} · ${esc(formatTime(line.at))}</small><span class="lineHeadRight">${formatMeta(line)}${copyBubbleButton(displayText)}</span></div>${taleLabel}${sentThumbs}${nonImgFiles.length?`<small class="sentFiles">${nonImgFiles.map(esc).join(' · ')}</small>`:''}<div class="mdBody">${formatBody(displayText)}</div>${line.mine && line.reactions ? `<span class="reactions">${Object.entries(line.reactions).map(([id,r])=>`<span title="${esc(byID(id)?.name||'')}">${esc(r)}</span>`).join('')}</span>` : ''}${m ? `<small>${t(taskPhase(m))} · ${stamp(m.due)}</small>` : ''}</div>`
             return (
               divider +
               (line.mine ? ownerRow(bubble,line.at) : sender
@@ -835,11 +841,32 @@ function wireInbox() {
   const field = $('#quick'),
     key = draftKey()
   field.value = drafts.get(key)?.text || ''
+  const keepPinned = () => {
+    const log = $('.scrollLog')
+    if (log && reading.pinned) {
+      log.scrollTop = log.scrollHeight
+    }
+  }
   const size = () => {
+    const log = $('.scrollLog')
+    const wasPinned = log ? reading.pinned || log.scrollHeight - log.scrollTop - log.clientHeight <= 24 : false
     field.style.height = 'auto'
     field.style.height = Math.min(138, field.scrollHeight) + 'px'
+    if (wasPinned && log) {
+      reading.pinned = true
+      log.scrollTop = log.scrollHeight
+      requestAnimationFrame(() => {
+        if (reading.pinned && log.isConnected) log.scrollTop = log.scrollHeight
+      })
+    }
   }
   size()
+  const composerEl = $('.composer')
+  if (composerEl && typeof ResizeObserver === 'function') {
+    if (window._composerResizeObserver) window._composerResizeObserver.disconnect()
+    window._composerResizeObserver = new ResizeObserver(() => keepPinned())
+    window._composerResizeObserver.observe(composerEl)
+  }
   const capture = () => {
     size()
     drafts.set(key, { text: field.value, due: $('#due')?.value, repeat: $('#missionRepeat')?.value })
@@ -879,11 +906,16 @@ function deliver() {
     refreshInbox()
     return
   }
+  const thumbs = files
+    .filter((f) => f.thumb || f.jpeg)
+    .slice(0, 3)
+    .map((f) => ({ name: f.name, jpeg: f.thumb || f.jpeg }))
   lines.push({
     mine: true,
     text: message,
     at: request.created,
-    ...(files.length ? {files:files.map(f=>f.name)} : {}),
+    ...(files.length ? { files: files.map((f) => f.name) } : {}),
+    ...(thumbs.length ? { thumbs } : {}),
     task: compose === 'mission' ? request.id : null,
   })
   const key = threadId()

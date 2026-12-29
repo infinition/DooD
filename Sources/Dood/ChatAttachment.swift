@@ -23,6 +23,19 @@ enum ChatAttachment {
       CGImageDestinationAddImage(dst,thumb,[kCGImageDestinationLossyCompressionQuality:0.82] as CFDictionary)
       guard CGImageDestinationFinalize(dst) else { return nil }
       result["jpeg"] = data.base64EncodedString()
+      if let preview = CGImageSourceCreateThumbnailAtIndex(source,0,[
+        kCGImageSourceCreateThumbnailFromImageAlways:true,
+        kCGImageSourceCreateThumbnailWithTransform:true,
+        kCGImageSourceThumbnailMaxPixelSize:240
+      ] as CFDictionary) {
+        let pData = NSMutableData()
+        if let pDst = CGImageDestinationCreateWithData(pData,UTType.jpeg.identifier as CFString,1,nil) {
+          CGImageDestinationAddImage(pDst,preview,[kCGImageDestinationLossyCompressionQuality:0.72] as CFDictionary)
+          if CGImageDestinationFinalize(pDst) {
+            result["thumb"] = pData.base64EncodedString()
+          }
+        }
+      }
       // Keep OCR bounded to the thumbnail; the original can contain tens of megapixels.
       let recognition = VNRecognizeTextRequest()
       recognition.recognitionLevel = .fast

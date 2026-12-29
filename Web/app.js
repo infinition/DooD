@@ -558,11 +558,12 @@ if (!bridge)
   )
 let lastHabitat=null
 function returnHabitat(){
-  if(page==='pods'){
+  if(page==='pods'||page==='home'){
     const ids = groupForScene()?.ids
     if(ids && ids.length > 1) return visitAction('returnThread')
-    if(recipients.length > 1 && recipients[0] === current().id && recipients.every(byID) &&
+    if(recipients.length > 1 && recipients.every(byID) &&
         state.threads[threadId()] && !state.threads[threadId()].archived) return pageTo('chat')
+    if(page==='home' && recipients.length === 1 && byID(recipients[0])) return pageTo('chat')
     return enterChat()
   }
   if(state.chatOnly)return pageTo('chat')
@@ -579,9 +580,11 @@ function header() {
   const pages = state.chatOnly ? ['chat','timeline'] : ['planetNav', 'chat', 'timeline', 'meet']
   const back=lastHabitat&&!state.chatOnly&&!['home','pods'].includes(page)&&byID(lastHabitat.id)
   const target=back?t((lastHabitat.page==='home'?venues:worlds)[lastHabitat.room]):t(state.chatOnly?'chat':'home')
-  const label=esc(page==='pods'?t('backToThread'):t('backHabitat').replace('{name}',target))
-  return `<header><div class="brand"><button type="button" class="brandLink" data-action="backHabitat" title="${label}" aria-label="${label}"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></button></div>
- ${back?`<button type="button" class="returnHabitat" data-action="backHabitat" title="${label}" aria-label="${label}">${icon('returnPath')}</button>`:''}
+  const label=esc(page==='pods'||page==='home'?t('backToThread'):t('backHabitat').replace('{name}',target))
+  const backBtn=back
+    ? `<button type="button" class="returnHabitat" data-action="backHabitat" title="${label}" aria-label="${label}">${icon('returnPath')}</button>`
+    : `<span class="returnHabitatSlot" aria-hidden="true"></span>`
+  return `<header><div class="brand"><button type="button" class="brandLink" data-action="backHabitat" title="${label}" aria-label="${label}"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></button>${backBtn}</div>
  <nav>${pages.map((k) => k==='planetNav'?btn('planetNav',icon('nimbo')+t(k),k,['home','pods','forge'].includes(page)?'active':''):btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
  <div class="tools">${platformCaps.desktopWidget ? ib('widget', 'toggleWidget', widgetActive ? 'active' : '') : ''}${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
 }
@@ -1990,6 +1993,16 @@ function action(key) {
   save()
   render()
 }
+app.onpointerdown = (e) => {
+  if (!bridge || isEdge || isPet || isWidget || e.button !== 0) return
+  const hd = e.target.closest('header')
+  if (!hd || e.target.closest('button, a, input, select, textarea, [data-action]')) return
+  if (e.detail === 2) {
+    post('zoomMainWindow')
+    return
+  }
+  post('dragMainWindow')
+}
 app.onclick = (e) => {
   const link = e.target.closest('a.mdLink[data-url]')
   if (link) {
@@ -1997,6 +2010,17 @@ app.onclick = (e) => {
     const url = link.dataset.url
     if (bridge) post('openURL', url)
     else window.open(url, '_blank', 'noopener,noreferrer')
+    return
+  }
+  const thumbBtn = e.target.closest('[data-thumb-view]')
+  if (thumbBtn) {
+    const img = thumbBtn.querySelector('img')
+    if (img?.src) {
+      openSheet(
+        thumbBtn.title || t('brand'),
+        `<img class="thumbLightboxImg" src="${img.src}" alt="${esc(thumbBtn.title || '')}">`,
+      )
+    }
     return
   }
   const copyBubble = e.target.closest('[data-copy-bubble]')

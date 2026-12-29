@@ -33,10 +33,10 @@ function renderFiles() {
   for (const file of items) {
     const button = document.createElement('button')
     button.type = 'button'
-    if (file.jpeg) {
+    if (file.thumb || file.jpeg) {
       const image = document.createElement('img')
       image.alt = ''
-      image.src = 'data:image/jpeg;base64,' + file.jpeg
+      image.src = 'data:image/jpeg;base64,' + (file.thumb || file.jpeg)
       button.append(image)
     }
     const label = document.createElement('span')
