@@ -1507,58 +1507,65 @@ function wireSidebarDrag(strip) {
 
   const resolveDrop = (clientX, clientY) => {
     if (!dragState) return null
+    const draggedId = dragState.id
     const hit = document.elementFromPoint(clientX, clientY)
     if (!hit || !strip.contains(hit)) return null
     if (dragState.kind === 'favorite') {
       const targetRow = hit.closest('.favorites .personRow.pinned')
-      if (!targetRow || targetRow.dataset.thread === dragState.id) return null
+      if (!targetRow || targetRow.dataset.thread === draggedId) return null
+      const targetId = targetRow.dataset.thread
       const rect = targetRow.getBoundingClientRect()
       const after = clientX > rect.left + rect.width / 2
-      return { el: targetRow, mode: after ? 'dropAfter' : 'dropBefore', apply: () => reorderFavorite(dragState.id, targetRow.dataset.thread, after) }
+      return { el: targetRow, mode: after ? 'dropAfter' : 'dropBefore', apply: () => reorderFavorite(draggedId, targetId, after) }
     }
     if (dragState.kind === 'tribe') {
       const targetGroup = hit.closest('.tribeGroup')
-      if (!targetGroup || targetGroup.dataset.tribe === dragState.id) return null
+      if (!targetGroup || targetGroup.dataset.tribe === draggedId) return null
+      const targetId = targetGroup.dataset.tribe
       const rect = targetGroup.getBoundingClientRect()
       const compact = matchMedia('(max-width:760px)').matches
       const after = compact ? clientX > rect.left + rect.width / 2 : clientY > rect.top + rect.height / 2
-      return { el: targetGroup, mode: after ? 'dropAfter' : 'dropBefore', apply: () => reorderTribe(dragState.id, targetGroup.dataset.tribe, after) }
+      return { el: targetGroup, mode: after ? 'dropAfter' : 'dropBefore', apply: () => reorderTribe(draggedId, targetId, after) }
     }
     if (dragState.kind === 'row') {
-      const isSolo = !dragState.id.includes('_')
+      const isSolo = !draggedId.includes('_')
       if (isSolo) {
         const memberRow = hit.closest('.tribeMembers .personRow')
-        if (memberRow && memberRow.dataset.thread !== dragState.id) {
+        if (memberRow && memberRow.dataset.thread !== draggedId) {
           const group = memberRow.closest('.tribeGroup')
+          const tribeId = group.dataset.tribe
+          const beforeId = memberRow.dataset.thread
           const rect = memberRow.getBoundingClientRect()
           const after = clientY > rect.top + rect.height / 2
           return {
             el: memberRow,
             mode: after ? 'dropAfter' : 'dropBefore',
             group,
-            apply: () => moveChatItem(dragState.id, { kind: 'tribe', tribeId: group.dataset.tribe, beforeId: memberRow.dataset.thread, after }),
+            apply: () => moveChatItem(draggedId, { kind: 'tribe', tribeId, beforeId, after }),
           }
         }
         const tribeHead = hit.closest('.tribeHead')
         const tribeBody = hit.closest('.tribeMembers')
         const group = (tribeHead || tribeBody)?.closest('.tribeGroup')
         if (group) {
+          const tribeId = group.dataset.tribe
           return {
             el: group,
             mode: 'dropInto',
-            apply: () => moveChatItem(dragState.id, { kind: 'tribe', tribeId: group.dataset.tribe }),
+            apply: () => moveChatItem(draggedId, { kind: 'tribe', tribeId }),
           }
         }
       }
       const ungroupedRow = hit.closest('.ungroupedList .personRow')
-      if (ungroupedRow && ungroupedRow.dataset.thread !== dragState.id) {
+      if (ungroupedRow && ungroupedRow.dataset.thread !== draggedId) {
+        const beforeKey = ungroupedRow.dataset.thread
         const rect = ungroupedRow.getBoundingClientRect()
         const compact = matchMedia('(max-width:760px)').matches
         const after = compact ? clientX > rect.left + rect.width / 2 : clientY > rect.top + rect.height / 2
         return {
           el: ungroupedRow,
           mode: after ? 'dropAfter' : 'dropBefore',
-          apply: () => moveChatItem(dragState.id, { kind: 'ungrouped', beforeKey: ungroupedRow.dataset.thread, after }),
+          apply: () => moveChatItem(draggedId, { kind: 'ungrouped', beforeKey, after }),
         }
       }
       const dropZone = hit.closest('.ungroupedDropZone')
@@ -1567,7 +1574,7 @@ function wireSidebarDrag(strip) {
         return {
           el: zone || strip,
           mode: zone ? 'activeDrop' : null,
-          apply: () => moveChatItem(dragState.id, { kind: 'ungrouped' }),
+          apply: () => moveChatItem(draggedId, { kind: 'ungrouped' }),
         }
       }
     }
