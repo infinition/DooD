@@ -1649,3 +1649,143 @@ test('idle power guards stop hidden animations, defer occluded widget syncs and 
   assert.match(lifeJs, /function schedule\(a, delay\) \{\s*clearTimeout\(a\.timer\)\s*if \(!visible \|\|/)
   assert.match(habitsJs, /function petLater\(p, ms\) \{\s*clearTimeout\(p\.timer\)\s*if \(!visible \|\|/)
 })
+
+test('different Doods run in parallel and stopping one thread leaves the other running', async () => {
+  const { ctx, state } = sandbox()
+  state.threads.brainy = { id: 't-brainy', lines: [{ mine: true, text: 'Hello Brainy', at: 10 }] }
+  state.threads.ooze = { id: 't-ooze', lines: [{ mine: true, text: 'Hello Ooze', at: 10 }] }
+  const inflight = new Map()
+  let bothStartedResolve = null
+  const bothStarted = new Promise((r) => {
+    bothStartedResolve = r
+  })
+  const origPost = ctx.post
+  ctx.post = (action, value) => {
+    if (action === 'llmRequest') {
+      const req = JSON.parse(value)
+      const who = req.messages.some((m) => String(m.content || '').includes('Hello Brainy')) ? 'brainy' : 'ooze'
+      inflight.set(who, req.id)
+      if (inflight.has('ooze') && inflight.has('brainy')) bothStartedResolve()
+      return
+    }
+    if (action === 'llmCancel') {
+      ctx.window.onLLMEvent(JSON.stringify({ id: value, type: 'stopped' }))
+      return
+    }
+    return origPost(action, value)
+  }
+
+  const pOoze = ctx.runLiveConversation({ id: 'p1', kind: 'conversation', members: ['ooze'], text: 'Hello Ooze', created: 10 }, 'ooze')
+  const pBrainy = ctx.runLiveConversation({ id: 'p2', kind: 'conversation', members: ['brainy'], text: 'Hello Brainy', created: 10 }, 'brainy')
+  await bothStarted
+
+  assert.equal(ctx.isGeneratingForThread('ooze'), true)
+  assert.equal(ctx.isGeneratingForThread('brainy'), true)
+
+  // Stop only Ooze; Brainy stays active and finishes cleanly
+  ctx.stopActiveTurn('ooze')
+  assert.equal(ctx.isGeneratingForThread('ooze'), false)
+  assert.equal(ctx.isGeneratingForThread('brainy'), true)
+
+  ctx.window.onLLMEvent(JSON.stringify({ id: inflight.get('brainy'), type: 'done', text: 'Brainy finished!', toolCalls: [] }))
+  await Promise.all([pOoze, pBrainy])
+  assert.ok(state.threads.brainy.lines.some((l) => l.from === 'brainy' && l.text === 'Brainy finished!'))
+})
+
+test('mid-run steering injects into next tool step and falls back to follow-up turn if already finishing', async () => {
+  const { ctx, state } = sandbox()
+  state.threads.ooze = { id: 't-ooze', lines: [{ mine: true, text: 'Find concerts', at: 100 }] }
+  const seenRequests = []
+  let releaseTool = null
+  const toolRunning = new Promise((r) => {
+    releaseTool = r
+  })
+  let finishTool = null
+  let step = 0
+  const origPost = ctx.post
+  ctx.post = (action, value) => {
+    if (action === 'runTool') {
+      const req = JSON.parse(value)
+      if (req.name === 'web_search') {
+        releaseTool()
+        finishTool = () =>
+          ctx.window.onToolResult(JSON.stringify({ id: req.id, result: { ok: true, results: ['Brussels', 'Lille'] } }))
+        return
+      }
+    }
+    if (action === 'llmRequest') {
+      const req = JSON.parse(value)
+      step++
+      seenRequests.push(req.messages)
+      queueMicrotask(() => {
+        if (step === 1) {
+          ctx.window.onLLMEvent(
+            JSON.stringify({
+              id: req.id,
+              type: 'done',
+              text: '',
+              toolCalls: [{ id: 'tc1', name: 'web_search', arguments: JSON.stringify({ query: 'concerts' }) }],
+            }),
+          )
+        } else {
+          ctx.window.onLLMEvent(JSON.stringify({ id: req.id, type: 'done', text: 'Steered answer!', toolCalls: [] }))
+        }
+      })
+      return
+    }
+    return origPost(action, value)
+  }
+
+  const p1 = ctx.runLiveConversation({ id: 's1', kind: 'conversation', members: ['ooze'], text: 'Find concerts', created: 100 }, 'ooze')
+  await toolRunning
+
+  // User sends a steering message while web_search is running
+  state.threads.ooze.lines.push({ mine: true, text: 'Only France please', at: 110 })
+  const pSteer = ctx.runLiveConversation({ id: 's2', kind: 'conversation', members: ['ooze'], text: 'Only France please', created: 110 }, 'ooze')
+  finishTool()
+  await Promise.all([p1, pSteer])
+
+  // Exactly 2 LLM calls total (no redundant 3rd follow-up turn), and step 2 received the steering message
+  assert.equal(seenRequests.length, 2)
+  assert.ok(seenRequests[1].some((m) => m.role === 'user' && String(m.content).includes('Only France please')))
+  assert.ok(state.threads.ooze.lines.some((l) => l.from === 'ooze' && l.text === 'Steered answer!'))
+
+  // Part B: If user sends a message while Dood is already streaming its final text (no tools), it runs as a follow-up turn
+  let resolveFirstFinal = null
+  const firstStarted = new Promise((r) => {
+    resolveFirstFinal = r
+  })
+  let releaseFirstReply = null
+  const secondPhasePrompts = []
+  let phaseCalls = 0
+  ctx.post = (action, value) => {
+    if (action === 'llmRequest') {
+      const req = JSON.parse(value)
+      phaseCalls++
+      secondPhasePrompts.push(req.messages.at(-1)?.content || '')
+      if (phaseCalls === 1) {
+        resolveFirstFinal()
+        releaseFirstReply = () =>
+          ctx.window.onLLMEvent(JSON.stringify({ id: req.id, type: 'done', text: 'First done.', toolCalls: [] }))
+        return
+      }
+      queueMicrotask(() =>
+        ctx.window.onLLMEvent(JSON.stringify({ id: req.id, type: 'done', text: 'Prices included.', toolCalls: [] })),
+      )
+      return
+    }
+    return origPost(action, value)
+  }
+
+  state.threads.ooze.lines.push({ mine: true, text: 'List dates', at: 200 })
+  const f1 = ctx.runLiveConversation({ id: 'f1', kind: 'conversation', members: ['ooze'], text: 'List dates', created: 200 }, 'ooze')
+  await firstStarted
+  state.threads.ooze.lines.push({ mine: true, text: 'Add prices too', at: 210 })
+  const f2 = ctx.runLiveConversation({ id: 'f2', kind: 'conversation', members: ['ooze'], text: 'Add prices too', created: 210 }, 'ooze')
+  releaseFirstReply()
+  await Promise.all([f1, f2])
+
+  assert.equal(phaseCalls, 2)
+  assert.ok(secondPhasePrompts[1].includes('Add prices too'))
+  assert.ok(state.threads.ooze.lines.some((l) => l.from === 'ooze' && l.text === 'Prices included.'))
+})

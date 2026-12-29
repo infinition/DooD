@@ -1614,5 +1614,8 @@
   "githubForbidden": "Accès refusé par GitHub. Vérifie les droits ou les limites du compte.",
   "githubLimit": "Limite de requêtes GitHub atteinte. Réessaie plus tard.",
   "githubInvalid": "GitHub a refusé les paramètres. Vérifie la branche, le numéro et les champs.",
-  "githubNativeOnly": "Utilise le connecteur GitHub natif de Dood. Le terminal isolé ne permet pas de vérifier sa session. Conserve les identifiants dans le trousseau."
+  "githubNativeOnly": "Utilise le connecteur GitHub natif de Dood. Le terminal isolé ne permet pas de vérifier sa session. Conserve les identifiants dans le trousseau.",
+  "steerQueuedNote": "Message pris en compte pour l’étape suivante.",
+  "steerAppliedNote": "{name} a intégré ton message en cours de route.",
+  "steerHint": "Orienter {name} en cours de réflexion…"
 }

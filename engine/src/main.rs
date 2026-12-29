@@ -302,6 +302,23 @@ impl Turn {
             self.messages
                 .push(json!({"role":"tool","tool_call_id":c["id"],"content":result}));
         }
+        if let Some(steers) = req["steer"].as_array() {
+            let notes: Vec<&str> = steers
+                .iter()
+                .filter_map(|s| s.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .collect();
+            if !notes.is_empty() {
+                self.messages.push(json!({
+                    "role": "user",
+                    "content": format!(
+                        "[User message sent while you were working: take this into account immediately and adjust your next step or answer accordingly]\n{}",
+                        notes.join("\n\n")
+                    )
+                }));
+            }
+        }
         self.next()
     }
 }
@@ -629,5 +646,31 @@ mod tests {
             .iter()
             .any(|m| m["content"].as_str().unwrap_or("").contains("Verified ZIP")));
         assert!(msgs.iter().all(|m| m.get("tool_calls").is_none()));
+    }
+    #[test]
+    fn observe_injects_steering_message() {
+        let mut e = setup();
+        assert_eq!(
+            e.dispatch(json!({"turn":"st1","op":"begin","limit":6,"allowed":["web_search"],"messages":[{"role":"user","content":"Find concerts"}]}))
+                .unwrap()["action"],
+            "model"
+        );
+        let tools = e
+            .dispatch(json!({"turn":"st1","op":"respond","calls":[{"id":"c1","name":"web_search","arguments":"{\"query\":\"concerts\"}"}]}))
+            .unwrap();
+        assert_eq!(tools["action"], "tools");
+        let next = e
+            .dispatch(json!({
+                "turn":"st1",
+                "op":"observe",
+                "items":[{"id":"c1","output":{"ok":true,"results":["Paris"]}}],
+                "steer":["Only in France please"]
+            }))
+            .unwrap();
+        assert_eq!(next["action"], "model");
+        let msgs = next["messages"].as_array().unwrap();
+        let last = msgs.last().unwrap();
+        assert_eq!(last["role"], "user");
+        assert!(last["content"].as_str().unwrap().contains("Only in France please"));
     }
 }

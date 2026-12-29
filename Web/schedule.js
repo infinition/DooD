@@ -125,7 +125,7 @@ function stopJob() {
   if (task && task.running) {
     task.cancelled = true
     if (missionRun) {
-      if (missionRun === activeRun) stopActiveTurn()
+      if (typeof stopActiveTurn === 'function' && missionRun.threadKey) stopActiveTurn(missionRun.threadKey)
       else cancelRun(missionRun)
     }
   }

@@ -350,7 +350,10 @@ function inbox() {
   const { html: people, archivedCount } = renderPeopleStripHTML()
   reading.people = people
   const primaryBot = byID(recipients[0])
-  const hint = compose === 'mission' ? t('promptMission') : t('chatHint').replace('{name}', names)
+  const hint =
+    compose === 'mission'
+      ? t('promptMission')
+      : (typeof isGeneratingForThread === 'function' && isGeneratingForThread() ? t('steerHint') : t('chatHint')).replace('{name}', names)
   const permMode = typeof currentPermissionMode === 'function' ? currentPermissionMode() : 'auto'
   const permHTML = `<select id="permSelect" class="permSelect ${permMode}" title="${esc(t('permTip_' + permMode))}" aria-label="${esc(t('permMode'))}">${['ask', 'auto', 'full']
     .map((m) => `<option value="${m}" ${permMode === m ? 'selected' : ''}>${esc(t('perm_' + m))}</option>`)
@@ -719,9 +722,12 @@ function refreshInbox(older = false) {
   const formatTime = (ts) => (typeof formatMessageTime === 'function' ? formatMessageTime(ts) : stamp(ts))
   const formatMeta = (l) => (typeof formatMessageMeta === 'function' ? formatMessageMeta(l) : '')
   const formatBody = (txt) => (typeof renderMarkdown === 'function' ? renderMarkdown(txt) : `<p>${esc(txt)}</p>`)
+  const currentApproval = typeof approvalForThread === 'function'
+    ? approvalForThread(threadId())
+    : (typeof pendingApproval !== 'undefined' && pendingApproval && pendingApproval.threadKey === threadId() ? pendingApproval : null)
   const approvalHTML =
-    typeof pendingApproval !== 'undefined' && pendingApproval && pendingApproval.threadKey === threadId()
-      ? `<div class="approvalCard"><strong>${esc(t('approvalPrompt').replace('{name}', pendingApproval.botName).replace('{tool}', pendingApproval.tool))}</strong><pre>${esc(pendingApproval.preview)}</pre><div class="approvalOps">${btn('denyTool:' + pendingApproval.id, t('deny'), 'deny', 'danger')}${currentPermissionMode() === 'ask' ? btn('approveAuto:' + pendingApproval.id, t('approveAndAuto'), 'approveAndAuto') : btn('approveFull:' + pendingApproval.id, t('approveAndFull'), 'approveAndFull')}${btn('approveTool:' + pendingApproval.id, t('approve'), 'approve', 'primary')}</div></div>`
+    currentApproval
+      ? `<div class="approvalCard"><strong>${esc(t('approvalPrompt').replace('{name}', currentApproval.botName).replace('{tool}', currentApproval.tool))}</strong><pre>${esc(currentApproval.preview)}</pre><div class="approvalOps">${btn('denyTool:' + currentApproval.id, t('deny'), 'deny', 'danger')}${currentPermissionMode() === 'ask' ? btn('approveAuto:' + currentApproval.id, t('approveAndAuto'), 'approveAndAuto') : btn('approveFull:' + currentApproval.id, t('approveAndFull'), 'approveAndFull')}${btn('approveTool:' + currentApproval.id, t('approve'), 'approve', 'primary')}</div></div>`
       : ''
   const activeBot = byID(recipients[0])
   const aiReady = typeof isLiveAI === 'function' && isLiveAI(activeBot)
@@ -1247,7 +1253,7 @@ function inboxAction(k, v) {
       save()
       break
     case 'stopStream':
-      if (typeof stopActiveTurn === 'function') stopActiveTurn()
+      if (typeof stopActiveTurn === 'function') stopActiveTurn(threadId())
       return true
     case 'nimboBook': nimbo.open(byID(recipients[0]),v); return true
     case 'documents': openDocuments(byID(recipients[0])); return true

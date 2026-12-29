@@ -56,7 +56,9 @@ const meetings = (() => {
   }
   function end(clear = false) {
     if (!current) return
-    if (activeRun?.meeting === current) stopActiveTurn()
+    if (typeof activeRuns !== 'undefined' ? activeRuns.get('__meet__')?.meeting === current : activeRun?.meeting === current) {
+      stopActiveTurn('__meet__')
+    }
     if (clear && current.keep)
       query('delete', { room: current.room }).then((r) => {
         if (!r.ok) toast(t('failed'))

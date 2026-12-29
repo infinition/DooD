@@ -1614,5 +1614,8 @@
   "githubForbidden": "GitHub denied access. Check permissions and rate limits.",
   "githubLimit": "GitHub rate limit reached. Try later.",
   "githubInvalid": "GitHub rejected the request. Check the branch, number and fields.",
-  "githubNativeOnly": "Use Dood’s native GitHub connector. The sandboxed shell cannot check its session. Keep credentials in the keychain."
+  "githubNativeOnly": "Use Dood’s native GitHub connector. The sandboxed shell cannot check its session. Keep credentials in the keychain.",
+  "steerQueuedNote": "Message added to the active reflection for the next step.",
+  "steerAppliedNote": "{name} took your follow-up message into account.",
+  "steerHint": "Steer {name} while working…"
 }
