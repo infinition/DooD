@@ -228,13 +228,6 @@ dialog.objectChoice,
     translate: 0 -8px;
   }
 }
-.celestial { transform: translateX(var(--sky-pan, 0px)) }
-.orbitDepth {
-  transform: translateX(var(--shift, 0px));
-}
-.middleDepth {
-  transform: translateX(calc(var(--shift, 0px) * 0.42));
-}
 .weatherFall {
   animation: weatherFall 2.4s linear infinite;
 }

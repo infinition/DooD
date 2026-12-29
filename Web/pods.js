@@ -245,9 +245,8 @@ function setupCamera(stage) {
   }
   const zoomEl=$('.zoomValue')
   const percent=new Intl.NumberFormat(state.lang,{style:'percent',maximumFractionDigits:0})
-  const backdrop=stage.querySelector('.scenery,.hall')
-  const skyView = backdrop?.querySelector('.skyView')
-  let lastZoom, lastShift, lastSky
+  let lastZoom
+  // The scene and its sky share a single world transform, even at the overview limits.
   function apply() {
     const { w, h, base, min } = metrics()
     cam.zoom = isWidget ? 1 : cam.overview ? min : clamp(cam.zoom, min, 2.2)
@@ -260,16 +259,6 @@ function setupCamera(stage) {
     cam.x = clamp(cam.x, ox, 1 - ox)
     cam.y = clamp(cam.y, oy, 1 - oy)
     stage.style.transform = `translate3d(${w / 2 - cam.x * width}px,${h / 2 - cam.y * height}px,0) scale(${cam.scale})`
-    if (skyView) {
-      const skyX = Math.round((cam.x - .5) * 2470)
-      if (skyX !== lastSky) skyView.style.setProperty('--sky-pan', skyX + 'px')
-      lastSky = skyX
-    }
-    if(!state.reduce && !lowPowerMode) {
-      const shift=Math.round((cam.x-.5)*140)
-      if(lastShift!==shift)backdrop?.style.setProperty('--shift',shift+'px')
-      lastShift=shift
-    }
     positionSpeech()
     if(zoomEl&&lastZoom!==cam.zoom){
       zoomEl.textContent=percent.format(cam.zoom)
@@ -311,7 +300,16 @@ function setupCamera(stage) {
     }
     if (['panLeft', 'panRight', 'fit'].includes(key)) followFlag(false)
     if (key === 'zoomOut' || key === 'zoomIn') zoom(cam.zoom * (key === 'zoomIn' ? 1.25 : 0.8))
-    else if (key === 'fit') zoom(cam.overview ? 1 : 0)
+    else if (key === 'fit') {
+      if (cam.overview) {
+        const previous = cam.beforeOverview
+        if (previous) { cam.x = previous.x; cam.y = previous.y }
+        zoom(previous?.zoom || 1)
+      } else {
+        cam.beforeOverview = { x: cam.x, y: cam.y, zoom: cam.zoom }
+        zoom(0)
+      }
+    }
     else {
       if (key === 'resetZoom') {
         zoom(1)
@@ -399,7 +397,9 @@ function setupCamera(stage) {
   })
   frame.addEventListener('gesturechange', (e) => {
     e.preventDefault()
-    zoom(previous * e.scale)
+    const box = frame.getBoundingClientRect()
+    if (e.clientX || e.clientY) zoom(previous * e.scale, e.clientX - box.left, e.clientY - box.top)
+    else zoom(previous * e.scale)
   })
 }
 
