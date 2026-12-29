@@ -494,6 +494,7 @@ small {
   filter: blur(2px);
 }
 .bounce {
+  transition:transform .46s ease;
   position: relative;
   transform-origin: 50% 92%;
 }
@@ -542,7 +543,7 @@ small {
   display: block;
 }
 .asleep .bounce {
-  transform: scale(1.12, 0.73) rotate(-8deg);
+  transform: rotate(-4deg);
 }
 .sparks {
   pointer-events: none;
@@ -923,13 +924,10 @@ body.paused.widgetMode *::after {
 body.bgIdle *,
 body.bgIdle *::before,
 body.bgIdle *::after {
-  animation: none !important;
+  animation-play-state: paused !important;
 }
 body.lowPower .env-twinkle,
-body.lowPower .env-shoal,
-body.lowPower .avatar *,
-body.lowPower .passing,
-body.lowPower .shuttle {
+body.lowPower .avatar * {
   animation: none !important;
 }
 

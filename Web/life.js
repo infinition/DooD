@@ -20,6 +20,11 @@ function clearLife() {
   clearVisit()
   portraitObserver?.disconnect()
   releasePets()
+  if(lens){
+    delete lens.track
+    delete lens.command
+    delete lens.centerGroup
+  }
   lens = null
   clearTimeout(cueTimer)
   observer?.disconnect()
@@ -235,6 +240,9 @@ function walk(a, x, y, arrive, maxTime = 4900) {
   const duration = state.reduce ? 80 : clamp(dist / [0.115, 0.085, 0.185, 0.092][a.bot.mood], 380, maxTime)
   if (Math.abs(dx) > 4) a.el.classList.toggle('left', dx < 0)
   const cycles=Math.max(1,Math.round(duration/[630,820,430,970][a.bot.mood]))
+  const stride=clamp(Math.abs(dx)*50/(cycles*(a.el.offsetWidth||200)),1,17)
+  a.el.style.setProperty('--stride',stride+'px')
+  a.el.style.setProperty('--liftFoot',clamp(dist/cycles*.11,3,11)+'px')
   a.el.style.setProperty('--pace',duration/cycles+'ms')
   a.el.classList.add('walking')
   a.goal = { x, y }
@@ -253,6 +261,9 @@ function walk(a, x, y, arrive, maxTime = 4900) {
     if (!a.social && lens?.follow && a.bot === current()) lens.track(a.x)
     if(sceneSpeech?.actor===a)positionSpeech()
     a.el.classList.remove('walking')
+    if(!state.reduce&&dist>50&&!a.social){
+      a.el.querySelector('.bounce')?.animate([{scale:'1 1'},{scale:'1.045 .96',offset:.32},{scale:'.99 1.015',offset:.72},{scale:'1 1'}],{duration:245,easing:'ease-out'})
+    }
     arrive?.()
     schedule(a)
   }

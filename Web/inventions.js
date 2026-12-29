@@ -217,7 +217,7 @@ function visitorArt(k, c, p, eye, accessory) {
     white = '#ffefda',
     dark = '#232239'
   const path = (d, col) => `<path d="${d}" fill="${col}"/>`
-  const feet = round(44, 127, 29, 18, c) + round(86, 127, 29, 18, c)
+  const feet = `<g class="paw fore">${round(44, 127, 29, 18, c)}</g><g class="paw hind">${round(86, 127, 29, 18, c)}</g>`
   const head = round(32, 34, 96, 79, c, 38)
   const wings = path(
     'M45 67Q10 26 3 53L3 99Q11 86 23 107L52 89M115 67Q150 26 157 53V99Q149 86 137 107L108 89',
@@ -276,7 +276,7 @@ function visitorArt(k, c, p, eye, accessory) {
     p === 1 ? point(55, 68, 22, '#25163644') : p === 2 ? path('M68 45l3 9m9-12v10m9-8-2 9', 'none') : ''
   const art =
     body +
-    `<g class="petHead">${face}${marks}${eye(58)}${eye(101)}${path('M71 88q9 11 18 0', 'none')}</g>` +
+    `<g class="petHead">${face}${marks}<g class="petEyes">${eye(58)}${eye(101)}</g>${path('M71 88q9 11 18 0', 'none')}</g>` +
     accessory
   return [59, 60, 64].includes(k) ? `<g class="floatBell">${art}</g>` : art
 }

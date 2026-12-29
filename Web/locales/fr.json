@@ -1508,5 +1508,7 @@
   "worldSounds": "Sons des interactions",
   "worldVolume": "Volume",
   "soundHint": "Dans les pods et le Doodarium, uniquement au premier plan.",
-  "soundError": "Lecture de la musique impossible."
+  "soundError": "Lecture de la musique impossible.",
+  "petTalk": "Parler à ce Dood",
+  "petHide": "Masquer le Dood du bureau"
 }

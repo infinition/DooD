@@ -335,6 +335,8 @@ function landscape(n, wide = false) {
   return `<svg class="scenery" aria-hidden="true" viewBox="${wide ? '0 0 3000' : '900 0 1200'} 560" preserveAspectRatio="none">${art}</svg>`
 }
 function prop(n, on = false, config) {
+  const wrap = art => `<svg viewBox="0 0 160 160" stroke="#14132d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${art}</svg>`
+  if(n>=12)return wrap(extras(n,on,config))
   const a = on ? '#ff799d' : '#92fa6b',
     dark = '#293350',
     steel = '#656b8b',
@@ -382,5 +384,5 @@ function prop(n, on = false, config) {
     `${point(80, 105, 44, '#eaa45b')}${point(80, 99, 42, on ? '#9cfab5' : '#ff87ae')}${point(80, 99, 14, screen)}
  <path d="M57 83l3 5m29 -15 5 -2m-30 47 -5 2m46 -23 5 5" stroke="#fff7a4" stroke-width="5"/>`,
   ]
-  return `<svg viewBox="0 0 160 160" stroke="#14132d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${n < 12 ? parts[n] : extras(n, on, config)}</svg>`
+  return wrap(parts[n])
 }

@@ -230,7 +230,7 @@
 }
 .object.critter.dozing > svg,
 .tile .dozing svg {
-  transform: scaleX(var(--dir, 1)) rotate(8deg) scale(1.11, 0.7);
+  transform: scaleX(var(--dir, 1)) rotate(6deg);
   animation: snoozePet 3s ease-in-out infinite alternate;
 }
 .dozing:before {
@@ -254,7 +254,7 @@
   opacity: 0;
   animation: none;
 }
-.dozing .petHead circle {
+.dozing .petEyes {
   transform-box: fill-box;
   transform-origin: center;
   transform: scaleY(0.13);
@@ -329,10 +329,10 @@
 }
 @keyframes snoozePet {
   from {
-    transform: scaleX(var(--dir, 1)) rotate(8deg) scale(1.11, 0.7);
+    transform: scaleX(var(--dir, 1)) rotate(6deg);
   }
   to {
-    transform: scaleX(var(--dir, 1)) rotate(7deg) scale(1.06, 0.77);
+    transform: scaleX(var(--dir, 1)) translateY(-2%) rotate(4deg);
   }
 }
 @keyframes petHop {

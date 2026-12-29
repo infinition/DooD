@@ -77,10 +77,10 @@ function animalSVG(k, config = {}, active = false) {
     : `<path d="M31 80L16 76M34 87L19 91M125 80L142 75M124 87L140 91" stroke="${outline}" stroke-width="3"/>`
   const nose = darkCoat ? '#5a5970' : '#1e1932'
   return `${tail}<path d="M49 90Q24 133 55 142H103Q132 132 111 90Z" fill="${c}" stroke="${outline}"/>${solid ? '' : point(80, 120, 21, belly)}
- ${round(43, 132, 34, 15, paw, 9)}${round(85, 132, 34, 15, paw, 9)}
- <g class="petHead">${ears}<path fill="${c}" stroke="${outline}" d="M33 73C29 20 126 21 126 71Q129 105 81 104Q32 109 33 73Z"/>
+ <g class="paw fore">${round(43,132,34,15,paw,9)}</g><g class="paw hind">${round(85,132,34,15,paw,9)}</g>
+ <g class="petHead"><g class="earTips">${ears}</g><path fill="${c}" stroke="${outline}" d="M33 73C29 20 126 21 126 71Q129 105 81 104Q32 109 33 73Z"/>
  ${p === 1 ? point(57, 66, 21, darkCoat ? '#2c2c3c' : '#8e625d') : p === 2 ? `<path d="M67 42l4 10m9-14v12m14-9-5 10" stroke="${darkCoat ? '#3c3c4f' : '#573d4c'}" stroke-width="6"/>` : ''}
- ${eye(58)}${eye(101)}
+ <g class="petEyes">${eye(58)}${eye(101)}</g>
  ${muzzle}
  <path d="M74 81H85L80 85Z" fill="${nose}" stroke="${outline}" stroke-width="1.5"/><path d="M68 90q6 6 12-3q4 8 12 2" fill="none" stroke="${outline}" stroke-width="3"/>
  </g>${accessory}`
@@ -276,6 +276,10 @@ function setupCamera(stage) {
     const base = Math.min(h / 560, Math.max(w / 960, h / 740))
     return { w, h, base, min: Math.min(w / 3000, h / 560) / base }
   }
+  const zoomEl=$('.zoomValue')
+  const percent=new Intl.NumberFormat(state.lang,{style:'percent',maximumFractionDigits:0})
+  const backdrop=stage.querySelector('.scenery,.hall')
+  let lastZoom, lastShift
   function apply() {
     const { w, h, base, min } = metrics()
     cam.zoom = isWidget ? 1 : cam.overview ? min : clamp(cam.zoom, min, 2.2)
@@ -289,15 +293,14 @@ function setupCamera(stage) {
     cam.y = clamp(cam.y, oy, 1 - oy)
     stage.style.transform = `translate3d(${w / 2 - cam.x * width}px,${h / 2 - cam.y * height}px,0) scale(${cam.scale})`
     if(!state.reduce && !lowPowerMode) {
-      stage.style.setProperty('--shift',Math.round((cam.x-.5)*140)+'px')
+      const shift=Math.round((cam.x-.5)*140)
+      if(lastShift!==shift)backdrop?.style.setProperty('--shift',shift+'px')
+      lastShift=shift
     }
     positionSpeech()
-    const zoomEl = $('.zoomValue')
-    if (zoomEl) {
-      zoomEl.textContent = new Intl.NumberFormat(state.lang, {
-        style: 'percent',
-        maximumFractionDigits: 0,
-      }).format(cam.zoom)
+    if(zoomEl&&lastZoom!==cam.zoom){
+      zoomEl.textContent=percent.format(cam.zoom)
+      lastZoom=cam.zoom
     }
   }
   function zoom(z, cx, cy) {

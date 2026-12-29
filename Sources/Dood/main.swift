@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 final class PetPanel: NSPanel {
   var reopen: (() -> Void)?
   var react: (() -> Void)?
+  var context: (() -> NSMenu?)?
   private var start: NSPoint?
   private var origin = NSPoint.zero
   private var moved = false
@@ -25,7 +26,8 @@ final class PetPanel: NSPanel {
         if event.clickCount > 1 { reopen?() } else { react?() }
       }
       start = nil
-    case .rightMouseDown: orderOut(nil)
+    case .rightMouseDown:
+      context?()?.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     default: super.sendEvent(event)
     }
   }
@@ -961,6 +963,22 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       "window.onWatcherFired?.(val)", arguments: ["val": str], in: nil, in: .page)
   }
 
+  @objc private func talkToPet() {
+    edge.dismissMenuBar()
+    pet?.react?()
+  }
+
+  private func petMenu() -> NSMenu? {
+    guard let dict = locales[locale] else { return nil }
+    let menu = NSMenu()
+    for (key, selector) in [("petTalk", #selector(talkToPet)), ("open", #selector(present)),
+      ("petHide", #selector(togglePet))] {
+      if key == "petHide" { menu.addItem(.separator()) }
+      menu.addItem(withTitle: dict[key]!, action: selector, keyEquivalent: "").target = self
+    }
+    return menu
+  }
+
   @objc func togglePet() {
     guard !edge.chatOnly else { return }
     if let pet {
@@ -976,6 +994,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       panel.level = .floating
       panel.hidesOnDeactivate = false
       panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+      panel.context = { [weak self] in self?.petMenu() }
       panel.reopen = { [weak self] in
         self?.edge.dismissMenuBar()
         self?.present()

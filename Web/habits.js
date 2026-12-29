@@ -61,20 +61,30 @@ function trot(p, x, y, done) {
   p.base = null
   clearTimeout(p.timer)
   if (!staged.includes(p)) return
+  if(p.motion){
+    const progress=p.motion.effect.getComputedTiming().progress??0
+    if(p.goal){p.x+=(p.goal.x-p.x)*progress;p.y+=(p.goal.y-p.y)*progress}
+    p.motion.onfinish=null
+    p.motion.cancel()
+    position(p)
+  }
   const dx = (x - p.x) * 3000,
     dy = (y - p.y) * 560
   if (Math.abs(dx) > 4) p.el.classList.toggle('faceRight', dx > 0)
   p.el.classList.add('trotting')
-  const speeds = { 17: 0.1, 19: 0.29, 20: 0.15, 21: 0.27 }
-  const speed = (speeds[p.kind] || 0.244)*(daily.trait(p.item)==="sprint"?1.34:1)
-  p.goal = { x, y }
-  p.motion = p.el.animate(
-    groundFrames(p, dx, dy, y),
-    {
-      duration: state.reduce ? 75 : clamp(Math.hypot(dx, dy) / speed, 400, 3600),
-      easing: 'ease-in-out',
-    },
-  )
+  const temperament=daily.trait(p.item)
+  const speed=({15:.205,16:.28,17:.10,19:.30,20:.14,21:.26,62:.125,72:.29,74:.16,78:.17}[p.kind]||.236)*
+    ({sprint:1.28,doze:.79,shy:.9}[temperament]||1)
+  const gait=[20,21,64,75,76].includes(p.kind)?'hover':[17,58,78].includes(p.kind)?'glide':[15,19,62,74,77].includes(p.kind)?'stalk':'bound'
+  const distance=Math.hypot(dx,dy)
+  const duration=state.reduce?75:clamp(distance/speed,330,4900)
+  const pace={hover:850,glide:660,stalk:510,bound:390}[gait]
+  const beats=Math.max(1,Math.round(duration/pace*(temperament==='sprint'?1.26:1)))
+  p.el.dataset.gait=gait
+  p.el.style.setProperty('--beat',duration/beats+'ms')
+  p.el.style.setProperty('--step',clamp(Math.abs(dx)/beats*.14,2,14)+'px')
+  p.goal={x,y}
+  p.motion=p.el.animate(groundFrames(p,dx,dy,y),{duration,easing:'cubic-bezier(.22,.14,.76,.9)'})
   p.motion.onfinish = () => {
     p.x = x
     p.y = y
@@ -347,7 +357,7 @@ function throwBall(a, p) {
   })
 }
 function followActor(a) {
-  if (a?.social || !lens?.follow || !visible || !daily.enabled() || !a || a.bot !== current() || !a.motion || a.guest) return
+  if (state.reduce || a?.social || !lens?.follow || !visible || !daily.enabled() || !a || a.bot !== current() || !a.motion || a.guest) return
   cancelAnimationFrame(trackingFrame)
   const animation = a.motion
   const tick = () => {

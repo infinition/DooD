@@ -1508,5 +1508,7 @@
   "worldSounds": "Interaction sounds",
   "worldVolume": "Volume",
   "soundHint": "Only in foreground pods and the Doodarium.",
-  "soundError": "Music playback unavailable."
+  "soundError": "Music playback unavailable.",
+  "petTalk": "Talk to this Dood",
+  "petHide": "Hide desktop Dood"
 }

@@ -84,7 +84,7 @@ function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '') {
   const path = (d, f = 'none', stroke = ink, w = 4) =>
     `<path d="${d}" fill="${f}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
   const eyes = (x, y) =>
-    [x, 160 - x].map((i) => b(i, y, 15, '#fff') + b(i - 2, y, 7, ink) + b(i + 1, y - 3, 2, 'white')).join('')
+    '<g class="petEyes">'+[x, 160 - x].map((i) => b(i, y, 15, '#fff') + b(i - 2, y, 7, ink) + b(i + 1, y - 3, 2, 'white')).join('')+'</g>'
   if (k === 70)
     return (
       path('M39 143V15H92V33', 'none', '#694654', 12) +
@@ -110,7 +110,7 @@ function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '') {
       b(80, 96, 13, '#ed924c') +
       path('M76 83v25M85 83v25')
     )
-  const paws = r(41, 129, 33, 17, c, 12) + r(86, 129, 33, 17, c, 12)
+  const paws = `<g class="paw fore">${r(41, 129, 33, 17, c, 12)}</g><g class="paw hind">${r(86, 129, 33, 17, c, 12)}</g>`
   const marks =
     pattern === 1
       ? b(55, 74, 22, '#17172d55')

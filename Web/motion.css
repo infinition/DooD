@@ -59,16 +59,16 @@
 @keyframes footStep {
   0%,
   100% {
-    transform: translateX(calc(10px * var(--dir))) rotate(-5deg);
+    transform: translateX(calc(var(--stride,10px) * var(--dir) * var(--mirror,1))) rotate(-5deg);
   }
   48% {
-    transform: translateX(calc(-10px * var(--dir))) rotate(7deg);
+    transform: translateX(calc(-1 * var(--stride,10px) * var(--dir) * var(--mirror,1))) rotate(7deg);
   }
   70% {
-    transform: translateY(-8px) rotate(12deg);
+    transform: translateY(calc(-1 * var(--liftFoot,8px))) rotate(12deg);
   }
   91% {
-    transform: translate(calc(9px * var(--dir)), -4px) rotate(-7deg);
+    transform: translate(calc(var(--stride,10px) * .9 * var(--dir) * var(--mirror,1)), -4px) rotate(-7deg);
   }
 }
 @keyframes armStep {
@@ -261,9 +261,8 @@ dialog.objectChoice,
     translate: 0 32px;
   }
 }
-body.lowPower .scenery *,
-body.lowPower .hall *,
-body.lowPower .critter * {
+body.lowPower :is(.env-motes,.env-steam,.env-spin,.env-swaySlow),
+body.lowPower.widgetMode :is(.scenery,.hall,.critter) * {
   animation-play-state: paused !important;
 }
 .miniSky {
@@ -489,3 +488,46 @@ body.lowPower .critter * {
  to {opacity:0;translate:-7px 20px}
 }
 .reduced .planetArt *, .reduced .edgeMail {animation:none!important}
+
+/* The right shoe sits inside a reflected rig. Reverse its local stride. */
+.actor.walking [data-rig="rightLeg"] .foot {--mirror:-1}
+.object.critter.trotting[data-gait] > svg {animation:petBound var(--beat) linear infinite}
+.object.critter.trotting[data-gait=stalk] > svg {animation-name:petStalk}
+.object.critter.trotting[data-gait=hover] > svg {animation:floatMove var(--beat) ease-in-out infinite alternate}
+.object.critter.trotting[data-gait=glide] > svg {animation:slugGlide var(--beat) ease-in-out infinite}
+.trotting:is([data-gait=stalk],[data-gait=bound]) .paw {transform-box:fill-box;transform-origin:center;animation:pawStep var(--beat) linear infinite}
+.trotting:is([data-gait=stalk],[data-gait=bound]) .paw.hind {animation-delay:calc(-.5 * var(--beat))}
+.trotting:is([data-gait=stalk],[data-gait=bound]) .petHead {animation:petNod var(--beat) ease-in-out infinite;transform-origin:80px 96px}
+.trotting .earTips {transform-origin:80px 56px;animation:earLag var(--beat) ease-in-out infinite}
+.trotting .wag {animation-duration:var(--beat)}
+@keyframes pawStep{
+  0%,100%{transform:translateX(calc(-1 * var(--step))) rotate(-6deg)}
+  50%{transform:translateX(var(--step)) rotate(7deg)}
+  74%{transform:translateY(-10px) rotate(12deg)}
+  92%{transform:translate(calc(-.92 * var(--step)),-4px)}
+}
+@keyframes petBound{
+  0%,100%{transform:scaleX(var(--dir,1)) scale(1.03,.96)}
+  29%{transform:scaleX(var(--dir,1)) translateY(-4%) rotate(2deg)}
+  56%{transform:scaleX(var(--dir,1)) translateY(-7%) rotate(-1deg)}
+  82%{transform:scaleX(var(--dir,1)) translateY(-2%) rotate(-3deg)}
+}
+@keyframes petStalk{
+  0%,50%,100%{transform:scaleX(var(--dir,1)) scaleY(.985)}
+  25%{transform:scaleX(var(--dir,1)) translateY(-2.2%) rotate(1deg)}
+  75%{transform:scaleX(var(--dir,1)) translateY(-2.2%) rotate(-1deg)}
+}
+@keyframes petNod{0%,100%{transform:rotate(-3deg)}52%{transform:translateY(3px) rotate(2deg)}}
+@keyframes earLag{20%{transform:rotate(5deg)}80%{transform:rotate(-3deg)}}
+@media(prefers-reduced-motion:reduce){
+ :is(.hall,.scenery,.trotting,.walking) *{animation:none!important}
+}
+
+/* Settle the whole pose, but breathe through the shell only. */
+.asleep .torso{animation:none!important;transform:translateY(7px) rotate(2deg)}
+.asleep .bodyShell{transform-origin:100px 169px;transform:scale(1.01,.966);animation:restBreath 4.9s ease-in-out infinite}
+.asleep :is(.wings,.hat,.arm,.hair){animation:none!important}
+.asleep .legs{transform:translateY(1px)}
+.asleep .snooze{stroke-linecap:round}
+@keyframes restBreath{0%,100%{transform:scale(1.015,.955)}48%{transform:scale(1,.984)}}
+@media(prefers-reduced-motion:reduce){.asleep .bodyShell{animation:none}}
