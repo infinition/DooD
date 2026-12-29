@@ -1482,5 +1482,10 @@
   "meetKeep": "Keep a copy on this Mac",
   "meetEmpty": "No meetings saved on this Mac.",
   "meetRead": "Choose a meeting to read it without starting a call.",
-  "meetRemove": "Confirm deletion"
+  "meetRemove": "Confirm deletion",
+  "favorites": "Favorites",
+  "pinChat": "Pin this Dood",
+  "unpinChat": "Unpin this Dood",
+  "pinLimit": "Three favorites already. Unpin one to add another.",
+  "edgeSlots": "Doods visible before scrolling"
 }

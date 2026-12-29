@@ -83,7 +83,8 @@ final class EdgeController {
       edgeIds = allIds.filter { enabledSet.contains($0) }
     }
     notices.update(edgeIds, all: allIds)
-    count = edgeIds.count
+    let slots = max(1, min(8, settings?["edgeSlots"] as? Int ?? 6))
+    count = min(slots, edgeIds.count)
     if let preview, !edgeIds.contains(preview) { self.preview = nil }
     let rawSelected = settings?["selected"] as? Int ?? 0
     selected = max(0, min(rawSelected, max(0, allIds.count - 1)))

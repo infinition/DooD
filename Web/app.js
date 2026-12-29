@@ -37,6 +37,7 @@ const icons = {
   home: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M3 15q6 -6 18 0M12 12V8Q9 3 6 6q0 4 6 3M12 10q2 -6 6 -4q-1 5 -6 4',
   pods: 'M3 10l9 -7 9 7v10H3ZM9 20v-7h6v7',
   forge: 'M8 3h8m-6 0v7l-6 9q-1 2 2 2h12q3 0 2 -2l-6 -9V3M7 15h10',
+  pin: 'M8 3h8l-1 7 4 4v1H5v-1l4-4zM12 15v7',
   meet: 'M3 6h12v12H3ZM15 10l6 -3v10l-6 -3',
   settings: 'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4',
   float: 'M13 4h7v7m0 -7L9 15M9 5H4v15h15v-5',
@@ -311,6 +312,7 @@ window.boot = (args) => {
   state.leftEdge ??= false
   state.eyesOnly ??= false
   state.edgeRecent ??= true
+  state.edgeSlots = clamp(Math.round(Number(state.edgeSlots)||6),1,8)
   state.maxBots ??= 12
   state.quietHours ??= false
   state.presence ??= 'balanced'
@@ -689,6 +691,7 @@ function popup() {
   ${
     bridge && !state.chatOnly && state.edge
       ? `<div class="edgePicker">
+   <label>${t('edgeSlots')}<select id="edgeSlots">${[1,2,3,4,5,6,7,8].map(n=>`<option ${n===state.edgeSlots?'selected':''}>${n}</option>`).join('')}</select></label>
    <span class="capLabel">${t('edgeRosterLabel')} (${edgeRoster().length}/${state.bots.length})</span>
    <div class="chipGroup">${state.bots
      .map((b) =>
@@ -1021,6 +1024,7 @@ function render() {
       save()
       render()
     }
+  if ($('#edgeSlots')) $('#edgeSlots').onchange=e=>{state.edgeSlots=+e.target.value;save()}
   if ($('#maxBots'))
     $('#maxBots').onchange = (e) => {
       state.maxBots = clamp(Number(e.target.value) || 12, 4, 24)
@@ -1447,6 +1451,7 @@ function action(key) {
     const key = arg || threadId()
     const th = (state.threads[key] ??= { id: newID(), lines: [] })
     th.archived = !th.archived
+    if(th.archived)state.favorites=favoriteIds().filter(id=>id!==key)
     save()
     toast(t(th.archived ? 'threadArchived' : 'threadRestored'))
     render()
@@ -1456,6 +1461,7 @@ function action(key) {
     const key = arg || threadId()
     if (state.social?.key === key) delete state.social
     delete state.threads[key]
+    state.favorites=favoriteIds().filter(id=>id!==key)
     if (threadId() === key && key.includes('_')) {
       recipients = [state.bots[0].id]
     }
@@ -2050,7 +2056,8 @@ window.showPeek = (firstX, firstY, senders = edgeSenders) => {
   document.documentElement.lang = state.lang
   document.body.className = 'peekMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
   const roster = edgeRoster()
-  const scrollable = roster.length > 6
+  const slots = state.edgeSlots || 6
+  const scrollable = roster.length > slots
   app.innerHTML = `<div class="heads${scrollable ? ' scrollable' : ''}">${roster
     .map((bot) => {
       const realIdx = state.bots.indexOf(bot)
@@ -2063,6 +2070,7 @@ window.showPeek = (firstX, firstY, senders = edgeSenders) => {
     })
     .join('')}</div>
  ${btn('expand:-1', `<span class="caption"><strong>${esc(t('home'))}</strong></span><span class="orbWrap">${doodariumHandleArt()}</span>`, 'home', 'pull')}`
+  $('.heads').style.setProperty('--slots',slots)
   const heads = document.querySelectorAll('.head')
   heads.forEach((head, i) => {
     head.dataset.botId = roster[i].id

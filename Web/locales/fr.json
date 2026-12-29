@@ -1482,5 +1482,10 @@
   "meetKeep": "Garder une copie sur ce Mac",
   "meetEmpty": "Aucune réunion enregistrée sur ce Mac.",
   "meetRead": "Choisis une réunion pour la relire sans lancer d’appel.",
-  "meetRemove": "Confirmer la suppression"
+  "meetRemove": "Confirmer la suppression",
+  "favorites": "Favoris",
+  "pinChat": "Épingler ce Dood",
+  "unpinChat": "Détacher ce Dood",
+  "pinLimit": "Tu as déjà trois favoris. Détache un Dood pour en épingler un autre.",
+  "edgeSlots": "Doods visibles avant défilement"
 }

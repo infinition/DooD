@@ -108,7 +108,10 @@ function compactName(ids) {
     .filter(Boolean)
     .join(', ')
 }
-function botRow(ids, action, idx) {
+function favoriteIds(){
+  return [...new Set(state.favorites||[])].filter(id=>byID(id)&&!state.threads[id]?.archived).slice(0,3)
+}
+function botRow(ids, action, idx, pinned=false) {
   const key = ids.slice().sort().join('_')
   const selected = key === threadId()
   const archived = !!state.threads[key]?.archived
@@ -117,12 +120,13 @@ function botRow(ids, action, idx) {
     .slice(0, 2)
     .map((id) => thumbnail(byID(id)))
     .join('')
-  const rowOps = `<span class="rowHoverOps">${btn('archiveThread:' + key, icon('archive'), archived ? 'unarchiveThread' : 'archiveThread', 'rowMiniBtn')}${btn('deleteThread:' + key, icon('erase'), 'deleteThread', 'rowMiniBtn danger')}</span>`
+  const pin = idx==null||archived?'':btn('pinChat:'+idx,icon('pin'),pinned?'unpinChat':'pinChat','rowMiniBtn pinChat')
+  const rowOps = pinned?pin:`<span class="rowHoverOps">${pin}${btn('archiveThread:' + key, icon('archive'), archived ? 'unarchiveThread' : 'archiveThread', 'rowMiniBtn')}${btn('deleteThread:' + key, icon('erase'), 'deleteThread', 'rowMiniBtn danger')}</span>`
   const toggle =
     idx == null
       ? ''
       : btn('recipient:' + idx, icon(recipients.includes(ids[0]) ? 'save' : 'add'), 'addToChat', 'include')
-  return `<div class="personRow ${selected ? 'chosen' : ''}">
+  return `<div class="personRow ${pinned?'pinned':''} ${selected ? 'chosen' : ''}">
  ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}</span><span class="personCopy">${esc(names)}<small data-preview="${key}"></small></span>`, 'openChat', 'person')}
  ${rowOps}${toggle}</div>`
 }
@@ -135,8 +139,10 @@ function renderPeopleStripHTML() {
   const archivedCount = allRows.filter((r) => state.threads[r.key]?.archived).length
   if (!archivedCount && showArchived) showArchived = false
   const visibleRows = allRows.filter((r) => Boolean(state.threads[r.key]?.archived) === showArchived)
+  const pins=showArchived?[]:favoriteIds()
+  const top=pins.length?`<div class="favorites" aria-label="${t('favorites')}">${pins.map(id=>{const i=state.bots.indexOf(byID(id));return botRow([id],'solo:'+i,i,true)}).join('')}</div>`:''
   const html = visibleRows.length
-    ? visibleRows.map((r) => botRow(r.ids, r.action, r.idx)).join('')
+    ? top+visibleRows.filter(r=>!pins.includes(r.key)).map((r) => botRow(r.ids, r.action, r.idx)).join('')
     : `<small class="emptyListNote">${t(showArchived ? 'noArchivedChats' : 'noActiveChats')}</small>`
   return { html, archivedCount }
 }
@@ -679,7 +685,11 @@ function refreshInbox() {
   const strip = $('.peopleStrip')
   if (strip) {
     const prevScroll = strip.scrollTop
-    strip.innerHTML = renderPeopleStripHTML().html
+    const markup=renderPeopleStripHTML().html
+    if(strip._rows!==markup){
+      strip.innerHTML=markup
+      strip._rows=markup
+    }
     strip.scrollTop = prevScroll
   }
   refreshPortraits()
@@ -777,6 +787,16 @@ function deliver() {
 }
 function inboxAction(k, v) {
   switch (k) {
+    case 'pinChat': {
+      const id=state.bots[+v]?.id
+      const pins=favoriteIds()
+      if(!id)return true
+      if(pins.includes(id))state.favorites=pins.filter(key=>key!==id)
+      else if(pins.length>=3){toast(t('pinLimit'));return true}
+      else state.favorites=[...pins,id]
+      save()
+      break
+    }
     case 'solo':
       recipients = [state.bots[+v].id]
       state.selected = +v
