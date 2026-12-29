@@ -72,6 +72,7 @@ enum ToolRunner {
     case "run_shell":
       let command = (args["command"] as? String ?? "").trimmingCharacters(
         in: .whitespacesAndNewlines)
+      if RepositoryAPI.blockedShell(command) { return ["ok":false,"error":"githubNativeOnly"] }
       let rawCwd = args["cwd"] as? String
       let cwd =
         (rawCwd?.isEmpty == false)

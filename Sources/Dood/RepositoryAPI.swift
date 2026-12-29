@@ -9,9 +9,19 @@ struct RepositoryAPI {
   let method: String
   let fields: [String:String]
   let query: String
-  static let actions = ["list", "view", "pull", "comments", "issue", "comment", "update", "open_pr", "merge"]
+  static let actions = ["identity", "repository", "list", "view", "pull", "comments", "issue", "comment", "update", "open_pr", "merge"]
 
   init?(_ args: [String:Any]) {
+    if args["action"] as? String == "identity" {
+      repo = ""
+      action = "identity"
+      path = "user"
+      method = "GET"
+      fields = [:]
+      query = "{login}"
+      number = 0
+      return
+    }
     guard let repo = args["repo"] as? String,
       repo.range(of: #"^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9_.-]{1,100}\z"#, options:.regularExpression) != nil,
       ![".",".."].contains(String(repo.split(separator:"/").last ?? "")),
@@ -19,7 +29,7 @@ struct RepositoryAPI {
     self.repo = repo
     self.action = action
     number = args["number"] as? Int ?? 0
-    if !["list","issue","open_pr"].contains(action) && number <= 0 { return nil }
+    if !["repository","list","issue","open_pr"].contains(action) && number <= 0 { return nil }
     let root = "repos/\(repo)"
     let issue = "\(root)/issues/\(number)"
     let pull = "\(root)/pulls/\(number)"
@@ -27,6 +37,10 @@ struct RepositoryAPI {
     let summary = "{number,title,state,updated_at,comments,html_url,pr:(.pull_request != null)}"
     var filter = "{number,html_url,state}"
     switch action {
+    case "repository":
+      method = "GET"
+      path = root
+      filter = "{full_name,private,default_branch,open_issues_count,read:.permissions.pull,write:.permissions.push}"
     case "list":
       method = "GET"
       path = "\(root)/issues?state=all&sort=updated&direction=desc&per_page=30"
@@ -75,7 +89,7 @@ struct RepositoryAPI {
       process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
       process.environment = ["HOME":NSHomeDirectory(),"PATH":"/usr/bin:/bin","GH_PROMPT_DISABLED":"1",
         "GH_NO_UPDATE_NOTIFIER":"1","GH_HOST":"github.com","GH_PAGER":"cat"]
-      process.arguments = ["api","--hostname","github.com","--method",method,path,"--jq",query] +
+      process.arguments = ["api","--include","--hostname","github.com","--method",method,path,"--jq",query] +
         (fields.isEmpty ? [] : ["--input","-"])
       let output = Pipe()
       let input = Pipe()
@@ -93,16 +107,49 @@ struct RepositoryAPI {
         }
         let bytes = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard process.terminationStatus == 0, bytes.count <= 512000,
-          let value = try? JSONSerialization.jsonObject(with:bytes) else {
-          return ["ok":false,"error":"githubUnavailable"]
-        }
-        if action == "merge", (value as? [String:Any])?["merged"] as? Bool != true {
-          return ["ok":false,"error":"githubUnavailable"]
-        }
-        return ["ok":true,"data":value]
+        return Self.response(bytes, success:process.terminationStatus == 0, merge:action == "merge")
       } catch { return ["ok":false,"error":"githubUnavailable"] }
     }.value
+  }
+
+  // Discard response headers and error bodies. Neither belongs in a model request.
+  static func response(_ bytes:Data, success:Bool, merge:Bool = false) -> [String:Any] {
+    guard bytes.count <= 524288, let end = bytes.range(of:Data("\r\n\r\n".utf8)) ?? bytes.range(of:Data("\n\n".utf8)),
+      let code = String(decoding:bytes[..<end.lowerBound].prefix(80),as:UTF8.self).split(separator:" ").dropFirst().first,
+      let status = Int(code) else { return ["ok":false,"error":"githubUnavailable"] }
+    guard success, (200...299).contains(status),
+      let value = try? JSONSerialization.jsonObject(with:bytes[end.upperBound...]) else {
+      let reason = [401:"githubAuth",403:"githubForbidden",404:"githubNotFound",409:"githubChanged",
+                    422:"githubInvalid",429:"githubLimit"][status] ?? "githubUnavailable"
+      return ["ok":false,"error":reason,"status":status]
+    }
+    if merge, (value as? [String:Any])?["merged"] as? Bool != true {
+      return ["ok":false,"error":"githubChanged"]
+    }
+    return ["ok":true,"data":value]
+  }
+
+  func read() async -> [String:Any] {
+    guard method == "GET" else { return ["ok":false,"error":"toolScopeDenied"] }
+    var result = await fetch()
+    guard result["status"] as? Int == 404, !repo.isEmpty,
+      let identity = RepositoryAPI(["action":"identity"]),
+      let who = await identity.fetch()["data"] as? [String:Any],
+      let login = who["login"] as? String else { return result }
+    result["authenticatedAs"] = login
+    let parts = repo.split(separator:"/")
+    guard parts.count == 2, parts[0].lowercased() != login.lowercased(),
+      let candidate = RepositoryAPI(["action":"repository","repo":"\(login)/\(parts[1])"]),
+      let metadata = await candidate.fetch()["data"] as? [String:Any],
+      let verified = metadata["full_name"] as? String else { return result }
+    result["verifiedAlternative"] = verified
+    result["alternativePrivate"] = metadata["private"]
+    return result
+  }
+
+  static func blockedShell(_ command:String) -> Bool {
+    let pattern = #"(?i)(?:^|[\s;/|&()`])gh\s+(?:auth|api|issue|pr|repo|search)\b|--insecure-storage|\.config/gh/hosts\.yml|git\s+credential\s+fill|security\s+find-(?:generic|internet)-password\b"#
+    return command.range(of:pattern,options:.regularExpression) != nil
   }
 
   static func list(_ repo: String) async -> [[String:Any]]? {
@@ -123,7 +170,7 @@ struct RepositoryAPI {
   func perform(botID:String, botName:String, locale: [String:String], access: () -> String) async -> [String:Any] {
     let denied: [String:Any] = ["ok":false,"error":"toolScopeDenied"]
     guard ["read","write"].contains(access()) else { return denied }
-    if method == "GET" { return await fetch() }
+    if method == "GET" { return await read() }
     guard access() == "write" else { return denied }
     var branch = ""
     if action == "merge" {

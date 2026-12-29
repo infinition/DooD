@@ -1044,7 +1044,7 @@ function openWatchForm(id) {
     word.hidden=!word.required
   }
   form.onchange()
-  form.onsubmit=e=>{
+  form.onsubmit=async e=>{
     e.preventDefault()
     if(!label.value.trim()||!target.value.trim()||(word.required&&!word.value.trim())||
       (kind.value==='url'&&!/^https?:\/\//i.test(target.value))||
@@ -1055,6 +1055,22 @@ function openWatchForm(id) {
     }
     const spec={id:w.id||newID(),name:label.value.trim(),botId:owner.value,kind:kind.value,target:target.value.trim(),
       keyword:word.hidden?'':word.value.trim(),rule:rule.value,intervalMinutes:Number(mins.value),active:w.active!==false,created:Date.now(),lastSummary:'',lastCheck:null}
+    if(spec.kind==='github' && spec.active){
+      const status=form.querySelector('small'), submit=form.querySelector('button')
+      if(submit.disabled)return
+      submit.disabled=true
+      status.textContent=t('gh_repository')
+      const check=await callNativeTool('github',{action:'repository',repo:spec.target},'',spec.botId)
+      submit.disabled=false
+      if(!dialog.open || target.value.trim()!==spec.target || kind.value!==spec.kind || owner.value!==spec.botId)return
+      if(!check?.ok){
+        status.textContent=check?.verifiedAlternative
+          ? t('ghAlternative').replace('{repo}',check.verifiedAlternative).replace('{login}',check.authenticatedAs)
+          : t(check?.error||'githubUnavailable')
+        if(check?.verifiedAlternative)target.value=check.verifiedAlternative
+        return
+      }
+    }
     if(w.id)Object.assign(w,spec)
     else state.watchers.push(spec)
     save()

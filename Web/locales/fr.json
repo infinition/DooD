@@ -1576,5 +1576,14 @@
   "commandExit": "Code de sortie {n}",
   "terminalRunning": "En cours…",
   "terminalInput": "Envoyer",
-  "olderMessages": "Messages précédents"
+  "olderMessages": "Messages précédents",
+  "gh_identity": "Vérifier le compte GitHub",
+  "gh_repository": "Vérifier le dépôt",
+  "ghAlternative": "GitHub a reconnu le compte {login}. Dépôt trouvé sous le nom {repo}.",
+  "githubNotFound": "GitHub ne trouve pas cette ressource. Vérifie le nom, le numéro et les droits. Un 404 ne prouve pas une déconnexion.",
+  "githubAuth": "GitHub a refusé la connexion. Vérifie ta session GitHub CLI dans le Terminal du Mac.",
+  "githubForbidden": "Accès refusé par GitHub. Vérifie les droits ou les limites du compte.",
+  "githubLimit": "Limite de requêtes GitHub atteinte. Réessaie plus tard.",
+  "githubInvalid": "GitHub a refusé les paramètres. Vérifie la branche, le numéro et les champs.",
+  "githubNativeOnly": "Utilise le connecteur GitHub natif de Dood. Le terminal isolé ne permet pas de vérifier sa session. Conserve les identifiants dans le trousseau."
 }

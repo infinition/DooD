@@ -1576,5 +1576,14 @@
   "commandExit": "Exit code {n}",
   "terminalRunning": "Running…",
   "terminalInput": "Send",
-  "olderMessages": "Earlier messages"
+  "olderMessages": "Earlier messages",
+  "gh_identity": "Check GitHub account",
+  "gh_repository": "Check repository",
+  "ghAlternative": "GitHub recognized the account {login}. Repository found under {repo}.",
+  "githubNotFound": "Resource not found. Check name, number and permissions. A 404 does not establish an authentication failure.",
+  "githubAuth": "GitHub rejected authentication. Check the GitHub CLI session in macOS Terminal.",
+  "githubForbidden": "GitHub denied access. Check permissions and rate limits.",
+  "githubLimit": "GitHub rate limit reached. Try later.",
+  "githubInvalid": "GitHub rejected the request. Check the branch, number and fields.",
+  "githubNativeOnly": "Use Dood’s native GitHub connector. The sandboxed shell cannot check its session. Keep credentials in the keychain."
 }

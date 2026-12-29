@@ -2,6 +2,19 @@ import XCTest
 @testable import Dood
 
 final class RepositoryTests: XCTestCase {
+  func testDiagnosisAndShellRouting() {
+    for command in ["gh auth status", "/opt/homebrew/bin/gh api repos/team/name", "cat ~/.config/gh/hosts.yml"] {
+      XCTAssertTrue(RepositoryAPI.blockedShell(command))
+    }
+    XCTAssertFalse(RepositoryAPI.blockedShell("git log --oneline"))
+    XCTAssertEqual(RepositoryAPI(["action":"identity"])?.path,"user")
+    let body = Data("HTTP/2.0 404 Not Found\r\nX-Private: fixture\r\n\r\n{}".utf8)
+    let reply = RepositoryAPI.response(body, success:false)
+    XCTAssertEqual(reply["error"] as? String,"githubNotFound")
+    XCTAssertFalse(String(describing:reply).contains("fixture"))
+    XCTAssertEqual(RepositoryAPI.response(Data("HTTP/2.0 401 Unauthorized\n\n{}".utf8),success:false)["error"] as? String,"githubAuth")
+  }
+
   func testFixedPathsAndWriteScopes() throws {
     for name in ["a/b?secret", "../test", "a/..", "a/b/c", "-a/b", "a/b\n", "a/b#frag"] {
       XCTAssertNil(RepositoryAPI(["repo":name,"action":"list"]))

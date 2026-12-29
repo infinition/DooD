@@ -38,7 +38,7 @@ final class ChatTerminal {
         "id":id,"output":String(decoding:data,as:UTF8.self),"status":status,"clipped":clipped
       ],in:nil,in:.page)
     }
-    guard running == nil, !text.isEmpty, text.utf8.count <= 32768, !text.contains("\0"),
+    guard !text.contains("--insecure-storage"), running == nil, !text.isEmpty, text.utf8.count <= 32768, !text.contains("\0"),
       let bot, let cwd = bot["workspace"] as? String, cwd == command["workspace"],
       let access = ToolAccess(name:"run_shell",args:["command":text],bot:bot),
       let root = access.workspace,

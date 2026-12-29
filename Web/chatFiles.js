@@ -59,7 +59,7 @@ function renderFiles() {
 
 let activeTerminal = null
 function codeActions(lang, code) {
-  if (!bridge) return ''
+  if (!bridge || code.includes('--insecure-storage')) return ''
   const html = /^html?$/i.test(lang) || (!lang && /^\s*<(?:!doctype html|html[ >])/i.test(code))
   const shell = /^(?:sh|shell|zsh|bash|console|terminal)$/i.test(lang)
   if (!html && !shell) return ''

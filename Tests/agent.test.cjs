@@ -1311,3 +1311,20 @@ test('attachments stay in the current turn and reactions belong to the triggerin
   assert.equal(thread.lines.at(-1).text,'Done')
   assert.doesNotMatch(JSON.stringify(thread),/attachment_fixture|testimage|react:/)
 })
+
+test('a follow-up about a repository uses the connector and keeps shell credentials private', async () => {
+  const calls = []
+  const { ctx, state, posted } = sandbox(req => {
+    calls.push(req)
+    if(calls.length===1)return {toolCalls:[{id:'one',name:'run_shell',arguments:JSON.stringify({command:'gh auth status'})}]}
+    return {text:'Done'}
+  })
+  state.threads.ooze.lines.push({from:'ooze',text:'gh api repos/team/project returned 404',at:10},{mine:true,text:'réessaie',at:20})
+  await ctx.runLiveConversation({kind:'conversation',members:['ooze'],text:'réessaie',created:20},'ooze')
+  assert.equal(calls[0].tools[0].function.name,'github')
+  assert(calls[0].tools.some(t=>t.function.name==='create_watcher'))
+  assert(!posted.some(e=>e.action==='runTool' && JSON.parse(e.value).name==='run_shell'))
+  assert.match(JSON.stringify(calls[1].messages),/githubNativeOnly/)
+  state.githubAccess='off'
+  assert(!ctx.allowedToolNames(state.bots[0]).includes('github'))
+})
