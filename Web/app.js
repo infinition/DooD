@@ -702,6 +702,7 @@ function popup() {
   </div>`
       : ''
   }
+  ${!isEdge&&!state.chatOnly?soundscape.controls():''}
   ${['auto', 'reduce', 'skyClock', 'traces', 'quietHours', ...(bridge ? ['edge', 'leftEdge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
@@ -1122,6 +1123,8 @@ function render() {
     cueActivity()
   }
   showVisit()
+  soundscape.wire(app)
+  soundscape.sync()
   reportReadThread()
 }
 function reportReadThread() {

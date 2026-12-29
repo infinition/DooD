@@ -1503,5 +1503,10 @@
   "skyRule": "Pip and Plo lift the sea. When both moons line up overhead, the houses rise too. The planner stays on real time.",
   "highTide": "High tide",
   "lowTide": "Low tide",
-  "midTide": "Half tide"
+  "midTide": "Half tide",
+  "worldMusic": "World music",
+  "worldSounds": "Interaction sounds",
+  "worldVolume": "Volume",
+  "soundHint": "Only in foreground pods and the Doodarium.",
+  "soundError": "Music playback unavailable."
 }

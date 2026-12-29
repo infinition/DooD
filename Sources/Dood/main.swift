@@ -166,6 +166,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     host.delegate = self
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
+    if host === window { config.mediaTypesRequiringUserActionForPlayback = [] }
     config.userContentController.add(self, name: "studio")
     let view = HabitatWebView(frame: host.contentView!.bounds, configuration: config)
     view.setValue(false, forKey: "drawsBackground")

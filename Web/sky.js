@@ -141,7 +141,9 @@ const nimboSky = (() => {
       const stamp = time(),
         s = sample(stamp),
         key = location()
+      const changed = stage.dataset.sky !== s.phase
       stage.dataset.sky = s.phase
+      if(changed && state.music)soundscape.sync()
       paint(stage, key, s, weather(key, stamp))
       const button = document.querySelector('.skyButton')
       if (button) {

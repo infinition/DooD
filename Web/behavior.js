@@ -367,7 +367,10 @@ const daily = (() => {
         const box = obj.el.getBoundingClientRect()
         if (!state.reduce) aim(a.pupils, box.x + box.width / 2, box.y + box.height * 0.52, 5)
         const k = obj.kind
-        if (manual && i === 0) rememberUse(a.bot, k)
+        if (manual && i === 0) {
+          rememberUse(a.bot,k)
+          if(typeof soundscape!=='undefined')soundscape.cue('bloom')
+        }
         gesture(a, carried !== null && (sit || k === 30) ? 'eat' : poseFor(k), side)
 
         if (k === 26)

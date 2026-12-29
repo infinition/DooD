@@ -47,6 +47,7 @@ function setAppActive(flag) {
   if (appActive === next) return
   appActive = next
   setSky()
+  soundscape.sync()
   document.body.classList.toggle('bgIdle', !appActive && !isWidget && !isPet)
   if (!appActive && !isWidget && !isPet) {
     drag?.abort()
@@ -71,6 +72,7 @@ function setLowPower(flag) {
   if (lowPowerMode === next) return
   lowPowerMode = next
   setSky()
+  soundscape.sync()
   document.body.classList.toggle('lowPower', lowPowerMode)
 }
 window.setAppActive = setAppActive
@@ -79,6 +81,7 @@ function setVisible(flag) {
   if (visible === flag) return
   visible = flag
   setSky()
+  soundscape.sync()
   if(!flag){drag?.abort();duets.clear()}
   creaturePause(!flag || (!appActive && !isWidget && !isPet))
   if (page === 'timeline') timelineVisibility(flag)
@@ -504,6 +507,7 @@ function addProp(stage, kind, x, y, item, owner = current()) {
   }
 }
 function activate(obj, direct = false) {
+  if(!direct)soundscape.cue()
   if (erase && obj.item) {
     if(obj.reserved)daily.cancel(obj.reserved)
     detachShelf(obj)
@@ -551,6 +555,7 @@ function addActor(stage, bot, x, y) {
   }
 }
 function touch(a) {
+  soundscape.cue()
   wake(a)
   if (!isPet) {
     state.selected = state.bots.indexOf(a.bot)

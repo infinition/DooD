@@ -142,3 +142,8 @@ header .brandLink:hover,header .returnHabitat:hover{opacity:1;background:#ffffff
 @media(max-width:600px){.mapTime{font-size:10px;left:3px;bottom:3px;background:#15151599;padding:2px}.hud .skyButton span{display:none}}
 @media(min-width:601px){.contextBox{right:163px}}
 @media(min-width:891px) and (max-width:945px){.contextBox button span{display:none}}
+
+.audioControls{display:grid;gap:12px;padding:14px 0;border-block:1px solid #ffffff17}
+.audioControls small{color:#aaa;font-size:12px;line-height:1.45}
+.audioControls input[type=checkbox]{width:17px;height:17px;min-height:0;accent-color:#cafa97}
+.audioControls input[type=range]{width:130px;max-width:60%;accent-color:#cafa97}

@@ -1503,5 +1503,10 @@
   "skyRule": "Pip et Plo soulèvent la mer. Quand les deux lunes s’alignent au zénith, les maisons montent aussi. Le planning garde l’heure réelle.",
   "highTide": "Marée haute",
   "lowTide": "Marée basse",
-  "midTide": "Mi-marée"
+  "midTide": "Mi-marée",
+  "worldMusic": "Musique des mondes",
+  "worldSounds": "Sons des interactions",
+  "worldVolume": "Volume",
+  "soundHint": "Dans les pods et le Doodarium, uniquement au premier plan.",
+  "soundError": "Lecture de la musique impossible."
 }
