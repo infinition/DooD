@@ -4,9 +4,9 @@
 
 ## Suivi des demandes
 
-### Version 0.3.3, build 11, 29 décembre 2026
+### Version 0.3.3, build 12, 29 décembre 2026
 
-**Fait dans les sources.** La compilation intermédiaire est en cours. Dernière version installée vérifiée 0.3.2.
+**Installée et relancée sur le Mac.** Profil, Doods et conversations comparés avant et après la relance. La signature locale et le DMG ont été vérifiés. Aucune publication distante.
 
 - [x] Ancrer les astres au zoom, réserver les places des sièges, lits et perchoirs dès le déplacement. Les compagnons jouent en duo selon l’espèce, l’heure, l’espace et leur état.
 - [x] Ouvrir un lieu sans réciter les anciens messages. Revenir du Pod au fil individuel ou de groupe avec le logo Dood.
@@ -18,10 +18,14 @@
 - [x] Arrondir la zone de saisie, masquer le modèle, remplacer le texte de la session temporaire par une icône. Joindre des documents ou images au tour en cours. Réactions aux messages.
 - [x] Compter les lignes ajoutées et supprimées sur les écritures et modifications. Ouvrir un terminal zsh depuis un bloc de commande et un aperçu HTML local isolé depuis un bloc ou un fichier.
 
+- [x] Accélérer les allers-retours entre les conversations, les Pods et le Doodarium. Sur 450 messages synthétiques, WebKit passe de 969 à 990 ms à 53 à 57 ms au retour au fil. Dans l’autre sens, les mesures passent de 124 à 129 ms à 25 à 42 ms. Afficher les entrées précédentes à la demande sans déplacer le message lu.
+- [x] Adapter le saut à la marge au-dessus de la tête, chapeau et antennes compris. Tester les deux bonds avec six personnages et six tailles, de 50 à 200 %.
+- [x] Vérifier le terminal zsh dans un dossier temporaire, l’isolation HTML, les compteurs d’édition, la lecture GitHub et la restitution des images au modèle simulé. 85 tests Node, 60 Swift et 7 Rust réussis. Parcours de 124 actions de scène dans WebKit.
+
 **En cours ou à vérifier**
 
-- [ ] Mesurer et accélérer les allers-retours entre les conversations, les Pods et le Doodarium.
-- [ ] Terminer les essais du terminal, de l’aperçu et du paquet Mac, vérifier les données après relance.
+- [ ] Tester les pièces jointes sur chaque fournisseur distant. Valider les limites des petits contextes et les images de documents difficiles à lire. Les tests locaux ne transmettent pas les fichiers de l’utilisateur aux fournisseurs.
+- [ ] Étendre si nécessaire la veille GitHub au suivi détaillé des revues et des commentaires au-delà des 30 dernières issues et PR mises à jour.
 - [ ] Essayer le geste de balayage sur plusieurs bureaux et écrans physiques avec différentes configurations du Dock.
 - [ ] Tester publication et fusion sur un dépôt de test avec autorisation. Aucune écriture GitHub pendant la validation locale.
 - [ ] Plus tard, concevoir la saisie micro et choisir entre note vocale et conversation directe.

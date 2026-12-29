@@ -66,6 +66,16 @@ In a private conversation, type `/nimbo` to hear a story without calling a model
 
 ![Local profile](docs/screenshots/profile.png)
 
+### Messages and the desktop companion
+
+Click the Dood logo in a Pod to return to the conversation. To place the desktop Dood on a window, release it just above an exposed top edge with room for its full height. Right-click for **Stay in place**, size or **Jump down**. After you switch Spaces, the Dood waits two seconds before catching up.
+
+In Messages, **+** attaches up to three files of 16 MB each. Attachments are for the current turn. Dood retains their names in the transcript. Each recipient's model may receive up to 12,000 extracted characters per file and supported image inputs. The temporary session button has a clock icon. In the Memory tab, **Instructions for all Doods** applies across conversations and missions, while shared memories are recalled selectively.
+
+Hover over a shell block and choose **Terminal** to review and run it in the sender's development workspace. This uses a separate zsh process with a two-minute limit. It can write to the project and access the network. HTML previews are local and static, with remote resources and JavaScript disabled.
+
+For GitHub, sign in with `gh auth login` in macOS Terminal. In **Activity > Watchers**, choose GitHub and enter `owner/repository`. The first write or merge prompts for confirmation, with a choice to trust this Dood on this repository for that category. Review or revoke trust in **Settings > Autonomy**. Read requests may send repository content to the selected model.
+
 ### Long conversations
 
 Dood keeps the thread on this Mac. Open **Memory > Thread memory** to inspect the rolling digest, exclude a message from recall or set the model window. Dood can recall relevant facts automatically, look up earlier conversations and save preferences in private. See [how context works](docs/runtime.md#long-conversations).
@@ -152,6 +162,16 @@ Ouvre **Mon profil** sous la liste des conversations. Choisis tes initiales, une
 Écris `/nimbo` dans une discussion privée pour demander une histoire sans appeler de modèle. Clique sur la pastille du récit pour retrouver le carnet illustré de ce Dood. Règle la fréquence ou choisis **Sur demande**.
 
 ![Carnet de Nimbo](docs/screenshots/nimbo.png)
+
+### Messages et compagnon de bureau
+
+Dans un Pod, clique sur le logo Dood pour revenir au fil. Pour poser le Dood du bureau sur une fenêtre, lâche-le juste au-dessus d’un bord dégagé, avec assez de place pour sa tête. Le clic droit propose **Rester sur place**, la taille et **Sauter au sol**. Après un changement de bureau macOS, il attend deux secondes avant de te rejoindre.
+
+Dans Messages, **+** joint jusqu’à trois fichiers de 16 Mo chacun au tour en cours. Le fil conserve leur nom. Chaque modèle destinataire peut recevoir jusqu’à 12 000 caractères extraits par fichier ainsi que les images compatibles. L’horloge ouvre une discussion temporaire. Dans Mémoire, **Consignes pour tous les Doods** s’applique aux conversations et missions. Les souvenirs partagés sont rappelés selon leur pertinence.
+
+Survole un bloc de commandes et choisis **Terminal** pour le relire et le lancer dans le dossier du Dood auteur. La commande tourne dans un processus zsh séparé pendant deux minutes au maximum. Elle peut écrire dans le projet et accéder au réseau. L’aperçu HTML est statique et local, sans ressources distantes ni JavaScript.
+
+Pour GitHub, connecte-toi avec `gh auth login` dans le Terminal du Mac. Dans **Activité > Veilles**, choisis GitHub et saisis `propriétaire/dépôt`. Au premier envoi ou à la première fusion, tu peux autoriser ce Dood pour ce dépôt et cette catégorie d’actions. Vérifie ou révoque les autorisations dans **Réglages > Autonomie**. Une lecture peut transmettre du contenu du dépôt au modèle choisi.
 
 ### Conversations longues
 

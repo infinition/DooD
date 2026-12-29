@@ -2,11 +2,11 @@
 
 ## English
 
-### Current implementation (0.3.2)
+### Current implementation (0.3.3)
 
 The native client keeps provider continuation fields only for the current tool loop. A mock transport exercises the streaming round trip and isolation. `mcp_resources` lists text sources on an allowed server and rechecks the exact URI in the same stdio session before reading. Binary payloads are ignored. The client never opens a resource URI directly.
 
-Dood 0.3.2 embeds an independent Rust state-machine engine (`engine/src/main.rs`, bundled as `dood-engine`) supervised on demand by `Sources/Dood/Engine.swift` over private stdin/stdout pipes. Credentials never cross into the Rust process.
+Dood 0.3.3 embeds an independent Rust state-machine engine (`engine/src/main.rs`, bundled as `dood-engine`) supervised on demand by `Sources/Dood/Engine.swift` over private stdin/stdout pipes. Credentials never cross into the Rust process.
 
 - **Agent loop**: `Web/inbox.js` routes conversations and scheduled missions to `runDoodTurn` in `Web/agent.js`. Each turn calls `dood-engine` for step limits, token/tool-call budgets, loop/repetition guards, history compaction, parallel read-only batching and SQLite execution journaling (`events.sqlite`, including interruption detection with `safeToResume` tracking).
 - **Providers & streaming**: `Sources/Dood/LLMClient.swift` and `Sources/Dood/ProviderAuth.swift` support local servers (Ollama, LM Studio, LAN endpoints), API keys (macOS Keychain) and OAuth. Each Dood can pick its own provider, model, tool packs, Soul fields and optional local MCP allowlist.
@@ -33,6 +33,12 @@ Dood builds its own SQLite FTS5 index and sentence vectors with macOS Natural La
 
 The native watcher compares local observations with stored fingerprints. Only transitions and timers produce automatic alerts. Neither checks nor notifications start a model request. The app must remain running.
 
+### Local measurements, build 12
+
+The last 18 messages, up to 48 entries including tool activity, render first. Scrolling up prepends earlier entries while preserving the visible row. This is a display limit only. In an isolated WKWebView with 450 synthetic messages, synchronous layout on returning to chat took 53 to 57 ms versus 969 to 990 ms before the change. The corresponding switches to a Pod or the shared room took 25 to 42 ms versus 124 to 129 ms. These are six samples per direction after optimization on one Mac, excluding model and network time.
+
+The GitHub watcher hashes the 30 most recently updated issues and pull requests, including closed items. It does not retrieve every review event. GitHub CLI runs with fixed endpoints, outside the agent shell. Dood can remember write and merge permissions independently for each Dood and repository. Merge checks compare the head SHA and supply it to GitHub. Repository rules still apply.
+
 <a id="verification"></a>
 ### Verification
 
@@ -45,17 +51,17 @@ scripts/build_app.sh --dmg
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-The suite passed **81 Node tests, 51 Swift tests and 7 Rust tests**. Set `DOOD_OLLAMA_MODEL` and optionally `DOOD_OLLAMA_PORT` to run the opt-in loopback test. It passed with `qwen3:4b-instruct` for tool calls, replies and cancellation. API keys, OAuth and long sleep cycles still need live verification.
+The suite passed **85 Node tests, 60 Swift tests and 7 Rust tests**. Set `DOOD_OLLAMA_MODEL` and optionally `DOOD_OLLAMA_PORT` to run the opt-in loopback test. It passed with `qwen3:4b-instruct` for tool calls, replies and cancellation. API keys, OAuth and long sleep cycles still need live verification.
 
 `DOOD_BENCH_DOCUMENTS=1 swift test -c release --filter DocumentTests.testTenThousandDocuments` measured 112.49 seconds to write and index 10,000 synthetic short files with vectors. Ten reference queries averaged 19.65 ms. This measures a short-text workload, with one passage per file. PDF parsing and OCR can take considerably longer.
 
 ## Français
 
-### Fonctionnement actuel (0.3.2)
+### Fonctionnement actuel (0.3.3)
 
 Les données de continuation restent en mémoire native pour la boucle en cours. Un transport de test vérifie la restitution et l’isolation des tours. `mcp_resources` liste les ressources d’un serveur autorisé et revalide chaque URI dans la session stdio avant lecture. Seul le texte associé à l’URI demandée est renvoyé. Le client ne résout jamais cette URI lui-même.
 
-Dood 0.3.2 embarque un moteur Rust autonome (`engine/src/main.rs`, compilé en `dood-engine`) supervisé à la demande par `Sources/Dood/Engine.swift` via des tubes privés stdin/stdout. Aucun identifiant ni secret ne transite vers le processus Rust.
+Dood 0.3.3 embarque un moteur Rust autonome (`engine/src/main.rs`, compilé en `dood-engine`) supervisé à la demande par `Sources/Dood/Engine.swift` via des tubes privés stdin/stdout. Aucun identifiant ni secret ne transite vers le processus Rust.
 
 - **Boucle agentique** : `Web/inbox.js` oriente les discussions et missions planifiées vers `runDoodTurn` dans `Web/agent.js`. Chaque tour passe par `dood-engine` pour les limites d’étapes, les budgets (jetons et appels d’outils), la détection de boucles, la compaction d’historique, le parallélisme des lectures et la journalisation SQLite (`events.sqlite`, avec détection des interruptions et indicateur `safeToResume`).
 - **Fournisseurs et diffusion** : `Sources/Dood/LLMClient.swift` et `Sources/Dood/ProviderAuth.swift` prennent en charge les serveurs locaux (Ollama, LM Studio, GPU réseau), les clés API (Trousseau macOS) et OAuth. Chaque Dood peut choisir son fournisseur, son modèle, ses packs d’outils, son profil et sa liste blanche MCP locale.
@@ -96,6 +102,12 @@ La recherche automatique détecte les questions documentaires par indices lexica
 
 Les veilles comparent les relevés aux empreintes dans `watch.json`. Les règles suivent les changements, apparitions, disparitions, pannes et rétablissements. Le premier relevé établit la référence. Les contrôles réseau lisent au plus les deux premiers Mio, les fichiers les deux derniers Mio et les dossiers les noms des enfants directs. L’intervalle minimum est de 30 secondes. Une vérification manuelle donne un état. Les alertes ne sollicitent aucun modèle. L’application doit rester lancée.
 
+### Mesures locales, build 12
+
+Le fil affiche d’abord les 18 derniers messages, dans la limite de 48 entrées avec les actions. Remonter ajoute les entrées précédentes sans déplacer la ligne visible. Cette limite concerne uniquement l’affichage. Dans une WKWebView isolée, sur 450 messages synthétiques, le calcul du rendu au retour au chat a pris de 53 à 57 ms contre 969 à 990 ms avant modification. Le passage vers un Pod ou le salon commun a pris de 25 à 42 ms contre 124 à 129 ms. Six mesures par sens après optimisation sur un seul Mac, hors modèle et réseau.
+
+La veille GitHub compare les 30 issues et PR les plus récemment modifiées, y compris les éléments fermés. Elle ne suit pas chaque événement de revue. Les requêtes utilisent des routes fixes avec GitHub CLI hors du shell de l’agent. Les autorisations d’écriture et de fusion se mémorisent séparément pour chaque couple Dood et dépôt. La fusion vérifie le commit de tête et transmet son identifiant à GitHub. Les règles du dépôt restent applicables.
+
 ### Vérification
 
 ```sh
@@ -107,6 +119,6 @@ scripts/build_app.sh --dmg
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-La suite a validé **81 tests Node, 51 tests Swift et 7 tests Rust**. Le test facultatif avec `DOOD_OLLAMA_MODEL` et `DOOD_OLLAMA_PORT` sur la boucle locale a validé les appels d’outils, la réponse et l’annulation avec `qwen3:4b-instruct`. Les clés API, OAuth et le réveil prolongé restent à tester en conditions réelles.
+La suite a validé **85 tests Node, 60 tests Swift et 7 tests Rust**. Le test facultatif avec `DOOD_OLLAMA_MODEL` et `DOOD_OLLAMA_PORT` sur la boucle locale a validé les appels d’outils, la réponse et l’annulation avec `qwen3:4b-instruct`. Les clés API, OAuth et le réveil prolongé restent à tester en conditions réelles.
 
 `DOOD_BENCH_DOCUMENTS=1 swift test -c release --filter DocumentTests.testTenThousandDocuments` a mesuré 112,49 secondes pour écrire et indexer 10 000 fichiers synthétiques courts, avec un vecteur chacun. Les dix recherches de référence ont pris 19,65 ms en moyenne. La lecture des PDF et la reconnaissance de texte peuvent prendre beaucoup plus de temps.

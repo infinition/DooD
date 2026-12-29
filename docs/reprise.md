@@ -1,12 +1,13 @@
 # Reprise de la version 0.3.3
 
-**Point de reprise du 29 décembre 2026.** Build 11 en compilation. La [roadmap](../ROADMAP.md) suit les étapes. Aucun push.
+**Point de reprise du 29 décembre 2026.** Build 12 installé et relancé, signature et empreinte de l’image disque vérifiées. La [roadmap](../ROADMAP.md) suit les étapes. Aucun push.
 
-- Comparer `refreshInbox`, `refreshProfile(true)` et `render` dans `Web/inbox.js` et `Web/app.js`. Les onglets ne doivent jamais recréer les messages. Prochain chantier, le coût des retours au chat depuis le monde, notamment les SVG des anciens messages et le Markdown.
+- Comparer `refreshInbox`, `refreshProfile(true)` et `render` dans `Web/inbox.js` et `Web/app.js`. Les onglets ne doivent jamais recréer les messages. `reading.batch` limite le rendu initial aux 18 derniers messages avec un plafond de 48 entrées. `reading.earlier` ajoute les messages précédents. Le fil en mémoire reste entier. Refaire le test de retour avec un historique réel, plusieurs pièces jointes et des tableaux longs.
 - `DesktopPetMotion.swift`, `PetPhysics.swift`, `desktopPet.js` pilotent le compagnon. Aucun enregistrement d’écran.
 - `RepositoryAPI.swift` limite les opérations du client GitHub aux routes prévues. `Monitor.swift` compare les 30 derniers tickets et PR modifiés. Le modèle ne voit pas le jeton. L’autorisation durable se donne sur la première demande via macOS. Les droits d’écriture et de fusion sont séparés.
-- `ChatAttachment.swift` et `Web/chatFiles.js` limitent les pièces jointes au tour courant. Vérifier `ChatTerminal.swift`, `HTMLPreview.swift` et `LineDelta.swift` avec `swift test --filter CodeActionsTests`.
-- Avant livraison, exécuter les suites Swift, JavaScript et Rust, vérifier la signature et l’archive, conserver la version précédente et comparer les données de l’utilisateur après la relance.
+- `ChatAttachment.swift` et `Web/chatFiles.js` limitent les pièces jointes au tour courant. Tests de `ChatTerminal.swift`, `HTMLPreview.swift` et `LineDelta.swift` réussis avec `swift test --filter CodeActionsTests`.
+- `Web/desktopPet.js` mesure le dessin au changement de personnage ou de taille. Le déplacement natif du panneau gère la gravité. Éviter les sauts de hauteur fixe dans le SVG. Vérifier manuellement les changements de bureau sur plusieurs moniteurs.
+- 152 tests réussis, dont le test du modèle local. Le binaire installé dans `/Applications/Dood.app` correspond à `dist/Dood.app`. Les écritures et les fusions GitHub n’ont pas été exercées sur un dépôt distant.
 
 
 Le [suivi des demandes](../ROADMAP.md#suivi-des-demandes) distingue le travail livré des validations restantes. Les [tests du moteur](runtime.md#vérification) précisent les commandes. Les notes 0.2.3 ci-dessous décrivent la version précédente.
