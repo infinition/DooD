@@ -555,3 +555,21 @@ body.lowPower.widgetMode :is(.scenery,.hall,.critter) * {
   68% { transform: rotate(-2.2deg) }
   84% { transform: rotate(2.8deg) }
 }
+
+.petToken {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  border: 3px solid #211733;
+  box-shadow: inset 4px 4px 0 #ffffff66;
+}
+.petToken.littleHeart { transform: translate(-50%, -50%) rotate(45deg); border: none; border-radius: 2px !important }
+.petToken.littleHeart::before, .petToken.littleHeart::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  border-radius: 50%;
+  translate: 0 -50%;
+}
+.petToken.littleHeart::after { translate: -50% 0 }

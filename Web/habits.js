@@ -1,6 +1,7 @@
 'use strict'
 let trackingFrame
 function releasePets() {
+  petPairs.clear(false)
   cancelAnimationFrame(trackingFrame)
   $('.petActions')?.remove()
   for (const p of staged) {
@@ -10,6 +11,7 @@ function releasePets() {
   }
 }
 function creaturePause(hidden) {
+  if (hidden) petPairs.clear(false)
   for (const p of staged.filter((o) => isAnimal(o.kind))) {
     if (hidden) {
       if (p.base && p.locked) {
@@ -35,6 +37,7 @@ function petSleep(p, nap) {
   petLater(p)
 }
 function releasePet(p) {
+  if (p.pair) petPairs.end(p.pair)
   for(const ride of p.ride||[])ride.cancel()
   p.ride=null
   p.perching=null
@@ -109,6 +112,7 @@ function petStep(p) {
   }
   p.turn = (p.turn || 0) + 1
   const temper=daily.trait(p.item)
+  if (p.turn > 1 && p.turn < 5 && petPairs.start(p)) return
   if(actors.length&&p.turn===1){
     const owner=actors[0]
     const friends=actors.filter(a=>!a.bot.sleep&&!a.motion&&!a.scene&&!a.duet&&!a.busy&&!a.social&&!daily.working(a))
@@ -199,7 +203,7 @@ function petActions(p) {
   const overlay = document.createElement('div')
   overlay.className = 'petActions'
   overlay.innerHTML = `<div class="shade"></div><aside class="popup"><h3>${esc(p.item.name)}</h3>
- ${['petting', 'fetch', ...([21,72].includes(p.kind)?['plugIn','chase']:[]), 'onDood', p.napping ? 'wake' : 'nap', 'run', 'change', 'close'].map((k) => btn('animal:' + k, t(k), k)).join('')}</aside>`
+ ${['petting', 'fetch', ...(staged.some(o=>o!==p&&isAnimal(o.kind))?['playTogether']:[]), ...([21,72].includes(p.kind)?['plugIn','chase']:[]), 'onDood', p.napping ? 'wake' : 'nap', 'run', 'change', 'close'].map((k) => btn('animal:' + k, t(k), k)).join('')}</aside>`
   document.body.append(overlay)
   const priorNap = p.napping
   releasePet(p)
@@ -209,6 +213,13 @@ function petActions(p) {
     overlay.remove()
     if (!staged.includes(p)) return
     p.locked = false
+    if (k === 'playTogether') {
+      if (!petPairs.start(p,true)) {
+        toast(t('noPlaymate'))
+        petSleep(p,priorNap)
+      }
+      return
+    }
     if (k === 'change') {
       makeAnimal(p.kind, habitatStore().items.indexOf(p.item))
       petLater(p)

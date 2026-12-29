@@ -1524,5 +1524,7 @@
   "loginUnavailable": "macOS could not find Dood. Open the app from Applications.",
   "loginCancel": "Cancel request",
   "loginError": "Could not update this setting. Check Login Items in System Settings.",
-  "seatTaken": "Someone’s already sitting there."
+  "seatTaken": "Someone’s already sitting there.",
+  "playTogether": "Play together",
+  "noPlaymate": "No playmate available or not enough room to play."
 }
