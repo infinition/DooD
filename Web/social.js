@@ -26,8 +26,16 @@ function groupForScene() {
 }
 function latestReplies(g) {
   const lines = state.threads[g.key]?.lines || []
-  const start = lines.findLastIndex((l) => l.mine)
-  return lines.slice(start + 1).filter((l) => l.from && g.ids.includes(l.from) && l.text)
+  // Explicit replay only. Never read a whole imported thread or intermediate tool updates.
+  const start = lines.findLastIndex((line) => line.mine)
+  if (start < 0) return []
+  const seen = new Set()
+  return lines.slice(start + 1).reverse().filter((line) => {
+    if (!g.ids.includes(line.from) || !line.text?.trim() || seen.has(line.from) ||
+        line.activity || line.watchEvent || line.noRecall || line.peerIncoming || line.fiction) return false
+    seen.add(line.from)
+    return true
+  }).reverse()
 }
 function shortSpeech(text, max = 84) {
   const chars = Array.from(text.replace(/\s+/gu, ' ').trim())
@@ -120,9 +128,7 @@ function sendFromScene(g) {
   g.at = Date.now()
   if (typeof isLiveAI === 'function' && isLiveAI()) {
     save()
-    runLiveConversation(request, g.key).then(() => {
-      if (groupForScene()) playReplies(g, 100)
-    })
+    runLiveConversation(request, g.key)
     return
   }
   existing.lines.pop()
@@ -210,13 +216,18 @@ function finishLine() {
     sceneSpeech = null
   }
 }
-function playReplies(g, delay = 0) {
+function speakNewReplies(key, lines) {
+  const g = groupForScene()
+  if (!g || g.key !== key || !visible || !appActive || !$('.visitBar') || !lines.length) return
+  playReplies(g, lines)
+}
+function playReplies(g, lines) {
   finishLine()
-  const lines = latestReplies(g)
+  if (!lines.length) return
   let index = 0
   function speak() {
     finishLine()
-    if (!groupForScene()) return
+    if (!visible || !appActive || groupForScene()?.key !== g.key) return
     if (index >= lines.length) {
       if(page!=='meet' && g.ids.length>1) duets.start(actors.find(a=>a.bot.id===g.ids[0]))
       return
@@ -260,15 +271,20 @@ function playReplies(g, delay = 0) {
     }
     speechTimer = setTimeout(speak, page==='meet'?clamp(1700+excerpt.length*39,3000,5350):readTime(excerpt))
   }
-  speechTimer = setTimeout(speak, delay)
+  speechTimer = setTimeout(speak, 0)
 }
 function showVisit() {
   const g = groupForScene()
   if (!g || !['home', 'pods', 'meet'].includes(page)) return
   if (page !== 'meet') gatherInScene(g)
-  if (visible) playReplies(g, g.ids.length > 1 && page !== 'meet' ? 920 : 50)
+  armVisitExpiry(g)
+}
+function armVisitExpiry(g) {
+  clearTimeout(visitTimer)
   visitTimer = setTimeout(() => {
-    if (state.social === g) render()
+    if (state.social !== g) return
+    if (currentVisit()) armVisitExpiry(g)
+    else render()
   }, Math.max(1, g.at + visitDuration - Date.now() + 40))
 }
 function visitAction(k) {
@@ -281,7 +297,7 @@ function visitAction(k) {
     return true
   }
   if (k === 'replayLines') {
-    playReplies(g)
+    playReplies(g, latestReplies(g))
     return true
   }
   if (k === 'sendPodReply') {

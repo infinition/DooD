@@ -3425,6 +3425,8 @@ async function executeAgentTool(name, args, ctx) {
     if (!question) return { ok: false, error: 'Question is required' }
     peer.sleep = false
     const visitIds = [...new Set([bot.id, peer.id, ...groupIds])]
+    run.visitors ??= new Set()
+    for (const id of visitIds) run.visitors.add(id)
     startVisit(visitIds)
 
     const shareThread = groupIds.includes(peer.id)
@@ -3864,6 +3866,7 @@ async function startConversation(request, threadKey, documentGrant) {
       return
     }
     let lastSpeaker
+    const replies = []
     for (const id of request.members) {
       if (run.cancelled) break
       const bot = byID(id)
@@ -3879,11 +3882,17 @@ async function startConversation(request, threadKey, documentGrant) {
         hop: 0,
         run,
       })
-      if (reply) lastSpeaker = id
+      if (reply) {
+        lastSpeaker = id
+        replies.push({ from: id, text: reply })
+      }
     }
-    const visited = new Set(request.members)
-    if (state.social?.ids) for (const id of state.social.ids) visited.add(id)
-    startVisit([...visited])
+    if (run.cancelled) return
+    const visited = [...new Set([...request.members, ...(run.visitors || [])])]
+    const visit = state.social
+    if (visit?.key === threadKey && !run.visitors) visit.at = Date.now()
+    else if (!visit || page === 'chat' || run.visitors) startVisit(visited)
+    if (typeof speakNewReplies === 'function') speakNewReplies(threadKey, replies)
     save()
     if (lastSpeaker && !run.cancelled) {
       run.completedBy=lastSpeaker

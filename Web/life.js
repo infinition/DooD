@@ -56,6 +56,7 @@ function setAppActive(flag) {
   soundscape.sync()
   document.body.classList.toggle('bgIdle', !appActive && !isWidget && !isPet)
   if (!appActive && !isWidget && !isPet) {
+    finishLine()
     drag?.abort()
     duets.clear()
     creaturePause(true)
@@ -91,7 +92,7 @@ function setVisible(flag) {
   if(!flag){drag?.abort();duets.clear();furnishing.leave()}
   creaturePause(!flag || (!appActive && !isWidget && !isPet))
   if (page === 'timeline') timelineVisibility(flag)
-  if(flag&&groupForScene()&&($('.visitBar')||$('.miniRoom')))playReplies(groupForScene(),250)
+  if (!flag) finishLine()
   document.body.classList.toggle('paused', !visible)
   for (const a of actors) {
     if (flag && (appActive || isWidget || isPet)) {

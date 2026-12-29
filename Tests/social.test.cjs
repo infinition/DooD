@@ -75,3 +75,28 @@ test('expired visits return null', () => {
   assert.equal(api.currentVisit(), null)
   assert.equal(api.groupForScene(), null)
 })
+
+test('a visit stays silent until a live answer or explicit replay', () => {
+  const timers = []
+  const api = sandbox({
+    visible: true, appActive: true, $: () => ({}), clearTimeout() {},
+    setTimeout(fn, delay) { timers.push({ fn, delay }) },
+  })
+  api.startVisit(['a'])
+  const lines = Array.from({length: 40}, (_, i) => ({from:'a',text:'archive ' + i}))
+  api.state.threads.a = { lines }
+  const visit = api.currentVisit()
+  assert.equal(api.latestReplies(visit).length, 0)
+  lines.unshift({ mine: true, text: 'question' })
+  lines.push({ from:'a', text:'log', activity:true }, { from:'a', text:'notice', watchEvent:true })
+  assert.deepEqual(api.latestReplies(visit).map(l => l.text), ['archive 39'])
+  api.gatherInScene = () => {}
+  api.showVisit()
+  assert.equal(timers.length, 1)
+  assert.ok(timers[0].delay > 100000)
+  api.speakNewReplies('b', [{ from:'b',text:'unrelated' }])
+  assert.equal(timers.length, 1)
+  api.speakNewReplies('a', [{ from:'a',text:'new' }])
+  assert.equal(timers.length, 2)
+  assert.equal(timers[1].delay, 0)
+})

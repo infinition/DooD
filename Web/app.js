@@ -555,6 +555,13 @@ if (!bridge)
   )
 let lastHabitat=null
 function returnHabitat(){
+  if(page==='pods'){
+    const ids = groupForScene()?.ids
+    if(ids && ids.length > 1) return visitAction('returnThread')
+    if(recipients.length > 1 && recipients[0] === current().id && recipients.every(byID) &&
+        state.threads[threadId()] && !state.threads[threadId()].archived) return pageTo('chat')
+    return enterChat()
+  }
   if(state.chatOnly)return pageTo('chat')
   const target=lastHabitat
   if(!target||!byID(target.id))return pageTo('home')
@@ -569,7 +576,7 @@ function header() {
   const pages = state.chatOnly ? ['chat','timeline'] : ['planetNav', 'chat', 'timeline', 'meet']
   const back=lastHabitat&&!state.chatOnly&&!['home','pods'].includes(page)&&byID(lastHabitat.id)
   const target=back?t((lastHabitat.page==='home'?venues:worlds)[lastHabitat.room]):t(state.chatOnly?'chat':'home')
-  const label=esc(t('backHabitat').replace('{name}',target))
+  const label=esc(page==='pods'?t('backToThread'):t('backHabitat').replace('{name}',target))
   return `<header><div class="brand"><button type="button" class="brandLink" data-action="backHabitat" title="${label}" aria-label="${label}"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></button></div>
  ${back?`<button type="button" class="returnHabitat" data-action="backHabitat" title="${label}" aria-label="${label}">${icon('returnPath')}</button>`:''}
  <nav>${pages.map((k) => k==='planetNav'?btn('planetNav',icon('nimbo')+t(k),k,['home','pods','forge'].includes(page)?'active':''):btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
