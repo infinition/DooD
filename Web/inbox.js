@@ -408,10 +408,51 @@ const openActivityGroups = new Set()
 const openActivitySteps = new Set()
 const lastGroupTicker = new Map()
 
+// Keep the reading position through streaming, tool activity and full thread redraws.
+const reading = {
+  log: null, key: null, pinned: true, top: 0,
+  follow(log) {
+    if (log && log === this.log && this.pinned && log.isConnected) {
+      log.scrollTop = log.scrollHeight
+      this.top = log.scrollTop
+    }
+  },
+  attach(log, key) {
+    if (this.log === log && this.key === key) return
+    this.size?.disconnect()
+    if (this.key !== key) {
+      this.key = key
+      this.pinned = true
+      this.top = 0
+    }
+    this.log = log
+    log.onwheel = e => {
+      if (e.deltaY < 0 && log.scrollTop > 0) this.pinned = false
+    }
+    log.onscroll = () => {
+      if (this.log !== log) return
+      const top = Math.max(0, log.scrollTop)
+      if (top < this.top || !this.pinned)
+        this.pinned = log.scrollHeight - top - log.clientHeight <= 1
+      this.top = top
+    }
+    this.size = new ResizeObserver(() => this.follow(log))
+    this.size.observe(log)
+  },
+  restore(log) {
+    if (this.pinned) this.follow(log)
+    else log.scrollTop = this.top
+  },
+  detach() {
+    this.size?.disconnect()
+    this.log = null
+  },
+}
 function refreshInbox() {
   if (!$('.scrollLog')) return
   const lines = state.threads[threadId()]?.lines || []
   const log = $('.scrollLog')
+  reading.attach(log, threadId())
   const formatTime = (ts) => (typeof formatMessageTime === 'function' ? formatMessageTime(ts) : stamp(ts))
   const formatMeta = (l) => (typeof formatMessageMeta === 'function' ? formatMessageMeta(l) : '')
   const formatBody = (txt) => (typeof renderMarkdown === 'function' ? renderMarkdown(txt) : `<p>${esc(txt)}</p>`)
@@ -617,10 +658,7 @@ function refreshInbox() {
       setTimeout(() => face.classList.remove('talk'), remaining)
     }
   }
-  log.scrollTop = log.scrollHeight
-  requestAnimationFrame(() => {
-    log.scrollTop = log.scrollHeight
-  })
+  reading.restore(log)
   observeReplies()
   const phases = { working: 0, collab: 0, queued: 1, timeWait: 1, planned: 1 }
   const tasks = state.tasks

@@ -1034,6 +1034,7 @@ function submit() {
   runLiveMeet(s, audience, meetInvited, meetTopic)
 }
 function render() {
+  if (page !== 'chat' && typeof reading !== 'undefined') reading.detach()
   if(state.chatOnly && ['home','pods','meet'].includes(page))page='chat'
   document.body.classList.toggle('chatOnly',!!state.chatOnly)
   clearLife()

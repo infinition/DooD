@@ -277,8 +277,9 @@
   flex: 1;
   flex-direction: column;
   gap: 17px;
-  padding: 16px 3px 84px;
-  scroll-padding-bottom: 84px;
+  padding: 16px 3px 12px;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
   user-select: text;
   -webkit-user-select: text;
 }
