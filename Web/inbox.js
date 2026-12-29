@@ -151,6 +151,7 @@ function inbox() {
   if (!recipients.length) recipients = [current().id]
   const names = compactName(recipients)
   const { html: people, archivedCount } = renderPeopleStripHTML()
+  reading.people = people
   const primaryBot = byID(recipients[0])
   const hint = compose === 'mission' ? t('promptMission') : t('chatHint').replace('{name}', names)
   const permMode = typeof currentPermissionMode === 'function' ? currentPermissionMode() : 'auto'
@@ -412,7 +413,19 @@ const lastGroupTicker = new Map()
 
 // Keep the reading position through streaming, tool activity and full thread redraws.
 const reading = {
-  log: null, key: null, pinned: true, top: 0,
+  log: null, key: null, pinned: true, top: 0, first: 0, people: null,
+  batch(lines, end) {
+    let count = 0, i = end
+    while (i > 0 && end-i < 48 && count < 18) {
+      if (!lines[--i].activity) count++
+    }
+    return i
+  },
+  earlier() {
+    if (!this.first || !this.log?.isConnected) return
+    this.pinned = false
+    refreshInbox(true)
+  },
   follow(log) {
     if (log && log === this.log && this.pinned && log.isConnected) {
       log.scrollTop = log.scrollHeight
@@ -426,6 +439,7 @@ const reading = {
       this.key = key
       this.pinned = true
       this.top = 0
+      this.first = 0
     }
     this.log = log
     log.onwheel = e => {
@@ -436,7 +450,9 @@ const reading = {
       const top = Math.max(0, log.scrollTop)
       if (top < this.top || !this.pinned)
         this.pinned = log.scrollHeight - top - log.clientHeight <= 1
+      const rising = top < this.top
       this.top = top
+      if (rising && !this.pinned && top < 110 && this.first) this.earlier()
     }
     this.size = new ResizeObserver(() => this.follow(log))
     this.size.observe(log)
@@ -450,11 +466,17 @@ const reading = {
     this.log = null
   },
 }
-function refreshInbox() {
+function refreshInbox(older = false) {
   if (!$('.scrollLog')) return
   const lines = state.threads[threadId()]?.lines || []
   const log = $('.scrollLog')
   reading.attach(log, threadId())
+  const prepend = older === true && reading.first > 0
+  const originalHeight = prepend ? log.scrollHeight : 0
+  const end = prepend ? Math.min(reading.first,lines.length) : lines.length
+  if (prepend || reading.pinned || reading.first >= lines.length)
+    reading.first = reading.batch(lines,end)
+  const more = reading.first ? btn('older',t('olderMessages'),'olderMessages','olderMessages') : ''
   const formatTime = (ts) => (typeof formatMessageTime === 'function' ? formatMessageTime(ts) : stamp(ts))
   const formatMeta = (l) => (typeof formatMessageMeta === 'function' ? formatMessageMeta(l) : '')
   const formatBody = (txt) => (typeof renderMarkdown === 'function' ? renderMarkdown(txt) : `<p>${esc(txt)}</p>`)
@@ -522,7 +544,7 @@ function refreshInbox() {
     return `<div class="activityPill"><span>${esc(line.text)}</span>${changes([line])}${line.filePath?previewLink(line.fileBot||recipients[0],line.filePath):''}${undoAction}</div>`
   }
   const blocks = []
-  for (let idx = 0; idx < lines.length; idx++) {
+  for (let idx = reading.first; idx < end; idx++) {
     const line = lines[idx]
     const prev = blocks[blocks.length - 1]
     if (
@@ -538,10 +560,9 @@ function refreshInbox() {
       blocks.push({ group: false, line, startIndex: idx, at: line.at || 0 })
     }
   }
-  const generatingNow = typeof isGenerating === 'function' && isGenerating()
+  const generatingNow = !prepend && typeof isGenerating === 'function' && isGenerating()
   let prevAt = 0
-  log.innerHTML =
-    interruptedHTML +
+  const markup = (prepend ? '' : interruptedHTML) + more +
     (blocks.length
       ? blocks
           .map((block, bIdx) => {
@@ -643,20 +664,40 @@ function refreshInbox() {
             )
           })
           .join('')
-      : emptyHTML) + approvalHTML
-  for (const el of log.querySelectorAll('details.activityGroup[data-group-key]')) {
+      : emptyHTML)
+  let root = log
+  if (prepend) {
+    const button = log.querySelector('.olderMessages')
+    if (!button) return
+    const template = document.createElement('template')
+    template.innerHTML = markup
+    root = template.content
+  } else log.innerHTML = markup + approvalHTML
+  for (const el of root.querySelectorAll('details.activityGroup[data-group-key]')) {
     el.addEventListener('toggle', () => {
       const k = el.dataset.groupKey
       if (el.open) openActivityGroups.add(k)
       else openActivityGroups.delete(k)
     })
   }
-  for (const el of log.querySelectorAll('details.activityPill[data-step-key]')) {
+  for (const el of root.querySelectorAll('details.activityPill[data-step-key]')) {
     el.addEventListener('toggle', () => {
       const k = el.dataset.stepKey
       if (el.open) openActivitySteps.add(k)
       else openActivitySteps.delete(k)
     })
+  }
+  if (prepend) {
+    for (const row of root.querySelectorAll('.answerRow')) portraitObserver?.observe(row)
+    for (const avatar of root.querySelectorAll('.avatar[data-bot]')) {
+      const bot = byID(avatar.dataset.bot)
+      if (bot) avatar.dataset.status = portraitActivity(bot)
+    }
+    log.querySelector('.olderMessages').replaceWith(root)
+    reading.top += log.scrollHeight - originalHeight
+    reading.restore(log)
+    if (log.scrollHeight <= log.clientHeight) reading.pinned=true
+    return
   }
   for (const row of log.querySelectorAll('.answerRow')) {
     const remaining = 1450 - (Date.now() - Number(row.dataset.at))
@@ -670,7 +711,10 @@ function refreshInbox() {
   observeReplies()
   refreshProfile()
   const strip = $('.peopleStrip')
-  if (strip) {
+  if (strip && reading.people != null) {
+    strip._rows = reading.people
+    reading.people = null
+  } else if (strip) {
     const prevScroll = strip.scrollTop
     const markup=renderPeopleStripHTML().html
     if(strip._rows!==markup){
@@ -885,6 +929,7 @@ function inboxAction(k, v) {
     case 'reopen':
       recipients = v.split('_').filter(byID)
       break
+    case 'older': reading.earlier(); return true
     case 'profile':
       if (detailView !== v) {
         detailView = v

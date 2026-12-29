@@ -1575,5 +1575,6 @@
   "commandRun": "Exécuter",
   "commandExit": "Code de sortie {n}",
   "terminalRunning": "En cours…",
-  "terminalInput": "Envoyer"
+  "terminalInput": "Envoyer",
+  "olderMessages": "Messages précédents"
 }
