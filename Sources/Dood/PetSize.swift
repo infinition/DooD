@@ -1,7 +1,7 @@
 import Foundation
 
 enum PetSize {
-  static let options = [50, 75, 100, 125, 150, 200]
+  static let options = [25, 50, 75, 100, 125, 150, 200]
 
   static func validated(_ percent: Int) -> Int {
     options.contains(percent) ? percent : 100
