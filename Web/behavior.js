@@ -195,7 +195,7 @@ const daily = (() => {
           ],
           ms,
         )
-      const lid = part('[data-rig="leftEye"]')
+      const lid = part('[data-rig="leftEye"] .eyeLid')
       if (lid) play(s, lid, [{ scale: '1' }, { scale: '1 .12' }, { scale: '1' }], 213, ms * 0.64)
       if (pose === 'adjust')
         play(

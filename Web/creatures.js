@@ -123,7 +123,7 @@ function eyeDot(x, y, r, iris, ink) {
   return `<g transform="translate(${x} ${y})"><circle r="${r}" fill="#fffee9"/><g class="pupil" stroke="none"><path fill="${inkColor(iris, ink)}" d="M-6 2 L-5 -3 -1 -6 4 -5 7 -1 5 5 0 7 -5 6Z"/><circle cx="-2" cy="-2" r="1.7" fill="white"/></g></g>`
 }
 function eyesArtwork(index, b, ink = '#121128', withRig = true) {
-  const wrap = (slot, art) => (withRig ? rigPart(b, slot, art) : art)
+  const wrap = (slot, art) => (withRig ? rigPart(b, slot, `<g class="eyeLid">${art}</g>`) : art)
   const dual = (str) =>
     wrap('leftEye', str) +
     wrap('rightEye', '<g transform="translate(200 0) scale(-1 1)">' + str + '</g>')

@@ -474,7 +474,7 @@ body.lowPower.widgetMode :is(.scenery,.hall,.critter) * {
 
 .fluster {opacity:0}
 .actor[data-pose=shy] .fluster {opacity:.85;transition:opacity .4s}
-.actor [data-rig=leftEye],.actor .mouth,.actor .eyes {transform-box:fill-box;transform-origin:center}
+.actor .eyeLid,.actor .mouth,.actor .eyes {transform-box:fill-box;transform-origin:center}
 .actor[data-emotion=laugh] .giggleDrop {animation:giggleTear 740ms .32s ease-in-out 2 both}
 @keyframes giggleTear {
  from {opacity:0;translate:0 0}

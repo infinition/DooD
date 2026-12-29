@@ -152,7 +152,7 @@ function bindRig() {
     $('#iris').oninput = (e) => {
       draft.iris = e.target.value
       svg
-        .querySelectorAll('circle.pupil,.pupil path:first-child')
+        .querySelectorAll('circle.pupil,.pupil path:first-child,.pupil ellipse:first-child')
         .forEach((p) => p.setAttribute('fill', draft.iris))
       svg.querySelectorAll('g.pupil[stroke-width]').forEach((p) => p.setAttribute('stroke', draft.iris))
     }

@@ -1510,3 +1510,30 @@ test('sidebar drag helpers reorder favorites, tribes, ungrouped Doods and move D
   assert.deepEqual([...state.tribes[0].members], ['b'])
   assert.equal(state.chatOrder.includes('d'), true)
 })
+
+test('all 11 eye variants render valid pupils and never apply fill-box transform-box directly on data-rig leftEye', () => {
+  const vm = require('node:vm')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const motionCss = fs.readFileSync(path.join(__dirname, '..', 'Web', 'motion.css'), 'utf8')
+  assert.doesNotMatch(motionCss, /\[data-rig=leftEye\][^{]*\{[^}]*transform-box:\s*fill-box/)
+  const ctx = vm.createContext({ uid: 0 })
+  for (const file of ['creatures.js', 'rig.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Web', file), 'utf8'), ctx)
+  }
+  const glitchRig = {
+    leftEye: { x: 5, y: -8, r: 22, s: 0.8 },
+    rightEye: { x: 0, y: 0, s: 0.775 },
+  }
+  for (let i = 0; i <= 10; i++) {
+    const bot = { color: 0, form: 0, eyes: i, mouth: 0, hat: 0, hair: 0, back: 0, draw: [], rig: glitchRig }
+    const rigged = ctx.eyesArtwork(i, bot, '#121128', true)
+    assert.ok(rigged && rigged.includes('class="pupil"'), `eye variant ${i} must render a pupil`)
+    if (![2, 3].includes(i)) {
+      assert.match(rigged, /data-rig="leftEye"[^>]*><g class="eyeLid">/, `eye variant ${i} leftEye must wrap in .eyeLid`)
+      assert.match(rigged, /data-rig="rightEye"[^>]*><g class="eyeLid">/, `eye variant ${i} rightEye must wrap in .eyeLid`)
+    }
+    const glyph = ctx.builtinGlyph('eyes', i, bot)
+    assert.match(glyph, /^<svg /, `eye glyph ${i} must render SVG`)
+  }
+})
