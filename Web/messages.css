@@ -13,15 +13,19 @@
   --line: #ffffff13;
   color: #ededed;
 }
-.messagesView #app {
+body:not(.drawerMode):not(.petMode):not(.widgetMode) #app {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
   background: #111;
 }
-.messagesView header {
+body:not(.messagesView):not(.drawerMode):not(.petMode):not(.widgetMode) #app > main {
+  padding: var(--gap) max(env(safe-area-inset-right), var(--gap))
+    max(env(safe-area-inset-bottom), var(--gap)) max(env(safe-area-inset-left), var(--gap));
+}
+body:not(.drawerMode):not(.petMode):not(.widgetMode) #app > header {
   height: 56px;
   padding: 0 max(env(safe-area-inset-right), var(--gap)) 0 max(env(safe-area-inset-left), var(--gap));
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #ffffff13;
   background: #101010;
 }
 .brand img {
@@ -31,9 +35,57 @@
   aspect-ratio:16/9;
   object-fit:contain;
 }
-.messagesView nav {
-  background: none;
+#app > header nav {
+  background: transparent;
   border: 0;
+  padding: 4px;
+  gap: 4px;
+}
+#app > header nav button {
+  font-weight: 500;
+  font-size: 13px;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 0;
+  background: transparent;
+  color: #b1b1b1;
+  border-radius: 20px;
+}
+#app > header nav button:hover {
+  background: #ffffff0b;
+  color: #fafafa;
+}
+#app > header nav button.active {
+  background: #252525;
+  box-shadow: none;
+  color: #fff;
+}
+#app > header nav button .icon,
+#app > header .tools .icon {
+  width: 16px;
+  height: 16px;
+}
+#app > header nav button.active svg,
+#app > header nav button.active .icon {
+  color: #bcfb66;
+}
+#app > header .tools button {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: #b1b1b1;
+}
+#app > header .tools button:hover {
+  background: #ffffff0f;
+  color: #fafafa;
+}
+#app > header .tools button.active {
+  background: #c2ff741a;
+  color: #bcfb66;
 }
 .messagesView button {
   font-weight: 450;
@@ -46,8 +98,7 @@
   background: #ffffff0b;
   color: #fafafa;
 }
-.messagesView button.active,
-.messagesView nav button.active {
+.messagesView button.active {
   background: #252525;
   box-shadow: none;
   color: white;
@@ -521,11 +572,12 @@
   }
 }
 @media (max-width: 760px) {
-  header nav button {
+  #app > header nav button {
     font-size: 11px;
-    padding: 0 5px;
+    padding: 0 7px;
   }
-  .messagesView header {
+  body:not(.drawerMode):not(.petMode):not(.widgetMode) #app > header {
+    height: 56px;
     padding: 0 9px;
   }
   .inbox {
@@ -797,32 +849,6 @@
   }
 }
 
-body:not(.messagesView) header nav {
-  background: transparent;
-  border: 0;
-}
-body:not(.messagesView) header nav button {
-  font-weight: 500;
-  min-height: 33px;
-  border-radius: 20px;
-}
-body:not(.messagesView) header nav button.active {
-  background: #ffffff0f;
-  box-shadow: none;
-}
-body:not(.messagesView) header .tools button {
-  background: transparent;
-  border-radius: 50%;
-  border: 0;
-}
-body:not(.messagesView) header .tools button:hover {
-  background: #ffffff14;
-}
-@media (min-width: 761px) {
-  body:not(.messagesView) header {
-    height: 63px;
-  }
-}
 @media (max-width: 980px) and (min-width: 761px) {
   .native header {
     margin-top: 22px;

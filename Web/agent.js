@@ -3576,6 +3576,9 @@ async function executeAgentTool(name, args, ctx) {
       })
     }
     if(peerReply && !run.cancelled && typeof daily!=="undefined")daily.collaborated(bot,peer)
+    if (peerReply && !run.cancelled && peerKey !== threadKey && !(page === 'chat' && !menu && threadId() === peerKey && $('main.inbox')) && typeof markThreadUnread === 'function') {
+      markThreadUnread(peerKey)
+    }
     handoffPill.detail = `**${bot.name} -> ${peer.name}**\n\n${question}\n\n---\n\n**${peer.name}**\n\n${peerReply || '(no reply)'}`
     save()
     if (page === 'chat' && (threadId() === threadKey || threadId() === peerKey)) refreshInbox()
@@ -3950,8 +3953,10 @@ async function executeAgentTool(name, args, ctx) {
 }
 
 function notifyReply(sender, thread, backgroundOnly = false) {
+  const readingNow = page === 'chat' && !menu && threadId() === thread && Boolean($('main.inbox'))
+  if (!readingNow && typeof markThreadUnread === 'function') markThreadUnread(thread)
   if (!state.edge || !byID(sender)) return
-  const reading = backgroundOnly && page === 'chat' && !menu && threadId() === thread && $('main.inbox')
+  const reading = backgroundOnly && readingNow
   post('notifyEdge', JSON.stringify({ sender, thread, reading: reading ? 'yes' : 'no' }))
 }
 

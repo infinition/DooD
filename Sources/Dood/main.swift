@@ -161,6 +161,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       edge.configure(json: studioSnapshot.scene)
       if edge.chatOnly { menu() }
       desktopWidget.configure(json: studioSnapshot.scene)
+      if !edge.chatOnly && UserDefaults.standard.bool(forKey: petVisibleKey) {
+        togglePet()
+      }
       let savedPort = configuredBrowserPort()
       BrowserBridge.shared.onStatusChanged = { [weak self] st in
         self?.pushBrowserStatus(st)
@@ -1094,6 +1097,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
 
   private let petSizeKey = "desktopDoodPercent"
+  private let petVisibleKey = "desktopDoodVisible"
 
   private var petPercent: Int {
     PetSize.validated(UserDefaults.standard.integer(forKey: petSizeKey))
@@ -1179,6 +1183,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       companion.chatting = { [weak self] in self?.edge.menuBarOpen == true }
       panel.orderFrontRegardless()
     }
+    UserDefaults.standard.set(pet?.isVisible == true, forKey: petVisibleKey)
     visibility()
   }
 

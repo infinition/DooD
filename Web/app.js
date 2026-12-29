@@ -581,10 +581,7 @@ function header() {
   const back=lastHabitat&&!state.chatOnly&&!['home','pods'].includes(page)&&byID(lastHabitat.id)
   const target=back?t((lastHabitat.page==='home'?venues:worlds)[lastHabitat.room]):t(state.chatOnly?'chat':'home')
   const label=esc(page==='pods'||page==='home'?t('backToThread'):t('backHabitat').replace('{name}',target))
-  const backBtn=back
-    ? `<button type="button" class="returnHabitat" data-action="backHabitat" title="${label}" aria-label="${label}">${icon('returnPath')}</button>`
-    : `<span class="returnHabitatSlot" aria-hidden="true"></span>`
-  return `<header><div class="brand"><button type="button" class="brandLink" data-action="backHabitat" title="${label}" aria-label="${label}"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></button>${backBtn}</div>
+  return `<header><div class="brand"><button type="button" class="brandLink" data-action="backHabitat" title="${label}" aria-label="${label}"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></button></div>
  <nav>${pages.map((k) => k==='planetNav'?btn('planetNav',icon('nimbo')+t(k),k,['home','pods','forge'].includes(page)?'active':''):btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
  <div class="tools">${platformCaps.desktopWidget ? ib('widget', 'toggleWidget', widgetActive ? 'active' : '') : ''}${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
 }

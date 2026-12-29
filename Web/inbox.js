@@ -111,10 +111,25 @@ function compactName(ids) {
 function favoriteIds(){
   return [...new Set(state.favorites||[])].filter(id=>byID(id)&&!state.threads[id]?.archived).slice(0,3)
 }
+function markThreadUnread(key) {
+  const th = state.threads?.[key]
+  if (!th || th.unread) return
+  th.unread = true
+  save()
+  if (typeof refreshPortraits === 'function') refreshPortraits()
+}
+function clearThreadUnread(key = threadId()) {
+  const th = state.threads?.[key]
+  if (!th?.unread) return
+  delete th.unread
+  save()
+  if (typeof refreshPortraits === 'function') refreshPortraits()
+}
 function botRow(ids, action, idx, pinned=false) {
   const key = ids.slice().sort().join('_')
   const selected = key === threadId()
   const archived = !!state.threads[key]?.archived
+  const unread = Boolean(state.threads[key]?.unread)
   const names = compactName(ids)
   const avatars = ids
     .slice(0, 2)
@@ -126,8 +141,8 @@ function botRow(ids, action, idx, pinned=false) {
     idx == null
       ? ''
       : btn('recipient:' + idx, icon(recipients.includes(ids[0]) ? 'save' : 'add'), 'addToChat', 'include')
-  return `<div class="personRow ${pinned?'pinned':''} ${selected ? 'chosen' : ''}">
- ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}</span><span class="personCopy">${esc(names)}<small data-preview="${key}"></small></span>`, 'openChat', 'person')}
+  return `<div class="personRow ${pinned?'pinned':''} ${selected ? 'chosen' : ''} ${unread ? 'hasUnread' : ''}" data-thread="${key}">
+ ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}<span class="unreadDot" aria-hidden="true"></span></span><span class="personCopy">${esc(names)}<small data-preview="${key}"></small></span>`, 'openChat', 'person')}
  ${rowOps}${toggle}</div>`
 }
 function renderPeopleStripHTML() {
@@ -496,6 +511,7 @@ const reading = {
 }
 function refreshInbox(older = false) {
   if (!$('.scrollLog')) return
+  if (page === 'chat' && !menu && $('main.inbox')) clearThreadUnread(threadId())
   const lines = state.threads[threadId()]?.lines || []
   const log = $('.scrollLog')
   reading.attach(log, threadId())

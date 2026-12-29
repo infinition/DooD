@@ -1421,3 +1421,23 @@ test('create_watcher and update_watcher persist autoReact (default true) and ins
   assert.equal(item.autoReact, false)
   assert.equal(item.instructions, 'Only log silently')
 })
+
+test('background replies mark thread unread even when edge overlay is off, and open threads do not', () => {
+  const { ctx, state } = sandbox(() => ({ text: 'ok' }))
+  const marked = []
+  ctx.markThreadUnread = (k) => {
+    marked.push(k)
+    if (state.threads[k]) state.threads[k].unread = true
+  }
+  state.threads.brainy = { id: 't-b', lines: [] }
+  state.edge = false
+  ctx.page = 'chat'
+  ctx.menu = ''
+  ctx.$ = () => ({})
+  ctx.threadId = () => 'ooze'
+  ctx.notifyReply('ooze', 'ooze', true)
+  assert.deepEqual(marked, [])
+  ctx.notifyReply('brainy', 'brainy', true)
+  assert.deepEqual(marked, ['brainy'])
+  assert.equal(state.threads.brainy.unread, true)
+})

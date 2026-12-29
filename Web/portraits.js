@@ -46,8 +46,12 @@ function refreshPortraits() {
     node.textContent = previewText
     node.classList.toggle('livePreview', Boolean(liveInfo))
     node.parentNode.parentNode.setAttribute('aria-label', compactName(id.split('_')))
-    const toggle = node.closest('.personRow').querySelector('.include')
-    if (toggle) toggle.setAttribute('aria-pressed', String(recipients.includes(id)))
+    const row = node.closest('.personRow')
+    if (row) {
+      row.classList.toggle('hasUnread', Boolean(state.threads[id]?.unread))
+      const toggle = row.querySelector('.include')
+      if (toggle) toggle.setAttribute('aria-pressed', String(recipients.includes(id)))
+    }
   }
 }
 let portraitObserver
