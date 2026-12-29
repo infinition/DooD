@@ -390,3 +390,27 @@ test('each common venue keeps independent objects, including deletion of a fixtu
  ctx.page='pods'
  assert.equal(ctx.habitatStore(),bot)
 })
+
+test('each panorama has one sky outside the scrolling layers, with jointed ceiling fixtures', () => {
+  const ctx = loadDecorContext()
+  for (const name of ['commons', 'sky'])
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../Web', name + '.js'), 'utf8'), ctx)
+  for (let i = 0; i < 17; i++) {
+    const live = ctx.landscape(i, true)
+    assert.equal(live.match(/class="skyView"/g)?.length, 1)
+    if ([0, 3, 4, 5, 6, 10, 11, 16].includes(i)) assert.match(live, /class="pendant /)
+    const preview = ctx.landscape(i, false)
+    for (const name of ['sun', 'pip', 'plo'])
+      assert.equal(preview.split('class="' + name + 'Disc"').length - 1, [2, 12].includes(i) ? 0 : 1)
+  }
+  for (let i = 0; i < 4; i++) {
+    const scene = ctx.commonRoom(i)
+    assert.equal(scene.match(/class="skyView"/g)?.length, 1)
+    assert.doesNotMatch(scene, /url\(#neon\)/)
+    if (i === 0) assert.match(scene, /class="pendant lamp /)
+    if (i === 1) {
+      assert.ok(scene.indexOf('class="skyView"') < scene.indexOf('class="passing"'))
+      assert.match(scene, /class="pendant strap /)
+    }
+  }
+})

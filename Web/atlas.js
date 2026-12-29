@@ -30,7 +30,7 @@ const atlas = (() => {
     <circle cx="380" cy="214" r="170" fill="#6078ff1b"/>
     <ellipse cx="380" cy="214" rx="304" ry="76" transform="rotate(-16 380 214)" stroke="#ceadf3" stroke-width="12" fill="none"/>
     <circle cx="380" cy="214" r="154" fill="url(#atlasSea)" stroke="#aaddff" stroke-width="5"/>
-    ${nimboSky.bodies()}${group(135,130,nimboSky.stars,.68)}${group(627,259,nimboSky.stars,.72)}
+    ${group(126,312,nimboSky.stars,.68)}
     <g clip-path="url(#globeFrame)">
       <g fill="#72ca82" stroke="#22778d" stroke-width="4">
         <path d="M199 142Q223 62 350 62Q458 93 432 132Q406 139 386 122Q360 135 337 119Q314 114 312 153Q331 182 269 186L201 183Z"/>
@@ -47,7 +47,8 @@ const atlas = (() => {
     ${station(259, 225, docks, '#ffc075', 0.81)}
     ${station(380,334,library,'#ffd57c',.76)}
     ${station(493, 217, science, '#c0d55c', 0.68)}
-    <g class="tinyShip" stroke="${ink}" stroke-width="3">${point(565, 90, 17, '#92ecff')}${round(533, 88, 64, 16, '#fd7a6a', 10)}${seq(3, (i) => point(551 + i * 14, 96, 4, '#ffea8b'))}</g>
+    ${nimboSky.bodies()}
+    <g class="tinyShip" stroke="${ink}" stroke-width="3">${point(502, 82, 17, '#92ecff')}${round(470, 80, 64, 16, '#fd7a6a', 10)}${seq(3, (i) => point(488 + i * 14, 88, 4, '#ffea8b'))}</g>
   </svg>`
   }
   function openMap() {

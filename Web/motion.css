@@ -228,6 +228,7 @@ dialog.objectChoice,
     translate: 0 -8px;
   }
 }
+.celestial { transform: translateX(var(--sky-pan, 0px)) }
 .orbitDepth {
   transform: translateX(var(--shift, 0px));
 }
@@ -531,3 +532,33 @@ body.lowPower.widgetMode :is(.scenery,.hall,.critter) * {
 .asleep .snooze{stroke-linecap:round}
 @keyframes restBreath{0%,100%{transform:scale(1.015,.955)}48%{transform:scale(1,.984)}}
 @media(prefers-reduced-motion:reduce){.asleep .bodyShell{animation:none}}
+
+/* Suspensions keep their ceiling pins fixed. Adjacent straps share the carriage's rhythm. */
+.pendant {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: gentleSwing 6.8s ease-in-out infinite;
+  --arc: 1.65deg;
+}
+.pendant.basket { --arc: 2.4deg; animation-duration: 8.6s }
+.pendant.strap { animation: railSwing 7.6s ease-in-out infinite }
+.pendant.phase1 { animation-delay: -0.13s }
+.pendant.phase2 { animation-delay: -0.22s }
+.pendant.phase3 { animation-delay: -0.29s }
+.pendant.phase4 { animation-delay: -0.35s }
+.pendant:not(.strap).phase1 { animation-delay: -1.3s }
+.pendant:not(.strap).phase2 { animation-delay: -2.6s }
+.pendant:not(.strap).phase3 { animation-delay: -4.2s }
+.pendant:not(.strap).phase4 { animation-delay: -5.2s }
+@keyframes gentleSwing {
+  0%, 100% { transform: rotate(calc(-1 * var(--arc))) }
+  50% { transform: rotate(var(--arc)) }
+}
+@keyframes railSwing {
+  0%, 100% { transform: rotate(-3.2deg) }
+  16% { transform: rotate(4deg) }
+  34% { transform: rotate(-5.4deg) }
+  51% { transform: rotate(3.3deg) }
+  68% { transform: rotate(-2.2deg) }
+  84% { transform: rotate(2.8deg) }
+}

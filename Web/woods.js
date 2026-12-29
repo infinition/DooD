@@ -9,8 +9,8 @@ function forestSky(wide, id, rand) {
   const paint = (k) => 'url(#' + id + k + ')'
   let art = `<defs>${sky('fog', '#183e53', '#7cd7a5', '#ffdf87')}${sky('moss', '#4e9e71', '#25595b', '#173148')}${sky('ray', '#ffefb677', '#fff3ad00')}${sky('oak', '#274d50', '#162c41')}</defs>${r(0, 0, 3000, 430, paint('fog'), 0)}`
   art +=
+    skyLayer(wide) +
     '<g class="orbitDepth">' +
-    (wide?'<g class="skyView"/>':p(1610,137,83,'#fffaaf')) +
     seq(3, (i) =>
       path(
         'M-300 415' + seq(26, (j) => `L${j * 150 - 280} ${208 + 50 * i - rand(84)}`) + 'V420Z',
@@ -48,7 +48,7 @@ function forestSky(wide, id, rand) {
             path('M-10 0Q9-26 42 0Q26 10-10 6Z', i % 2 ? '#e78259' : '#ffc068', '#122d39', 4),
           ),
         ) +
-        g(
+        suspended(
           106,
           0,
           path('M0 0V166', 'none', '#203243', 4) +
@@ -56,6 +56,7 @@ function forestSky(wide, id, rand) {
             r(-14, 161, 28, 47, '#ffe98b', 13) +
             r(-17, 164, 34, 7, '#4e4b46') +
             r(-15, 196, 30, 7, '#4e4b46'),
+          'basket', Math.floor(x / 90),
         ),
     )
   }

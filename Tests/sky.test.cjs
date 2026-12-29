@@ -64,3 +64,21 @@ test('precipitation batches equal drops and never rebuilds an unchanged layer', 
   scene.update()
   assert.equal(markup, '')
 })
+
+test('all three bodies stay visible and separated on the map throughout the cycle', () => {
+  const radii = [44, 30, 21]
+  for (let i = 0; i < 24 * 100; i++) {
+    const bodies = sky.positions(sky.sample(i * 3600000), true)
+    assert.equal(bodies.map(b => b[0]).join(','), 'sun,pip,plo')
+    for (const [j, [, x, y, scale, opacity]] of bodies.entries()) {
+      const r = radii[j] * scale
+      assert.equal(opacity, 1)
+      assert.ok(x >= r && x <= 760 - r && y >= r && y <= 420 - r)
+      assert.ok(Math.hypot(x - 380, y - 214) > 154 + r)
+      for (let k = 0; k < j; k++) {
+        const [, u, v, size] = bodies[k]
+        assert.ok(Math.hypot(x - u, y - v) > r + radii[k] * size)
+      }
+    }
+  }
+})

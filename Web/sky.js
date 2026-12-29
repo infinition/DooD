@@ -57,29 +57,49 @@ const nimboSky = (() => {
   ]
     .map(([x, y], i) => point(x, y, i % 2 ? 3 : 4, '#fffed4'))
     .join('')}</g>`
-  function bodies() {
-    return `<g class="sunDisc">${point(0, 0, 66, '#ffec9033')}${point(0, 0, 52, '#ffec9077')}${point(0, 0, 44, '#fff4ad')}</g>
-   <g class="pipDisc">${point(0, 0, 30, '#f3a55a')}${point(-4, -5, 25, '#ffdb85')}${point(-1, -13, 6, '#edab68')}${point(-16, 1, 4, '#edab68')}</g>
-   <g class="ploDisc">${point(0, 0, 21, '#ad84ec')}${point(-4, -4, 16, '#cfb0fc')}${point(-8, -9, 4, '#b592ed')}</g>`
+  function bodies(snapshot) {
+    // Miniatures take a snapshot at render time and need no individual timers.
+    const pose = snapshot ? positions(snapshot, false) : null
+    function disc(name, index) {
+      const cls = `class="${name}Disc"`
+      if (!pose) return cls
+      const [, x, y, scale, opacity] = pose[index]
+      return `${cls} transform="translate(${x} ${y}) scale(${scale})" opacity="${opacity}"`
+    }
+    return `<g ${disc('sun', 0)}>${point(0,0,66,'#ffb74933')}${point(0,0,52,'#ffcf5080')}
+      <path d="M0-57v-6 M0 57v6 M57 0h6 M-57 0h-6 M40 40l5 5 M-40 40l-5 5 M40-40l5-5 M-40-40l-5-5" stroke="#ffdf77" stroke-width="4" stroke-linecap="round"/>
+      ${point(0,0,44,'#ffd56c')}${point(-2,-4,40,'#fff4ad')}
+      <path d="M-30-10Q-25-28-7-31" fill="none" stroke="#fffce1" stroke-width="6" stroke-linecap="round"/></g>
+    <g ${disc('pip', 1)}>${point(0,0,36,'#ffb66929')}${point(0,0,30,'#d1774d')}${point(-3,-3,26,'#ffce83')}
+      ${point(-2,-13,6,'#efa259')}${point(-14,1,4,'#efa259')}${point(10,9,7,'#eca05a')}
+      <path d="M-27 4C-81 29 27 9 44-10Q50-17 27-12" fill="none" stroke="#ffecbd" stroke-width="3.5" stroke-linecap="round"/></g>
+    <g ${disc('plo', 2)}>${point(0,0,26,'#c7abff33')}${point(0,0,21,'#9464d7')}${point(-3,-2,18,'#d7c5ff')}
+      ${point(-7,-8,5,'#b592ed')}${point(4,4,4,'#b592ed')}${point(-10,6,2,'#b592ed')}</g>`
+  }
+  // The planet map is a diagram. Keep the three orbits clear of its destinations, even on narrow screens.
+  function positions(s, map) {
+    if (map) return [
+      ['sun', 97 - 25 * Math.cos(s.sun), 158 - 83 * Math.sin(s.sun), .92, 1],
+      ['pip', 651 - 39 * Math.cos(s.pip), 132 - 69 * Math.sin(s.pip), 1.08, 1],
+      ['plo', 669 - 44 * Math.cos(s.plo), 310 - 34 * Math.sin(s.plo), 1.24, 1],
+    ]
+    const arcs = [
+      ['sun', 379, 1, 142, 83],
+      ['pip', 345, 1.26, -68, 87],
+      ['plo', 295, 1.17, 0, 56],
+    ]
+    return arcs.map(([name, radius, scale, offset, rise]) => {
+      const h = Math.sin(s[name])
+      const opacity = clamp(.5 + h * 4, 0, 1) * (name === 'sun' ? 1 : 1 - .25 * s.light)
+      return [name, 1500 - radius * Math.cos(s[name]) + h * offset, 214 - rise * h, scale, opacity]
+    })
   }
   function move(root, s, map) {
-    for (const [name, angle] of [
-      ['sun', s.sun],
-      ['pip', s.pip],
-      ['plo', s.plo],
-    ]) {
+    for (const [name, x, y, scale, opacity] of positions(s, map)) {
       const el = root.querySelector('.' + name + 'Disc')
       if (!el) continue
-      const sun = name === 'sun',
-        h = Math.sin(angle)
-      const x = map
-        ? 380 - (sun ? 316 : name === 'pip' ? 260 : 212) * Math.cos(angle)
-        : 1500 - (sun ? 405 : name === 'pip' ? 360 : 295) * Math.cos(angle)
-      const y = map
-        ? 210 - (sun ? 166 : name === 'pip' ? 174 : 151) * h
-        : 184 - (sun ? 108 : name === 'pip' ? 116 : 78) * h
-      el.setAttribute('transform', `translate(${x} ${y}) scale(${map ? 0.8 : 1})`)
-      el.setAttribute('opacity', map ? 1 : clamp(0.5 + h * 4, 0, 1) * (sun ? 1 : 1 - 0.32 * s.light))
+      el.setAttribute('transform', `translate(${x} ${y}) scale(${scale})`)
+      el.setAttribute('opacity', opacity)
     }
   }
   function paint(root, key, s, precip) {
@@ -87,7 +107,7 @@ const nimboSky = (() => {
     const sky = root.querySelector('.skyView')
     if (!sky) return
     if (!sky.childElementCount) {
-      sky.innerHTML = `<rect class="skyTint" width="3000" height="402"/>${sea ? '' : `<g class="skyStars">${[462, 1240, 1770, 2530].map((x, i) => group(x, 100 + (i % 2) * 34, stars)).join('')}</g>${bodies()}`}`
+      sky.innerHTML = `<rect class="skyTint" width="3000" height="402"/>${sea ? '' : `<g class="skyStars">${group(1320, 99, stars)}</g><g class="celestial">${bodies()}</g>`}`
       if (sea)
         sky.innerHTML += `<g class="seaLevel"><path d="M0 -210H3000V10${seq(30, () => 'q-25 -14 -50 0t-50 0')}Z" fill="#6efaff30" stroke="#aeffff80" stroke-width="3"/></g>`
     }
@@ -206,5 +226,5 @@ const nimboSky = (() => {
       }
     if (typeof soundscape !== 'undefined') soundscape.wire(d)
   }
-  return { update, options, time, sample, weather, bodies, stars }
+  return { update, options, time, sample, weather, positions, bodies, stars }
 })()

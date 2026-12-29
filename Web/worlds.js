@@ -40,12 +40,20 @@ const round = (x, y, w, h, c, r = 5) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
 const point = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
 const group = (x, y, str, scale = 1) => `<g transform="translate(${x} ${y}) scale(${scale})">${str}</g>`
+// Only the inner group rotates. The outer translation is the mechanical joint.
+function suspended(x, y, art, type, index) {
+  return group(x, y, `<g class="pendant ${type} phase${index % 5}">${art}</g>`)
+}
 const sprig = (c, h) =>
   seq(
     9,
     (i) =>
       `<path d="M0 0 Q-${h * 0.24} -${h / 2} 0 -${h * (0.5 + (i % 3) * 0.23)} Q${h * 0.14} -${h * 0.36} 0 0" fill="${c[i % 2]}" transform="rotate(${i * 19 - 75})"/>`,
   )
+function skyLayer(wide, sea = false) {
+  if (wide) return '<g class="skyView"/>'
+  return sea || typeof nimboSky === 'undefined' ? '' : nimboSky.bodies(nimboSky.sample(nimboSky.time()))
+}
 let sceneSerial = 0
 function landscape(n, wide = false) {
   const id = 'view' + ++sceneSerial
@@ -71,7 +79,7 @@ function landscape(n, wide = false) {
   const stroke = '#16172f'
   const band = (y, h, c) => round(0, y, 3000, h, c, 0)
   const drift = (name, art) => `<g class="env-${name}">${art}</g>`
-  let art = `<defs>${gradient(id + 'sky', ...colors.slice(0, 3))}${gradient(id + 'floor', ...colors.slice(3))}${gradient(id + 'moon', '#ffdf9a', '#fb8177', '#9c4899')}${gradient(id + 'light', '#fff8ba66', '#fff8ba00')}</defs>${band(0, 410, paint('sky'))}`
+  let art = `<defs>${gradient(id + 'sky', ...colors.slice(0, 3))}${gradient(id + 'floor', ...colors.slice(3))}${gradient(id + 'light', '#fff8ba66', '#fff8ba00')}</defs>${band(0, 410, paint('sky'))}`
   if (!sea) {
     art += seq(172, () => point(rand(3000), rand(320), rand(1.7) + 0.4, '#e6f9ff'))
     art += drift(
@@ -80,18 +88,8 @@ function landscape(n, wide = false) {
         group(rand(3000), rand(300), '<path d="M0 -6L1 -1L6 0L1 1L0 6L-1 1L-6 0L-1 -1Z" fill="#ffffdd"/>'),
       ),
     )
-    art += '<g class="orbitDepth">' + group(
-      1570,
-      136,
-      point(0, 0, 110, '#ffb79618') +
-        point(0, 0, 89, paint('moon')) +
-        `<g transform="rotate(-16)"><path d="M-78 -34Q0 -11 78 -34M-85 21Q0 41 85 21" fill="none" stroke="#ffe19955" stroke-width="12"/><path d="M-89 -10C-265 4 -90 51 84 19Q215 -6 89 -13Q184 0 56 10Q-164 23 -89 -10" fill="#ffeac1"/></g>` +
-        point(-190, -46, 20, '#a2edda') +
-        point(134, -74, 9, '#ffcb94'),
-      kitchen ? 0.74 : 1,
-    )+'</g>'
   }
-  art += '<g class="skyView"/>'
+  art += skyLayer(wide, sea)
   if (wild) {
     art += seq(
       21,
@@ -108,19 +106,12 @@ function landscape(n, wide = false) {
     if (garden) {
       art += `<g fill="none" stroke="#c1fff563"><path d="M0 118Q1500 -60 3000 118M0 247Q1500 134 3000 247" stroke-width="5"/>${seq(11, (i) => `<path d="M${i * 320 - 100} 405Q${i * 287 + 60} 160 ${i * 242 + 290} -30" stroke-width="10"/>`)}</g>`
       for (const x of [490, 1280, 2120, 2720])
-        art += group(
-          x,
-          0,
-          `<path d="M0 0V139M0 97L-43 165H43L0 97" fill="none" stroke="#12374a" stroke-width="4"/>` +
-            drift(
-              'sway',
-              group(
-                0,
-                169,
-                sprig(['#258370', '#83e385'], 78) +
-                  `<path d="M-47 -5H47L31 28H-31Z" fill="#ba6761" stroke="#272639" stroke-width="4"/>`,
-              ),
-            ),
+        art += suspended(
+          x, 0,
+          '<path d="M0 0V139M0 97L-43 165H43L0 97" fill="none" stroke="#12374a" stroke-width="4"/>' +
+            group(0,169, sprig(['#258370', '#83e385'], 78) +
+              '<path d="M-47 -5H47L31 28H-31Z" fill="#ba6761" stroke="#272639" stroke-width="4"/>'),
+          'basket', Math.round(x / 100),
         )
     } else if (!sea) {
       art += seq(12, (i) =>
@@ -243,12 +234,13 @@ function landscape(n, wide = false) {
           round(-5, 104, 10, 99, shop ? '#f19656' : '#78ceca'),
       )
     for (const x of [268, 835, 1180, 1820, 2165, 2732]) {
-      art += group(
+      art += suspended(
         x,
         0,
         round(-3, 0, 6, 74, stroke) +
           oval(0, 87, 28, 9, '#ffe990') +
           `<path d="M-35 88Q0 10 35 88Z" fill="${kitchen ? '#bd575b' : '#343356'}" stroke="${stroke}" stroke-width="4"/><path d="M-24 89L-120 367H120L24 89Z" fill="${paint('light')}"/>`,
+        'lamp', Math.round(x / 100),
       )
       if (kitchen) {
         art += group(

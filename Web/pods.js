@@ -246,7 +246,8 @@ function setupCamera(stage) {
   const zoomEl=$('.zoomValue')
   const percent=new Intl.NumberFormat(state.lang,{style:'percent',maximumFractionDigits:0})
   const backdrop=stage.querySelector('.scenery,.hall')
-  let lastZoom, lastShift
+  const skyView = backdrop?.querySelector('.skyView')
+  let lastZoom, lastShift, lastSky
   function apply() {
     const { w, h, base, min } = metrics()
     cam.zoom = isWidget ? 1 : cam.overview ? min : clamp(cam.zoom, min, 2.2)
@@ -259,6 +260,11 @@ function setupCamera(stage) {
     cam.x = clamp(cam.x, ox, 1 - ox)
     cam.y = clamp(cam.y, oy, 1 - oy)
     stage.style.transform = `translate3d(${w / 2 - cam.x * width}px,${h / 2 - cam.y * height}px,0) scale(${cam.scale})`
+    if (skyView) {
+      const skyX = Math.round((cam.x - .5) * 2470)
+      if (skyX !== lastSky) skyView.style.setProperty('--sky-pan', skyX + 'px')
+      lastSky = skyX
+    }
     if(!state.reduce && !lowPowerMode) {
       const shift=Math.round((cam.x-.5)*140)
       if(lastShift!==shift)backdrop?.style.setProperty('--shift',shift+'px')

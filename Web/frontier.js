@@ -42,28 +42,11 @@ function frontier(n, wide, id, rand) {
   const url = (key) => `url(#${id}${key})`
   const oval = (x, y, w, h, fill) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${fill}"/>`
   const sky = gradient(id + 'sky', top, halo, low)
-  let art = `<defs>${sky}${gradient(id + 'deck', deck, trim)}${gradient(id + 'sun', '#fff7a1', light, halo)}${gradient(id + 'wash', light + '55', light + '00')}</defs>${r(0, 0, 3000, 430, url('sky'), 0)}`
+  let art = `<defs>${sky}${gradient(id + 'deck', deck, trim)}${gradient(id + 'wash', light + '55', light + '00')}</defs>${r(0, 0, 3000, 430, url('sky'), 0)}`
   let far = '',
     middle = '',
     near = ''
   far += seq(112, () => c(rand(3100) - 50, rand(300), rand(1.7) + 0.4, '#fffce7c9'))
-  const planet = (x, y, scale) =>
-    g(
-      x,
-      y,
-      c(0, 0, 119, light + '18') +
-        c(0, 0, 97, url('sun')) +
-        line('M-65 -43q58 45 144 51M-69 1q43 47 109 52', '#fff6c65c', 14) +
-        line('M-80 -54C-308 -63 5 113 142 47Q170 28 90 5', light, 8) +
-        c(123, -64, 12, '#ffd7af') +
-        c(-122, 17, 20, light),
-      scale,
-    )
-  if (n !== 12)
-    far +=
-      planet(1586, n === 13 ? 142 : 119, n === 13 ? 1.26 : n === 7 ? 0.98 : 0.64) +
-      planet(425, 148, 0.36) +
-      planet(2585, 181, 0.52)
   const hills = (y, color, h) =>
     line('M-200 420' + seq(33, (i) => `L${i * 112 - 189} ${y - rand(h)}`) + 'V420Z', 'none', 0, color)
   if ([6, 11, 14, 15].includes(n)) {
@@ -184,13 +167,14 @@ function frontier(n, wide, id, rand) {
   }
   if (n === 11 || n === 6 || n === 10) {
     for (const x of [178, 746, 1150, 1850, 2254, 2822])
-      near += g(
+      near += suspended(
         x,
         0,
         line('M0 0V73', stroke, 6) +
           line('M-41 94Q0 27 41 94Z', stroke, 5, n === 10 ? '#f88851' : trim) +
           r(-40, 95, 80, 9, light) +
           line('M-38 104L-129 397H129L38 104Z', 'none', 0, url('wash')),
+        'lamp', Math.round(x / 100),
       )
     if (n === 11)
       near += g(
@@ -212,7 +196,7 @@ function frontier(n, wide, id, rand) {
           `<g transform="rotate(${x > 1500 ? 27 : -27} 0 -151)">${line('M-103-184Q-11-47 103-184Z', trim, 7, '#b1b2d8')}${line('M0-123V-220', trim, 9)}${c(0, -222, 11, light)}</g>`,
       )
   }
-  art += `<g class="orbitDepth">${far}</g><g class="skyView"/><g class="middleDepth">${middle}</g><g class="skyRain"/>${near}${r(0, 400, 3000, 161, url('deck'), 0)}`
+  art += `<g class="orbitDepth">${far}</g>${skyLayer(wide, n === 12)}<g class="middleDepth">${middle}</g><g class="skyRain"/>${near}${r(0, 400, 3000, 161, url('deck'), 0)}`
   art +=
     seq(26, (i) => line(`M${i * 120} 400l${(i - 12.5) * 26} 161`, stroke + '66', 3)) +
     line('M0 445H3000M0 511H3000', stroke + '77', 3) +
