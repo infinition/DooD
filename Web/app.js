@@ -384,12 +384,14 @@ window.syncPet = (json) => {
   document.body.className = 'petMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused') + (typeof lowPowerMode !== 'undefined' && lowPowerMode ? ' lowPower' : '')
   app.innerHTML = '<div id="stage"></div>'
   addActor($('#stage'), current(), 0.5, 1)
+  desktopPet.sync()
 }
 window.reactPet = () => {
   const a = actors[0]
   if (a) {
     a.bot.sleep = false
     touch(a)
+    desktopPet.sync()
   }
 }
 let widgetSig = ''

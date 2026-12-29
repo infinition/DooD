@@ -573,3 +573,14 @@ body.lowPower.widgetMode :is(.scenery,.hall,.critter) * {
   translate: 0 -50%;
 }
 .petToken.littleHeart::after { translate: -50% 0 }
+
+.petMode .actor { translate: 0 5%; --stride: 15px; --liftFoot: 8px; --pace: .54s }
+.petMode .pupil { transition-duration: .075s }
+.petMode .actor[data-desktop="rush"] { --stride: 21px; --pace: .29s; --rise: 8px }
+.petMode .actor[data-desktop="rush"] .torso { rotate: calc(8deg * var(--dir)) }
+.petMode [data-desktop="drag"] .bounce { transform-origin: 50% 28% }
+.petMode [data-desktop="drag"] .foot { animation: dangling .68s ease-in-out infinite alternate }
+.petMode [data-desktop="drag"] [data-rig="rightLeg"] .foot { animation-delay: -.68s }
+.petMode :is([data-desktop="drag"],[data-desktop="fall"]) .shadow { opacity:0 }
+.petMode [data-desktop="land"] .foot { transform-origin:center bottom }
+@keyframes dangling { from {rotate:-19deg;translate:-4px -3px} to {rotate:19deg;translate:4px 1px} }

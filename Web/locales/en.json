@@ -1530,5 +1530,7 @@
   "commonRules": "Instructions for all Doods",
   "commonRulesHint": "These instructions are included in conversations and missions for every Dood and sent to the selected models. Avoid secrets. Clear the text to turn them off.",
   "memoryMore": "Show more memories",
-  "memoryEveryone": "All Doods"
+  "memoryEveryone": "All Doods",
+  "petPin": "Stay in place",
+  "petJump": "Jump down"
 }

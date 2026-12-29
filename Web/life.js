@@ -111,7 +111,7 @@ function presenceFactor() {
 }
 function schedule(a, delay) {
   clearTimeout(a.timer)
-  if (!daily.enabled() || !state.auto || a.scene || daily.working(a) || a.motion || a.duet || a.social || a.busy || a.bot.sleep || !actors.includes(a) || a === drag?.actor) return
+  if (isPet || !daily.enabled() || !state.auto || a.scene || daily.working(a) || a.motion || a.duet || a.social || a.busy || a.bot.sleep || !actors.includes(a) || a === drag?.actor) return
   const base = a.nap
     ? 15000 + Math.random() * 18000
     : [4300, 8900, 3300, 7400][a.bot.mood] + Math.random() * 5700

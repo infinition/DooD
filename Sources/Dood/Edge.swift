@@ -46,7 +46,7 @@ final class EdgeController {
   private var viewReady = false
   private var pendingDrawer: (selection: Int, fromMenuBar: Bool)?
   private var directChat = false
-  private var menuBarOpen = false
+  private(set) var menuBarOpen = false
   private var menuBarAnchor: NSRect?
   private(set) var drawer = false
   private(set) var view: WKWebView?

@@ -4,6 +4,7 @@ import ServiceManagement
 import UniformTypeIdentifiers
 
 final class PetPanel: NSPanel {
+  weak var motion: DesktopPetMotion?
   var reopen: (() -> Void)?
   var react: (() -> Void)?
   var context: (() -> NSMenu?)?
@@ -14,6 +15,7 @@ final class PetPanel: NSPanel {
   override func sendEvent(_ event: NSEvent) {
     switch event.type {
     case .leftMouseDown:
+      motion?.press()
       start = NSEvent.mouseLocation
       origin = frame.origin
       moved = false
@@ -21,8 +23,12 @@ final class PetPanel: NSPanel {
       guard let start else { return }
       let p = NSEvent.mouseLocation
       if hypot(p.x - start.x, p.y - start.y) > 3 { moved = true }
-      if moved { setFrameOrigin(NSPoint(x: origin.x + p.x - start.x, y: origin.y + p.y - start.y)) }
+      if moved {
+        setFrameOrigin(NSPoint(x: origin.x + p.x - start.x, y: origin.y + p.y - start.y))
+        motion?.drag(frame.origin)
+      }
     case .leftMouseUp:
+      motion?.release(moved: moved)
       if !moved {
         if event.clickCount > 1 { reopen?() } else { react?() }
       }
@@ -41,6 +47,8 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private var main: WKWebView!
   private var pet: PetPanel?
   private var mini: WKWebView?
+  private let companion = DesktopPetMotion()
+  private var screensAsleep = false
   private var statusItem: NSStatusItem?
   private let engine = Engine()
   private var scheduleWake: DispatchWorkItem?
@@ -146,14 +154,21 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         self?.visibility()
       }
       let ws = NSWorkspace.shared.notificationCenter
+      ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) {
+        [weak self] _ in
+        if self?.screensAsleep == false { self?.companion.spaceChanged() }
+      }
       ws.addObserver(
         forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
       ) { [weak self] _ in
+        self?.screensAsleep = true
+        self?.companion.suspend()
         self?.setAllViewsPausedForSleep(true)
       }
       ws.addObserver(
         forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
       ) { [weak self] _ in
+        self?.screensAsleep = false
         self?.visibility()
       }
     }
@@ -164,12 +179,14 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     BrowserBridge.shared.stop()
     engine.stop()
     llm.cancelAll()
+    companion.suspend()
     monitor.stop()
     edge.stop()
     desktopWidget.stop()
     studioWrites.sync {}
   }
   func applicationDidChangeScreenParameters(_ note: Notification) {
+    companion.settle()
     edge.screensChanged()
     desktopWidget.screensChanged()
   }
@@ -317,6 +334,11 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   func userContentController(
     _ controller: WKUserContentController, didReceive message: WKScriptMessage
   ) {
+    if let mini, message.webView === mini, message.frameInfo.isMainFrame,
+      let data = message.body as? [String: String], data["action"] == "petMotionReady" {
+      companion.configure(data)
+      return
+    }
     guard message.frameInfo.isMainFrame, message.webView === main || message.webView === edge.view,
       let data = message.body as? [String: String], let action = data["action"]
     else { return }
@@ -1002,8 +1024,12 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     UserDefaults.standard.set(percent, forKey: petSizeKey)
     edge.dismissMenuBar()
     let frame = PetSize.frame(percent, in: screen.visibleFrame, previous: pet.frame)
-    pet.setFrame(frame, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    pet.setFrame(frame, display: true)
+    companion.settle()
   }
+
+  @objc private func pinPet() { companion.togglePin() }
+  @objc private func jumpPet() { companion.jumpDown() }
 
   private func petMenu() -> NSMenu? {
     guard let dict = locales[locale] else { return nil }
@@ -1011,6 +1037,12 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     for (key, selector) in [("petTalk", #selector(talkToPet)), ("open", #selector(present)),
       ("petHide", #selector(togglePet))] {
       if key == "petHide" {
+        let pin = menu.addItem(withTitle: dict["petPin"]!, action: #selector(pinPet), keyEquivalent: "")
+        pin.state = companion.pinned ? .on : .off
+        pin.target = self
+        if companion.perched {
+          menu.addItem(withTitle: dict["petJump"]!, action: #selector(jumpPet), keyEquivalent: "").target = self
+        }
         let title = dict["petSize"]!
         let sizes = NSMenu(title: title)
         let formatter = NumberFormatter()
@@ -1060,6 +1092,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       panel.delegate = self
       pet = panel
       mini = makeWeb(panel)
+      panel.motion = companion
+      companion.panel = panel
+      companion.view = mini
+      companion.chatting = { [weak self] in self?.edge.menuBarOpen == true }
       panel.orderFrontRegardless()
     }
     visibility()
@@ -1098,12 +1134,15 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     }
   }
   private func visibility() {
+    guard !screensAsleep else { return }
+    if pet?.isVisible != true { companion.suspend() }
     let active = NSApp.isActive
     let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     for view in [main, mini, edge.view, desktopWidget.view].compactMap({ $0 }) {
       let visible =
         view.window?.isVisible == true && view.window?.isMiniaturized == false
         && view.window?.occlusionState.contains(.visible) == true
+      if view === mini { companion.visible(visible && !companion.changingSpace) }
       view.evaluateJavaScript("window.setVisible?.(\(visible));window.setAppActive?.(\(active));window.setLowPower?.(\(lowPower))")
     }
     main?.evaluateJavaScript("window.setDetached?.(\(pet?.isVisible == true))")

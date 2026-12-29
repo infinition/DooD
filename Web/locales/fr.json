@@ -1530,5 +1530,7 @@
   "commonRules": "Consignes pour tous les Doods",
   "commonRulesHint": "Ces consignes sont ajoutées aux conversations et missions de tous les Doods. Elles sont envoyées aux modèles choisis. Évite les secrets. Efface le texte pour les désactiver.",
   "memoryMore": "Voir plus de souvenirs",
-  "memoryEveryone": "Tous les Doods"
+  "memoryEveryone": "Tous les Doods",
+  "petPin": "Rester sur place",
+  "petJump": "Sauter au sol"
 }
