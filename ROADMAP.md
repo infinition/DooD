@@ -2,11 +2,56 @@
 
 [Reprise du développement](docs/reprise.md) · [Moteur et tests](docs/runtime.md) · [Utilisation](README.md#francais)
 
-**Prochaine étape**
+## Suivi des demandes
 
-Validation longue durée sur Mac réel (réveil après veille prolongée, corpus de dizaines de milliers de documents réels et fournisseurs OAuth/distants en conditions prolongées). Les cases cochées correspondent au code vérifié et testé sur la branche locale `main` (0.3.0).
+**0.3.1, build 9, 29 décembre 2026.** Version installée et relancée sur Mac. Les cases cochées indiquent une fonction présente dans la version locale. Les cases ouvertes distinguent les fonctions absentes des essais encore nécessaires. Les sections P0 à P7 détaillent le moteur, les outils et les versions précédentes.
 
-Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit rester accessible depuis le fil. L’animation doit refléter un événement réel quand elle indique du travail. Une promenade ou une sieste ne consomme aucun jeton.
+### Fait en 0.3.1
+
+| État | Demande | Où la vérifier |
+| --- | --- | --- |
+| Fait | Choisir entre créer et modifier, identifier le Dood en cours et protéger le brouillon lors du changement de cible | [Forge](docs/screenshots/forge-choice.png) |
+| Fait | Harmoniser les fonds de panneaux, menus et commandes en gris foncé. Conserver les couleurs des dessins et des états | Messages, réglages, Forge, Planning et fenêtres de dialogue |
+| Fait | Donner un aménagement distinct à chaque biome du Pod. Les animaux suivent le résident | Changer de biome puis revenir dans le premier |
+| Fait | Aménager les quatre salles communes indépendamment. Replier la bibliothèque, rechercher, glisser, poser précisément, déplacer et retirer | [Aménager dans le train](docs/screenshots/furnish.png). Alternative au glisser par clic ou flèches et Entrée |
+| Fait | Reprendre le défilement du train et les animations essentielles en économie d’énergie. Respecter la pause en arrière-plan et le mouvement réduit | Express lunaire, changement de fenêtre puis retour |
+| Fait | Adapter la foulée, les pattes, le demi-tour et l’arrivée. Limiter la compression au corps pendant le sommeil | [Sieste dans le train](docs/screenshots/sleep.png). Chapeau, visage et accessoires gardent leurs proportions |
+| Fait | Allonger les bulles en fonction du texte et relire les dernières répliques au survol ou au clavier | [Journal défilant](docs/screenshots/scene-lines.png). Jusqu’à 24 répliques sur cinq minutes, limitées au lieu visité, sans archive permanente |
+| Fait | Réduire les saccades au contact des objets | Regrouper les changements, exclure les fils du transfert de scène et écrire la sauvegarde complète hors du fil principal |
+| Fait | Revenir du Planning ou d’une conversation au dernier lieu | Flèche de retour ou clic sur le logo Dood |
+| Fait | Écrire au Dood détaché du bureau, le déplacer et ouvrir ses actions sans le fermer | Clic simple, glisser, clic droit pour parler, ouvrir ou masquer. Double-clic pour revenir à Dood |
+| Fait | Afficher un à huit Doods avant défilement, avec ordre récent facultatif | Réglages, bord d’écran. Six visibles par défaut, indépendamment du nombre de Doods actifs |
+| Fait | Épingler jusqu’à trois grands avatars en haut des conversations | Messages, épingle de la ligne du Dood |
+| Fait | Relire et supprimer les conversations DoodMeet sans lancer d’appel | [DoodMeet, Historique](docs/screenshots/meet-history.png). Copie locale activée par défaut, désactivable avant l’appel. Les anciens échanges jamais enregistrés restent indisponibles |
+| Fait | Consulter les souvenirs par Dood et l’index commun, ajouter un fichier ou un dossier, suivre la synchronisation et gérer les accès | [Bibliothèque sur Nimbo](docs/screenshots/nimbo-map.png). Accès conservé depuis la fiche du Dood et les réglages en mode discussion |
+| Fait | Synchroniser soleil, lunes Pip et Plo, constellations, marée et lumière sur la planète et dans les lieux | Horloge du décor, heure locale, vitesses ×12, ×60, ×240 ou éclairage fixe. Planning indépendant |
+| Fait | Donner une météo propre à chaque lieu, derrière les ouvertures en intérieur | Pluie, neige, temps sec ou variable. Les fonds marins montrent la marée. Pas de précipitations sous l’eau ni dans l’espace |
+| Fait | Ajouter deux thèmes originaux et deux effets sonores avec réglages séparés | Ciel et ambiance ou réglages. Désactivés par défaut, réservés aux habitats au premier plan |
+
+### Demandes antérieures déjà intégrées
+
+- [x] **Compagnons**. Bord fixe et yeux seuls, suivi du regard, notifications du bon expéditeur, saisie rapide, dialogues privés et de groupe, vignettes animées, expressions et avatars des messages. Profil personnel facultatif et mode Discussions uniquement.
+- [x] **Création**. Incubateur animé, modèles humanoïdes, galerie, export et réimport, position et couleur des yeux, pièces de corps personnalisées avec états. Bibliothèque commune aux pièces intégrées et dessinées, primitives, courbes, dessin libre, lissage, stabilisateur et gomme.
+- [x] **Vie locale**. Grande scène, zoom, suivi, profondeur au sol, menus d’objets, supports et chute simulée. Visites, jeux à plusieurs, CRT lié aux tâches et compagnons visibles en réunion. Animaux, fruits, forêt, ruche, petites bêtises, fantômes de la galerie et événements sont détaillés en 0.3.0 et P6.
+- [x] **Univers**. Carte, Doodpédia, histoire personnelle, carnet et dialogues liés à la situation. Le jeu local fonctionne sans appel de modèle. Les nouvelles fictives restent dans le décor et le carnet. Une anecdote inédite peut être demandée explicitement au modèle.
+- [x] **Assistant indépendant**. Modèles locaux, API et OAuth, boucle avec outils, compétences, MCP local facultatif, espaces Git, missions, planning déplaçable avec zoom et veilles sans appel systématique au modèle. Voir P1, P2, P4 et P5.
+- [x] **Continuité**. Historique persistant, contexte récent, résumé évolutif, journal et souvenirs durables. Curateur local, rappel, recherche, correction, compaction et reprise. Index partagé, accès par Dood, suivi des dossiers, vecteurs locaux et autorisation d’envoi au modèle actif. Voir P3.
+
+### Pas fait ou à valider
+
+- [ ] **Performances en charge**. Mesurer plusieurs heures sur différents Mac, avec 24 Doods, accessoires complexes, changements répétés de décor et écran externe. Contrôler les pics de mémoire, le temps des images lentes et le retour au repos. Les mesures courtes ne démontrent ni absence de fuite ni fluidité constante.
+- [ ] **Recette macOS**. Vérifier manuellement le clic droit du Dood flottant, le placement du champ près des bords sur plusieurs écrans et le retour de veille prolongée. Le test AppKit couvre la répartition des clics simulés.
+- [ ] **Animations**. Étendre les gestes à deux mains et les repas partagés. Observer sur plusieurs semaines la fréquence des visites, des répliques et des surprises.
+- [ ] **Modèles et documents**. Tester l’expiration OAuth, les API distantes et les très longs fils en conditions réelles. Mesurer le rappel sur des dizaines de milliers de vrais documents. P3 précise les formats et la reprise des médias qui restent à étendre.
+- [ ] **Évolutions facultatives**. Proposition de nouveaux outils avec validation et révocation, évaluation d’ACP et seuils d’importance des veilles. Voir les cases ouvertes de P2, P4 et P5.
+
+### Vérifications de la version locale
+
+- [x] 79 tests JavaScript, 48 tests Swift avec Ollama local et 7 tests Rust. Aucun échec. Contrôles de syntaxe et parité des traductions.
+- [x] Parcours en fenêtre large et étroite, aménagement à la souris et au clavier, changement de lieu, reprise du train, météo, favoris, retour au Pod, historique et bibliothèque. WebKit a également exécuté 124 interactions sur des données de test.
+- [x] Lave-chaussettes avec un historique simulé de 2 000 messages. Une seule sérialisation de scène de 3 882 caractères au contact au lieu de deux transferts d’environ 6,2 Mo chacun. La sauvegarde atomique sur disque reste complète.
+- [x] Relevé au repos de 30 secondes, sept échantillons espacés de cinq secondes. Le processus Dood reste à 166 Mio résidents avec 0,0 % de CPU affiché. La somme des mémoires résidentes avec les quatre processus WebKit apparus au lancement atteint 587 Mio. Cette somme peut compter des pages partagées plusieurs fois. Elle ne mesure pas une scène animée en charge.
+- [x] Signature locale, ressources du paquet, empreintes et intégrité du DMG vérifiées. Fils, Doods et profil identiques avant et après relance. Aucune publication distante.
 
 ## Version locale 0.3.0 · Nimbo
 
@@ -19,12 +64,6 @@ Créer un compagnon, choisir son modèle et lui parler. Chaque capacité doit re
 - [x] Combiner 40 thèmes d’incidents et de dialogues avec le lieu, l’heure, les objets, les rencontres et le caractère. Limiter le carnet à 40 entrées par Dood et les petits accidents à un par Dood en trois heures. Faire repousser 12 variétés de fruits et renouveler le miel même après un changement de Pod.
 - [x] Réserver les nouvelles fictives au CRT libre et au carnet. Aucun SMS réel, aucune requête de modèle automatique pour animer les lieux. Une demande explicite reste disponible dans le carnet.
 - [x] Contrôler le catalogue et les textes dans les deux langues, les cycles de récolte, les visites, les interruptions et le passage au mode discussion. Vérifier la carte et la Doodpédia en fenêtres large et étroite.
-
-### À approfondir
-
-- [ ] Mesurer les temps de trame sur plusieurs générations de Mac, en particulier à 24 Doods, avec accessoires vectoriels complexes, écran externe et économie d’énergie.
-- [ ] Étendre les gestes partagés au service des repas à plusieurs et aux prises à deux mains adaptées aux pièces dessinées. Ajouter des variantes propres à chaque espèce.
-- [ ] Tester sur plusieurs semaines la fréquence des coïncidences, des visites et des répliques locales. Aucun rattrapage de tâches fictives à l’ouverture.
 
 ## Livraison 0.2.3
 

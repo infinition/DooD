@@ -1,6 +1,14 @@
-# État de livraison 0.2.3
+# État de livraison 0.3.1
 
-État vérifié le 28 décembre 2026 sur la branche locale `main` de `~/Coding/Doodarium`. Consulter la [roadmap](../ROADMAP.md) et la [documentation du moteur](runtime.md).
+Le [suivi des demandes](../ROADMAP.md#suivi-des-demandes) distingue le travail livré des validations restantes. Les [tests du moteur](runtime.md#vérification) précisent les commandes. Les notes 0.2.3 ci-dessous décrivent la version précédente.
+
+## Repères pour reprendre
+
+- **Monde**. Examiner `Web/furnish.js`, `Web/recap.js`, `Web/sky.js` et `Web/sound.js`. Les objets du Pod actif restent dans `bot.items`. Les autres décors utilisent `bot.layouts`. Les lieux collectifs utilisent `state.sharedLayouts`. Tester un changement de biome et un aller-retour par le planning.
+- **Échanges**. `Web/meetings.js` et `Sources/Dood/MeetingArchive.swift` conservent les échanges DoodMeet dans `meetings.sqlite` quand l’option est active. La relecture est locale. Le journal des répliques des décors reste temporaire.
+- **Sauvegarde**. Une action de décor utilise `saveScene()` sans les fils. Une modification de conversation utilise `save()`. `StudioSnapshot.swift` réassemble le fichier complet avant écriture atomique sur une file série. Conserver cette distinction pour éviter les saccades sur les gros historiques.
+- **Bureau**. Le personnage détaché passe par `PetPanel` dans `main.swift`. Son champ de conversation passe par `Edge.swift`. Le widget du terrarium reste indépendant.
+- **Bibliothèque**. La carte et les fiches de conversation partagent le même index. Vérifier les droits par Dood et par fournisseur avant tout changement des recherches ou des pièces jointes.
 
 ## Réalisé et vérifié en 0.2.3
 
@@ -20,9 +28,3 @@
 - **Interface**. Le mot-symbole `Web/dood.webp` remplace le couple icône et titre du studio. Le profil local et le partage par Dood vivent dans `Web/identity.js`. Les récits hors ligne de Nimbo ont leur propre journal dans `Web/tales.js`.
 - Le partage et le suivi se trouvent dans **Réglages > Général > Bibliothèque locale**. Chaque dossier possède un seul index. Les accès par Dood et les autorisations distantes sont distincts. La commande `/docs` force la recherche locale. Les questions documentaires personnelles reconnues en groupe passent par l’intersection des droits sans outil système ni modèle.
 - Les 66 tests Node, 36 tests Swift et 7 tests Rust incluent une vérification facultative avec Ollama et un scénario de 1 000 messages. Le test de 10 000 fichiers synthétiques a été exécuté avec les vecteurs. Voir les [mesures](runtime.md#verification).
-
-## Points ouverts pour les prochaines itérations
-
-- Validation avec clés API, OAuth et autres modèles locaux (texte, outils, annulation, expiration d’accès).
-- Isolation système des commandes shell et tests sur réveil après veille macOS prolongée.
-- Enrichissement des lieux, variantes d’avatar et connecteurs MCP HTTP authentifiés.
