@@ -159,18 +159,18 @@ function saveScene(){
   queueMicrotask(()=>{
     if(!sceneDirty)return
     sceneDirty=false
-    const json=JSON.stringify(state)
-    if(bridge)post('saveScene',json)
-    else localStorage.setItem('studio',json)
+    if(bridge)post('saveScene',JSON.stringify({...state,threads:undefined}))
+    else localStorage.setItem('studio',JSON.stringify(state))
   })
 }
 const save = () => {
   sceneDirty=false
   planNext()
   if (state?.bots) state.edgeOrder = edgeRoster().map((b) => b.id)
-  const json = JSON.stringify(state)
-  if (bridge) post('save', json)
-  else localStorage.setItem('studio', json)
+  if(bridge)bridge.postMessage({
+    action:'save',value:JSON.stringify({...state,threads:undefined}),threads:JSON.stringify(state.threads||{})
+  })
+  else localStorage.setItem('studio',JSON.stringify(state))
   if (typeof syncWatchersNative === 'function') syncWatchersNative()
 }
 function toast(text) {
@@ -396,6 +396,7 @@ window.setWidgetPaused = (p) => {
 }
 window.syncWidget = (json) => {
   const incoming = JSON.parse(json)
+  incoming.threads??=state?.threads||{}
   state = incoming
   const w = ensureWidgetConfig()
   const pod = w.view === 'pods'
@@ -1919,7 +1920,15 @@ function action(key) {
     pageTo('home')
     return
   }
-  if (k === 'clear') meetings.end(true)
+  if(k==='clear' && page==='meet'){
+    const call=meetings.current
+    const sheet=openSheet(t('clearChat'),`<p>${t('meetEraseHint')}</p><button class="danger">${t('meetRemove')}</button>`)
+    sheet.querySelector('.danger').onclick=()=>{
+      sheet.close()
+      if(meetings.current===call){meetings.end(true);render()}
+    }
+    return
+  }
   if (k === 'react') {
     respond(i)
     return
@@ -1986,10 +1995,11 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && isEdge) post('hideEdge')
 })
 if (!bridge) document.addEventListener('visibilitychange', () => setVisible(!document.hidden))
-window.syncStudio = (json) => {
+window.syncStudio = (json,history) => {
   $('.petEditor')?.remove()
   const previous = state
   state = JSON.parse(json)
+  state.threads=history?JSON.parse(history):state.threads??previous?.threads??{}
   if (typeof keepLiveThreads === 'function') keepLiveThreads(state)
   if (page === 'timeline' && $('.planDialog[open]')) return planNext()
   if (page === 'forge' && editing && !byID(draft.id))return pageTo('forge')
@@ -1999,6 +2009,7 @@ window.syncStudio = (json) => {
     draft.room = current().room
     draft.layouts = clone(current().layouts || {})
     draft.noScreen = current().noScreen
+    draft.removedFixtures=clone(current().removedFixtures||{})
     draft.sleep = current().sleep
   }
   planNext()

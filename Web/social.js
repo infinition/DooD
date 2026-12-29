@@ -242,7 +242,7 @@ function playReplies(g, delay = 0) {
       if (!actor) return
       const frame = actor.stage.parentElement
       frame.append(node)
-      recap.add(actor,excerpt)
+      recap.add(actor,shortSpeech(line.text,720))
       sceneSpeech = { actor, node, frame }
       actor.el.classList.add('talk')
       express(actor.el, /[?？]$/.test(excerpt) ? 'surprised' : 'laugh')

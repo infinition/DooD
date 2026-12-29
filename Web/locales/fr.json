@@ -1516,5 +1516,6 @@
   "furnishHint": "Glisse un objet dans le décor ou sélectionne-le puis clique pour le poser.",
   "dropHere": "Poser ici",
   "noProps": "Aucun objet trouvé.",
-  "moveProps": "Déplacer les objets"
+  "moveProps": "Déplacer les objets",
+  "meetEraseHint": "Les messages de cet appel seront aussi supprimés de ton historique local."
 }

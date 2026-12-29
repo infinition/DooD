@@ -88,7 +88,7 @@ function setVisible(flag) {
   visible = flag
   setSky()
   soundscape.sync()
-  if(!flag){drag?.abort();duets.clear()}
+  if(!flag){drag?.abort();duets.clear();furnishing.leave()}
   creaturePause(!flag || (!appActive && !isWidget && !isPet))
   if (page === 'timeline') timelineVisibility(flag)
   if(flag&&groupForScene()&&($('.visitBar')||$('.miniRoom')))playReplies(groupForScene(),250)

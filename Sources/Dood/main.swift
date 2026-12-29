@@ -64,7 +64,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     onVisibility: { [weak self] in self?.visibility() })
   private var locale = "en"
   private var locales = [String: [String: String]]()
-  private var state = ""
+  private var studioSnapshot = StudioSnapshot()
+  private var unreadableStudio: String?
+  private var state: String { unreadableStudio ?? studioSnapshot.json }
   private let studioWrites = DispatchQueue(label: "com.infinition.Dood.studio-writes", qos: .utility)
   private let web = Bundle.main.resourceURL!.appendingPathComponent("Web")
   private let file = FileManager.default.urls(
@@ -79,7 +81,14 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     {
       capture = URL(fileURLWithPath: CommandLine.arguments[i + 1])
     } else {
-      state = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+      if FileManager.default.fileExists(atPath: file.path) {
+        let saved = try? String(contentsOf: file, encoding: .utf8)
+        if let saved, let parsed = try? StudioSnapshot(json: saved) {
+          studioSnapshot = parsed
+        } else {
+          unreadableStudio = saved ?? ""
+        }
+      }
     }
     for lang in ["fr", "en"] {
       let data = try! Data(contentsOf: web.appendingPathComponent("locales/\(lang).json"))
@@ -101,7 +110,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     window.titlebarAppearsTransparent = true
     window.isMovableByWindowBackground = false
     window.minSize = NSSize(width: 375, height: 540)
-    window.backgroundColor = NSColor(srgbRed: 0.055, green: 0.063, blue: 0.094, alpha: 1)
+    window.backgroundColor = NSColor(white: 0.065, alpha: 1)
     window.isReleasedWhenClosed = false
     window.delegate = self
     main = makeWeb(window)
@@ -121,9 +130,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     }
     present()
     if capture == nil {
-      edge.configure(json: state)
+      edge.configure(json: studioSnapshot.scene)
       if edge.chatOnly { menu() }
-      desktopWidget.configure(json: state)
+      desktopWidget.configure(json: studioSnapshot.scene)
       let savedPort = configuredBrowserPort()
       BrowserBridge.shared.onStatusChanged = { [weak self] st in
         self?.pushBrowserStatus(st)
@@ -219,7 +228,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
             "edgeOverlay": true,
             "nativeMenuBar": true,
           ] as [String: Any],
-          "state": state, "locales": locales,
+          "state": (view === mini || view === desktopWidget.view) ? studioSnapshot.scene : state, "locales": locales,
           "lang": capture == nil ? locale : "fr",
           "reduced": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
           "hasKey": capture == nil && KeychainStore.hasKey(),
@@ -278,7 +287,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
 
   private func configuredBrowserPort() -> UInt16 {
-    if let data = state.data(using: .utf8),
+    if let data = studioSnapshot.scene.data(using: .utf8),
       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
       let p = obj["browserPort"] as? Int, p >= 1024, p <= 65535
     {
@@ -296,7 +305,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
 
   private func storedBot(_ id:String) -> [String:Any]? {
-    let studio = try? JSONSerialization.jsonObject(with: Data(state.utf8)) as? [String:Any]
+    let studio = try? JSONSerialization.jsonObject(with: Data(studioSnapshot.scene.utf8)) as? [String:Any]
     return (studio?["bots"] as? [[String:Any]])?.first { $0["id"] as? String == id }
   }
   private func projectScope(_ id:String)->String? {
@@ -312,14 +321,20 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     let value = data["value"] ?? ""
     switch action {
     case "save", "saveScene":
-      guard capture == nil, value != state else { return }
-      state = value
+      guard capture == nil else { return }
+      guard unreadableStudio == nil else {
+        main.evaluateJavaScript("window.saveError()")
+        return
+      }
+      let history = action == "save" ? data["threads"] : nil
+      guard (action != "save" || history != nil), studioSnapshot.update(scene: value, threads: history) else { return }
+      let saved = studioSnapshot
       // Keep snapshots ordered, including when a full save follows an object interaction.
       studioWrites.async { [weak self, file] in
         do {
           try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-          try value.write(to: file, atomically: true, encoding: .utf8)
+          try saved.json.write(to: file, atomically: true, encoding: .utf8)
         } catch {
           DispatchQueue.main.async { [weak self] in
             self?.main.evaluateJavaScript("window.saveError()")
@@ -340,10 +355,11 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       }
       for view in [main, edge.view].compactMap({ $0 }) where view !== message.webView {
         view.callAsyncJavaScript(
-          "window.syncStudio?.(value)", arguments: ["value": state], in: nil, in: .page)
+          "window.syncStudio?.(value, history)", arguments: ["value": value, "history": history ?? ""],
+          in: nil, in: .page)
       }
       mini?.callAsyncJavaScript(
-        "window.syncPet(value)", arguments: ["value": state], in: nil, in: .page)
+        "window.syncPet(value)", arguments: ["value": value], in: nil, in: .page)
     case "widgetStartDrag":
       desktopWidget.beginNativeDrag()
     case "widgetStartResize":
@@ -557,7 +573,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     case "llmCancel":
       llm.cancel(requestId: value)
     case "syncWatchers":
-      if capture == nil { monitor.sync(json: value, studio:state) }
+      if capture == nil { monitor.sync(json: value, studio:studioSnapshot.scene) }
     case "checkWatcher":
       monitor.checkNow(id: value)
     case "notifyEdge":

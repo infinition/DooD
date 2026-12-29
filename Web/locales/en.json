@@ -1516,5 +1516,6 @@
   "furnishHint": "Drag an object into the scene or select it and click to place it.",
   "dropHere": "Place here",
   "noProps": "No objects found.",
-  "moveProps": "Move objects"
+  "moveProps": "Move objects",
+  "meetEraseHint": "This call’s messages will also be removed from local history."
 }
