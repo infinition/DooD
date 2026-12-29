@@ -4,7 +4,20 @@
 
 ## Suivi des demandes
 
-**0.3.1, build 9, 29 décembre 2026.** Version installée et relancée sur Mac. Les cases cochées indiquent une fonction présente dans la version locale. Les cases ouvertes distinguent les fonctions absentes des essais encore nécessaires. Les sections P0 à P7 détaillent le moteur, les outils et les versions précédentes.
+**0.3.2, build 10, 29 décembre 2026.** Version locale installée et relancée sur Mac, profil, Doods et conversations préservés. Les cases cochées indiquent une fonction présente dans la version locale. Les cases ouvertes distinguent les fonctions absentes des essais encore nécessaires. Les sections P0 à P7 détaillent le moteur, les outils et les versions précédentes.
+
+### Fait en 0.3.2
+
+- [x] [Carte de Nimbo](docs/screenshots/nimbo-map.png). Afficher le soleil à gauche, Pip avec son anneau en haut à droite et Plo en bas à droite. Les trois astres restent visibles de jour comme de nuit sur la carte. Vérifier leurs positions sur 2 400 heures simulées.
+- [x] Séparer les astres des motifs de décor. Un seul ciel par panorama, avec défilement indépendant dans le train. Les astres se couchent derrière l’horizon dans les lieux. Sous l’eau, la marée remplace le ciel.
+- [x] Faire osciller les poignées de l’Express lunaire, les lampes, les jardinières et les lanternes autour d’attaches fixes. Respecter les pauses et la réduction des animations. Vérifier les pivots dans WebKit.
+- [x] Ajouter **Taille du Dood** au clic droit du personnage flottant. Six tailles de 50 à 200 %, retenues sur le Mac. Garder les pieds en place dans les limites de l’écran.
+- [x] Ajouter **Démarrer Dood avec ce Mac** dans Réglages > Général. Lire le statut macOS, permettre de retirer une demande en attente et ouvrir les réglages système en cas d’autorisation requise. Aucun changement de préférence automatique.
+
+### Vérifications de la version 0.3.2
+
+- [x] 81 tests JavaScript, 51 tests Swift dont Ollama local et 7 tests Rust, aucun échec. Intégrité du DMG, signature et ressources contrôlées.
+- [x] Vérifier les 17 biomes et 4 salles communes dans WebKit, les six dimensions du Dood flottant et la carte sur fenêtres large et étroite. Tester les statuts du démarrage avec un service simulé.
 
 ### Fait en 0.3.1
 
@@ -40,12 +53,13 @@
 ### Pas fait ou à valider
 
 - [ ] **Performances en charge**. Mesurer plusieurs heures sur différents Mac, avec 24 Doods, accessoires complexes, changements répétés de décor et écran externe. Contrôler les pics de mémoire, le temps des images lentes et le retour au repos. Les mesures courtes ne démontrent ni absence de fuite ni fluidité constante.
+- [ ] **Ouverture de session**. Vérifier la réouverture après une déconnexion réelle sur un Mac ayant activé l’option. Les tests de bascule utilisent un service simulé afin de préserver le choix de l’utilisateur.
 - [ ] **Recette macOS**. Vérifier manuellement le clic droit du Dood flottant, le placement du champ près des bords sur plusieurs écrans et le retour de veille prolongée. Le test AppKit couvre la répartition des clics simulés.
 - [ ] **Animations**. Étendre les gestes à deux mains et les repas partagés. Observer sur plusieurs semaines la fréquence des visites, des répliques et des surprises.
 - [ ] **Modèles et documents**. Tester l’expiration OAuth, les API distantes et les très longs fils en conditions réelles. Mesurer le rappel sur des dizaines de milliers de vrais documents. P3 précise les formats et la reprise des médias qui restent à étendre.
 - [ ] **Évolutions facultatives**. Proposition de nouveaux outils avec validation et révocation, évaluation d’ACP et seuils d’importance des veilles. Voir les cases ouvertes de P2, P4 et P5.
 
-### Vérifications de la version locale
+### Vérifications de la version 0.3.1
 
 - [x] 79 tests JavaScript, 48 tests Swift avec Ollama local et 7 tests Rust. Aucun échec. Contrôles de syntaxe et parité des traductions.
 - [x] Parcours en fenêtre large et étroite, aménagement à la souris et au clavier, changement de lieu, reprise du train, météo, favoris, retour au Pod, historique et bibliothèque. WebKit a également exécuté 124 interactions sur des données de test.

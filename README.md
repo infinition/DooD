@@ -52,7 +52,9 @@ Open **Furnish** in a Pod or the Doodarium. Drag an item into place or select it
 
 Click the scene clock for **Sky and sound**. Choose local time, accelerated days or fixed light. Weather is local to each place. The planner always uses real time. Music and effects are off by default and play only in foreground habitats.
 
-Pin up to three Doods from Messages. In Settings, show one to eight Doods at the edge before scrolling. Click the floating Dood to write, right-click for actions or drag to move. In **DoodMeet**, open **History** to read or delete a saved conversation without joining a call. Clear **Keep a copy on this Mac** before a call to skip local archiving.
+Pin up to three Doods from Messages. In Settings, show one to eight Doods at the edge before scrolling. Click the floating Dood to write or drag it to move. Right-click and choose **Dood size** to set a saved scale from 50% to 200%. In **DoodMeet**, open **History** to read or delete a saved conversation without joining a call. Clear **Keep a copy on this Mac** before a call to skip local archiving.
+
+Under **Settings > General**, turn **Start Dood at login** on or off. If macOS requests approval, use the same control to open Login Items in System Settings.
 
 ![Nimbo map, French interface](docs/screenshots/nimbo-map.png)
 
@@ -135,7 +137,9 @@ Dans un Pod ou le Doodarium, ouvre **Aménager**. Glisse un objet ou sélectionn
 
 Clique sur l’horloge du décor pour ouvrir **Ciel et ambiance**. Choisis l’heure locale, un cycle accéléré ou une lumière fixe. Chaque lieu a sa météo. Le planning garde l’heure réelle. Musique et effets sont désactivés par défaut et réservés aux habitats au premier plan.
 
-Épingle jusqu’à trois Doods depuis Messages. Dans les réglages, choisis de un à huit Doods visibles sur le bord avant défilement. Clique sur le Dood flottant pour écrire, fais un clic droit pour voir les actions ou glisse-le pour le déplacer. Dans **DoodMeet**, ouvre **Historique** pour relire ou supprimer un échange sans lancer d’appel. Décoche **Garder une copie sur ce Mac** avant l’appel pour désactiver son archivage.
+Épingle jusqu’à trois Doods depuis Messages. Dans les réglages, choisis de un à huit Doods visibles sur le bord avant défilement. Clique sur le Dood flottant pour écrire ou glisse-le pour le déplacer. Un clic droit ouvre **Taille du Dood**. Le choix de 50 à 200 % est mémorisé sur ce Mac. Dans **DoodMeet**, ouvre **Historique** pour relire ou supprimer un échange sans lancer d’appel. Décoche **Garder une copie sur ce Mac** avant l’appel pour désactiver son archivage.
+
+Dans **Réglages > Général**, active ou désactive **Démarrer Dood avec ce Mac**. Si macOS demande une autorisation, le même bouton ouvre les options de connexion des Réglages Système.
 
 ![Carte de Nimbo](docs/screenshots/nimbo-map.png)
 

@@ -1,4 +1,4 @@
-# État de livraison 0.3.1
+# État de livraison 0.3.2
 
 Le [suivi des demandes](../ROADMAP.md#suivi-des-demandes) distingue le travail livré des validations restantes. Les [tests du moteur](runtime.md#vérification) précisent les commandes. Les notes 0.2.3 ci-dessous décrivent la version précédente.
 
@@ -7,7 +7,7 @@ Le [suivi des demandes](../ROADMAP.md#suivi-des-demandes) distingue le travail l
 - **Monde**. Examiner `Web/furnish.js`, `Web/recap.js`, `Web/sky.js` et `Web/sound.js`. Les objets du Pod actif restent dans `bot.items`. Les autres décors utilisent `bot.layouts`. Les lieux collectifs utilisent `state.sharedLayouts`. Tester un changement de biome et un aller-retour par le planning.
 - **Échanges**. `Web/meetings.js` et `Sources/Dood/MeetingArchive.swift` conservent les échanges DoodMeet dans `meetings.sqlite` quand l’option est active. La relecture est locale. Le journal des répliques des décors reste temporaire.
 - **Sauvegarde**. Une action de décor utilise `saveScene()` sans les fils. Une modification de conversation utilise `save()`. `StudioSnapshot.swift` réassemble le fichier complet avant écriture atomique sur une file série. Conserver cette distinction pour éviter les saccades sur les gros historiques.
-- **Bureau**. Le personnage détaché passe par `PetPanel` dans `main.swift`. Son champ de conversation passe par `Edge.swift`. Le widget du terrarium reste indépendant.
+- **Bureau**. Le personnage détaché passe par `PetPanel` dans `main.swift`. Son champ de conversation passe par `Edge.swift`. Le widget du terrarium reste indépendant. Les tailles dépendent de `PetSize.swift` et de la taille de la vue WebKit. `LoginItem.swift` lit le statut de `SMAppService.mainApp` sans le dupliquer dans le fichier de sauvegarde.
 - **Bibliothèque**. La carte et les fiches de conversation partagent le même index. Vérifier les droits par Dood et par fournisseur avant tout changement des recherches ou des pièces jointes.
 
 ## Réalisé et vérifié en 0.2.3
