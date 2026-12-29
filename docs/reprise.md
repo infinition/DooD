@@ -1,4 +1,13 @@
-# État de livraison 0.3.2
+# Reprise de la version 0.3.3
+
+**Point de reprise du 29 décembre 2026.** Build 11 en compilation. La [roadmap](../ROADMAP.md) suit les étapes. Aucun push.
+
+- Comparer `refreshInbox`, `refreshProfile(true)` et `render` dans `Web/inbox.js` et `Web/app.js`. Les onglets ne doivent jamais recréer les messages. Prochain chantier, le coût des retours au chat depuis le monde, notamment les SVG des anciens messages et le Markdown.
+- `DesktopPetMotion.swift`, `PetPhysics.swift`, `desktopPet.js` pilotent le compagnon. Aucun enregistrement d’écran.
+- `RepositoryAPI.swift` limite les opérations du client GitHub aux routes prévues. `Monitor.swift` compare les 30 derniers tickets et PR modifiés. Le modèle ne voit pas le jeton. L’autorisation durable se donne sur la première demande via macOS. Les droits d’écriture et de fusion sont séparés.
+- `ChatAttachment.swift` et `Web/chatFiles.js` limitent les pièces jointes au tour courant. Vérifier `ChatTerminal.swift`, `HTMLPreview.swift` et `LineDelta.swift` avec `swift test --filter CodeActionsTests`.
+- Avant livraison, exécuter les suites Swift, JavaScript et Rust, vérifier la signature et l’archive, conserver la version précédente et comparer les données de l’utilisateur après la relance.
+
 
 Le [suivi des demandes](../ROADMAP.md#suivi-des-demandes) distingue le travail livré des validations restantes. Les [tests du moteur](runtime.md#vérification) précisent les commandes. Les notes 0.2.3 ci-dessous décrivent la version précédente.
 

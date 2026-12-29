@@ -4,7 +4,27 @@
 
 ## Suivi des demandes
 
-**0.3.2, build 10, 29 décembre 2026.** Version locale installée et relancée sur Mac, profil, Doods et conversations préservés. Les cases cochées indiquent une fonction présente dans la version locale. Les cases ouvertes distinguent les fonctions absentes des essais encore nécessaires. Les sections P0 à P7 détaillent le moteur, les outils et les versions précédentes.
+### Version 0.3.3, build 11, 29 décembre 2026
+
+**Fait dans les sources.** La compilation intermédiaire est en cours. Dernière version installée vérifiée 0.3.2.
+
+- [x] Ancrer les astres au zoom, réserver les places des sièges, lits et perchoirs dès le déplacement. Les compagnons jouent en duo selon l’espèce, l’heure, l’espace et leur état.
+- [x] Ouvrir un lieu sans réciter les anciens messages. Revenir du Pod au fil individuel ou de groupe avec le logo Dood.
+- [x] Sur le bureau, suivre le regard, marcher en bas de l’écran, se balancer pendant le déplacement, tomber, se poser sur une fenêtre et en sauter. Clic droit pour rester sur place. Entrée différée deux secondes après le dernier changement de bureau macOS.
+- [x] Séparer les consignes communes permanentes des souvenirs. Charger les souvenirs partagés indépendamment des souvenirs privés. Partager avec un Dood ou tous.
+- [x] Conserver la lecture quand on remonte dans le fil. Reprendre le suivi en bas uniquement. Ne réserver que la place des bannières visibles.
+- [x] Changer d’onglet de fiche sans reconstruire le fil. Mesure WebKit sur un fil déjà affiché de 200 messages, neuf changements de 1 à 5 ms.
+- [x] Veiller sur les issues et PR via GitHub CLI en dehors du shell des Doods. Lire, créer, modifier, commenter et fusionner. Autorisation permanente par Dood et dépôt, indépendante pour les fusions. Révocation dans Réglages, Autonomie.
+- [x] Arrondir la zone de saisie, masquer le modèle, remplacer le texte de la session temporaire par une icône. Joindre des documents ou images au tour en cours. Réactions aux messages.
+- [x] Compter les lignes ajoutées et supprimées sur les écritures et modifications. Ouvrir un terminal zsh depuis un bloc de commande et un aperçu HTML local isolé depuis un bloc ou un fichier.
+
+**En cours ou à vérifier**
+
+- [ ] Mesurer et accélérer les allers-retours entre les conversations, les Pods et le Doodarium.
+- [ ] Terminer les essais du terminal, de l’aperçu et du paquet Mac, vérifier les données après relance.
+- [ ] Essayer le geste de balayage sur plusieurs bureaux et écrans physiques avec différentes configurations du Dock.
+- [ ] Tester publication et fusion sur un dépôt de test avec autorisation. Aucune écriture GitHub pendant la validation locale.
+- [ ] Plus tard, concevoir la saisie micro et choisir entre note vocale et conversation directe.
 
 ### Fait en 0.3.2
 
