@@ -41,6 +41,32 @@ final class DocumentTests: XCTestCase {
     try db.revoke(id, bot: "B")
     XCTAssertEqual(try db.counts(id)["parts"], 0)
   }
+  func testSingleGrantNeverExpands() async throws {
+    let root = try sample()
+    let db = DocumentLibrary(location: root.appendingPathComponent("test.sqlite"))
+    let file = root.appendingPathComponent("notes.txt")
+    try "onlythis 1234".write(to: file, atomically: true, encoding: .utf8)
+    try "private 5678".write(to: root.appendingPathComponent("neighbor.txt"), atomically: true, encoding: .utf8)
+    func count() async throws -> Int? {
+      for _ in 0..<300 {
+        let report = await db.request(bot: "a", action: "status")
+        if let item = (report["folders"] as? [[String: Any]])?.first, item["running"] as? Bool == false {
+          return (item["counts"] as? [String: Int])?["files"]
+        }
+        try await Task.sleep(nanoseconds: 20_000_000)
+      }
+      return nil
+    }
+    _ = await db.request(bot: "a", action: "add", url: file)
+    let before = try await count()
+    XCTAssertEqual(before, 1)
+    try FileManager.default.removeItem(at: file)
+    try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+    try "private 5678".write(to: file.appendingPathComponent("secret.txt"), atomically: true, encoding: .utf8)
+    _ = await db.request(bot: "a", action: "refresh", root: 1)
+    let after = try await count()
+    XCTAssertEqual(after, 0)
+  }
   func testScanAndRefresh() async throws {
     let root = try sample()
     let db = DocumentLibrary(location: root.appendingPathComponent("test.sqlite"))

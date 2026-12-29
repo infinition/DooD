@@ -13,6 +13,7 @@ const atlas = (() => {
     )
     const science = `<path d="M-25-94H25V-54L63 9Q71 29 47 29H-47Q-71 29-63 9L-25-54Z" fill="#c6f4f3"/><path d="M-40-23Q-12-5 41-24L61 11Q64 25 43 25H-45Q-67 26-61 8Z" fill="#d0fc72"/>${round(-35, -100, 70, 19, '#ffb35a', 7)}${point(-18, 1, 7, '#fff')}${point(16, -9, 4, '#fff')}${point(11, -48, 5, '#c0df48')}`
     const docks = `${[-1, 0, 1].map((i) => group(i * 41, 0, round(-21, -37, 42, 61, ['#fea06d', '#ff786e', '#ffca77'][i + 1], 18) + round(-14, -24, 28, 21, ink, 9) + point(-2, -14, 6, '#7fe6f2') + round(-8, 12, 16, 15, ink), i ? 0.84 : 1.28)).join('')}`
+    const library = `<path d="M-65 -43 L0 -77 L65 -43Z" fill="#fdc572"/>${round(-62,-42,124,67,'#fff2c7',6)}${round(-51,-32,102,53,ink,4)}${seq(8,i=>round(-47+i*12,-21-i%3*4,11,40+i%3*4,['#fd8c70','#98e4c4','#d8a2ff','#ffdb84'][i%4],3))}${point(0,-55,8,'#92ecff')}`
     const station = (x, y, picture, color, scale) =>
       group(
         x,
@@ -42,6 +43,7 @@ const atlas = (() => {
     <path d="M88 298C129 381 731 179 670 122" stroke="#e1c4ff" fill="none" stroke-width="13" stroke-linecap="round"/>
     ${station(377, 99, town, '#8adbb6', 0.82)}
     ${station(259, 225, docks, '#ffc075', 0.81)}
+    ${station(380,334,library,'#ffd57c',.76)}
     ${station(493, 217, science, '#c0d55c', 0.68)}
     <g class="satellite">${point(139, 86, 33, '#f3a55a')}${point(128, 78, 26, '#ffdb85')}${point(132, 70, 7, '#edab68')}${point(118, 84, 4, '#edab68')}</g>
     ${point(649, 308, 21, '#ad84ec')}${point(643, 302, 16, '#cfb0fc')}
@@ -50,7 +52,7 @@ const atlas = (() => {
   }
   function openMap() {
     if (state.chatOnly) return
-    const keys = ['home', 'pods', 'forge']
+    const keys = ['home', 'pods', 'forge','library']
     const d = openSheet(
       t('planetOpen'),
       `<section class="atlasMap">${globe()}
@@ -72,6 +74,7 @@ const atlas = (() => {
           save()
         }
         const k = node.dataset.go || 'pods'
+        if(k==='library')return openDocumentCenter()
         if (k === page && k === 'forge') return
         pageTo(k)
       }

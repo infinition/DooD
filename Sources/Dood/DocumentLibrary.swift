@@ -60,8 +60,13 @@ actor DocumentLibrary {
     guard streams[id] == nil else { return }
     guard !ToolAccess.inside(location, root: folder),
       let stream = DocumentEvents(
-        folder: folder,
+        folder: folder.hasDirectoryPath ? folder : folder.deletingLastPathComponent(),
         notify: { [weak self] changes in
+          if !folder.hasDirectoryPath {
+            guard changes?.contains(folder.path) != false else { return }
+            Task { await self?.changed(id, folder, nil) }
+            return
+          }
           Task { await self?.changed(id, folder, changes) }
         })
     else { throw IndexError.invalid }
@@ -145,9 +150,10 @@ actor DocumentLibrary {
       case "add":
         guard let folder = url?.resolvingSymlinksInPath().standardizedFileURL, folder.path != "/",
           folder.path != FileManager.default.homeDirectoryForCurrentUser.path,
-          (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+          let directory = try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
+          directory || (DocumentReader.supported(folder) && DocumentIndex.stamp(folder) != nil)
         else { return ["ok": false] }
-        let id = try db.grant(folder, bot: bot, additional: recipients)
+        let id = try db.grant(folder, bot: bot, additional: recipients, single: !directory)
         start(id, folder)
       case "remove":
         guard roots[root] != nil else { return ["ok": false] }
@@ -297,6 +303,19 @@ actor DocumentLibrary {
   }
   private func scan(_ id: Int, _ folder: URL, _ model: URL?) async throws {
     let db = try database()
+    // A grant for one file must never become recursive if the path is replaced.
+    if !folder.hasDirectoryPath {
+      let name = folder.lastPathComponent
+      reports[id]?.read = 1
+      guard let stamp = DocumentIndex.stamp(folder), ToolAccess.inside(folder, root: folder) else {
+        try db.replace(id, path: name, stamp: "", parts: [])
+        return
+      }
+      if try db.version(id, path: name) != stamp {
+        try await indexFile(id, folder, name, stamp, folder, model)
+      }
+      return
+    }
     var old = try db.stamps(id)
     var incomplete = false
     let keys: [URLResourceKey] = [

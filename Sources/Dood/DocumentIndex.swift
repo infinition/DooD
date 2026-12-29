@@ -53,6 +53,7 @@ final class DocumentIndex {
         PRAGMA foreign_keys=ON;
         PRAGMA secure_delete=ON;
         CREATE TABLE IF NOT EXISTS roots(id INTEGER PRIMARY KEY AUTOINCREMENT,path TEXT UNIQUE NOT NULL);
+        CREATE TABLE IF NOT EXISTS singles(root INTEGER PRIMARY KEY REFERENCES roots ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS automatic(root INTEGER PRIMARY KEY REFERENCES roots ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS access(bot TEXT,root INTEGER REFERENCES roots ON DELETE CASCADE,PRIMARY KEY(bot,root));
         CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY AUTOINCREMENT,root INTEGER REFERENCES roots ON DELETE CASCADE,path TEXT,stamp TEXT,UNIQUE(root,path));
@@ -110,11 +111,16 @@ final class DocumentIndex {
   private func str(_ r: OpaquePointer, _ i: Int32) -> String {
     String(cString: sqlite3_column_text(r, i))
   }
-  func grant(_ root: URL, bot: String, additional: [String] = []) throws -> Int {
+  func grant(_ root: URL, bot: String, additional: [String] = [], single: Bool = false) throws -> Int {
     var id = 0
     try transaction {
       try query("INSERT OR IGNORE INTO roots(path) VALUES(?)", [root.path])
+      let inserted = sqlite3_changes(db) == 1
       try query("SELECT id FROM roots WHERE path=?", [root.path]) { id = number($0) }
+      if inserted && single { try query("INSERT INTO singles VALUES(?)", [id]) }
+      var fileOnly = false
+      try query("SELECT 1 FROM singles WHERE root=?", [id]) { _ in fileOnly = true }
+      guard fileOnly == single else { throw IndexError.invalid }
       for target in Set([bot] + additional) {
         try query("INSERT OR IGNORE INTO access VALUES(?,?)", [target, id])
       }
@@ -143,8 +149,8 @@ final class DocumentIndex {
   }
   func automaticFolders() throws -> [Int: URL] {
     var roots = [Int: URL]()
-    try query("SELECT id,path FROM roots JOIN automatic ON root=id") {
-      roots[number($0)] = URL(fileURLWithPath: str($0, 1), isDirectory: true)
+    try query("SELECT id,path,id IN (SELECT root FROM singles) FROM roots JOIN automatic ON root=id") {
+      roots[number($0)] = URL(fileURLWithPath: str($0, 1), isDirectory: number($0, 2) == 0)
     }
     return roots
   }
@@ -174,8 +180,8 @@ final class DocumentIndex {
   }
   func folders(bot: String) throws -> [Int: URL] {
     var roots = [Int: URL]()
-    try query("SELECT id,path FROM roots JOIN access ON root=id WHERE bot=?", [bot]) {
-      roots[number($0)] = URL(fileURLWithPath: str($0, 1), isDirectory: true)
+    try query("SELECT id,path,id IN (SELECT root FROM singles) FROM roots JOIN access ON root=id WHERE bot=?", [bot]) {
+      roots[number($0)] = URL(fileURLWithPath: str($0, 1), isDirectory: number($0, 2) == 0)
     }
     return roots
   }
@@ -277,11 +283,11 @@ final class DocumentIndex {
   func source(bot: String, id: Int) throws -> URL? {
     var url: URL?
     try query(
-      "SELECT roots.path,d.path,d.stamp FROM roots JOIN access ON access.root=roots.id JOIN docs d ON d.root=roots.id WHERE bot=? AND d.id=?",
+      "SELECT roots.path,d.path,d.stamp,roots.id IN (SELECT root FROM singles) FROM roots JOIN access ON access.root=roots.id JOIN docs d ON d.root=roots.id WHERE bot=? AND d.id=?",
       [bot, id]
     ) { r in
-      let root = URL(fileURLWithPath: str(r, 0), isDirectory: true)
-      let file = root.appendingPathComponent(str(r, 1))
+      let root = URL(fileURLWithPath: str(r, 0), isDirectory: number(r, 3) == 0)
+      let file = root.hasDirectoryPath ? root.appendingPathComponent(str(r, 1)) : root
       if ToolAccess.inside(file, root: root), Self.stamp(file) == str(r, 2) { url = file }
     }
     return url

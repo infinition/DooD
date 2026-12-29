@@ -58,6 +58,7 @@ const icons = {
   random: 'M3 6h3c6 0 6 12 12 12h3m-3 -3 3 3 -3 3M3 18h3q2 0 4 -3M14 9q2 -3 4 -3h3m-3 -3 3 3 -3 3',
   send: 'M3 3l18 9 -18 9 3 -9ZM6 12h11',
   room: 'M12 22q8 -9 8 -13a8 8 0 0 0 -16 0q0 4 8 13M9 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+  library: 'M4 4h4v16H4zm4 2h4v14H8zm5 0 4-1 4 14-4 1z',
   archive: 'M3 5h18v4H3ZM5 9v11h14V9M10 13h4',
   widget: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM4 13h16M11 13v6',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5Z',

@@ -109,3 +109,11 @@
  .pinned .include{opacity:1}
 }
 
+
+.atlasMap .lmlibrary{left:50%;top:81%;height:33%;width:32%}
+.known article{margin-top:12px;padding:12px;border-radius:12px;background:#232323;overflow-wrap:anywhere;user-select:text}
+.known p{margin:6px 0}
+.docSheet [data-know]:hover{background:#383838}
+@media(max-width:520px){.atlasSheet .lmlibrary{top:89%;height:20%}.atlasSheet .landmark span{font-size:11px;padding:5px 8px}}
+
+.docSheet .docBody>.docMembers{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}

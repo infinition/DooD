@@ -639,6 +639,12 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         reply(["ok": false])
         return
       }
+      if operation == "knowledge" {
+        let offset = request["root"] as? Int ?? 0
+        let rows = MemoryStore.shared.list(botId: bot, project: projectScope(bot), limit: 41, offset: offset)
+        reply(["ok": true, "rows": Array(rows.prefix(40)), "more": rows.count > 40])
+        return
+      }
       func perform(_ url: URL? = nil) {
         Task { @MainActor in
           let output = await DocumentLibrary.shared.request(
@@ -649,7 +655,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       }
       if operation == "add" || operation == "model" {
         let picker = NSOpenPanel()
-        picker.canChooseFiles = operation == "model"
+        picker.canChooseFiles = true
         picker.canChooseDirectories = operation == "add"
         picker.allowsMultipleSelection = false
         picker.beginSheetModal(for: window) { answer in

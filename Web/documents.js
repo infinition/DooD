@@ -561,11 +561,14 @@ function openDocumentCenter() {
   const dialog = openSheet(
     t('docCenter'),
     `<div class="docBody">
-    <small>${t('docSharedInfo')}</small><div class="docList"></div>
+    <strong>${t('knowledge')}</strong>
+    <div class="docMembers">${state.bots.map((bot,i)=>`<button class="docPerson" data-know="${i}">${docPerson(bot)}</button>`).join('')}</div>
+    <strong>${t('docTitle')}</strong><small>${t('docSharedInfo')}</small>
     <button class="docAdd" type="button">${icon('add')}${t('docAdd')}</button>
-    <small role="alert"></small></div>`,
+    <div class="docList"></div><small role="alert"></small></div>`,
   )
   dialog.classList.add('docSheet')
+  for(const node of dialog.querySelectorAll('[data-know]'))node.onclick=()=>openKnowledge(state.bots[+node.dataset.know])
   dialog.querySelector('.docAdd').onclick = () => chooseDocumentMembers(null, null)
   watchDocumentSheet(dialog, async (valid) => {
     const bots = state.bots.slice()
@@ -687,4 +690,32 @@ function openInventory(bot, folder) {
   }
   skipped.onchange = () => go(0)
   dialog.addEventListener('close', () => clearTimeout(debounce))
+}
+
+function openKnowledge(bot) {
+  const d=openSheet(t('memory')+' · '+bot.name,`<div class="docBody"><button type="button" class="chipBtn">${t('docTitle')}</button><section class="known"></section></div>`)
+  d.classList.add('docSheet')
+  d.querySelector('.docBody button').onclick=()=>openDocuments(bot)
+  const list=d.querySelector('.known')
+  async function load(offset){
+    const res=await documentRequest(bot,'knowledge',offset)
+    if(!d.open)return
+    list.querySelector('button')?.remove()
+    if(!res.ok||!res.rows?.length){list.textContent=t(res.ok?'noMemories':'docError');return}
+    const date=new Intl.DateTimeFormat(state.lang,{dateStyle:'medium'})
+    for(const row of res.rows){
+      const item=document.createElement('article')
+      const scope=row.scope==='shared'?'memShared':row.scope.startsWith('project:')?'memProject':'memPrivate'
+      item.innerHTML=`<small>${esc(t(scope))} · ${esc(date.format(row.updatedAt))}</small><p>${esc(row.content)}</p>`
+      list.append(item)
+    }
+    if(res.more){
+      const more=document.createElement('button')
+      more.className='chipBtn'
+      more.textContent=t('meetMore')
+      more.onclick=()=>{more.disabled=true;load(offset+40)}
+      list.append(more)
+    }
+  }
+  load(0)
 }
