@@ -61,7 +61,7 @@ button {
   touch-action: manipulation;
 }
 button:hover {
-  background: #303349;
+  background: #343434;
   color: white;
 }
 button:active {
@@ -140,7 +140,7 @@ nav,
   padding: 4px;
   gap: 3px;
   border-radius: 15px;
-  background: #1a1b29;
+  background: #1c1c1c;
   border: 1px solid var(--line);
 }
 nav button,
@@ -153,7 +153,7 @@ nav button,
 }
 nav button.active,
 .seg button.active {
-  background: #303345;
+  background: #343434;
   color: white;
   box-shadow: 0 1px 5px #0003;
 }
@@ -219,10 +219,10 @@ main {
   pointer-events: auto;
 }
 .glass {
-  background: #0d0e21d9;
+  background: #101010d9;
   border: 1px solid #ffffff36;
   backdrop-filter: blur(16px);
-  box-shadow: 0 3px 9px #0e0e232a;
+  box-shadow: 0 3px 9px #1010102a;
 }
 .glass:first-child:not(.square) .icon:first-child {
   color: var(--accent);
@@ -255,7 +255,7 @@ footer {
   flex: none;
 }
 .member.selected {
-  background: color-mix(in srgb, var(--tone) 9%, #141722);
+  background: color-mix(in srgb, var(--tone) 9%, #171717);
   border-color: color-mix(in srgb, var(--tone) 70%, transparent);
 }
 .member span {
@@ -317,7 +317,7 @@ small {
 .shade {
   position: fixed;
   inset: 0;
-  background: #05091440;
+  background: #09090940;
   z-index: 300;
 }
 .popup {
@@ -378,13 +378,13 @@ small {
 .popup small {
   margin: 10px;
   line-height: 1.5;
-  color: #b9bfd7;
+  color: #c0c0c0;
 }
 .popup small {
   color: var(--accent);
 }
 .switch {
-  background: #444961;
+  background: #4a4a4a;
   border-radius: 20px;
   padding: 3px;
   width: 36px;
@@ -413,10 +413,10 @@ small {
   text-align: center;
   line-height: 1.45;
   z-index: 400;
-  background: #101425ef;
+  background: #141414ef;
   border: 1px solid #fff3;
   border-radius: 16px;
-  box-shadow: 0 4px 14px #08081035;
+  box-shadow: 0 4px 14px #09090935;
   padding: 12px 19px;
   opacity: 0;
   transform: translate(-50%, 8px);
@@ -504,7 +504,7 @@ small {
   bottom: 96%;
   transform: translateX(-50%);
   pointer-events: none;
-  color: #181827;
+  color: #1a1a1a;
   white-space: nowrap;
 }
 .zzz,
@@ -520,13 +520,13 @@ small {
   letter-spacing: 4px;
   bottom: 80%;
   left: 73%;
-  text-shadow: 1px 2px 3px #201d51;
+  text-shadow: 1px 2px 3px #232323;
 }
 .speech {
   padding: 8px 11px;
   background: #fffbea;
   border-radius: 14px;
-  box-shadow: 0 3px 0 #11132d;
+  box-shadow: 0 3px 0 #151515;
 }
 .speech:before {
   content: '';
@@ -550,7 +550,7 @@ small {
   top: 28%;
   left: 50%;
   color: #fff288;
-  text-shadow: 0 2px 2px #31215d;
+  text-shadow: 0 2px 2px #333333;
   font-size: 19px;
 }
 .sparks i {
@@ -793,7 +793,7 @@ body.widgetMode #app {
   gap: 6px;
   padding: 4px 6px;
   border-radius: 14px;
-  background: rgba(15, 16, 22, 0.72);
+  background: rgba(16, 16, 16, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -815,7 +815,7 @@ body.widgetMode #app {
   padding: 2px 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #f3f5f8;
+  color: #f5f5f5;
   cursor: grab;
   white-space: nowrap;
   overflow: hidden;
@@ -840,7 +840,7 @@ body.widgetMode #app {
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.08);
-  color: #e9edf4;
+  color: #ececec;
   font-size: 11px;
   font-weight: 600;
   display: inline-flex;
@@ -954,7 +954,7 @@ body.lowPower .shuttle {
 .preview {
   background:
     radial-gradient(#ffffff19 1px, transparent 1.4px) center/20px 20px,
-    radial-gradient(ellipse, #38365a, #191b2b 73%);
+    radial-gradient(ellipse, #3a3a3a, #1c1c1c 73%);
 }
 .model {
   position: relative;
@@ -983,7 +983,7 @@ body.lowPower .shuttle {
 .sample {
   padding: 1px;
   width: min(15%, 64px);
-  background: #12152880;
+  background: #16161680;
 }
 .editor,
 .chat,
@@ -1007,7 +1007,7 @@ body.lowPower .shuttle {
 }
 .editor label input {
   width: 67%;
-  background: #121320;
+  background: #141414;
 }
 .field span {
   flex: 1;
@@ -1020,7 +1020,7 @@ body.lowPower .shuttle {
 .field button {
   width: 32px;
   min-height: 32px;
-  background: #282c40;
+  background: #2d2d2d;
 }
 .swatch {
   width: 9%;
@@ -1028,7 +1028,7 @@ body.lowPower .shuttle {
   min-height: 0;
   padding: 0;
   border-radius: 50%;
-  color: #0e1020;
+  color: #111111;
 }
 .bottom button.primary,
 .seg button {
@@ -1053,7 +1053,7 @@ body.lowPower .shuttle {
   left: 12px;
   border-radius: 10px;
   padding: 7px 10px;
-  background: #0e1222da;
+  background: #121212da;
 }
 .chat {
   align-items: stretch;
@@ -1067,7 +1067,7 @@ body.lowPower .shuttle {
   min-height: 80px;
 }
 #messages p {
-  background: #282b40;
+  background: #2c2c2c;
   border-radius: 14px;
   padding: 12px;
   font-size: 15px;
@@ -1084,7 +1084,7 @@ body.lowPower .shuttle {
 form input {
   min-width: 0;
   flex: 1;
-  background: #101322;
+  background: #141414;
 }
 form select {
   margin-bottom: 10px;
@@ -1448,7 +1448,7 @@ body.drawerMode {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 3px 2px #09091c55);
+  filter: drop-shadow(0 3px 2px #0b0b0b55);
 }
 .peeker .eyes {
   animation: blink 4.3s linear var(--delay, 0s) infinite;
@@ -1472,10 +1472,10 @@ body.drawerMode {
   pointer-events: none;
   position: absolute;
   right: 102%;
-  border: 2px solid #151226;
-  box-shadow: 0 2px 0 #161327;
+  border: 2px solid #151515;
+  box-shadow: 0 2px 0 #161616;
   background: #ffffef;
-  color: #17152d;
+  color: #181818;
   transform: translateX(10px);
   transition: 0.18s;
   border-radius: 12px;
@@ -1527,7 +1527,7 @@ body.drawerMode {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 3px 3px #09091c66);
+  filter: drop-shadow(0 3px 3px #0b0b0b66);
 }
 .pull .orbBody {
   transform-origin: 38px 54px;
@@ -1670,7 +1670,7 @@ body.drawerMode {
 .dot {
   position: absolute;
   background: var(--accent);
-  border: 2px solid #131324;
+  border: 2px solid #161616;
   border-radius: 50%;
   box-shadow: 0 2px 6px #10103044;
   pointer-events: none;
@@ -1755,7 +1755,7 @@ body.drawerMode {
   height: min(111vw, 82vh);
   overflow: visible;
   transform: rotate(var(--peek-angle));
-  filter: drop-shadow(0 1px 2px #15102e42);
+  filter: drop-shadow(0 1px 2px #14141442);
 }
 .noticeMode.eyesOnly {
   --peek-angle: -90deg;
@@ -1795,7 +1795,7 @@ body.drawerMode {
   right: 7px;
   width: 9px;
   height: 9px;
-  border: 2px solid #131324;
+  border: 2px solid #151515;
   border-radius: 50%;
   background: var(--accent);
 }
@@ -1820,7 +1820,7 @@ body.drawerMode {
 .panorama {
   background:
     radial-gradient(#a69acc38 1px, transparent 1px) 0 0/24px 24px,
-    radial-gradient(ellipse, #292746, #121326);
+    radial-gradient(ellipse, #2b2b2b, #151515);
 }
 .panorama #stage {
   width: 3000px;
@@ -1849,7 +1849,7 @@ body.drawerMode {
   display: flex;
   align-items: center;
   gap: 2px;
-  background: #111426ea;
+  background: #151515ea;
   border-radius: 13px;
   border: 1px solid #fff3;
   backdrop-filter: blur(16px);
@@ -1880,10 +1880,10 @@ body.drawerMode {
   right: 0;
   top: 47px;
   width: 251px;
-  background: #101323f5;
+  background: #141414f5;
   padding: 17px;
   border-radius: 15px;
-  box-shadow: 0 8px 26px #100d2077;
+  box-shadow: 0 8px 26px #10101077;
   border: 1px solid #fff3;
   max-height: min(350px, 38vh);
   overflow: auto;
@@ -1896,7 +1896,7 @@ body.drawerMode {
 }
 .contextCard p {
   margin: 5px 0;
-  color: #ced1e3;
+  color: #d2d2d2;
 }
 .contextCard small {
   color: var(--accent);
@@ -1966,7 +1966,7 @@ body.drawerMode {
   left: 50%;
   bottom: -18px;
   transform: translateX(-50%);
-  background: #111325dc;
+  background: #161616dc;
   padding: 4px 10px;
   border-radius: 11px;
   color: white;

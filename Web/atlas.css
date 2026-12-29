@@ -1,8 +1,8 @@
 .sessionSheet:is(.atlasSheet, .encyclopedia) {
   width: min(792px, 94vw);
   padding: 16px;
-  background: #15151b;
-  color: #f8f7ff;
+  background: #161616;
+  color: #f8f8f8;
   max-height: 91dvh;
   overscroll-behavior: contain;
 }
@@ -22,7 +22,7 @@
   isolation: isolate;
   border-radius: 16px;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 64%, #353460 0, #171732 59%, #0b1021);
+  background: radial-gradient(ellipse at 50% 64%, #393939 0, #1a1a1a 59%, #101010);
   border: 1px solid #ffffff0f;
 }
 .planetArt {
@@ -71,14 +71,14 @@
   font-weight: 650;
   font-size: 14px;
   color: #fff;
-  background: #101222f7;
+  background: #131313f7;
   border: 1px solid #ffffff42;
-  box-shadow: 0 4px 12px #08071866;
+  box-shadow: 0 4px 12px #09090966;
   transition: scale 0.22s;
 }
 .landmark:is(:hover, :focus-visible) span,
 .readAtlas:hover {
-  color: #151724;
+  color: #181818;
   background: #d3fb95;
   scale: 1.04;
 }
@@ -109,7 +109,7 @@
 .readAtlas {
   font-size: 13px;
   border-color: #fff1;
-  background: #292932;
+  background: #2a2a2a;
   box-shadow: none;
   color: #d4fc9b;
 }
@@ -125,7 +125,7 @@
   padding: 9px;
   min-width: 152px;
   text-align: left;
-  background: #23232b;
+  background: #242424;
   border-radius: 14px;
   height: auto;
   justify-content: flex-start;
@@ -135,7 +135,7 @@
   flex-shrink: 0;
 }
 .homeList button:hover {
-  background: #32323e;
+  background: #333333;
 }
 .homeList .avatar {
   width: 42px;
@@ -162,7 +162,7 @@
   border: 1px solid #fff2;
   border-radius: 13px;
   padding: 12px 14px;
-  background: #22222b;
+  background: #232323;
   font-size: 15px;
   color: inherit;
 }
@@ -174,7 +174,7 @@
   flex: none;
   background: none;
   border: 0;
-  color: #c7c7d4;
+  color: #c8c8c8;
   padding: 6px 12px;
   font-size: 13px;
   min-height: 34px;
@@ -196,10 +196,10 @@
   padding: 1px 3px 18px 0;
 }
 .entry {
-  background: #22222a;
+  background: #232323;
   border-radius: 15px;
   overflow: hidden;
-  color: #f7f8ff;
+  color: #f8f8f8;
   text-align: left;
 }
 .entry section {
@@ -208,7 +208,7 @@
 }
 .entry p {
   margin: 6px 0 0;
-  color: #c6c6d0;
+  color: #c7c7c7;
   line-height: 1.5;
   font-size: 14px;
   white-space: pre-line;

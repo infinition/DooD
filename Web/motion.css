@@ -306,8 +306,8 @@ body.lowPower .critter * {
   left: 44%;
   width: 12%;
   height: 72%;
-  background: linear-gradient(90deg, #2c2d44 33%, #535472 33% 65%, #343752 65%);
-  border: 4px solid #17152d;
+  background: linear-gradient(90deg, #2f2f2f 33%, #575757 33% 65%, #393939 65%);
+  border: 4px solid #181818;
   border-radius: 6px;
   pointer-events: none;
 }
@@ -318,9 +318,9 @@ body.lowPower .critter * {
   left: 21%;
   height: 7%;
   width: 58%;
-  border: 4px solid #17152d;
+  border: 4px solid #181818;
   border-radius: 50%;
-  background: #59577c;
+  background: #5b5b5b;
   z-index: -1;
   pointer-events: none;
 }

@@ -28,10 +28,10 @@
   max-width: calc(100% - 24px);
   padding: 6px 8px;
   border-radius: 16px;
-  background: #0d0f21e8;
+  background: #101010e8;
   border: 1px solid #ffffff30;
   backdrop-filter: blur(16px);
-  box-shadow: 0 8px 26px #0708156e;
+  box-shadow: 0 8px 26px #0909096e;
 }
 .visitBar button {
   min-height: 34px;
@@ -69,7 +69,7 @@
   padding: 0 10px;
   border-radius: 10px;
   font-size: 12px;
-  background: #14172b;
+  background: #181818;
   border: 1px solid #ffffff20;
 }
 .visitReply .primary {
@@ -95,12 +95,12 @@
   padding: 9px 13px;
   min-height: 0;
   border-radius: 15px;
-  border: 2px solid #151329;
+  border: 2px solid #161616;
   background: #fffceb;
-  color: #17152c;
+  color: #181818;
   box-shadow:
-    0 3px 0 #151329,
-    0 8px 22px #090a1866;
+    0 3px 0 #161616,
+    0 8px 22px #0b0b0b66;
   text-align: left;
   white-space: normal;
   line-height: 1.35;
@@ -110,13 +110,13 @@
 }
 .sceneLine:hover {
   background: #ffffff;
-  color: #121126;
+  color: #131313;
 }
 .sceneLine strong {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.2px;
-  color: #3c2f7d;
+  color: #3b3b3b;
 }
 .sceneLine span {
   overflow-wrap: anywhere;
@@ -130,7 +130,7 @@
   border: 7px solid transparent;
   border-top: 9px solid #fffceb;
   border-bottom: 0;
-  filter: drop-shadow(0 2px 0 #151329);
+  filter: drop-shadow(0 2px 0 #161616);
 }
 .miniRoom .sceneLine {
   left: 8px;
@@ -172,9 +172,9 @@
   transform: translateX(-50%);
   padding: 2px 7px;
   border-radius: 8px;
-  background: #101224d8;
+  background: #131313d8;
   border: 1px solid #ffffff26;
-  color: #e7e9f8;
+  color: #eaeaea;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -225,7 +225,7 @@
   pointer-events:none;
   z-index:3250;
   aspect-ratio:1;
-  filter:drop-shadow(0 3px 6px #15112763);
+  filter:drop-shadow(0 3px 6px #14141463);
 }
 .duetToken svg {display:block;width:100%;height:100%}
 .duetBurst {

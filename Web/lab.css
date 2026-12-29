@@ -67,7 +67,7 @@ dialog.hatching {
   max-width: none;
   max-height: none;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 43%, #21435b 0%, #121a31 49%, #080d19 78%);
+  background: radial-gradient(ellipse at 50% 43%, #3b3b3b 0%, #1a1a1a 49%, #0d0d0d 78%);
 }
 .hatchScene {
   height: 100%;
@@ -227,7 +227,7 @@ dialog.hatching {
   animation: bounceOut 1.15s 0.32s cubic-bezier(0.27, 0.75, 0.45, 1) both;
 }
 .opening .model .toon {
-  filter: drop-shadow(0 13px 10px #02061b66);
+  filter: drop-shadow(0 13px 10px #07070766);
 }
 @keyframes bounceOut {
   0% {

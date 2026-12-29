@@ -777,9 +777,39 @@ const fields = {
   back: backs,
   mood: moods,
 }
+let forgeStartState=''
+function forgeLobby(){
+  const full=state.bots.length>=maxBotsLimit()
+  return `<main class="forgeLobby">
+    <div><h1>${esc(t('forge'))}</h1>
+    <button class="forgeNew" data-action="forgeNew" ${full?'disabled':''}>${icon('add')}${esc(t('forgeFresh'))}</button>
+    ${full?`<small>${esc(t('fullLimit').replace('{n}',maxBotsLimit()))}</small>`:''}
+    <h2>${esc(t('forgePick'))}</h2>
+    <div class="residents">${state.bots.map((bot,i)=>`<button data-action="forgeBot:${i}" aria-label="${esc(t('forgeExisting').replace('{name}',()=>bot.name))}">${creature(bot)}<strong>${esc(bot.name)}</strong><small>${esc(defaultRole(bot))}</small>${icon('change')}</button>`).join('')}</div>
+    </div></main>`
+}
+function pickForgeTarget(index){
+  if(index!==null&&!state.bots[index])return
+  if(index!==null)state.selected=index
+  prepare(index!==null)
+  render()
+}
+function chooseAgain(){
+  const leave=()=>{draft=null;editing=false;render()}
+  if(JSON.stringify(draft)===forgeStartState)return leave()
+  const d=openSheet(t('forgeDiscard'),`<div class="discardBar"><button class="keepDraft">${esc(t('forgeKeep'))}</button><button class="dropDraft danger">${esc(t('forgeLeave'))}</button></div>`)
+  d.querySelector('.keepDraft').onclick=()=>d.close()
+  d.querySelector('.dropDraft').onclick=()=>{d.close();leave()}
+}
 function forge() {
-  return `<main class="workbench"><section class="preview">
- <div class="presets">${seq(starters.length, (i) => btn('preset:' + i, creature(starter(i)), '', 'sample'))}</div>
+  if(!draft)return forgeLobby()
+  const title=editing?t('forgeExisting').replace('{name}',()=>byID(draft.id)?.name||draft.name):t('forgeCreate')
+  return `<div class="forgeHeader">
+    <button data-action="forgeBack" title="${esc(t('forgeTarget'))}">${icon('left')}${esc(t('forge'))}</button>
+    <strong>${icon(editing?'change':'add')}${esc(title)}</strong>
+    ${btn('save', icon('save')+'<span>'+esc(t(editing?'forgeSave':'forgeStart'))+'</span>', editing?'forgeSave':'forgeStart', 'primary')}
+   </div><main class="workbench"><section class="preview">
+ <div class="presets" role="group" aria-label="${esc(t('forgeModels'))}" title="${esc(t('forgeModels'))}">${seq(starters.length, (i) => btn('preset:' + i, creature(starter(i)), '', 'sample'))}</div>
  ${chamber(draft)}
  ${expressionBar()}<div class="previewActions">${btn('hatch', icon('wake'), 'testHatch', 'square') + btn('random', icon('random') + t('random'), 'random') + btn('draw', t('draw'), 'draw')}</div></section>
  <section class="editor"><div class="seg forgeTabs">${['appearance', 'rig', 'gallery'].map((k) => btn('tool:' + k, t(k), k, k === editorTab ? 'active' : '')).join('')}</div>
@@ -788,7 +818,7 @@ function forge() {
      ? vault()
      : editorTab === 'rig'
        ? rigOptions()
-       : `<div class="seg">${btn('edit', t('change'), 'change', editing ? 'active' : '') + btn('create', t('add'), 'add', !editing ? 'active' : '')}</div>
+       : `
  <label>${t('name')}<input maxlength="18" id="name" value="${esc(draft.name)}"></label>
  <div class="colors">${seq(colors.length, (i) => btn('color:' + i, draft.color === i ? icon('save') : '', 'color', 'swatch'))}</div>
  ${Object.keys(fields)
@@ -811,9 +841,10 @@ function forge() {
  </div>
  `
  }
- <div class="bottom">${editing && state.bots.length > 1 ? ib('erase', 'delete', 'danger') : ''}${btn('save', icon('save') + t(editing ? 'save' : 'new'), 'save', 'primary')}</div></section></main>`
+ ${editing && state.bots.length>1 ? btn('delete',icon('erase')+esc(t('delete')),'delete','danger removeDood'):''}</section></main>`
 }
 function wireForge() {
+  if(!draft)return
   bindRig()
   const ensureSoul = () => (draft.soul ??= { identity: '', style: '', rules: '', temperature: 0.7, reasoning: 'off' })
   if ($('#name')) $('#name').oninput = (e) => (draft.name = e.target.value)
@@ -1080,13 +1111,17 @@ function prepare(edit) {
   editorTab = 'appearance'
   partKey = 'eyes'
   editing = edit
-  draft = edit ? JSON.parse(JSON.stringify(current())) : starter(state.bots.length % 6)
+  draft = edit ? clone(current()) : starter(state.bots.length % 6)
+  forgeStartState=JSON.stringify(draft)
 }
 window.pageTo = function (p, create = false) {
   menu = ''
   page = p
   erase = false
-  if (p === 'forge') prepare(!create)
+  if (p === 'forge') {
+    if(create)prepare(false)
+    else {draft=null;editing=false}
+  }
   render()
 }
 function action(key) {
@@ -1112,6 +1147,9 @@ function action(key) {
   const arg = sep < 0 ? '' : key.slice(sep + 1)
   const v = arg.split(':')[0]
   const i = +v
+  if(k==='forgeNew')return pickForgeTarget(null)
+  if(k==='forgeBot')return pickForgeTarget(i)
+  if(k==='forgeBack')return chooseAgain()
   if(k==='chatOnly'){
     state.chatOnly=!state.chatOnly
     if(state.chatOnly){page='chat';delete state.social}
@@ -1800,7 +1838,9 @@ function action(key) {
   if (k === 'preset') {
     const preset = starter(i)
     if (editing || draft.name.trim()) preset.name = draft.name
-    draft = { ...preset, id: draft.id, items: draft.items, room: draft.room }
+    const {items,room,sleep,...style}=preset
+    Object.assign(draft,style)
+    delete draft.rig
   }
   if (k === 'hatch') {
     hatch(draft)
@@ -1827,7 +1867,11 @@ function action(key) {
     }
     draft.name = draft.name.trim() || t('starter0')
     draft.sleep ??= false
-    draft.id = editing ? current().id : newID()
+    if(editing){
+      const target=state.bots.findIndex(b=>b.id===draft.id)
+      if(target<0)return pageTo('forge')
+      state.selected=target
+    }else draft.id=newID()
     archive(draft)
     if (editing) state.bots[state.selected] = draft
     else state.selected = state.bots.push(draft) - 1
@@ -1837,6 +1881,7 @@ function action(key) {
     return
   }
   if (k === 'remove' && state.bots.length > 1) {
+    if(page==='forge'&&(!editing||current()?.id!==draft?.id))return pageTo('forge')
     if(state.social?.ids.includes(current().id))delete state.social
     stopJob()
     for (const task of state.tasks)
@@ -1922,6 +1967,7 @@ window.syncStudio = (json) => {
   state = JSON.parse(json)
   if (typeof keepLiveThreads === 'function') keepLiveThreads(state)
   if (page === 'timeline' && $('.planDialog[open]')) return planNext()
+  if (page === 'forge' && editing && !byID(draft.id))return pageTo('forge')
   if (page === 'forge' && editing && byID(draft.id)) {
     state.selected = state.bots.indexOf(byID(draft.id))
     draft.items = clone(current().items)

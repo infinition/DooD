@@ -159,7 +159,7 @@
   justify-content: flex-start;
   padding: 9px 5px 9px 9px;
   font-size: 14px;
-  color: #efeef0;
+  color: #eeeeee;
   text-align: left;
   gap: 10px;
 }
@@ -874,7 +874,7 @@ body:not(.messagesView) header .tools button:hover {
   display: inline-block;
   padding: 5px 12px;
   border-radius: 12px;
-  background: #1a1a1c;
+  background: #1a1a1a;
   border: 1px solid #ffffff14;
   color: #b5b5b5;
   font-size: 11.5px;
@@ -890,7 +890,7 @@ details.activityPill.expandable {
   max-width: min(calc(100% - 44px), 680px);
   margin: 4px 0 4px 44px;
   border-radius: 12px;
-  background: #18181a;
+  background: #181818;
   border: 1px solid #ffffff16;
   overflow: hidden;
 }
@@ -952,7 +952,7 @@ details.activityGroup {
   max-width: min(calc(100% - 44px), 680px);
   margin: 4px 0 4px 44px;
   border-radius: 13px;
-  background: #18181a;
+  background: #181818;
   border: 1px solid #ffffff16;
   overflow: hidden;
 }
@@ -967,7 +967,7 @@ details.activityGroup > summary {
   justify-content: space-between;
   gap: 10px;
   padding: 7px 12px;
-  color: #c8c8cc;
+  color: #c8c8c8;
   font-size: 11.5px;
   line-height: 1.35;
   text-align: left;
@@ -977,7 +977,7 @@ details.activityGroup > summary::-webkit-details-marker {
 }
 details.activityGroup > summary:hover {
   background: #ffffff08;
-  color: #f4f4f6;
+  color: #f4f4f4;
 }
 details.activityGroup > summary .icon {
   width: 13px;
@@ -1000,7 +1000,7 @@ details.activityGroup[open] > summary .icon {
   height: 6px;
   border-radius: 50%;
   flex: none;
-  background: #6c6c75;
+  background: #6d6d6d;
 }
 details.activityGroup.live .agDot {
   background: #bcfb66;
@@ -1015,7 +1015,7 @@ details.activityGroup.live .agDot {
   padding: 1px 7px;
   border-radius: 999px;
   background: #ffffff0e;
-  color: #d8d8de;
+  color: #d9d9d9;
   font-size: 10.5px;
   font-weight: 600;
 }
@@ -1026,7 +1026,7 @@ details.activityGroup.live .agDot {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #b4b4bc;
+  color: #b5b5b5;
 }
 .agTicker.tickerIn {
   animation: agSlideIn 0.24s ease-out;
@@ -1037,14 +1037,14 @@ details.activityGroup.live .agDot {
   gap: 4px;
   padding: 8px 10px 10px 12px;
   border-top: 1px solid #ffffff10;
-  background: #131315;
+  background: #131313;
 }
 .activityGroupBody details.activityPill.expandable {
   width: 100%;
   max-width: 100%;
   margin: 0;
   border-radius: 9px;
-  background: #1a1a1d;
+  background: #1a1a1a;
   border-color: #ffffff10;
 }
 .activityGroupBody .activityPill {
@@ -1095,7 +1095,7 @@ details.activityGroup.live .agDot {
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px solid var(--line);
-  color: #a9b2cc !important;
+  color: #b2b2b2 !important;
   white-space: pre-wrap;
 }
 .watcherCard .watcherOps {
@@ -1141,7 +1141,7 @@ button.copyBubbleBtn {
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
-  color: #8f96b0;
+  color: #969696;
   opacity: 0;
   pointer-events: none;
   transition:
@@ -1165,7 +1165,7 @@ button.copyBubbleBtn.copied {
 button.copyBubbleBtn:hover {
   background: #ffffff14;
   border-color: #ffffff1f;
-  color: #f0f2f7;
+  color: #f2f2f2;
 }
 button.copyBubbleBtn.copied {
   color: #b7f55a;
@@ -1181,7 +1181,7 @@ button.copyBubbleBtn.copied {
 .metaBadge {
   font-size: 10px;
   font-variant-numeric: tabular-nums;
-  color: #8f96b0;
+  color: #969696;
   background: #ffffff0c;
   padding: 1px 6px;
   border-radius: 6px;
@@ -1207,7 +1207,7 @@ button.copyBubbleBtn.copied {
   margin: 10px 0 5px;
   font-size: 14px;
   font-weight: 700;
-  color: #f4f6ff;
+  color: #f6f6f6;
 }
 .mdBody code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -1241,7 +1241,7 @@ button.copyBubbleBtn.copied {
   font-size: 11px;
   border-radius: 6px;
   background: #ffffff12;
-  color: #e2e6f5;
+  color: #e6e6e6;
 }
 .codeHead .copyCode:hover {
   background: #ffffff24;
@@ -1256,7 +1256,7 @@ button.copyBubbleBtn.copied {
   background: none;
   border: 0;
   padding: 0;
-  color: #e6ebff;
+  color: #ececec;
   font-size: 12px;
   line-height: 1.45;
   white-space: pre;
@@ -1281,7 +1281,7 @@ button.copyBubbleBtn.copied {
   margin: 6px 0;
   padding: 4px 10px;
   border-left: 3px solid #bcfb6688;
-  color: #c3c8df;
+  color: #c9c9c9;
   background: #ffffff07;
   border-radius: 0 8px 8px 0;
 }
@@ -1366,7 +1366,7 @@ button.copyBubbleBtn.copied {
 .setupNotice p {
   margin: 0;
   font-size: 13px;
-  color: #c5cbe0;
+  color: #cbcbcb;
 }
 .setupNotice button {
   min-height: 32px;
@@ -1433,7 +1433,7 @@ button.copyBubbleBtn.copied {
 .capLabel {
   font-size: 11px;
   font-weight: 600;
-  color: #9ba3bd;
+  color: #a3a3a3;
 }
 .capOps,
 .capMiniOps,
