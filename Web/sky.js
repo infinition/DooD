@@ -105,18 +105,22 @@ const nimboSky = (() => {
     const rain = root.querySelector('.skyRain')
     if (!rain || rain.dataset.kind === precip) return
     rain.dataset.kind = precip
+    if (precip === 'dry') {
+      rain.replaceChildren()
+      return
+    }
+    // Batch equal-sized drops in one path per band, moving the whole layer together.
     const snow = precip === 'snow'
-    const drops = seq(snow ? 70 : 98, (i) => {
+    const bands = snow ? ['', '', ''] : ['']
+    for (let i = 0; i < (snow ? 70 : 98); i++) {
       const x = ((i * 673) % 3120) - 60,
         y = (i * 47) % 110
-      return snow
-        ? point(x, y, 1 + (i % 3), '#ecffffbf')
-        : `<path d="M${x} ${y}l-4 13" stroke="#bce9ff99" stroke-width="1.7" stroke-linecap="round"/>`
-    })
-    rain.innerHTML =
-      precip === 'dry'
-        ? ''
-        : `<g class="drizzle">${seq(5, (i) => group((4 - i) * (snow ? 0 : 34), 110 * i - 110, drops))}</g>`
+      bands[i % bands.length] += `M${x} ${y}${snow ? 'v.01' : 'l-4 13'}`
+    }
+    const drops = bands
+      .map((d, i) => `<path d="${d}" stroke-width="${snow ? 2 * (1 + i) : 1.7}"/>`)
+      .join('')
+    rain.innerHTML = `<g class="drizzle" fill="none" stroke="${snow ? '#ecffffbf' : '#bce9ff99'}" stroke-linecap="round">${seq(5, (i) => group((4 - i) * (snow ? 0 : 34), 110 * i - 110, drops))}</g>`
   }
   function mapPaint() {
     const map = document.querySelector('.atlasMap')

@@ -30,3 +30,37 @@ test('weather is deterministic, local, and never rains underwater or in space',(
   }
   assert.equal(variety.size,3)
 })
+
+test('precipitation batches equal drops and never rebuilds an unchanged layer', () => {
+  let markup = '', writes = 0
+  const rain = {
+    dataset: {},
+    set innerHTML(value) { markup = value; writes++ },
+    replaceChildren() { markup = ''; writes++ },
+  }
+  const skyView = { childElementCount: 1, querySelector: () => ({ setAttribute() {} }) }
+  const stage = {
+    dataset: { view: 'pods' },
+    querySelector: (q) => q === '.skyRain' ? rain : skyView,
+  }
+  const room = { skyClock: false, weather: { grove: 'rain' } }
+  const scene = vm.runInNewContext(fs.readFileSync(require.resolve('../Web/sky.js'),'utf8')+'\nnimboSky', {
+    state: room, visible: true, isPet: false, appActive: true, skyTimer: null, clearTimeout,
+    document: { getElementById: () => stage, querySelector: () => null },
+    page: 'pods', worlds: ['grove'], current: () => ({ room: 0 }),
+    seq: (n, fn) => Array.from({length: n}, (_, i) => fn(i)).join(''),
+    group: (x, y, body) => body, point: () => '', clamp: (x,a,b) => Math.max(a,Math.min(x,b)),
+  })
+  scene.update()
+  scene.update()
+  assert.equal(writes, 1)
+  assert.equal(markup.match(/<path/g).length, 5)
+  assert.equal(markup.match(/l-4 13/g).length, 490)
+  room.weather.grove = 'snow'
+  scene.update()
+  assert.equal(markup.match(/<path/g).length, 15)
+  assert.equal(markup.match(/v\.01/g).length, 350)
+  room.weather.grove = 'dry'
+  scene.update()
+  assert.equal(markup, '')
+})
