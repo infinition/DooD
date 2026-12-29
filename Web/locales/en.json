@@ -1523,5 +1523,6 @@
   "loginApproval": "Approval pending. Click the switch to open Login Items in System Settings.",
   "loginUnavailable": "macOS could not find Dood. Open the app from Applications.",
   "loginCancel": "Cancel request",
-  "loginError": "Could not update this setting. Check Login Items in System Settings."
+  "loginError": "Could not update this setting. Check Login Items in System Settings.",
+  "seatTaken": "Someone’s already sitting there."
 }

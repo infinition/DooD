@@ -1523,5 +1523,6 @@
   "loginApproval": "Autorisation en attente. Clique sur le bouton pour ouvrir les options de connexion de macOS.",
   "loginUnavailable": "macOS ne trouve pas Dood. Ouvre l’app depuis le dossier Applications.",
   "loginCancel": "Retirer la demande",
-  "loginError": "Modification impossible. Vérifie les éléments d’ouverture dans les Réglages Système."
+  "loginError": "Modification impossible. Vérifie les éléments d’ouverture dans les Réglages Système.",
+  "seatTaken": "Cette place est déjà prise."
 }

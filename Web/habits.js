@@ -37,6 +37,7 @@ function petSleep(p, nap) {
 function releasePet(p) {
   for(const ride of p.ride||[])ride.cancel()
   p.ride=null
+  p.perching=null
   p.base = null
   p.el.classList.remove('perched')
   clearTimeout(p.timer)
@@ -138,11 +139,9 @@ function petStep(p) {
     if(owner&&!owner.motion&&!owner.bot.sleep&&!owner.duet&&!owner.busy&&!owner.scene&&!daily.working(owner)&&Math.random()<.35)return liftPet(p,owner)
   }
   if (p.turn >= (state.night || temper==='doze' ? 2 : temper==='sprint'?7:5)) {
-    const couch = staged.find((x) => [6, 14, 22, 25, 36, 40].includes(x.kind) && Math.abs(p.x - x.x) < 0.28)
-    if (couch) {
-      const restY = couch.kind === RUG || couch.kind === MAT ? clamp(couch.y - 0.01, 0.72, 0.93) : clamp(couch.y - 0.065, 0.54, 0.88)
-      trot(p, couch.x, restY, () => petSleep(p, true))
-    } else petSleep(p, true)
+    const couch = nearestRest(p, [6,14,22,25,36,40], .28) || floorRest(p)
+    if (couch) trot(p, couch.x, couch.y, () => petSleep(p,true))
+    else petSleep(p, true)
     return
   }
   const object = pick(
@@ -188,8 +187,12 @@ function landing(a, x, y, small = false) {
 function nearPosition(actor, p) {
   const side = p.x < actor.x ? 1 : -1
   const gap = isAnimal(p.kind) ? 0.062 : clamp((actor.el.offsetWidth*.405+p.el.offsetWidth*.405)/actor.stage.clientWidth,.049,.107)
-  const x = p.x + side * gap
-  return { x: x < 0.046 || x > 0.954 ? p.x - side * gap : x, y: clamp(p.y - 0.01, 0.79, 0.9) }
+  const y = clamp(p.y - .01, .79, .9)
+  for (const dir of [side, -side]) {
+    const x = p.x + dir * gap
+    if (x >= .046 && x <= .954 && roomFor(actor, x, y, p)) return { x, y }
+  }
+  return landing(actor, p.x + side * gap, y)
 }
 function petActions(p) {
   $('.petActions')?.remove()

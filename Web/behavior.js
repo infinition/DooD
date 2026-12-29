@@ -327,6 +327,10 @@ const daily = (() => {
   // Decorations never mutate inventory, start a tool or consume an actual item on their own.
   function perform(a, o, manual = false) {
     if (!a || !staged.includes(o) || working(a) || o === drag?.object) return false
+    if (restKinds.includes(o.kind) && !restSpot(a, o)) {
+      if (manual) say(a, t('seatTaken'), true)
+      return false
+    }
     if (o.reserved && o.reserved !== a) {
       if (!manual) return false
       cancel(o.reserved)
@@ -343,12 +347,9 @@ const daily = (() => {
       }
       const start = obj.x,
         height = obj.y
-      const spot = nearPosition(a, obj)
       const sit = restKinds.includes(obj.kind)
-      if (sit) {
-        spot.x = obj.x
-        spot.y = clamp(obj.y + 0.012, 0.72, 0.96)
-      }
+      const spot = sit ? restSpot(a, obj) : nearPosition(a, obj)
+      if (!spot) return schedule(a)
       const side = spot.x > obj.x ? -1 : 1
       walk(a, spot.x, spot.y, () => {
         if (!a.scene || a.scene.obj !== obj) return

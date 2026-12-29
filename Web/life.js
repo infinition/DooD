@@ -270,11 +270,39 @@ function walk(a, x, y, arrive, maxTime = 4900) {
     schedule(a)
   }
 }
-function available(a, x, y) {
-  return actors.every((other) => {
-    const spot = other.goal || other
-    return a === other || Math.abs(spot.x - x) > 0.083 || Math.abs(spot.y - y) > 0.18
-  })
+// A destination is occupied from the first step, including walks interrupted by a nap.
+function roomFor(a, x, y, ignore = null) {
+  const radius = z => (z.el?.offsetWidth || (z.bot ? 240 : 140)) * .45
+  const clear = z => {
+    if (z === a || z === ignore) return true
+    const spot = z.goal || z
+    return Math.abs(spot.y - y) > .27 || Math.abs(spot.x - x) * 3000 >= radius(a) + radius(z) + 6
+  }
+  return actors.every(clear) && staged.every(z => !isAnimal(z.kind) || clear(z))
+}
+function restSpot(a, obj) {
+  if (obj === drag?.object || (obj.reserved && obj.reserved !== a)) return null
+  if (staged.some(z => z !== a && (z.base === obj || z.perching === obj))) return null
+  const y = a.bot ? clamp(obj.y + .012, .72, .96) :
+    clamp(obj.y - ([RUG,MAT].includes(obj.kind) ? .01 : .065), .54, .93)
+  return roomFor(a, obj.x, y) ? { x: obj.x, y } : null
+}
+function nearestRest(a, kinds, range = 1) {
+  const seats = staged.filter(obj => kinds.includes(obj.kind) && Math.abs(obj.x-a.x) < range)
+    .sort((l,r) => Math.abs(l.x-a.x) - Math.abs(r.x-a.x))
+  for (const seat of seats) {
+    const spot = restSpot(a, seat)
+    if (spot) return spot
+  }
+  return null
+}
+function floorRest(a) {
+  if (roomFor(a,a.x,a.y)) return null
+  for (let i=1;i<20;i++) for (const sign of [-1,1]) {
+    const x = a.x + sign*i*.055
+    if (x>.045 && x<.955 && roomFor(a,x,.91)) return {x,y:.91}
+  }
+  return null
 }
 function routine(a) {
   if(!daily.enabled()||!actors.includes(a)||a.scene||a.duet||daily.working(a)||!state.auto||a.social||a.bot.sleep||a.motion)return
@@ -288,13 +316,13 @@ function routine(a) {
   }
   a.steps++
   if (a.steps >= [7, 5, 9, 4][a.bot.mood] || (state.night && a.steps >= 2)) {
-    const sofa = staged.find((p) => daily.restKinds.includes(p.kind) && !p.reserved)
+    const sofa = nearestRest(a, daily.restKinds) || floorRest(a)
     const rest = () => {
       a.nap = true
       updateSleep(a)
       schedule(a)
     }
-    if (sofa) walk(a, sofa.x, clamp(sofa.y + .012,.73,.96), rest)
+    if (sofa) walk(a, sofa.x, sofa.y, rest)
     else rest()
     return
   }

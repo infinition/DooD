@@ -78,7 +78,13 @@ function detachShelf(base) {
 }
 function liftPet(p, base) {
   if (!base || !staged.includes(p) || p.locked || base === drag?.object) return
+  if (staged.some(z => z !== p && (z.perching === base || z.base === base)) ||
+      (!base.bot && daily.restKinds.includes(base.kind) && !restSpot(p, base))) {
+    petLater(p)
+    return
+  }
   releasePet(p)
+  p.perching = base
   p.locked = true
   const actor = !!base.bot
   const x = base.x + (actor ? (base.x > 0.5 ? -0.035 : 0.035) : 0)
