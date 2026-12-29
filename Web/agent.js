@@ -1996,6 +1996,16 @@ function isGenerating() {
   return !!activeRun
 }
 
+function isGeneratingForThread(key = typeof threadId === 'function' ? threadId() : '') {
+  if (!activeRun || !key || key === '__meet__') return false
+  return activeRun.threadKey === key || Boolean(activeRun.threadStatuses?.has(key))
+}
+
+function liveStatusForThread(key = typeof threadId === 'function' ? threadId() : '') {
+  if (!isGeneratingForThread(key)) return ''
+  return activeRun.threadStatuses?.get(key) || (activeRun.threadKey === key ? activeRun.status : '') || ''
+}
+
 function syncWatchersNative() {
   if (!bridge || isPet || isEdge || !state?.watchers) return
   post('syncWatchers', JSON.stringify(state.watchers))
@@ -2584,15 +2594,29 @@ window.onAITestResult = (raw) => {
   else toast(aiTestMessage)
 }
 
-function updateLiveStatus(text) {
-  if (activeRun) activeRun.status = text
+function syncLiveStatusBar() {
   const bar = $('.liveStatus')
-  if (bar) {
-    bar.hidden = !activeRun
-    const label = bar.querySelector('span')
-    if (label) label.textContent = text || ''
+  if (!bar) return
+  const key = typeof threadId === 'function' ? threadId() : ''
+  const visible = page === 'chat' && isGeneratingForThread(key)
+  bar.hidden = !visible
+  const label = bar.querySelector('span')
+  if (label) label.textContent = visible ? liveStatusForThread(key) : ''
+}
 
+function updateLiveStatus(text, targetThreadKey = '') {
+  if (activeRun) {
+    const scope = targetThreadKey || activeRun.threadKey || ''
+    if (scope && scope !== '__meet__') {
+      activeRun.threadStatuses ??= new Map()
+      if (text) activeRun.threadStatuses.set(scope, text)
+      else activeRun.threadStatuses.delete(scope)
+    }
+    if (!targetThreadKey || targetThreadKey === activeRun.threadKey) {
+      activeRun.status = text || ''
+    }
   }
+  syncLiveStatusBar()
 }
 
 function resolveToolApproval(id, approved, nextMode = '') {
@@ -2641,7 +2665,7 @@ function requestToolApproval(bot, toolName, args, threadKey, owner = activeRun) 
     if (!pendingApproval) {
       pendingApproval = item
       notifyReply(bot.id, threadKey, true)
-      updateLiveStatus(t('waitingApproval').replace('{name}', bot.name))
+      updateLiveStatus(t('waitingApproval').replace('{name}', bot.name), threadKey)
       if (page === 'chat') refreshInbox()
     } else {
       approvalQueue.push(item)
@@ -3150,7 +3174,7 @@ async function performTurn({
     })
     while (frame.action === 'model' && !run.cancelled) {
       if (Array.isArray(frame.messages)) lastModelMessages = frame.messages
-      updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
+      updateLiveStatus(t('doodThinking').replace('{name}', bot.name), threadKey)
       let streamId = newID()
       let streamed = ''
       if (frame.compacted) pushActivityLine(threadObj, threadKey, t('contextShortened'))
@@ -3175,7 +3199,7 @@ async function performTurn({
       while (((!text && calls.length === 0) || brokenCall) && retries < 2 && !run.cancelled) {
         retries++
         pushActivityLine(threadObj, threadKey, t('emptyRetry').replace('{name}', bot.name))
-        updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
+        updateLiveStatus(t('doodThinking').replace('{name}', bot.name), threadKey)
         const retryNotice = brokenCall
           ? '[System notice] Your previous tool call arguments were truncated before valid JSON completed (output token limit). Keep reasoning brief and execute one smaller tool call (one small file or concise command) right now.'
           : '[System notice] Your previous response returned empty (likely hit output token limit during internal reasoning). Keep reasoning brief and take one small concrete step right now (write one file, run one command, or reply concisely).'
@@ -3201,7 +3225,7 @@ async function performTurn({
       if (!text && calls.length === 0) text = t('emptyModelReply')
 
       if (truncated && text && calls.length === 0 && !run.cancelled) {
-        updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
+        updateLiveStatus(t('doodThinking').replace('{name}', bot.name), threadKey)
         let extra = ''
         const cont = await requestModel(
           [
@@ -3324,7 +3348,7 @@ async function performTurn({
     if ((frame.action === 'limit' || frame.action === 'budget') && !run.cancelled) {
       const note = t(frame.action === 'budget' ? 'budgetReached' : 'stepLimit')
       pushActivityLine(threadObj, threadKey, note)
-      updateLiveStatus(t('doodThinking').replace('{name}', bot.name))
+      updateLiveStatus(t('doodThinking').replace('{name}', bot.name), threadKey)
       const wrapMessages = [
         ...(Array.isArray(frame.messages) && frame.messages.length ? frame.messages : lastModelMessages),
         {
@@ -3363,6 +3387,10 @@ async function performTurn({
     post('llmEndTurn',turn)
     if (frame && ['model', 'tools'].includes(frame.action)) await transition(turn, 'cancel').catch(() => {})
     clearDoodLiveState(bot.id)
+    if (isDelegated && threadKey && run.threadKey !== threadKey) {
+      run.threadStatuses?.delete(threadKey)
+      syncLiveStatusBar()
+    }
   }
 }
 
@@ -3416,7 +3444,7 @@ async function executeAgentTool(name, args, ctx) {
     const file = String(args.file || '').trim()
     const limit = clamp(Number(args.limit) || 5, 1, 5)
     const label = shortSpeech(file ? `${q} (${file})` : q, 56)
-    updateLiveStatus(t('searchingLibrary').replace('{name}', bot.name).replace('{query}', label))
+    updateLiveStatus(t('searchingLibrary').replace('{name}', bot.name).replace('{query}', label), threadKey)
     const res = await retrieveDocuments(bot, q, threadObj, threadKey, { file, limit })
     const summary = Array.isArray(res?.hits)
       ? res.hits.map((h) => `- **${h.name}** (${h.locator})`).join('\n') || '0 matches'
@@ -3455,7 +3483,7 @@ async function executeAgentTool(name, args, ctx) {
       }
     }
     const pill = pushActivityLine(threadObj, threadKey, activity, formatToolDetail(name, args, null))
-    updateLiveStatus(activity)
+    updateLiveStatus(activity, threadKey)
     const callArgs =
       name === 'remember_fact' || name === 'recall_memory' ? { ...args, bot_id: bot.id } : args
     const res = await callNativeTool(name, callArgs, bot.workspace || '', bot.id)
@@ -3552,7 +3580,7 @@ async function executeAgentTool(name, args, ctx) {
     save()
     if (page === 'chat' && (threadId() === threadKey || threadId() === peerKey)) refreshInbox()
 
-    updateLiveStatus(t('doodConsulting').replace('{from}', bot.name).replace('{to}', peer.name))
+    updateLiveStatus(t('doodConsulting').replace('{from}', bot.name).replace('{to}', peer.name), threadKey)
     const peerReply = await runDoodTurn({
       bot: peer,
       threadObj: peerThread,
@@ -3970,7 +3998,7 @@ function runLiveConversation(request, threadKey, documentGrant = null) {
   return enqueueChat(() => startConversation(request,threadKey,documentGrant))
 }
 async function startConversation(request, threadKey, documentGrant) {
-  const run = { requestIds: new Set(), cancelled: false, status: '' }
+  const run = { threadKey, threadStatuses: new Map(), requestIds: new Set(), cancelled: false, status: '' }
   activeRun = run
   const threadObj = state.threads[threadKey]
   if (!threadObj) {
@@ -4062,7 +4090,7 @@ async function startMeet(text, targetIdx = -1, invitedIds = null, topic = '') {
     meetings.record({ mine: true, name: t('me'), text, at: Date.now() })
     if (page === 'meet') render()
   }
-  const run = { meeting: meetings.current, requestIds: new Set(), cancelled: false, status: '' }
+  const run = { threadKey: '__meet__', threadStatuses: new Map(), meeting: meetings.current, requestIds: new Set(), cancelled: false, status: '' }
   activeRun = run
   const tempThread = {
     id: 'meet-session',
@@ -4125,7 +4153,7 @@ async function runLiveMission(m) {
   if (!lead) return
   const key = m.members.slice().sort().join('_')
   const threadObj = (state.threads[key] ??= { id: newID(), lines: [] })
-  const run = { requestIds: new Set(), cancelled: false, status: '' }
+  const run = { threadKey: key, threadStatuses: new Map(), requestIds: new Set(), cancelled: false, status: '' }
   missionRun = run
   if (!activeRun) activeRun = run
   try {
@@ -4154,7 +4182,8 @@ async function runLiveMission(m) {
     if (!m.cancelled && !run.cancelled) notifyReply(lead.id, key)
   } finally {
     if (activeRun === run) activeRun = null
-    updateLiveStatus('')
+    else activeRun?.threadStatuses?.delete(key)
+    updateLiveStatus('', key)
   }
 }
 
@@ -4195,7 +4224,7 @@ async function runWatcherReaction(watcher, bot, threadObj, key, summary, ev) {
   const dedupKey = `${watcher.id}:${watcher.lastCheck}`
   if (activeWatcherAlerts.has(dedupKey)) return
   activeWatcherAlerts.add(dedupKey)
-  const run = { requestIds: new Set(), cancelled: false, status: '' }
+  const run = { threadKey: key, threadStatuses: new Map(), requestIds: new Set(), cancelled: false, status: '' }
   activeRun = run
   try {
     if (watcher.active === false) return

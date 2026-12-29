@@ -1537,3 +1537,90 @@ test('all 11 eye variants render valid pupils and never apply fill-box transform
     assert.match(glyph, /^<svg /, `eye glyph ${i} must render SVG`)
   }
 })
+
+test('liveStatus is strictly scoped to the active thread and noticeMode keeps transparent background', async () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  let releaseLlm = null
+  const llmStarted = new Promise((r) => {
+    releaseLlm = r
+  })
+  let resolveReply = null
+  const { ctx, state } = sandbox()
+  state.threads.brainy = { id: 't-brainy', lines: [{ mine: true, text: 'Ping', at: Date.now() }] }
+  let currentThread = 'ooze'
+  const label = { textContent: '' }
+  const bar = { hidden: true, querySelector: () => label }
+  ctx.page = 'chat'
+  ctx.threadId = () => currentThread
+  ctx.$ = (sel) => (sel === '.liveStatus' ? bar : null)
+
+  const origPost = ctx.post
+  ctx.post = (action, value) => {
+    if (action === 'llmRequest') {
+      const req = JSON.parse(value)
+      releaseLlm()
+      resolveReply = () =>
+        ctx.window.onLLMEvent(JSON.stringify({ id: req.id, type: 'done', text: 'Done.', toolCalls: [] }))
+      return
+    }
+    return origPost(action, value)
+  }
+
+  // Start Brainy running in background while user views Ooze
+  const runPromise = ctx.runLiveConversation({ id: 'r-bg', kind: 'conversation', members: ['brainy'], created: Date.now() }, 'brainy')
+  await llmStarted
+
+  assert.equal(ctx.isGeneratingForThread('ooze'), false)
+  assert.equal(ctx.isGeneratingForThread('brainy'), true)
+  assert.equal(bar.hidden, true)
+  assert.equal(label.textContent, '')
+
+  // Tool status update for Brainy must still stay hidden on Ooze
+  ctx.updateLiveStatus('Brainy cherche sur le web : test', 'brainy')
+  assert.equal(bar.hidden, true)
+  assert.equal(label.textContent, '')
+
+  // Switching to Brainy immediately shows Brainy status
+  currentThread = 'brainy'
+  ctx.syncLiveStatusBar()
+  assert.equal(bar.hidden, false)
+  assert.equal(label.textContent, 'Brainy cherche sur le web : test')
+
+  // Switching back to Ooze hides it again
+  currentThread = 'ooze'
+  ctx.syncLiveStatusBar()
+  assert.equal(bar.hidden, true)
+  assert.equal(label.textContent, '')
+
+  // Complete Brainy run and verify cleanup
+  resolveReply()
+  await runPromise
+  assert.equal(ctx.isGeneratingForThread('brainy'), false)
+  assert.equal(bar.hidden, true)
+
+  // CSS regression guard: noticeMode and peekMode must stay excluded from #111 #app background
+  const messagesCss = fs.readFileSync(path.join(__dirname, '..', 'Web', 'messages.css'), 'utf8')
+  assert.match(messagesCss, /body:not\(\.drawerMode\):not\(\.petMode\):not\(\.widgetMode\):not\(\.peekMode\):not\(\.noticeMode\):not\(\.edgeOff\) #app \{/)
+  assert.match(messagesCss, /body:is\(\.peekMode, \.noticeMode, \.edgeOff, \.petMode, \.widgetMode\) #app \{\s*background:\s*transparent;/)
+  assert.match(messagesCss, /\.tribeGroup\.hasUnread \.tribeThumb \{[^}]*box-shadow:\s*0 0 0 2px #bcfb66/)
+})
+
+test('plainPreviewText strips markdown syntax while preserving readable text and identifiers', () => {
+  const vm = require('node:vm')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const ctx = vm.createContext({})
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Web', 'portraits.js'), 'utf8'), ctx)
+
+  assert.equal(ctx.plainPreviewText('## Réponse courte\nKyo est en tournée'), 'Réponse courte Kyo est en tournée')
+  assert.equal(
+    ctx.plainPreviewText('### **Prochain concert** : [billetterie](https://kyomusic.com) · `snake_case_id`'),
+    'Prochain concert : billetterie · snake_case_id',
+  )
+  assert.equal(
+    ctx.plainPreviewText('> Citation\n- *italique* et ~~barré~~\n| Date | Ville |\n|---|---|\n| 22 janv | Bruxelles |'),
+    'Citation italique et barré Date Ville 22 janv Bruxelles',
+  )
+  assert.equal(ctx.plainPreviewText('snake_case_var reste intact'), 'snake_case_var reste intact')
+})

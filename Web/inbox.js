@@ -365,7 +365,7 @@ function inbox() {
  <div class="threadHead">${btn('plan', thumbnail(primaryBot) + '<span>' + esc(names) + '</span>' + icon('down'), 'openProfile', 'identity')}
  <div>${(recipients.length>1?btn('visit',icon('group')+'<span>'+t('seeGroup')+'</span>','gather','joinGroup'):ib('pods','visit')) + ib('info', 'plan')}</div></div>
  <div class="logWrap"><div class="scrollLog"></div><button type="button" class="jumpBottom" data-action="jumpBottom" title="${esc(t('jumpBottom'))}" aria-label="${esc(t('jumpBottom'))}" hidden>${icon('down')}</button></div>
- <div class="composer"><div class="liveStatus" ${typeof isGenerating === 'function' && isGenerating() ? '' : 'hidden'}><span>${esc(typeof activeRun !== 'undefined' && activeRun?.status ? activeRun.status : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${compose==='conversation'?btn('session', icon(recipients.length>1?'group':'ephemeral'),recipients.length>1?'sessionTeam':'sessionTemp','tempSession'):''}${permHTML}
+ <div class="composer"><div class="liveStatus" ${typeof isGeneratingForThread === 'function' && isGeneratingForThread() ? '' : 'hidden'}><span>${esc(typeof liveStatusForThread === 'function' ? liveStatusForThread() : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${compose==='conversation'?btn('session', icon(recipients.length>1?'group':'ephemeral'),recipients.length>1?'sessionTeam':'sessionTemp','tempSession'):''}${permHTML}
  ${compose === 'mission' ? `<select id="missionRepeat" aria-label="${t('timeRepeat')}">${repeatOptions('once')}</select><input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? '' : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
  ${compose==='conversation'?'<div id="fileDraft"></div>':''}
  <div class="textRow">${compose==='conversation'&&bridge?btn('pickFiles',icon('add'),'pickFiles','attachFile'):''}<textarea id="quick"  rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
@@ -798,7 +798,7 @@ function refreshInbox(older = false) {
       blocks.push({ group: false, line, startIndex: idx, at: line.at || 0 })
     }
   }
-  const generatingNow = !prepend && typeof isGenerating === 'function' && isGenerating()
+  const generatingNow = !prepend && typeof isGeneratingForThread === 'function' && isGeneratingForThread()
   let prevAt = 0
   const markup = (prepend ? '' : interruptedHTML) + more +
     (blocks.length
@@ -969,6 +969,7 @@ function refreshInbox(older = false) {
   }
   refreshPortraits()
   filterRows()
+  if (typeof syncLiveStatusBar === 'function') syncLiveStatusBar()
 }
 function refreshProfile(tabOnly = false) {
   const agenda = $('.agenda')

@@ -17,6 +17,24 @@ function portraitActivity(bot) {
   }
   return state.tasks.some((m) => !m.cancelled && !m.start && m.members.includes(bot.id)) ? 'planned' : 'idle'
 }
+function plainPreviewText(raw) {
+  let s = String(raw || '')
+  if (!s) return ''
+  s = s.replace(/\r\n?/g, '\n')
+  s = s.replace(/```[^\n]*\n?([\s\S]*?)```/g, ' $1 ')
+  s = s.replace(/^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/gm, ' ')
+  s = s.replace(/^\s{0,3}#{1,6}\s+/gm, '')
+  s = s.replace(/^\s{0,3}(?:>\s?)+/gm, '')
+  s = s.replace(/^\s{0,3}(?:[-*_]\s*){3,}$/gm, ' ')
+  s = s.replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+  s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+  s = s.replace(/`([^`]+)`/g, '$1')
+  s = s.replace(/(\*\*|__|~~)([\s\S]*?)\1/g, '$2')
+  s = s.replace(/(^|[\s([{"'«])(\*|_)([^\s*_](?:[^*_]*[^\s*_])?)\2(?=$|[\s.,!?;:)\]}"'»])/g, '$1$3')
+  s = s.replace(/\|/g, ' ')
+  return s.replace(/\s+/g, ' ').trim()
+}
 function refreshPortraits() {
   const states = new Map(state.bots.map((bot) => [bot.id, portraitActivity(bot)]))
   for (const node of document.querySelectorAll('.avatar[data-bot]')) {
@@ -42,7 +60,7 @@ function refreshPortraits() {
           ? `${last.text} ${byID(last.targetBotId)?.name || ''}`.trim()
           : last?.kind === 'solicited' && last?.targetBotId
             ? `${last.text} ${byID(last.targetBotId)?.name || ''}`.trim()
-            : last?.text || (bot ? t(moods[bot.mood]) : t('group'))
+            : plainPreviewText(last?.text) || (bot ? t(moods[bot.mood]) : t('group'))
     node.textContent = previewText
     node.classList.toggle('livePreview', Boolean(liveInfo))
     node.parentNode.parentNode.setAttribute('aria-label', compactName(id.split('_')))
