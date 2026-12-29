@@ -1476,5 +1476,11 @@
   "forgeModels": "Starting looks",
   "forgeDiscard": "Discard your unsaved changes?",
   "forgeLeave": "Discard",
-  "forgeKeep": "Keep editing"
+  "forgeKeep": "Keep editing",
+  "meetHistory": "History",
+  "meetMore": "Show more",
+  "meetKeep": "Keep a copy on this Mac",
+  "meetEmpty": "No meetings saved on this Mac.",
+  "meetRead": "Choose a meeting to read it without starting a call.",
+  "meetRemove": "Confirm deletion"
 }

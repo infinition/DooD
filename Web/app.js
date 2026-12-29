@@ -897,7 +897,7 @@ function meet() {
   if (!meetActive) {
     const picked = new Set(meetInvited)
     return `<main class="meetLobbyWrap"><section class="meetLobby">
-  <div class="meetLobbyHead"><h2>${t('meetLobbyTitle')}</h2><p>${t('meetLobbyHint')}</p></div>
+  <div class="meetIntro"><div class="meetLobbyHead"><h2>${t('meetLobbyTitle')}</h2><p>${t('meetLobbyHint')}</p></div>${btn('pastMeet',icon('archive')+t('meetHistory'),'meetHistory','chipBtn')}</div>
   <label class="meetTopicField"><span>${t('meetTopicLabel')}</span><input id="meetTopicInput" maxlength="90" value="${esc(meetTopic)}" placeholder="${esc(t('meetTopicHint'))}"></label>
   <div class="meetPickTop"><span class="capLabel">${t('meetInvitees')} (${picked.size}/${state.bots.length})</span><div class="capMiniOps">${btn('meetSelectAll', t('selectAll'), 'selectAll', 'chipBtn')}${btn('meetSelectNone', t('clearKey'), 'clearKey', 'chipBtn')}</div></div>
   <div class="meetGrid">${state.bots
@@ -908,6 +908,7 @@ function meet() {
     })
     .join('')}</div>
   <div class="meetLobbyFoot">
+   <label><input id="keepMeet" type="checkbox" ${(meetings.current?.keep??state.keepMeet!==false)?'checked':''} ${meetings.current?'disabled':''}>${t('meetKeep')}</label>
    ${btn('startMeet', icon('meet') + t('startCall') + (picked.size ? ` (${picked.size})` : ''), 'startCall', 'primary startCallBtn')}
   </div>
  </section></main>`
@@ -1077,6 +1078,7 @@ function render() {
   else if (page === 'chat') wireInbox()
   else if (page === 'forge') wireForge()
   else if (page === 'meet') {
+    if ($('#keepMeet')) $('#keepMeet').onchange=e=>{state.keepMeet=e.target.checked;save()}
     if ($('#meetTopicInput')) $('#meetTopicInput').oninput = (e) => (meetTopic = e.target.value)
     if (meetActive) {
       cueActivity()
@@ -1125,6 +1127,7 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if(key==='pastMeet')return meetings.browse()
   if(key.startsWith('docDecision:') && page==='chat'){
     const [,mode,id]=key.split(':')
     return resolveDocumentChoice(threadId(),id,mode)
@@ -1494,6 +1497,7 @@ function action(key) {
       if (b) b.sleep = false
     }
     audience = -1
+    meetings.begin()
     meetActive = true
     save()
     render()
@@ -1505,9 +1509,8 @@ function action(key) {
     return
   }
   if (k === 'endMeet') {
-    if (typeof stopActiveTurn === 'function') stopActiveTurn()
+    meetings.end()
     meetActive = false
-    historyLog = []
     meetTopic = ''
     render()
     return
@@ -1894,7 +1897,7 @@ function action(key) {
     pageTo('home')
     return
   }
-  if (k === 'clear') historyLog = []
+  if (k === 'clear') meetings.end(true)
   if (k === 'react') {
     respond(i)
     return

@@ -609,6 +609,19 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           }
         }
       }
+    case "meetingArchive":
+      guard capture == nil, message.webView === main else { return }
+      studioWrites.async { [weak self, file] in
+        guard let request = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],
+          let id = request["id"] as? String else { return }
+        let result = MeetingArchive(directory: file.deletingLastPathComponent()).perform(request)
+        guard let data = try? JSONSerialization.data(withJSONObject: ["id": id, "result": result]) else { return }
+        let payload = String(decoding: data, as: UTF8.self)
+        DispatchQueue.main.async { [weak self] in
+          self?.main.callAsyncJavaScript(
+            "window.onToolResult?.(val)", arguments: ["val": payload], in: nil, in: .page)
+        }
+      }
     case "documents":
       guard capture == nil, let target = message.webView,
         let request = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],

@@ -40,9 +40,9 @@ const recap = (() => {
       if(value)paint(true)
     }
     area.onpointerenter=e=>{if(e.pointerType==='mouse')open(true)}
-    area.onpointerleave=()=>{
-      if(sheet.contains(document.activeElement))return
-      hide=setTimeout(()=>open(false),210)
+    area.onpointerleave=e=>{
+      if(e.pointerType!=='mouse')return
+      hide=setTimeout(()=>{if(area.contains(document.activeElement))document.activeElement.blur();open(false)},210)
     }
     handle.onclick=()=>{open(true);if(!sheet.hidden)panel.focus({preventScroll:true})}
     area.onfocusout=e=>{if(!area.contains(e.relatedTarget))open(false)}

@@ -1476,5 +1476,11 @@
   "forgeModels": "Apparences de départ",
   "forgeDiscard": "Abandonner les modifications en cours ?",
   "forgeLeave": "Abandonner",
-  "forgeKeep": "Continuer à modifier"
+  "forgeKeep": "Continuer à modifier",
+  "meetHistory": "Historique",
+  "meetMore": "Afficher la suite",
+  "meetKeep": "Garder une copie sur ce Mac",
+  "meetEmpty": "Aucune réunion enregistrée sur ce Mac.",
+  "meetRead": "Choisis une réunion pour la relire sans lancer d’appel.",
+  "meetRemove": "Confirmer la suppression"
 }

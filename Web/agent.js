@@ -3906,7 +3906,8 @@ async function startConversation(request, threadKey, documentGrant) {
 }
 
 function runLiveMeet(...args) {
-  return enqueueChat(() => startMeet(...args))
+  const call = meetings.current
+  return enqueueChat(() => call && meetings.current === call && startMeet(...args))
 }
 async function startMeet(text, targetIdx = -1, invitedIds = null, topic = '') {
   if (!isLiveAI()) {
@@ -3924,11 +3925,10 @@ async function startMeet(text, targetIdx = -1, invitedIds = null, topic = '') {
     return
   }
   if (text) {
-    historyLog.push({ mine: true, name: t('me'), text, at: Date.now() })
-    historyLog = historyLog.slice(-60)
+    meetings.record({ mine: true, name: t('me'), text, at: Date.now() })
     if (page === 'meet') render()
   }
-  const run = { requestIds: new Set(), cancelled: false, status: '' }
+  const run = { meeting: meetings.current, requestIds: new Set(), cancelled: false, status: '' }
   activeRun = run
   const tempThread = {
     id: 'meet-session',
@@ -3954,9 +3954,10 @@ async function startMeet(text, targetIdx = -1, invitedIds = null, topic = '') {
         run,
       })
       tile?.classList.remove('talk')
+      if (run.cancelled || meetings.current !== run.meeting) break
       const lastLine = tempThread.lines.findLast((l) => l.from === bot.id)
       if (reply || lastLine?.text) {
-        historyLog.push({
+        meetings.record({
           id: bot.id,
           name: bot.name,
           text: lastLine?.text || reply,
@@ -3965,7 +3966,6 @@ async function startMeet(text, targetIdx = -1, invitedIds = null, topic = '') {
           durationMs: lastLine?.durationMs,
           model: lastLine?.model,
         })
-        historyLog = historyLog.slice(-60)
         if (page === 'meet') {
           render()
           const updatedTile = document.querySelector(`.tile[data-bot-id="${bot.id}"]`)
@@ -3977,7 +3977,8 @@ async function startMeet(text, targetIdx = -1, invitedIds = null, topic = '') {
       }
     }
   } catch (err) {
-    historyLog.push({ name: 'DoodMeet', text: `${t('runtimeError')} (${err?.message || err})`, at: Date.now() })
+    if (run.cancelled || meetings.current !== run.meeting) return
+    meetings.record({ name: 'DoodMeet', text: `${t('runtimeError')} (${err?.message || err})`, at: Date.now() })
     if (page === 'meet') render()
   } finally {
     if (activeRun === run) activeRun = null
