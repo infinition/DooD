@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import ServiceManagement
 import UniformTypeIdentifiers
 
 final class PetPanel: NSPanel {
@@ -221,6 +222,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       arguments: [
         "args": [
           "edgeView": view === edge.view, "pet": view === mini,
+          "loginItem": capture == nil && view === main ? LoginItem.state(SMAppService.mainApp).rawValue : "",
           "widgetView": view === desktopWidget.view,
           "platformCapabilities": [
             "os": "macos",
@@ -320,6 +322,20 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     else { return }
     let value = data["value"] ?? ""
     switch action {
+    case "loginItem":
+      guard capture == nil, message.webView === main else { return }
+      if value == "settings" {
+        SMAppService.openSystemSettingsLoginItems()
+        return
+      }
+      do {
+        if value == "enable" || value == "disable" {
+          try LoginItem.set(value == "enable", on: SMAppService.mainApp)
+        }
+        pushLoginItem()
+      } catch {
+        pushLoginItem(failed: true)
+      }
     case "save", "saveScene":
       guard capture == nil else { return }
       guard unreadableStudio == nil else {
@@ -1066,7 +1082,16 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     edge.dismiss()
     visibility()
   }
+  private func pushLoginItem(failed: Bool = false) {
+    guard capture == nil else { return }
+    main?.callAsyncJavaScript(
+      "window.onLoginItem?.(status, failed)",
+      arguments: ["status": LoginItem.state(SMAppService.mainApp).rawValue, "failed": failed],
+      in: nil, in: .page)
+  }
+
   func applicationDidBecomeActive(_ notification: Notification) {
+    pushLoginItem()
     visibility()
   }
   func applicationDidResignActive(_ notification: Notification) {

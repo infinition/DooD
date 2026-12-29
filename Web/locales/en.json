@@ -1518,5 +1518,10 @@
   "noProps": "No objects found.",
   "moveProps": "Move objects",
   "meetEraseHint": "This call’s messages will also be removed from local history.",
-  "petSize": "Dood size"
+  "petSize": "Dood size",
+  "loginStart": "Start Dood at login",
+  "loginApproval": "Approval pending. Click the switch to open Login Items in System Settings.",
+  "loginUnavailable": "macOS could not find Dood. Open the app from Applications.",
+  "loginCancel": "Cancel request",
+  "loginError": "Could not update this setting. Check Login Items in System Settings."
 }

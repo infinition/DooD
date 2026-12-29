@@ -1518,5 +1518,10 @@
   "noProps": "Aucun objet trouvé.",
   "moveProps": "Déplacer les objets",
   "meetEraseHint": "Les messages de cet appel seront aussi supprimés de ton historique local.",
-  "petSize": "Taille du Dood"
+  "petSize": "Taille du Dood",
+  "loginStart": "Démarrer Dood avec ce Mac",
+  "loginApproval": "Autorisation en attente. Clique sur le bouton pour ouvrir les options de connexion de macOS.",
+  "loginUnavailable": "macOS ne trouve pas Dood. Ouvre l’app depuis le dossier Applications.",
+  "loginCancel": "Retirer la demande",
+  "loginError": "Modification impossible. Vérifie les éléments d’ouverture dans les Réglages Système."
 }

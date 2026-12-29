@@ -255,7 +255,30 @@ window.onBrowserStatus = (raw) => {
   } catch {}
   if (menu === 'settings') render()
 }
+let loginItem = ''
+function loginControls(){
+  const enabled = loginItem === 'enabled'
+  const approval = loginItem === 'approval'
+  const unavailable = loginItem === 'unavailable'
+  return `<button type="button" role="switch" aria-checked="${enabled}" data-action="loginItem" ${unavailable ? 'disabled' : ''}>
+    ${esc(t('loginStart'))}<span class="switch ${enabled?'on':''}"></span></button>
+    ${approval || unavailable ? `<small role="status" class="permHint">${esc(t(approval?'loginApproval':'loginUnavailable'))}</small>` : ''}
+    ${approval ? btn('loginCancel',t('loginCancel'),'loginCancel','chipBtn') : ''}`
+}
+window.onLoginItem = (status, failed) => {
+  const box = $('#loginControls')
+  const changed = status !== loginItem
+  loginItem = status
+  if(box){
+    const focus = box.contains(document.activeElement)
+    if(changed)box.innerHTML=loginControls()
+    else if(status!=='unavailable')box.querySelector('button').disabled=false
+    if(focus)box.querySelector('button').focus({preventScroll:true})
+  }
+  if(failed)toast(t('loginError'))
+}
 window.boot = (args) => {
+  loginItem = args.loginItem || ''
   locales = args.locales
   isPet = args.pet
   if (args.browserStatus) browserStatus = { ...browserStatus, ...args.browserStatus }
@@ -668,6 +691,7 @@ function popup() {
   ${mcpTestStatus ? `<small role="status">${esc(mcpTestStatus)}</small>` : ''}
  </div>`
           : `<div class="settingsBody">
+  ${loginItem ? `<div id="loginControls">${loginControls()}</div>` : ''}
   <button type="button" role="switch" aria-checked="${!!state.chatOnly}" data-action="chatOnly">${esc(t('chatOnly'))}<span class="switch ${state.chatOnly?'on':''}"></span></button>
   <small class="permHint">${esc(t('chatOnlyHint'))}</small>
   ${btn('doodpedia', t('doodpedia')+icon('nimbo'), 'doodpedia')}
@@ -1158,6 +1182,13 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if(key==='loginItem' || key==='loginCancel'){
+    if(!loginItem || loginItem==='unavailable')return
+    if(loginItem==='approval' && key==='loginItem')return post('loginItem','settings')
+    const button=$('#loginControls button')
+    if(button)button.disabled=true
+    return post('loginItem',loginItem==='off'?'enable':'disable')
+  }
   if(key==='backHabitat')return returnHabitat()
   if(key==='skySettings')return nimboSky.options()
   if(key==='pastMeet')return meetings.browse()
