@@ -1919,6 +1919,86 @@ details.activityPill.handoffLine summary:hover {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
+.edgeOrderList {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.edgeOrderRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: #171717;
+  border: 1px solid #ffffff0f;
+}
+.edgeOrderRow.on {
+  border-color: #bcfb662b;
+  background: #1b1e18;
+}
+.edgeOrderToggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px !important;
+  margin: 0 !important;
+  min-height: 30px !important;
+  background: transparent !important;
+  border: 0 !important;
+  justify-content: flex-start !important;
+}
+.edgeOrderToggle .avatar {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+}
+.edgeOrderName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 13px;
+  color: #e6e6e6;
+}
+.edgeOrderRow:not(.on) .edgeOrderName {
+  color: #8b8b8b;
+}
+.edgeOrderOps {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.edgeMoveBtn {
+  width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 7px !important;
+  justify-content: center !important;
+  background: #232323 !important;
+  border: 1px solid #ffffff12 !important;
+  color: #cfcfcf !important;
+}
+.edgeMoveBtn:hover:not(:disabled) {
+  background: #303030 !important;
+  color: #fff !important;
+}
+.edgeMoveBtn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+.edgeMoveBtn .icon {
+  width: 13px;
+  height: 13px;
+}
 .settingsBody select {
   background: #141414;
   color: #ededed;

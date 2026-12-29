@@ -144,13 +144,86 @@ function botLastActivity(bot) {
   }
   return latest
 }
-function edgeRoster() {
+function orderedEdgeCandidates() {
   const bots = state?.bots || []
-  const visible = bots.map((b, idx) => ({ b, idx })).filter((x) => x.b.onEdge !== false)
-  if (state?.edgeRecent !== false) {
+  const byId = new Map(bots.map((b) => [b.id, b]))
+  const custom = Array.isArray(state?.edgeCustomOrder) ? state.edgeCustomOrder : []
+  const out = []
+  const seen = new Set()
+  for (const id of custom) {
+    const b = byId.get(id)
+    if (b && !seen.has(id)) {
+      seen.add(id)
+      out.push(b)
+    }
+  }
+  for (const b of bots) {
+    if (!seen.has(b.id)) {
+      seen.add(b.id)
+      out.push(b)
+    }
+  }
+  return out
+}
+function edgeRoster() {
+  const ordered = orderedEdgeCandidates()
+  const visible = ordered.map((b, idx) => ({ b, idx })).filter((x) => x.b.onEdge !== false)
+  if (state?.edgeRecent === true) {
     visible.sort((a, b) => botLastActivity(b.b) - botLastActivity(a.b) || a.idx - b.idx)
   }
   return visible.map((x) => x.b)
+}
+function petBot(s = state) {
+  const bots = s?.bots || []
+  if (s?.petBotId) {
+    const pinned = bots.find((b) => b.id === s.petBotId)
+    if (pinned) return pinned
+  }
+  return bots[s?.selected] || bots[0]
+}
+let lastPetAvatarSig = ''
+function syncPetAvatars() {
+  if (!bridge || isPet || isEdge || isWidget || !state?.bots?.length) return
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return
+  const sig = JSON.stringify(
+    state.bots.map((b) => [b.id, b.form, b.color, b.back, b.hair, b.hat, b.eyes, b.mouth, b.draw]),
+  )
+  if (sig === lastPetAvatarSig) return
+  lastPetAvatarSig = sig
+  const bots = state.bots.slice()
+  Promise.all(
+    bots.map(
+      (b) =>
+        new Promise((resolve) => {
+          try {
+            const svg = creature(b).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')
+            const img = new Image()
+            img.onload = () => {
+              try {
+                const c = document.createElement('canvas')
+                c.width = 44
+                c.height = 44
+                const ctx = c.getContext('2d')
+                ctx.drawImage(img, 2, 2, 40, 40)
+                resolve([b.id, c.toDataURL('image/png')])
+              } catch {
+                resolve([b.id, ''])
+              }
+            }
+            img.onerror = () => resolve([b.id, ''])
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+          } catch {
+            resolve([b.id, ''])
+          }
+        }),
+    ),
+  ).then((entries) => {
+    const map = {}
+    for (const [id, dataUrl] of entries) {
+      if (dataUrl) map[id] = dataUrl
+    }
+    if (Object.keys(map).length) post('petAvatars', JSON.stringify(map))
+  })
 }
 // A single contact can change the prop, a preference and a journal entry.
 let sceneDirty = false
@@ -173,6 +246,7 @@ const save = () => {
   })
   else localStorage.setItem('studio',JSON.stringify(state))
   if (typeof syncWatchersNative === 'function') syncWatchersNative()
+  syncPetAvatars()
 }
 function toast(text) {
   $('#toast').textContent = text
@@ -340,6 +414,9 @@ window.boot = (args) => {
   state.leftEdge ??= false
   state.eyesOnly ??= false
   state.edgeRecent ??= true
+  if (args.petBotId && state.bots.some((b) => b.id === args.petBotId)) {
+    state.petBotId = args.petBotId
+  }
   state.edgeSlots = clamp(Math.round(Number(state.edgeSlots)||6),1,8)
   state.maxBots ??= 12
   state.quietHours ??= false
@@ -372,19 +449,29 @@ window.boot = (args) => {
     page = 'chat'
     post('listMCP')
     post('listInterrupted')
+    syncPetAvatars()
   }
   render()
 }
+window.setPetBot = (id) => {
+  if (!state?.bots?.some((b) => b.id === id)) return
+  state.petBotId = id
+  if (isPet) {
+    window.syncPet(JSON.stringify(state))
+    return
+  }
+  save()
+}
 window.syncPet = (json) => {
   const incoming = JSON.parse(json)
-  const signature = (s) => JSON.stringify([s.bots[s.selected], s.auto, s.night, s.reduce])
+  const signature = (s) => JSON.stringify([petBot(s), s.auto, s.night, s.reduce])
   if(incoming.chatOnly){clearLife();app.replaceChildren();return}
   if (actors.length && signature(state) === signature(incoming)) return
   clearLife()
   state = incoming
   document.body.className = 'petMode' + (state.reduce ? ' reduced' : '') + (visible ? '' : ' paused') + (typeof lowPowerMode !== 'undefined' && lowPowerMode ? ' lowPower' : '')
   app.innerHTML = '<div id="stage"></div>'
-  addActor($('#stage'), current(), 0.5, 1)
+  addActor($('#stage'), petBot(state), 0.5, 1)
   desktopPet.sync()
 }
 window.reactPet = () => {
@@ -748,21 +835,27 @@ function popup() {
     `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
   ${
     bridge && !state.chatOnly && state.edge
-      ? `<div class="edgePicker">
+      ? (() => {
+          const ordered = orderedEdgeCandidates()
+          return `<div class="edgePicker">
    <label>${t('edgeSlots')}<select id="edgeSlots">${[1,2,3,4,5,6,7,8].map(n=>`<option ${n===state.edgeSlots?'selected':''}>${n}</option>`).join('')}</select></label>
    <span class="capLabel">${t('edgeRosterLabel')} (${edgeRoster().length}/${state.bots.length})</span>
-   <div class="chipGroup">${state.bots
-     .map((b) =>
-       btn(
-         'toggleEdgeBot:' + b.id,
-         esc(b.name),
-         'edgeRosterLabel',
-         'chipToggle ' + (b.onEdge !== false ? 'on' : ''),
-       ),
-     )
+   <div class="edgeOrderList">${ordered
+     .map((b, idx) => {
+       const on = b.onEdge !== false
+       return `<div class="edgeOrderRow ${on ? 'on' : ''}">
+        <button type="button" class="edgeOrderToggle" data-action="toggleEdgeBot:${b.id}" aria-pressed="${on}">${thumbnail(b)}<span class="edgeOrderName">${esc(b.name)}</span><span class="switch ${on ? 'on' : ''}"></span></button>
+        <span class="edgeOrderOps">
+         <button type="button" class="edgeMoveBtn" data-action="moveEdgeBot:${b.id}:-1" title="${esc(t('edgeOrderUp'))}" aria-label="${esc(t('edgeOrderUp'))}" ${idx === 0 ? 'disabled' : ''}>${icon('moveUp')}</button>
+         <button type="button" class="edgeMoveBtn" data-action="moveEdgeBot:${b.id}:1" title="${esc(t('edgeOrderDown'))}" aria-label="${esc(t('edgeOrderDown'))}" ${idx === ordered.length - 1 ? 'disabled' : ''}>${icon('moveDown')}</button>
+        </span>
+       </div>`
+     })
      .join('')}</div>
+   <small class="permHint">${t('edgeEphemeralHint')}</small>
    <small class="permHint">${t('edgeSwipeHint')}</small>
   </div>`
+        })()
       : ''
   }
   <label>${t('maxDoods')}<select id="maxBots">${[4, 6, 8, 10, 12, 16, 20, 24].map((n) => `<option value="${n}" ${maxBotsLimit() === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -1648,6 +1741,22 @@ function action(key) {
     }
     return
   }
+  if (k === 'moveEdgeBot') {
+    const sep = arg.lastIndexOf(':')
+    const id = sep >= 0 ? arg.slice(0, sep) : ''
+    const delta = Number(sep >= 0 ? arg.slice(sep + 1) : 0)
+    const ids = orderedEdgeCandidates().map((b) => b.id)
+    const i = ids.indexOf(id)
+    const j = i + delta
+    if (i >= 0 && j >= 0 && j < ids.length) {
+      ;[ids[i], ids[j]] = [ids[j], ids[i]]
+      state.edgeCustomOrder = ids
+      state.edgeRecent = false
+      save()
+      render()
+    }
+    return
+  }
   if (k === 'togglePack') {
     const idx = arg.lastIndexOf(':')
     const target = idx >= 0 ? arg.slice(0, idx) : ''
@@ -2155,17 +2264,24 @@ window.showPeek = (firstX, firstY, senders = edgeSenders) => {
   clearLife()
   document.documentElement.lang = state.lang
   document.body.className = 'peekMode' + (state.leftEdge ? ' onLeft' : '') + (state.reduce ? ' reduced' : '')
-  const roster = edgeRoster()
+  const base = edgeRoster()
+  const baseIds = new Set(base.map((b) => b.id))
+  const ephemeral = (senders || [])
+    .filter((id, i, arr) => id && !baseIds.has(id) && arr.indexOf(id) === i)
+    .map(byID)
+    .filter(Boolean)
+  const roster = [...base, ...ephemeral]
   const slots = state.edgeSlots || 6
   const scrollable = roster.length > slots
   app.innerHTML = `<div class="heads${scrollable ? ' scrollable' : ''}">${roster
     .map((bot) => {
       const realIdx = state.bots.indexOf(bot)
+      const extraClass = baseIds.has(bot.id) ? 'head' : 'head ephemeralHead'
       return btn(
         'expand:' + realIdx,
         `<span class="caption"><strong>${esc(bot.name)}</strong></span><span class="peeker ${bot.sleep ? 'asleep' : ''}">${creature(bot)}</span>`,
         '',
-        'head',
+        extraClass,
       )
     })
     .join('')}</div>

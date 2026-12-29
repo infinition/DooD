@@ -10,20 +10,27 @@ struct EdgeNotices {
   private(set) var roster: [String] = []
   private(set) var allIds: [String] = []
   private(set) var pending: [Notice] = []
+  var effectiveRoster: [String] {
+    var extra: [String] = []
+    for notice in pending where !roster.contains(notice.sender) && allIds.contains(notice.sender) {
+      if !extra.contains(notice.sender) { extra.append(notice.sender) }
+    }
+    return roster + extra
+  }
   var current: Notice? { pending.last }
-  var index: Int? { current.flatMap { roster.firstIndex(of: $0.sender) } }
+  var index: Int? { current.flatMap { effectiveRoster.firstIndex(of: $0.sender) } }
 
   mutating func update(_ ids: [String], all validIds: [String]? = nil) {
     roster = ids
     allIds = validIds ?? ids
     pending.removeAll { item in
-      !ids.contains(item.sender)
+      !allIds.contains(item.sender)
         || !item.thread.components(separatedBy: "_").allSatisfy(allIds.contains)
     }
   }
 
   mutating func add(sender: String, thread: String, timedJob: Bool = false) {
-    guard roster.contains(sender), thread.components(separatedBy: "_").contains(sender) else {
+    guard allIds.contains(sender), thread.components(separatedBy: "_").contains(sender) else {
       return
     }
     read(thread)
@@ -39,8 +46,9 @@ struct EdgeNotices {
   }
 
   func thread(for index: Int) -> String? {
-    guard roster.indices.contains(index) else { return nil }
-    return pending.last { $0.sender == roster[index] }?.thread
+    let list = effectiveRoster
+    guard list.indices.contains(index) else { return nil }
+    return pending.last { $0.sender == list[index] }?.thread
   }
 
   func thread(forBotId id: String) -> String? {

@@ -72,8 +72,17 @@ final class EdgeNoticeTests: XCTestCase {
     alerts.add(sender: "c", thread: "b_c")
     XCTAssertEqual(alerts.index, 1)
     XCTAssertEqual(alerts.thread(forBotId: "c"), "b_c")
-    // Hidden bot "b" does not trigger edge notice
+    // Hidden bot "b" appears ephemerally when notified, then disappears once read
     alerts.add(sender: "b", thread: "b")
+    XCTAssertEqual(alerts.pending.count, 2)
+    XCTAssertEqual(alerts.effectiveRoster, ["a", "c", "b"])
+    XCTAssertEqual(alerts.index, 2)
+    XCTAssertEqual(alerts.thread(forBotId: "b"), "b")
+    alerts.read("b")
+    XCTAssertEqual(alerts.effectiveRoster, ["a", "c"])
+    XCTAssertEqual(alerts.index, 1)
+    // Unknown bot still cannot trigger a notice
+    alerts.add(sender: "unknown", thread: "unknown")
     XCTAssertEqual(alerts.pending.count, 1)
 
     let display = CGRect(x: 0, y: 0, width: 1440, height: 900)

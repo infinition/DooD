@@ -262,6 +262,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       arguments: [
         "args": [
           "edgeView": view === edge.view, "pet": view === mini,
+          "petBotId": UserDefaults.standard.string(forKey: petBotIdKey) ?? "",
           "loginItem": capture == nil && view === main ? LoginItem.state(SMAppService.mainApp).rawValue : "",
           "widgetView": view === desktopWidget.view,
           "platformCapabilities": [
@@ -533,6 +534,20 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
           value == "add" ? "window.pageTo('forge',true)" : "window.pageTo('\(value)')")
       }
     case "detach": togglePet()
+    case "petAvatars":
+      if let d = value.data(using: .utf8),
+        let map = try? JSONSerialization.jsonObject(with: d) as? [String: String]
+      {
+        var images: [String: NSImage] = [:]
+        for (id, b64) in map {
+          let raw = b64.components(separatedBy: ",").last ?? b64
+          if let imgData = Data(base64Encoded: raw), let img = NSImage(data: imgData) {
+            img.size = NSSize(width: 20, height: 20)
+            images[id] = img
+          }
+        }
+        petAvatarImages = images
+      }
     case "saveKey":
       var providerId = "deepseek"
       var secret = value
@@ -1098,6 +1113,38 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
 
   private let petSizeKey = "desktopDoodPercent"
   private let petVisibleKey = "desktopDoodVisible"
+  private let petBotIdKey = "desktopDoodBotId"
+  private var petAvatarImages: [String: NSImage] = [:]
+
+  private var activePetBotId: String? {
+    let saved = UserDefaults.standard.string(forKey: petBotIdKey)
+    let sceneObj = (try? JSONSerialization.jsonObject(with: Data(studioSnapshot.scene.utf8))) as? [String: Any]
+    let bots = (sceneObj?["bots"] as? [[String: Any]]) ?? []
+    let ids = bots.compactMap { $0["id"] as? String }
+    if let saved, !saved.isEmpty, ids.contains(saved) { return saved }
+    if let fromScene = sceneObj?["petBotId"] as? String, !fromScene.isEmpty, ids.contains(fromScene) {
+      return fromScene
+    }
+    let idx = sceneObj?["selected"] as? Int ?? 0
+    return ids.indices.contains(idx) ? ids[idx] : ids.first
+  }
+
+  private func desktopBotsList() -> [(id: String, name: String)] {
+    let sceneObj = (try? JSONSerialization.jsonObject(with: Data(studioSnapshot.scene.utf8))) as? [String: Any]
+    let bots = (sceneObj?["bots"] as? [[String: Any]]) ?? []
+    return bots.compactMap { bot in
+      guard let id = bot["id"] as? String, let name = bot["name"] as? String else { return nil }
+      return (id: id, name: name)
+    }
+  }
+
+  @objc private func selectPetBot(_ sender: NSMenuItem) {
+    guard let id = sender.representedObject as? String, !id.isEmpty else { return }
+    UserDefaults.standard.set(id, forKey: petBotIdKey)
+    edge.dismissMenuBar()
+    main?.callAsyncJavaScript("window.setPetBot?.(id)", arguments: ["id": id], in: nil, in: .page)
+    mini?.callAsyncJavaScript("window.setPetBot?.(id)", arguments: ["id": id], in: nil, in: .page)
+  }
 
   private var petPercent: Int {
     PetSize.validated(UserDefaults.standard.integer(forKey: petSizeKey))
@@ -1122,6 +1169,22 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     for (key, selector) in [("petTalk", #selector(talkToPet)), ("open", #selector(present)),
       ("petHide", #selector(togglePet))] {
       if key == "petHide" {
+        let bots = desktopBotsList()
+        if !bots.isEmpty {
+          let chosen = activePetBotId
+          let chooseTitle = dict["petChoose"] ?? "Choose Dood"
+          let picker = NSMenu(title: chooseTitle)
+          for bot in bots {
+            let item = picker.addItem(withTitle: bot.name, action: #selector(selectPetBot(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = bot.id
+            item.state = bot.id == chosen ? .on : .off
+            if let icon = petAvatarImages[bot.id] {
+              item.image = icon
+            }
+          }
+          menu.addItem(withTitle: chooseTitle, action: nil, keyEquivalent: "").submenu = picker
+        }
         let pin = menu.addItem(withTitle: dict["petPin"]!, action: #selector(pinPet), keyEquivalent: "")
         pin.state = companion.pinned ? .on : .off
         pin.target = self
@@ -1172,7 +1235,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       panel.react = { [weak self, weak panel] in
         guard let self, let panel, let screen = panel.screen ?? NSScreen.main else { return }
         self.mini?.evaluateJavaScript("window.reactPet()")
-        self.edge.toggleMenuBar(anchor: panel.frame, on: screen, besidePet: true)
+        self.edge.toggleMenuBar(anchor: panel.frame, on: screen, besidePet: true, botId: self.activePetBotId)
       }
       panel.delegate = self
       pet = panel

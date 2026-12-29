@@ -19,12 +19,13 @@ final class EdgeController {
   private var preview: String?
   private var previewTask: DispatchWorkItem?
   private var lead: Int? {
-    if let preview { return notices.roster.firstIndex(of: preview) }
+    if let preview { return notices.effectiveRoster.firstIndex(of: preview) }
     return notices.index
   }
   private var leadBotIndex: Int? {
-    guard let lead, notices.roster.indices.contains(lead) else { return nil }
-    return allIds.firstIndex(of: notices.roster[lead])
+    let list = notices.effectiveRoster
+    guard let lead, list.indices.contains(lead) else { return nil }
+    return allIds.firstIndex(of: list[lead])
   }
   private var allIds: [String] = []
   private var selected = 0
@@ -40,6 +41,7 @@ final class EdgeController {
   private var enabled = false
   private var left = false
   private var eyesOnly = false
+  private var slots = 6
   private var count = 3
   private var cursor: NSPoint?
   private var suppressed = false
@@ -84,9 +86,9 @@ final class EdgeController {
       edgeIds = allIds.filter { enabledSet.contains($0) }
     }
     notices.update(edgeIds, all: allIds)
-    let slots = max(1, min(8, settings?["edgeSlots"] as? Int ?? 6))
-    count = min(slots, edgeIds.count)
-    if let preview, !edgeIds.contains(preview) { self.preview = nil }
+    slots = max(1, min(8, settings?["edgeSlots"] as? Int ?? 6))
+    count = min(slots, notices.effectiveRoster.count)
+    if let preview, !notices.effectiveRoster.contains(preview) { self.preview = nil }
     let rawSelected = settings?["selected"] as? Int ?? 0
     selected = max(0, min(rawSelected, max(0, allIds.count - 1)))
     if nextLeft != left {
@@ -318,11 +320,17 @@ final class EdgeController {
   }
 
   private func refreshNotice() {
+    let oldCount = count
+    count = min(slots, notices.effectiveRoster.count)
     if passive { dismiss(restore: false) }
     if panel?.isVisible == true, !drawer, viewReady {
-      view?.callAsyncJavaScript(
-        "window.markAlerts(senders)", arguments: ["senders": notices.pending.map(\.sender)],
-        in: nil, in: .page)
+      if count == 0 {
+        dismiss(restore: false)
+      } else if oldCount != count, let screen {
+        show(on: screen, expanded: false)
+      } else {
+        showRoster()
+      }
     }
     restoreNotice()
   }
@@ -342,9 +350,10 @@ final class EdgeController {
   }
 
   func previewNotice() {
+    let list = notices.effectiveRoster
     let preferred =
-      allIds.indices.contains(selected) && notices.roster.contains(allIds[selected])
-      ? allIds[selected] : notices.roster.first
+      allIds.indices.contains(selected) && list.contains(allIds[selected])
+      ? allIds[selected] : list.first
     guard enabled, let targetId = preferred else { return }
     previewTask?.cancel()
     preview = targetId
@@ -448,7 +457,7 @@ final class EdgeController {
     onVisibility()
   }
 
-  func toggleMenuBar(anchor: NSRect, on display: NSScreen, besidePet: Bool = false) {
+  func toggleMenuBar(anchor: NSRect, on display: NSScreen, besidePet: Bool = false, botId: String? = nil) {
     if menuBarOpen && panel?.isVisible == true {
       dismiss()
       return
@@ -475,7 +484,8 @@ final class EdgeController {
     panel.setFrame(frame, display: true)
     panel.makeKeyAndOrderFront(nil)
     installPopoverMonitors()
-    let target = max(0, min(selected, max(0, allIds.count - 1)))
+    let preferredIdx = botId.flatMap { allIds.firstIndex(of: $0) }
+    let target = preferredIdx ?? max(0, min(selected, max(0, allIds.count - 1)))
     if viewReady {
       pendingDrawer = nil
       showDrawer(target, menu: true)
