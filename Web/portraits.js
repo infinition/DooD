@@ -53,6 +53,11 @@ function refreshPortraits() {
       if (toggle) toggle.setAttribute('aria-pressed', String(recipients.includes(id)))
     }
   }
+  for (const group of document.querySelectorAll('.tribeGroup[data-tribe]')) {
+    const tr = (state.tribes || []).find((x) => x.id === group.dataset.tribe)
+    const unread = Boolean(tr?.members?.some((id) => state.threads[id]?.unread))
+    group.classList.toggle('hasUnread', unread)
+  }
 }
 let portraitObserver
 function observeReplies() {

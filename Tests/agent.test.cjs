@@ -1441,3 +1441,26 @@ test('background replies mark thread unread even when edge overlay is off, and o
   assert.deepEqual(marked, ['brainy'])
   assert.equal(state.threads.brainy.unread, true)
 })
+
+test('tribes monogram and cartoon SVG badge stay safe and handle multi-word names', () => {
+  const vm = require('node:vm')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const ctx = vm.createContext({
+    esc: (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;'),
+    clamp: (n, a, b) => Math.max(a, Math.min(b, n)),
+    crypto: { randomUUID: () => 'id' },
+  })
+  const src = fs.readFileSync(path.join(__dirname, '..', 'Web', 'inbox.js'), 'utf8')
+  const start = src.indexOf('const TRIBE_PALETTES =')
+  const end = src.indexOf('function tribeCountLabel')
+  vm.runInContext(src.slice(start, end), ctx)
+  assert.equal(ctx.tribeMonogram('Dev Squad'), 'DS')
+  assert.equal(ctx.tribeMonogram('Codeurs'), 'COD')
+  assert.equal(ctx.tribeMonogram('A B C D'), 'ABC')
+  assert.equal(ctx.tribeMonogram(''), 'TR')
+  const svg = ctx.tribeArt({ name: 'Veille <Web>', color: 2, icon: 1 })
+  assert.match(svg, /<svg class="tribeSvg"/)
+  assert.match(svg, />VW</)
+  assert.doesNotMatch(svg, /<Web>/)
+})

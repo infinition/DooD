@@ -169,6 +169,317 @@ body:not(.drawerMode):not(.petMode):not(.widgetMode) #app > header {
   font-weight: 550;
   padding-left: 9px;
 }
+.peopleTitleOps {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tribeGroup {
+  margin-bottom: 6px;
+}
+.tribeGroup[hidden] {
+  display: none;
+}
+.tribeHead {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 13px;
+  padding-right: 4px;
+  transition: background 140ms ease;
+}
+.tribeHead:hover {
+  background: #181818;
+}
+.tribeGroup.hasSelected.collapsed .tribeHead {
+  background: #1f1f1f;
+}
+.tribeToggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 6px 6px 6px 7px;
+  min-height: 46px;
+  background: transparent !important;
+  border: 0 !important;
+  text-align: left;
+}
+.tribeThumb {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tribeSvg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px #00000066);
+  transition: transform 160ms ease;
+}
+.tribeToggle:hover .tribeSvg {
+  transform: scale(1.06) rotate(-2deg);
+}
+.tribeGroup.collapsed.hasUnread .tribeThumb .unreadDot {
+  display: block;
+  top: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+}
+.tribeMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tribeName {
+  font-family: 'Arial Rounded MT Bold', 'Helvetica Neue', sans-serif;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: #f4f4f4;
+  text-shadow: 0 1px 0 #090a14, 0 2px 6px #00000055;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tribeColor_0 .tribeName { color: #d8ff9e; }
+.tribeColor_1 .tribeName { color: #ffaaa0; }
+.tribeColor_2 .tribeName { color: #a7e4ff; }
+.tribeColor_3 .tribeName { color: #d8baff; }
+.tribeColor_4 .tribeName { color: #ffe394; }
+.tribeColor_5 .tribeName { color: #ffb3dd; }
+.tribeCount {
+  font-size: 11px;
+  color: #8f8f8f;
+}
+.tribeChevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8a8a8a;
+  transition: transform 180ms ease;
+  flex: none;
+}
+.tribeChevron .icon {
+  width: 14px;
+  height: 14px;
+}
+.tribeGroup.collapsed .tribeChevron {
+  transform: rotate(-90deg);
+}
+.tribeEditBtn {
+  opacity: 0;
+  flex: none;
+  transition: opacity 140ms ease;
+}
+.tribeHead:is(:hover, :focus-within) .tribeEditBtn {
+  opacity: 1;
+}
+.tribeMembers {
+  margin: 3px 0 4px 16px;
+  padding-left: 9px;
+  border-left: 2px solid #ffffff16;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tribeMembers[hidden] {
+  display: none;
+}
+.tribeColor_0 .tribeMembers { border-left-color: #bcfb6645; }
+.tribeColor_1 .tribeMembers { border-left-color: #ff7b6b45; }
+.tribeColor_2 .tribeMembers { border-left-color: #6cd4ff45; }
+.tribeColor_3 .tribeMembers { border-left-color: #c08bff45; }
+.tribeColor_4 .tribeMembers { border-left-color: #ffd25a45; }
+.tribeColor_5 .tribeMembers { border-left-color: #ff85c845; }
+.tribeEmptyNote {
+  padding: 6px 8px;
+  color: #7d7d7d;
+  font-size: 12px;
+}
+.tribeForm {
+  gap: 12px;
+}
+.tribePreviewBox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #141414;
+  border: 1px solid #ffffff12;
+}
+.tribePreviewThumb {
+  width: 54px;
+  height: 54px;
+  flex: none;
+}
+.tribePreviewCopy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tribePreviewTitle {
+  font-family: 'Arial Rounded MT Bold', 'Helvetica Neue', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: #f4f4f4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tribePreviewTitle.tribeColor_0 { color: #d8ff9e; }
+.tribePreviewTitle.tribeColor_1 { color: #ffaaa0; }
+.tribePreviewTitle.tribeColor_2 { color: #a7e4ff; }
+.tribePreviewTitle.tribeColor_3 { color: #d8baff; }
+.tribePreviewTitle.tribeColor_4 { color: #ffe394; }
+.tribePreviewTitle.tribeColor_5 { color: #ffb3dd; }
+.tribeStyleBlock,
+.tribeMembersBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tribeSwatchRow,
+.tribeEmblemRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.tribeSwatch {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #101122;
+  box-shadow: inset 0 2px 0 #ffffff45;
+}
+.tribeSwatch.c0 { background: #bcfb66; }
+.tribeSwatch.c1 { background: #ff7b6b; }
+.tribeSwatch.c2 { background: #6cd4ff; }
+.tribeSwatch.c3 { background: #c08bff; }
+.tribeSwatch.c4 { background: #ffd25a; }
+.tribeSwatch.c5 { background: #ff85c8; }
+.tribeSwatch.active {
+  box-shadow: 0 0 0 2px #fff, inset 0 2px 0 #ffffff45;
+  transform: scale(1.08);
+}
+.tribeEmblemBtn {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 10px;
+  background: #1b1b1b;
+  border: 1px solid #ffffff16;
+  color: #bcbcbc;
+}
+.tribeEmblemBtn svg {
+  width: 16px;
+  height: 16px;
+}
+.tribeEmblemBtn.active {
+  background: #282b24;
+  border-color: #bcfb6675;
+  color: #bcfb66;
+}
+.tribePickList {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 210px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tribePickRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 9px;
+  border-radius: 11px;
+  background: #171717;
+  border: 1px solid #ffffff10;
+  cursor: pointer;
+}
+.tribePickRow.on {
+  background: #1d2219;
+  border-color: #bcfb6640;
+}
+.tribePickRow input {
+  width: 15px;
+  height: 15px;
+  min-height: 15px;
+  accent-color: #bcfb66;
+  flex: none;
+}
+.tribePickRow .avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex: none;
+}
+.tribePickMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tribePickMeta strong {
+  font-size: 13px;
+  color: #efefef;
+}
+.tribePickMeta small {
+  font-size: 11px;
+  color: #929292;
+}
+.tribeFormFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+@media (max-width: 760px) {
+  .tribeGroup {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    flex: none;
+  }
+  .tribeHead {
+    padding-right: 0;
+  }
+  .tribeToggle {
+    padding: 3px 6px;
+    min-height: 36px;
+    gap: 5px;
+  }
+  .tribeThumb {
+    width: 30px;
+    height: 30px;
+  }
+  .tribeCount,
+  .tribeEditBtn {
+    display: none;
+  }
+  .tribeMembers {
+    flex-direction: row;
+    margin: 0;
+    padding-left: 6px;
+    border-left-width: 2px;
+  }
+}
 .peopleTitle .square,
 .detailTop .square,
 .threadHead .square {
@@ -2311,6 +2622,17 @@ details.activityPill.handoffLine summary:hover {
 .memoryOptions select{max-width:100%}
 .sessionSheet section details summary{cursor:pointer;padding:9px 0;border-top:1px solid #ffffff14}
 .sessionSheet .memItem p{white-space:pre-wrap;overflow-wrap:anywhere}
+.sessionSheet .tribeForm .tribeSwatch{padding:0;min-height:28px;width:28px;height:28px;max-width:28px;color:transparent}
+.sessionSheet .tribeForm .tribeSwatch.c0{background:#bcfb66}
+.sessionSheet .tribeForm .tribeSwatch.c1{background:#ff7b6b}
+.sessionSheet .tribeForm .tribeSwatch.c2{background:#6cd4ff}
+.sessionSheet .tribeForm .tribeSwatch.c3{background:#c08bff}
+.sessionSheet .tribeForm .tribeSwatch.c4{background:#ffd25a}
+.sessionSheet .tribeForm .tribeSwatch.c5{background:#ff85c8}
+.sessionSheet .tribeForm .tribeEmblemBtn{padding:0;min-height:32px;width:32px;height:32px;max-width:32px;background:#1b1b1b;color:#bcbcbc}
+.sessionSheet .tribeForm .tribeEmblemBtn.active{background:#282b24;color:#bcfb66}
+.sessionSheet .tribeForm .tribeDelBtn{background:#2b191d;color:#ff8b99;border:1px solid #ff8b9933}
+.sessionSheet .tribeForm .tribePickRow input{flex:none;padding:0;width:16px;height:16px;min-height:16px;background:transparent;border:0}
 
 .docBody,.docOptions,.docList,.docResults{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
 .docBody article{border:1px solid #ffffff14;border-radius:14px;padding:12px;background:#ffffff05}

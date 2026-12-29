@@ -12,6 +12,7 @@ function migrate() {
   state.tasks ??= []
   state.watchers ??= []
   state.threads ??= {}
+  state.tribes ??= []
   state.follow ??= true
   state.common ??= 0
   state.ai ??= typeof defaultAI === 'function'
@@ -145,6 +146,60 @@ function botRow(ids, action, idx, pinned=false) {
  ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}<span class="unreadDot" aria-hidden="true"></span></span><span class="personCopy">${esc(names)}<small data-preview="${key}"></small></span>`, 'openChat', 'person')}
  ${rowOps}${toggle}</div>`
 }
+const TRIBE_PALETTES = [
+  { bg: '#bcfb66', tab: '#8ad93b', rim: '#ecffc9', text: '#ffffff' },
+  { bg: '#ff7b6b', tab: '#e45243', rim: '#ffd1cb', text: '#ffffff' },
+  { bg: '#6cd4ff', tab: '#3aa8e8', rim: '#d0f2ff', text: '#ffffff' },
+  { bg: '#c08bff', tab: '#925be8', rim: '#ead8ff', text: '#ffffff' },
+  { bg: '#ffd25a', tab: '#e6a825', rim: '#fff0bf', text: '#ffffff' },
+  { bg: '#ff85c8', tab: '#df55a5', rim: '#ffd6ee', text: '#ffffff' },
+]
+const TRIBE_EMBLEMS = [
+  'M12 4l1.8 4.4L18.5 10l-4.7 1.6L12 16l-1.8-4.4L5.5 10l4.7-1.6Z',
+  'M13 3L5.5 13h5.2L9.5 21l8.5-10h-5.2Z',
+  'M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M3 13c3 2.5 15-2 18-5',
+  'M12 3l7 3v5c0 4.5-3 7.8-7 9.5C8 18.8 5 15.5 5 11V6Z',
+  'M4 17l2-9 4 4 2-6 2 6 4-4 2 9Z',
+  'M6 19c1-7 5-12 13-13-1 8-6 12-13 13ZM6 19l6-6',
+]
+function tribeMonogram(name) {
+  const clean = String(name || '')
+    .trim()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+  if (!clean) return 'TR'
+  const words = clean.split(/[\s-]+/).filter(Boolean)
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0] + (words[2]?.[0] || '')).toUpperCase().slice(0, 3)
+  }
+  return clean.slice(0, 3).toUpperCase()
+}
+function tribeArt(tribe) {
+  const pal = TRIBE_PALETTES[Number(tribe?.color) || 0] || TRIBE_PALETTES[0]
+  const emb = TRIBE_EMBLEMS[Number(tribe?.icon) || 0] || TRIBE_EMBLEMS[0]
+  const tag = esc(tribeMonogram(tribe?.name))
+  const fontSize = tag.length >= 3 ? 17 : tag.length === 2 ? 21 : 24
+  return `<svg class="tribeSvg" viewBox="0 0 64 64" aria-hidden="true">
+   <path d="M8 19a6 6 0 0 1 6-6h13l5 5h18a6 6 0 0 1 6 6v24a7 7 0 0 1-7 7H15a7 7 0 0 1-7-7Z" fill="${pal.tab}" stroke="#101122" stroke-width="4" stroke-linejoin="round"/>
+   <path d="M7 24a6 6 0 0 1 6-6h38a6 6 0 0 1 6 6v23a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8Z" fill="${pal.bg}" stroke="#101122" stroke-width="4" stroke-linejoin="round"/>
+   <path d="M13 23.5h36" stroke="${pal.rim}" stroke-width="3" stroke-linecap="round" opacity=".82"/>
+   <g transform="translate(41 8) scale(.62)">
+    <circle cx="12" cy="12" r="11" fill="#18192b" stroke="#101122" stroke-width="3.2"/>
+    <path d="${emb}" fill="none" stroke="${pal.bg}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+   </g>
+   <g transform="translate(32 41) rotate(-4)">
+    <text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','Helvetica Neue',sans-serif" font-weight="900" font-size="${fontSize}" letter-spacing="-0.6" fill="#101122" stroke="#101122" stroke-width="6" stroke-linejoin="round">${tag}</text>
+    <text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','Helvetica Neue',sans-serif" font-weight="900" font-size="${fontSize}" letter-spacing="-0.6" fill="${pal.text}">${tag}</text>
+   </g>
+  </svg>`
+}
+function tribeCountLabel(n) {
+  if (!n) return t('tribeEmpty')
+  if (n === 1) return t('tribeOneDood')
+  return t('tribeManyDoods').replace('{n}', n.toLocaleString(state.lang))
+}
+function botTribe(botId) {
+  return (state.tribes || []).find((tr) => Array.isArray(tr.members) && tr.members.includes(botId)) || null
+}
 function renderPeopleStripHTML() {
   const groupKeys = Object.keys(state.threads || {}).filter((k) => k.includes('_') && k.split('_').every(byID))
   const allRows = [
@@ -156,9 +211,49 @@ function renderPeopleStripHTML() {
   const visibleRows = allRows.filter((r) => Boolean(state.threads[r.key]?.archived) === showArchived)
   const pins=showArchived?[]:favoriteIds()
   const top=pins.length?`<div class="favorites" aria-label="${t('favorites')}">${pins.map(id=>{const i=state.bots.indexOf(byID(id));return botRow([id],'solo:'+i,i,true)}).join('')}</div>`:''
-  const html = visibleRows.length
-    ? top+visibleRows.filter(r=>!pins.includes(r.key)).map((r) => botRow(r.ids, r.action, r.idx)).join('')
-    : `<small class="emptyListNote">${t(showArchived ? 'noArchivedChats' : 'noActiveChats')}</small>`
+  if (showArchived) {
+    const html = visibleRows.length
+      ? visibleRows.map((r) => botRow(r.ids, r.action, r.idx)).join('')
+      : `<small class="emptyListNote">${t('noArchivedChats')}</small>`
+    return { html, archivedCount }
+  }
+  const rowByKey = new Map(visibleRows.map((r) => [r.key, r]))
+  const assigned = new Set()
+  const tribes = Array.isArray(state.tribes) ? state.tribes : []
+  const tribesHTML = tribes
+    .map((tr) => {
+      const members = [...new Set(tr.members || [])]
+        .filter((id) => rowByKey.has(id) && !assigned.has(id))
+      for (const id of members) assigned.add(id)
+      const hasUnread = members.some((id) => Boolean(state.threads[id]?.unread))
+      const hasSelected = members.includes(threadId())
+      const colorIdx = clamp(Number(tr.color) || 0, 0, TRIBE_PALETTES.length - 1)
+      const memberRows = members
+        .map((id) => {
+          const r = rowByKey.get(id)
+          return botRow(r.ids, r.action, r.idx)
+        })
+        .join('')
+      return `<section class="tribeGroup tribeColor_${colorIdx} ${tr.collapsed ? 'collapsed' : ''} ${hasUnread ? 'hasUnread' : ''} ${hasSelected ? 'hasSelected' : ''}" data-tribe="${esc(tr.id)}">
+       <div class="tribeHead">
+        <button type="button" class="tribeToggle" data-action="toggleTribe:${esc(tr.id)}" aria-expanded="${!tr.collapsed}">
+         <span class="tribeThumb">${tribeArt(tr)}<span class="unreadDot" aria-hidden="true"></span></span>
+         <span class="tribeMeta"><span class="tribeName">${esc(tr.name)}</span><small class="tribeCount">${esc(tribeCountLabel(members.length))}</small></span>
+         <span class="tribeChevron" aria-hidden="true">${icon('down')}</span>
+        </button>
+        ${btn('editTribe:' + tr.id, icon('change'), 'tribeEdit', 'rowMiniBtn tribeEditBtn')}
+       </div>
+       <div class="tribeMembers"${tr.collapsed ? ' hidden' : ''}>${memberRows || `<small class="tribeEmptyNote">${esc(t('tribeEmpty'))}</small>`}</div>
+      </section>`
+    })
+    .join('')
+  const ungrouped = visibleRows
+    .filter((r) => !assigned.has(r.key) && !pins.includes(r.key))
+    .map((r) => botRow(r.ids, r.action, r.idx))
+    .join('')
+  const html = visibleRows.length || tribes.length
+    ? top + tribesHTML + ungrouped
+    : `<small class="emptyListNote">${t('noActiveChats')}</small>`
   return { html, archivedCount }
 }
 function inbox() {
@@ -175,7 +270,7 @@ function inbox() {
     .join('')}</select>`
   const compactOps = `<span class="compactThreadOps">${btn('visit', icon('pods'), recipients.length > 1 ? 'gather' : 'visit', 'square')}${ib('info', 'plan')}</span>`
   return `<main class="inbox ${agendaOpen ? 'details' : ''}">
- <section class="people"><div class="peopleTitle">${t('botList')}${btn('newChat', icon('add'), 'newConversation', 'square')}</div>
+ <section class="people"><div class="peopleTitle"><span>${t('botList')}</span><span class="peopleTitleOps">${btn('newTribe', icon('folder'), 'newTribe', 'square')}${btn('newChat', icon('add'), 'newConversation', 'square')}</span></div>
  <label class="findChat">${icon('search')}<input type="search" id="searchBot" placeholder="${t('findChat')}" value="${esc(searchText)}"></label>
  ${archivedCount ? `<div class="archiveBar">${btn('toggleArchived', icon('archive') + `<span>${t(showArchived ? 'backToActive' : 'archivedChats')} (${archivedCount})</span>`, 'archivedChats', 'archiveToggle ' + (showArchived ? 'active' : ''))}</div>` : ''}
  <div class="peopleStrip">${people}</div>
@@ -415,10 +510,23 @@ function profile(tasks, watchersHTML = '', contentOnly = false) {
  <div class="profileContent">${content}</div>`
 }
 function filterRows() {
+  const q = searchText.trim().toLocaleLowerCase(state.lang)
   for (const row of document.querySelectorAll('.personRow')) {
-    row.hidden = !row.textContent
-      .toLocaleLowerCase(state.lang)
-      .includes(searchText.trim().toLocaleLowerCase(state.lang))
+    row.hidden = Boolean(q) && !row.textContent.toLocaleLowerCase(state.lang).includes(q)
+  }
+  for (const group of document.querySelectorAll('.tribeGroup')) {
+    const membersWrap = group.querySelector('.tribeMembers')
+    const nameMatch = Boolean(q) && (group.querySelector('.tribeName')?.textContent || '').toLocaleLowerCase(state.lang).includes(q)
+    const rows = Array.from(group.querySelectorAll('.tribeMembers .personRow'))
+    if (nameMatch) {
+      for (const r of rows) r.hidden = false
+    }
+    const anyVisible = rows.some((r) => !r.hidden)
+    group.hidden = Boolean(q) && !nameMatch && !anyVisible
+    if (membersWrap) {
+      if (q && (nameMatch || anyVisible)) membersWrap.hidden = false
+      else membersWrap.hidden = group.classList.contains('collapsed')
+    }
   }
 }
 
@@ -1058,6 +1166,24 @@ function inboxAction(k, v) {
       documentRequest(byID(recipients[0]),'reveal',Number(v)).then(r=>{if(!r.ok)toast(t('docError'))})
       return true
     case 'watchEdit': openWatchForm(v); return true
+    case 'newTribe': openTribeForm(); return true
+    case 'editTribe': openTribeForm(v); return true
+    case 'toggleTribe': {
+      const tr = (state.tribes || []).find((x) => x.id === v)
+      if (!tr) return true
+      tr.collapsed = !tr.collapsed
+      save()
+      const group = document.querySelector(`.tribeGroup[data-tribe="${CSS.escape(tr.id)}"]`)
+      if (group) {
+        group.classList.toggle('collapsed', tr.collapsed)
+        group.querySelector('.tribeToggle')?.setAttribute('aria-expanded', String(!tr.collapsed))
+        const body = group.querySelector('.tribeMembers')
+        if (body) body.hidden = tr.collapsed
+      } else {
+        refreshInbox()
+      }
+      return true
+    }
     case 'checkWatcher':
       post('checkWatcher', v)
       toast(t('checkingWatcher'))
@@ -1158,6 +1284,123 @@ function openWatchForm(id) {
     }
     if(w.id)Object.assign(w,spec)
     else state.watchers.push(spec)
+    save()
+    dialog.close()
+    refreshInbox()
+  }
+}
+function openTribeForm(id) {
+  state.tribes ??= []
+  const existing = id ? state.tribes.find((tr) => tr.id === id) : null
+  let color = clamp(Number(existing?.color) || 0, 0, TRIBE_PALETTES.length - 1)
+  let emblem = clamp(Number(existing?.icon) || 0, 0, TRIBE_EMBLEMS.length - 1)
+  const picked = new Set(existing?.members || [])
+  const swatches = TRIBE_PALETTES.map(
+    (_, i) => `<button type="button" class="tribeSwatch c${i} ${i === color ? 'active' : ''}" data-color="${i}" aria-label="${esc(t('tribeColor'))} ${i + 1}"></button>`,
+  ).join('')
+  const emblems = TRIBE_EMBLEMS.map(
+    (d, i) => `<button type="button" class="tribeEmblemBtn ${i === emblem ? 'active' : ''}" data-emblem="${i}" aria-label="${esc(t('tribeColor'))} ${i + 1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></button>`,
+  ).join('')
+  const membersHTML = state.bots
+    .map((b) => {
+      const other = botTribe(b.id)
+      const note = other && other.id !== existing?.id ? `<small>${esc(t('tribeOther').replace('{name}', other.name))}</small>` : ''
+      const on = picked.has(b.id)
+      return `<label class="tribePickRow ${on ? 'on' : ''}">
+       <input type="checkbox" name="member" value="${esc(b.id)}" ${on ? 'checked' : ''}>
+       ${thumbnail(b)}
+       <span class="tribePickMeta"><strong>${esc(b.name)}</strong>${note}</span>
+      </label>`
+    })
+    .join('')
+  const dialog = openSheet(
+    t(existing ? 'tribeEdit' : 'tribeNew'),
+    `<form class="stack tribeForm">
+     <div class="tribePreviewBox">
+      <div id="tribePreviewThumb" class="tribePreviewThumb"></div>
+      <div class="tribePreviewCopy"><strong id="tribePreviewName"></strong><small id="tribePreviewCount"></small></div>
+     </div>
+     <input required maxlength="28" name="name" placeholder="${esc(t('tribeNameHint'))}" value="${esc(existing?.name || '')}">
+     <div class="tribeStyleBlock">
+      <span class="capLabel">${esc(t('tribeColor'))}</span>
+      <div class="tribeSwatchRow">${swatches}</div>
+      <div class="tribeEmblemRow">${emblems}</div>
+     </div>
+     <div class="tribeMembersBlock">
+      <span class="capLabel">${esc(t('tribeMembers'))}</span>
+      <div class="tribePickList">${membersHTML}</div>
+     </div>
+     <div class="tribeFormFoot">
+      ${existing ? `<button type="button" class="danger tribeDelBtn">${esc(t('deleteTribe'))}</button>` : '<span></span>'}
+      <button type="submit" class="primary">${esc(t('save'))}</button>
+     </div>
+    </form>`,
+  )
+  const form = dialog.querySelector('form')
+  const nameInput = form.elements.name
+  const previewThumb = dialog.querySelector('#tribePreviewThumb')
+  const previewName = dialog.querySelector('#tribePreviewName')
+  const previewCount = dialog.querySelector('#tribePreviewCount')
+  const syncPreview = () => {
+    const label = nameInput.value.trim() || t('tribeNew')
+    const count = form.querySelectorAll('input[name="member"]:checked').length
+    previewThumb.innerHTML = tribeArt({ name: label, color, icon: emblem })
+    previewName.textContent = label
+    previewName.className = `tribePreviewTitle tribeColor_${color}`
+    previewCount.textContent = tribeCountLabel(count)
+  }
+  syncPreview()
+  nameInput.oninput = syncPreview
+  form.addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-color]')
+    if (sw) {
+      color = Number(sw.dataset.color) || 0
+      form.querySelectorAll('[data-color]').forEach((el) => el.classList.toggle('active', el === sw))
+      syncPreview()
+      return
+    }
+    const em = e.target.closest('[data-emblem]')
+    if (em) {
+      emblem = Number(em.dataset.emblem) || 0
+      form.querySelectorAll('[data-emblem]').forEach((el) => el.classList.toggle('active', el === em))
+      syncPreview()
+      return
+    }
+    if (e.target.closest('.tribeDelBtn') && existing) {
+      state.tribes = state.tribes.filter((tr) => tr.id !== existing.id)
+      save()
+      dialog.close()
+      refreshInbox()
+    }
+  })
+  form.addEventListener('change', (e) => {
+    if (e.target.name === 'member') {
+      e.target.closest('.tribePickRow')?.classList.toggle('on', e.target.checked)
+      syncPreview()
+    }
+  })
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const cleanName = nameInput.value.trim().slice(0, 28)
+    if (!cleanName) return
+    const members = Array.from(form.querySelectorAll('input[name="member"]:checked')).map((el) => el.value)
+    const memberSet = new Set(members)
+    const tribeId = existing?.id || newID()
+    for (const tr of state.tribes) {
+      if (tr.id !== tribeId && Array.isArray(tr.members)) {
+        tr.members = tr.members.filter((m) => !memberSet.has(m))
+      }
+    }
+    const spec = {
+      id: tribeId,
+      name: cleanName,
+      color,
+      icon: emblem,
+      members,
+      collapsed: existing ? Boolean(existing.collapsed) : false,
+    }
+    if (existing) Object.assign(existing, spec)
+    else state.tribes.push(spec)
     save()
     dialog.close()
     refreshInbox()

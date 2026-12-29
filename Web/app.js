@@ -64,6 +64,7 @@ const icons = {
   moveProps: 'M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3m14-6 3 3-3 3M9 19l3 3 3-3',
   furnish: 'M4 13V8q0-4 4-4h8q4 0 4 4v5M6 17v4m12-4v4M2 12a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v6H2z',
   archive: 'M3 5h18v4H3ZM5 9v11h14V9M10 13h4',
+  folder: 'M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
   widget: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM4 13h16M11 13v6',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5Z',
   unlock: 'M7 11V8a5 5 0 0 1 9.5-2M5 11h14v9H5Z',
