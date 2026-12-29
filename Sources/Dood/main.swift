@@ -159,6 +159,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
     present()
     if capture == nil {
       edge.configure(json: studioSnapshot.scene)
+      edge.restoreUnread(from: studioSnapshot.json)
       if edge.chatOnly { menu() }
       desktopWidget.configure(json: studioSnapshot.scene)
       if !edge.chatOnly && UserDefaults.standard.bool(forKey: petVisibleKey) {

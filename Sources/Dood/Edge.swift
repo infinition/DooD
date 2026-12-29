@@ -143,6 +143,7 @@ final class EdgeController {
         self?.handle(event)
         return event
       }
+      if lead != nil { refreshNotice() }
     } else {
       stopEdgeMonitors()
     }
@@ -316,10 +317,18 @@ final class EdgeController {
 
   func restoreNotice() {
     guard enabled, lead != nil, !NSApp.isHidden, panel?.isVisible != true,
-      let target = screen ?? NSScreen.main
+      let target = screen ?? NSScreen.main ?? NSScreen.screens.first
     else { return }
     screen = target
     show(on: target, expanded: false, notice: true)
+  }
+
+  func restoreUnread(from stateJSON: String) {
+    let previous = notices.pending
+    notices.restoreUnread(from: stateJSON)
+    if notices.pending != previous || (enabled && lead != nil && panel?.isVisible != true) {
+      refreshNotice()
+    }
   }
 
   private func refreshNotice() {

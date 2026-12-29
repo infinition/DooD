@@ -103,6 +103,33 @@ final class EdgeNoticeTests: XCTestCase {
     XCTAssertFalse(botLayout.triggers(at: visible.maxY - 40))
   }
 
+  func testRestoreUnreadRecoversChronologicalEdgeNoticesFromSavedState() {
+    var alerts = EdgeNotices()
+    alerts.update(["ooze", "elistos"], all: ["ooze", "brainy", "elistos"])
+    let json = """
+    {
+      "threads": {
+        "ooze": { "unread": false, "lines": [{ "from": "ooze", "at": 300 }] },
+        "elistos": { "unread": true, "lines": [{ "from": "elistos", "at": 100 }] },
+        "brainy_ooze": { "unread": true, "lines": [{ "from": "ooze", "at": 150 }, { "from": "brainy", "at": 250 }] },
+        "brainy": { "unread": true, "archived": true, "lines": [{ "from": "brainy", "at": 400 }] },
+        "ghost": { "unread": true, "lines": [{ "from": "ghost", "at": 500 }] }
+      }
+    }
+    """
+    alerts.restoreUnread(from: json)
+    XCTAssertEqual(alerts.pending.count, 2)
+    XCTAssertEqual(alerts.pending[0], EdgeNotices.Notice(sender: "elistos", thread: "elistos", timedJob: false))
+    XCTAssertEqual(alerts.pending[1], EdgeNotices.Notice(sender: "brainy", thread: "brainy_ooze", timedJob: false))
+    // Most recent unread (hidden bot "brainy" in group thread) leads ephemerally, then falls back to "elistos" once read
+    XCTAssertEqual(alerts.effectiveRoster, ["ooze", "elistos", "brainy"])
+    XCTAssertEqual(alerts.current?.sender, "brainy")
+    XCTAssertEqual(alerts.thread(forBotId: "brainy"), "brainy_ooze")
+    alerts.read("brainy_ooze")
+    XCTAssertEqual(alerts.current?.sender, "elistos")
+    XCTAssertEqual(alerts.effectiveRoster, ["ooze", "elistos"])
+  }
+
   func testDesktopWidgetPlacementClampingAndMagneticSnap() {
     let visible = CGRect(x: 0, y: 24, width: 1440, height: 850)
     for size in DesktopWidgetSize.allCases {

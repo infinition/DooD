@@ -125,6 +125,7 @@ function clearThreadUnread(key = threadId()) {
   if (!th?.unread) return
   delete th.unread
   save()
+  if (bridge) post('readEdge', key)
   if (typeof refreshPortraits === 'function') refreshPortraits()
 }
 function botRow(ids, action, idx, pinned=false) {
