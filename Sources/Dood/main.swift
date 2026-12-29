@@ -409,7 +409,11 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         let wasChatOnly = edge.chatOnly
         edge.configure(json: value)
         if edge.chatOnly != wasChatOnly {
-          if edge.chatOnly { pet?.orderOut(nil) }
+          if edge.chatOnly {
+            petEnabled = false
+            companion.enabled = false
+            pet?.orderOut(nil)
+          }
           menu()
           visibility()
         }
@@ -1114,6 +1118,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private let petSizeKey = "desktopDoodPercent"
   private let petVisibleKey = "desktopDoodVisible"
   private let petBotIdKey = "desktopDoodBotId"
+  private var petEnabled = false
   private var petAvatarImages: [String: NSImage] = [:]
 
   private var activePetBotId: String? {
@@ -1215,9 +1220,15 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   @objc func togglePet() {
     guard !edge.chatOnly else { return }
     if let pet {
-      if pet.isVisible {
+      if petEnabled {
+        petEnabled = false
+        companion.enabled = false
         pet.orderOut(nil)
+        companion.suspend()
       } else {
+        petEnabled = true
+        companion.enabled = true
+        pet.alphaValue = 1
         pet.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         pet.orderFrontRegardless()
         companion.syncSpaceBehavior()
@@ -1251,11 +1262,13 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       companion.panel = panel
       companion.view = mini
       companion.chatting = { [weak self] in self?.edge.menuBarOpen == true }
+      petEnabled = true
+      companion.enabled = true
       panel.orderFrontRegardless()
       companion.syncSpaceBehavior()
       companion.installSwipeMonitors()
     }
-    UserDefaults.standard.set(pet?.isVisible == true, forKey: petVisibleKey)
+    UserDefaults.standard.set(petEnabled, forKey: petVisibleKey)
     visibility()
   }
 
@@ -1293,7 +1306,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
   private func visibility() {
     guard !screensAsleep else { return }
-    if pet?.isVisible != true { companion.suspend() }
+    if !petEnabled { companion.suspend() }
     let active = NSApp.isActive
     let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     for view in [main, mini, edge.view, desktopWidget.view].compactMap({ $0 }) {
@@ -1303,7 +1316,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       if view === mini { companion.visible(visible && !companion.changingSpace) }
       view.evaluateJavaScript("window.setVisible?.(\(visible));window.setAppActive?.(\(active));window.setLowPower?.(\(lowPower))")
     }
-    main?.evaluateJavaScript("window.setDetached?.(\(pet?.isVisible == true))")
+    main?.evaluateJavaScript("window.setDetached?.(\(petEnabled))")
     main?.evaluateJavaScript("window.setWidgetActive?.(\(desktopWidget.isVisible))")
   }
 

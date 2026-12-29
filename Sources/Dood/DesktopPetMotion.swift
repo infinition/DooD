@@ -6,6 +6,7 @@ import WebKit
 final class DesktopPetMotion {
   weak var panel: PetPanel?
   weak var view: WKWebView?
+  var enabled = false
   var chatting: () -> Bool = { false }
   private var tick: Timer?
   private var rest: Timer?
@@ -81,7 +82,7 @@ final class DesktopPetMotion {
   }
 
   private func handleNavigationEvent(_ event: NSEvent) {
-    guard panel?.isVisible == true else { return }
+    guard enabled || panel?.isVisible == true else { return }
     switch event.type {
     case .beginGesture:
       gestureStartX = nil
@@ -465,7 +466,7 @@ final class DesktopPetMotion {
       lastSpaceID = snapshot.current
       lastSpaceChangedAt = now
     }
-    guard let panel, panel.isVisible, !held, !pinned, !chatting() else { return }
+    guard let panel, enabled || panel.isVisible, !held, !pinned, !chatting() else { return }
     let fallbackDir = (now - lastSpaceDirectionAt <= 2.5) ? lastSpaceDirection : 0
     let dir = spaceDir != 0 ? spaceDir : fallbackDir
     perchID = nil
@@ -478,7 +479,7 @@ final class DesktopPetMotion {
       self.arrival = nil
       self.arriving = true
       panel.ignoresMouseEvents = false
-      guard panel.isVisible, let space = self.space() else {
+      guard self.enabled || panel.isVisible, let space = self.space() else {
         self.arriving = false
         panel.alphaValue = 1
         return
@@ -488,7 +489,9 @@ final class DesktopPetMotion {
       let plan = Self.spaceArrivalPlan(
         direction: dir, targetX: baseTarget.x, panelWidth: panel.frame.width, bounds: space.bounds)
       let endTarget = CGPoint(x: plan.endX, y: baseTarget.y)
+      panel.orderOut(nil)
       panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+      panel.setFrameOrigin(rush ? CGPoint(x: plan.startX, y: baseTarget.y) : baseTarget)
       panel.orderFrontRegardless()
       self.syncSpaceBehavior()
       panel.setFrameOrigin(rush ? CGPoint(x: plan.startX, y: baseTarget.y) : baseTarget)
