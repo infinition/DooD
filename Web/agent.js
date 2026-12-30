@@ -3890,7 +3890,7 @@ async function executeAgentTool(name, args, ctx) {
     const idx = state.bots.length
     const base =
       typeof starter === 'function'
-        ? starter(idx % 8)
+        ? starter(idx % (typeof starters === 'undefined' ? 8 : starters.length))
         : { color: idx % 10, form: idx % 7, eyes: idx % 6, mouth: idx % 5, hat: idx % 9, back: idx % 6, mood: idx % 4, room: idx % 6, items: [], draw: [], sleep: false }
     const usedColors = new Set(state.bots.map((b) => b.color))
     const colorPool = typeof colors !== 'undefined' ? colors.length : 10

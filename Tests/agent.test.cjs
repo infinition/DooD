@@ -1518,7 +1518,7 @@ test('sidebar drag helpers reorder favorites, tribes, ungrouped Doods and move D
   assert.equal(state.chatOrder.includes('d'), true)
 })
 
-test('all 11 eye variants render valid pupils and never apply fill-box transform-box directly on data-rig leftEye', () => {
+test('all eye variants render valid pupils and never apply fill-box transform-box directly on data-rig leftEye', () => {
   const vm = require('node:vm')
   const fs = require('node:fs')
   const path = require('node:path')
@@ -1532,7 +1532,7 @@ test('all 11 eye variants render valid pupils and never apply fill-box transform
     leftEye: { x: 5, y: -8, r: 22, s: 0.8 },
     rightEye: { x: 0, y: 0, s: 0.775 },
   }
-  for (let i = 0; i <= 10; i++) {
+  for (let i = 0; i < vm.runInContext("eyeTypes.length", ctx); i++) {
     const bot = { color: 0, form: 0, eyes: i, mouth: 0, hat: 0, hair: 0, back: 0, draw: [], rig: glitchRig }
     const rigged = ctx.eyesArtwork(i, bot, '#121128', true)
     assert.ok(rigged && rigged.includes('class="pupil"'), `eye variant ${i} must render a pupil`)

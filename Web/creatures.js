@@ -24,18 +24,29 @@ forms.push(
   'M50 72Q44 29 94 29Q147 24 152 67L142 105Q137 127 104 127Q68 129 59 101Z',
   'M52 68Q49 22 107 29Q146 24 151 71Q152 103 131 115L108 131Q54 118 52 68Z',
 )
+forms.push(
+  'M48 72Q44 25 100 25T152 72Q152 108 101 129Q48 113 48 72Z',
+  'M48 69Q51 31 98 32Q153 28 152 77Q168 116 101 126Q34 117 48 69Z',
+  'M53 62Q60 18 105 27Q155 25 149 77L139 111L109 129L71 118L53 93Z',
+  'M46 69Q40 30 88 30H119Q157 33 154 71L150 99Q142 128 97 125Q46 127 46 69Z',
+)
+colors.push('#ffc79a','#ad6747','#784130','#eb946d','#ffd6ab','#875eaf')
 const hats = [
   'sprout', 'wizard', 'phones', 'screws', 'horns', 'crown', 'bare', 'visorCap', 'halo',
   'beanie', 'glasses', 'shades', 'beret', 'astroHelmet', 'bunnyEars', 'chefHat',
 ]
 const hairStyles = [
   'hairNone', 'hairSpiky', 'hairBob', 'hairCurly', 'hairMohawk', 'hairBuns', 'hairWave', 'hairTuft',
+  'hairCascade', 'hairPony', 'hairBraids', 'hairCloud', 'hairPixie', 'hairChignon', 'hairPage', 'hairLocs', 'hairTwins', 'hairCurl', 'hairHalf', 'hairLoop', 'hairSweep', 'hairQueen', 'hairRivet', 'hairPetals',
 ]
 const eyeTypes = [
   'goggle', 'bored', 'visor', 'cyclops', 'triple', 'squint',
   'starry', 'anime', 'catEyes', 'cyber', 'sleepy',
+  'eyeLiner', 'eyeDoll', 'eyeSilk', 'eyeVelvet', 'eyeNova', 'eyeOrbit', 'eyeMischief', 'eyeFreckles', 'eyePearl', 'eyeArc', 'eyeMoth', 'eyeJewels', 'eyeScout',
 ]
-const mouths = ['fang', 'smirk', 'teeth', 'wow', 'grin']
+const mouths = ['fang', 'smirk', 'teeth', 'wow', 'grin',
+  'lipRose', 'lipBow', 'lipBerry', 'lipKiss', 'lipGloss', 'lipGap', 'lipCat', 'lipTune', 'lipCheek', 'lipGrump', 'lipSmile', 'lipBolt', 'lipBite', 'lipSmall', 'lipVamp',
+]
 const backs = [
   'plain', 'bat', 'fins', 'orbit', 'jetpack', 'cape',
   'fairyWings', 'backpack', 'mechArms', 'starAura', 'shell',
@@ -50,11 +61,17 @@ const starters = [
   [7, 5, 5, 0, 6, 2, 2],
   [3, 7, 0, 1, 6, 0, 0],
   [7, 8, 1, 4, 6, 0, 1],
+  [10, 9, 11, 5, 6, 0, 2, 9, '#b33961'],
+  [12, 10, 12, 7, 6, 0, 0, 11, '#31203a'],
+  [7, 11, 14, 6, 6, 0, 1, 14, '#542679'],
+  [11, 12, 18, 15, 6, 0, 0, 10, '#492f46'],
+  [14, 9, 21, 9, 6, 0, 3, 8, '#337393'],
+  [4, 0, 15, 11, 6, 6, 2, 16, '#7146b3'],
 ]
 function starter(n, lang = state.lang) {
   const name = locales[lang]['starter' + n]
-  const [color, form, eyes, mouth, hat, back, mood] = starters[n]
-  return { name, color, form, eyes, mouth, hat, hair: 0, back, mood, room: n % 3, items: [], draw: [], sleep: false }
+  const [color, form, eyes, mouth, hat, back, mood, hair = 0, hairColor] = starters[n]
+  return { name, color, form, eyes, mouth, hat, hair, ...(hairColor ? {hairColor} : {}), back, mood, room: n % 3, items: [], draw: [], sleep: false }
 }
 const seq = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
 let uid = 0
@@ -80,6 +97,7 @@ function wingArtwork(index, c) {
 }
 function hairArtwork(index, b, ink = '#121128') {
   const hc = inkColor(b?.hairColor, ['#3a2d6b', '#ff6e9c', '#ffb648', '#42d9c8', '#a1f944', '#635994', '#ff7b54', '#c084fc'][index % 8])
+  if (index >= 8) return hairExtension(index, hc)
   const styles = [
     '',
     `<path fill="${hc}" d="M46 66 L36 38 L62 48 L72 16 L96 42 L118 14 L126 44 L158 34 L152 66 Q128 52 100 56 Q72 52 46 66Z"/>`,
@@ -127,6 +145,7 @@ function eyesArtwork(index, b, ink = '#121128', withRig = true) {
   const dual = (str) =>
     wrap('leftEye', str) +
     wrap('rightEye', '<g transform="translate(200 0) scale(-1 1)">' + str + '</g>')
+  if (index >= 11) return dual(newEye(index, b, ink))
   return [
     wrap('leftEye', eyeDot(73, 98, 27, b.iris, ink)) + wrap('rightEye', eyeDot(127, 96, 26, b.iris, ink)),
     dual(
@@ -160,6 +179,7 @@ function eyesArtwork(index, b, ink = '#121128', withRig = true) {
   ][index]
 }
 function mouthArtwork(index) {
+  if (index >= 5) return newMouth(index)
   return [
     '<path d="M77 134Q103 142 122 133Q106 175 77 134Z"/><path d="M82 136l9 15 5-13m10 0 6 10 5-13" fill="white" stroke-width="2"/>',
     '<path d="M79 142 Q97 145 121 131M116 130l8 3" fill="none"/>',
@@ -173,6 +193,7 @@ function builtinGlyph(kind, index, bot) {
     ink = '#121128'
   const empty = '<circle cx="100" cy="100" r="36" fill="none" stroke="#858ba8" stroke-width="6" stroke-dasharray="8 8"/><path d="M75 125L125 75" stroke="#858ba8" stroke-width="6"/>'
   if (kind === 'bodyPiece') {
+    if (index >= 9) return creature(starter(index - 1))
     const shape = forms[index]
     const human = index >= 7
     const suit = index === 7 ? '#548aff' : '#f25e61'
@@ -211,7 +232,7 @@ function builtinGlyph(kind, index, bot) {
   }
   if (kind === 'hair') {
     const art = hairArtwork(index, bot || {}, ink)
-    return `<svg viewBox="${art ? '24 2 152 104' : '40 40 120 120'}" fill="${ink}" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${art || empty}</svg>`
+    return `<svg viewBox="${art ? index >= 8 ? '0 -4 200 170' : '24 2 152 104' : '40 40 120 120'}" fill="${ink}" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${art || empty}</svg>`
   }
   if (kind === 'back') {
     const art = wingArtwork(index, c)
@@ -226,11 +247,80 @@ function creature(b) {
     ink = '#121128'
   const shape = b.draw?.length > 3 ? 'M' + b.draw.join(' L') + 'Z' : forms[b.form]
   const wing = wingArtwork(b.back, c)
-  const hair = hairArtwork(b.hair || 0, b, ink)
+  const hair = hairArtwork(b.hair || [9,11,14,10][b.form-9] || 0, b, ink)
   const hat = hatArtwork(b.hat, c)
   const eyes = eyesArtwork(b.eyes, b, ink, true)
   const mouth = mouthArtwork(b.mouth)
   return `<svg class="toon" data-shape="${b.form}"  viewBox="0 0 200 200" fill="${ink}" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
  <defs><linearGradient id="${id}" x2=".3" y2="1"><stop stop-color="#fff" stop-opacity=".34"/><stop offset=".37" stop-color="#fff" stop-opacity="0"/><stop offset=".83" stop-color="#27114d" stop-opacity=".06"/><stop offset="1" stop-color="#261655" stop-opacity=".36"/></linearGradient></defs>
  ${bodyArt(b, c, shape, id, wing, hat, eyes, mouth, hair)}</svg>`
+}
+
+function hairExtension(i, color) {
+  const part = d => `<path d="${d}"/>`
+  const glint = d => `<path d="${d}" fill="none" stroke="#fff" stroke-width="4" opacity=".42"/>`
+  const twin = d => pairArt(() => part(d))
+  const crown = part('M42 70Q32 21 98 21T158 70Q131 60 105 45Q84 65 42 70Z')
+  const braid = seq(5,k => `<ellipse cx="${38 + k%2*4}" cy="${78+k*13}" rx="${12-k}" ry="11"/>`) +
+    '<path d="M33 140l-6 14 20 1-4-15Z"/><rect x="30" y="133" rx="4" width="18" height="9" fill="#ffcb64" stroke-width="3"/>'
+  let art
+  switch(i) {
+    case 8: art = twin('M99 24C15 5 41 92 19 123Q22 145 57 142C45 114 47 60 99 44Z')+glint('M42 64q4-23 23-26'); break
+    case 9: art = part('M110 32Q158 -18 183 49Q167 33 170 81Q143 69 143 44L119 55Z')+'<circle cx="128" cy="33" r="13" fill="#6cf5ed"/>'+crown;break
+    case 10: art = pairArt(()=>braid)+crown;break
+    case 11: art = twin('M102 25Q79 -2 62 22Q29 11 30 42Q-3 62 21 85Q16 110 46 109L52 76Q74 81 79 58Q100 71 102 54Z')+glint('M39 47Q37 33 52 33M68 29l6-3');break
+    case 12: art = part('M47 75L30 49L52 53L40 30L80 35Q135 3 156 52L169 56L147 73L134 49L107 68L109 55L75 70L82 56Z');break
+    case 13: art = '<ellipse cx="100" cy="31" rx="42" ry="25"/>'+glint('M74 25Q96 9 119 21')+'<path d="M56 19L145 53" stroke="#ffe372" stroke-width="6"/>'+crown;break
+    case 14: art = part('M21 123L34 53Q41 18 98 18Q155 17 166 53L178 123L156 128L146 61H99L89 49V63H54L44 127Z')+glint('M54 46Q64 34 78 34');break
+    case 15: art = pairArt(()=>seq(4,k=>`<rect x="${21+k*15}" y="${42-k*6}" width="19" height="${91-17*k}" rx="10" transform="rotate(6 50 80)"/>`))+crown;break
+    case 16: art = twin('M54 51Q18 7 11 67L14 119Q41 106 39 61L51 72Z')+pairArt(()=>'<circle cx="48" cy="53" r="12" fill="#ffcd5b"/>')+crown; break
+    case 17: art = part('M37 73C17 8 118 -5 109 40Q162 7 159 82L140 52Q92 60 71 46Q60 65 37 73Z')+part('M72 47C35 2 122 -1 106 41C91 66 64 43 82 32')+glint('M64 24l9-4');break
+    case 18: art = part('M37 82Q17 5 130 23L153 47Q122 40 77 69L83 56Z')+'<path d="M142 58l16 8m-14 3 11 6" fill="none" stroke-width="3"/>';break
+    case 19: art = pairArt(()=>'<ellipse cx="43" cy="44" rx="23" ry="28" fill="none" stroke-width="18"/>'+`<ellipse cx="43" cy="44" rx="23" ry="28" fill="none" stroke="${color}" stroke-width="10"/>`)+crown;break
+    case 20: art = part('M44 76Q18 23 89 21Q161 4 169 89Q124 84 94 46Q71 77 44 76Z')+glint('M111 34q21 4 31 18');break
+    case 21: art = part('M46 66C46 -21 127 52 159 10Q176 48 129 61L65 52Z')+glint('M65 36q11 -8 42 -2');break
+    case 22: art = braid+crown+glint('M126 37q17 7 21 15');break
+    case 23: art = seq(7,k=>`<path transform="rotate(${(k-3)*21} 100 80)" d="M99 65Q65 40 100 11Q135 40 99 65Z"/>`);break
+    default:return ''
+  }
+  return `<g fill="${color}" stroke-linejoin="round" stroke-width="4.3">${art}</g>`
+}
+function newEye(index, b, ink) {
+  const [outline, trim, iris, rx, ry, y = 98, glint = ''] = [
+    ['M45 87Q79 67 96 101Q62 130 45 87Z','M52 91L37 79L57 85Q80 72 95 98Q74 82 52 91Z','#22978b',9,11],
+    ['M49 99a23 26 0 1 1 46 0a23 26 0 1 1 -46 0','M52 85l-12-9m20 1-7-12m18 7-1-12','#7253c3',13,17,99,'M80 108l1 1'],
+    ['M47 98Q72 64 97 98Q72 129 47 98Z','M49 82Q67 65 88 78','#965332',10,11],
+    ['M49 93Q80 83 96 98Q85 120 62 114Z','M46 89Q73 83 97 96M54 88l-9-10m18 8-5-8','#c24172',8,8,102],
+    ['M47 98a25 25 0 1 0 50 0a25 25 0 1 0 -50 0','M50 75l-5-8m19 1-1-8','#384192',16,16,98,'M74 89v17m-8-8h16'],
+    ['M46 98a26 26 0 1 0 52 0a26 26 0 1 0 -52 0','M40 95Q43 69 68 67','#31c6f4',17,17],
+    ['M49 102L93 84Q104 113 73 117Q59 117 49 102Z','M50 89l31-13','#b05325',8,9,101],
+    ['M54 99a19 21 0 1 0 38 0a19 21 0 1 0 -38 0','M54 80q12-14 29-8M48 117h.1m7 6h.1m-13 0h.1','#538345',8,12],
+    ['M56 96Q57 69 73 69Q94 71 93 98Q92 123 75 123Q55 122 56 96Z','M59 79l-9-6m17-4-3-7','#ce7898',11,17,96,'M75 105v2'],
+    ['M45 104Q54 69 83 85L97 104Q65 118 45 104Z','M48 91Q64 65 87 81','#4ac09a',10,9,99],
+    ['M45 79Q91 76 94 105Q54 132 45 79Z','M56 88L37 83L53 98L38 96L55 106','#a34788',9,10,98],
+    ['M47 88L73 70L97 91L84 119H61Z','M53 75l17-11','#4376e1',12,13,96,'M74 89l6 7-6 7-5-7Z'],
+    ['M48 95Q69 78 94 97L92 111Q58 119 48 95Z','M45 90Q60 69 87 77M51 89l-8-6','#654bc4',7,8,101],
+  ][index - 11]
+  return `<path d="${outline}" fill="#fffcf2" stroke-width="4"/><path d="${trim}" fill="${index===11||index===21?ink:'none'}" stroke-width="4"/>
+  <g class="pupil" stroke="none"><ellipse cx="74" cy="${y}" rx="${rx}" ry="${ry}" fill="${inkColor(b.iris,iris)}"/><ellipse cx="74" cy="${y}" rx="${rx*.57}" ry="${ry*.7}" fill="${ink}"/><circle cx="70" cy="${y-4}" r="3" fill="white"/>${glint?`<path stroke="white" fill="none" stroke-width="3" d="${glint}"/>`:''}</g>`
+}
+function newMouth(i) {
+  const [contour, fill, detail, detailColor = '#22102e'] = [
+    ['M79 139Q92 128 100 135Q109 129 121 139Q101 164 79 139Z','#ff7488','M84 139Q100 143 116 139'],
+    ['M80 142L93 130L100 135L107 130L120 142Q100 157 80 142Z','#ce375c','M88 141H112'],
+    ['M75 135Q101 143 125 134Q102 169 75 135Z','#cb2d53','M83 139Q100 153 117 139','#fff'],
+    ['M89 133Q106 124 113 135L106 141L112 148Q99 159 88 144L98 140Z','#fa5176','M96 140h9'],
+    ['M80 136Q93 140 100 132Q115 138 121 135Q107 164 80 136Z','#c24179','M94 146Q101 149 108 146','#ffc9db'],
+    ['M73 135Q100 140 127 135Q100 169 73 135Z','#fff','M97 138v7h6v-7'],
+    ['M79 135Q88 152 100 137Q112 152 121 135','none'],
+    ['M94 141a8 7 0 1 0 16 0a8 7 0 1 0 -16 0','#15122c','M116 139l8-5M116 146l7 3'],
+    ['M77 134Q100 141 123 132Q106 163 77 134Z','#21122e','M100 144Q114 163 115 143Z','#ff8a9b'],
+    ['M83 146Q100 131 117 146','none','M95 149h9'],
+    ['M77 135Q100 160 123 135','none','M73 138l6-6m42 0 6 6'],
+    ['M74 140L89 134L94 144L105 134L112 142L126 134','none'],
+    ['M78 136Q100 141 121 135Q100 161 78 136Z','#e06081','M102 139l4 4 5-6Z','#fff'],
+    ['M90 140Q100 148 110 139','none'],
+    ['M77 134L99 137L123 133Q96 160 77 134Z','#b33e62','M86 136l5 12 3-10m13 0 4 9 3-11','#fff'],
+  ][i-5]
+  return `<path d="${contour}" fill="${fill}" stroke-width="4"/>${detail?`<path d="${detail}" fill="none" stroke="${detailColor}" stroke-width="3.3"/>`:''}`
 }

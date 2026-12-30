@@ -60,7 +60,7 @@ function faceArt(b, eyes, mouth) {
 function bodyArt(b, c, shape, id, wing, hat, eyes, mouth, hairLayer = '') {
   const human = b.form >= 7 && !b.draw.length && !b.rig?.bodyPiece?.piece
   const hasCustomHair = Boolean(hairLayer || b.rig?.hair?.piece)
-  const suit = b.form === 7 ? '#548aff' : '#f25e61'
+  const suit = ['#548aff','#f25e61','#ef754d','#30a686','#8251cc','#2d80b4'][b.form-7]
   const sides = (part, art) =>
     rigPart(b, 'left' + part, art) +
     rigPart(b, 'right' + part, `<g transform="translate(200 0) scale(-1 1)">${art}</g>`)
@@ -74,7 +74,15 @@ function bodyArt(b, c, shape, id, wing, hat, eyes, mouth, hairLayer = '') {
     b.form === 7
       ? '<path fill="#473a6e" d="M51 69L38 53L54 53L34 31L74 40L68 16L100 28Q149 7 162 47L143 68L129 43L97 53L84 41L61 53Z"/>'
       : '<path d="M69 42Q58 8 118 9Q85 22 149 18L118 41L91 36Z" fill="#ffb452"/>'
-  const humanBody = `<path d="M85 107v16l-13 9L68 158Q102 167 133 158L126 130L111 122V105Z" fill="${suit}"/><path d="M84 118L100 142L116 119Z" fill="#fff"/><path d="M76 148h47" stroke-width="3"/>${point(48, 81, 12, c)}${point(151, 81, 12, c)}`
+  const uniforms = [
+    '<path d="M75 122L56 132L71 143L68 164H132L128 140L145 131L120 119Z"/><path fill="#fff" d="M77 119L102 142L122 119Z"/><path stroke="#ffe073" d="M112 149h9"/>',
+    '<path d="M76 118Q51 128 73 143L60 165Q100 177 140 165L126 143Q149 128 120 118Z"/><path d="M100 121Q61 112 99 143Q139 110 100 121Z" fill="#abe85a"/><path d="M73 149h54"/>',
+    '<path d="M74 116L52 125L72 140L65 166L99 156L135 166L128 140L149 125L123 117Z"/><path d="M70 120L107 158L117 156L91 120Z" fill="#ffe479"/><circle cx="119" cy="135" r="6" fill="#fff"/>',
+    '<path d="M72 120L60 130L72 143L68 164H132L128 143L140 130L128 120Z"/><path d="M81 120V150H118V120" fill="#ffa94e"/><path d="M71 155H129"/>',
+  ]
+  const humanBody = b.form >= 9
+    ? `<g fill="${suit}" stroke-width="4">${uniforms[b.form-9]}${point(50,82,10,c)}${point(150,82,10,c)}</g>`
+    : `<path d="M85 107v16l-13 9L68 158Q102 167 133 158L126 130L111 122V105Z" fill="${suit}"/><path d="M84 118L100 142L116 119Z" fill="#fff"/><path d="M76 148h47" stroke-width="3"/>${point(48, 81, 12, c)}${point(151, 81, 12, c)}`
   return `<g class="tailFlip">${rigPart(b, 'tail')}</g><g class="legs">${sides('Leg', `<g class="foot">${leg}</g>`)}</g>
  <g class="torso">${rigPart(b, 'back', `<g class="wings">${wing}</g>`)}
  ${sides('Arm', `<g class="arm">${arm}</g>`)}

@@ -1036,7 +1036,7 @@ function forge() {
     <strong>${icon(editing?'change':'add')}${esc(title)}</strong>
     ${btn('save', icon('save')+'<span>'+esc(t(editing?'forgeSave':'forgeStart'))+'</span>', editing?'forgeSave':'forgeStart', 'primary')}
    </div><main class="workbench"><section class="preview">
- <div class="presets" role="group" aria-label="${esc(t('forgeModels'))}" title="${esc(t('forgeModels'))}">${seq(starters.length, (i) => btn('preset:' + i, creature(starter(i)), '', 'sample'))}</div>
+ <div class="presets" role="group" aria-label="${esc(t('forgeModels'))}" title="${esc(t('forgeModels'))}">${seq(starters.length, (i) => btn('preset:' + i, creature(starter(i)), 'starter'+i, 'sample'))}</div>
  ${chamber(draft)}
  ${expressionBar()}<div class="previewActions">${btn('hatch', icon('wake'), 'testHatch', 'square') + btn('random', icon('random') + t('random'), 'random') + btn('draw', t('draw'), 'draw')}</div></section>
  <section class="editor"><div class="seg forgeTabs">${['appearance', 'rig', 'gallery'].map((k) => btn('tool:' + k, t(k), k, k === editorTab ? 'active' : '')).join('')}</div>
@@ -1405,7 +1405,7 @@ function prepare(edit) {
   editorTab = 'appearance'
   partKey = 'eyes'
   editing = edit
-  draft = edit ? clone(current()) : starter(state.bots.length % 6)
+  draft = edit ? clone(current()) : starter(state.bots.length % starters.length)
   forgeStartState=JSON.stringify(draft)
 }
 window.pageTo = function (p, create = false) {
@@ -2199,6 +2199,7 @@ function action(key) {
     const preset = starter(i)
     if (editing || draft.name.trim()) preset.name = draft.name
     const {items,room,sleep,...style}=preset
+    delete draft.hairColor
     Object.assign(draft,style)
     delete draft.rig
   }

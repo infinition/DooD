@@ -190,3 +190,8 @@ header .brandLink:hover{opacity:1;background:#ffffff0c}
 .frame:has(.movingProps) .shelfToggle{visibility:hidden}
 .erasing .object:not(.placed){outline:2px dashed #ff8e9c}
 @media(max-width:510px){.stockTools{flex-wrap:wrap}.stockTools input{order:1;flex:1 0 100%}.stockTools select{flex:1}.furnishPanel:not([hidden]){height:min(464px,95%)}}
+
+.workbench .preview .presets { justify-content:flex-start;max-width:100%;overflow-x:auto;overscroll-behavior:contain;scroll-snap-type:x proximity;padding-block:4px }
+.workbench .preview .presets .sample { flex:none;width:clamp(38px, 7vh, 60px);max-width:none;scroll-snap-align:start }
+.workbench .editor .colors {flex-wrap:wrap;justify-content:flex-start}
+

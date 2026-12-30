@@ -9,6 +9,7 @@ function sandbox() {
   const draft = { form: 0, eyes: 0, hat: 0, mouth: 0, color: 0, back: 0, mood: 0, draw: [], items: [] }
   const ctx = {
     state,
+    locales: { en: {} },
     draft,
     partKey: 'eyes',
     editorTab: 'appearance',
@@ -104,8 +105,10 @@ test('builtinGlyph renders valid SVG previews for every built-in slot', () => {
       assert(!svg.includes('undefined'), `${slot}[${i}] should not contain undefined`)
     }
   }
-  assert.equal(api.hairStyles.length, 8)
-  assert.equal(api.eyeTypes.length, 11)
+  assert.equal(api.forms.length, 13)
+  assert.equal(api.mouths.length, 20)
+  assert.equal(api.hairStyles.length, 24)
+  assert.equal(api.eyeTypes.length, 24)
   assert.equal(api.hats.length, 16)
   assert.equal(api.backs.length, 11)
 })
