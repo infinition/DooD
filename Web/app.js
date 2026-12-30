@@ -952,7 +952,7 @@ function popup() {
       : ''
   }`,
     }
-    const tabBody = `<section class="settingsBody" aria-label="${esc(t('settingsTab_'+curTab))}">${panes[curTab]()}</section>`
+    const tabBody = `<section class="settingsBody" aria-label="${esc(t('settingsTab_'+curTab))}"><small class="permHint">${esc(t('settingsHelp_'+curTab))}</small>${panes[curTab]()}</section>`
     html = `<div class="modalHead"><h3>${t('settings')}</h3>${ib('close', 'dismiss')}</div>
  <div class="settingsTabs">${tabs.map((tb) => btn('settingsTab:' + tb, icon(sections[tb])+t('settingsTab_' + tb), 'settingsTab_' + tb, curTab === tb ? 'active' : '')).join('')}</div>
  ${tabBody}`
@@ -2276,11 +2276,13 @@ function action(key) {
     for (const task of state.tasks)
       if (!task.start && task.members.includes(current().id)) task.cancelled = true
     archive(current())
+    const removedID=current().id
     state.scheduleHistory=(state.scheduleHistory||[]).filter(r=>!r.members.includes(current().id))
     state.bots.splice(state.selected, 1)
     state.selected = 0
     audience = -1
     save()
+    if(bridge)post('retireDocuments',removedID)
     pageTo('home')
     return
   }
@@ -2535,22 +2537,35 @@ window.showDrawer = (selection, fromMenuBar = false, threadKey = '') => {
 window.addEventListener('blur',()=>drag?.abort())
 
 // Resolve hints on demand so live chat updates and world animations need no DOM observer.
+const actionHints={
+  'compose:mission':'tipMission','compose:conversation':'tipChat','tool:appearance':'tipStyle',
+  'profile:activity':'tipActivity','profile:memory':'tipMemory','profile:library':'tipLibrary',
+  pickFiles:'tipAttach', deliver:'tipDeliver', follow:'tipFollow', backHabitat:'tipReturn',
+}
 function controlHint(event) {
-  const el=event.target.closest?.('button,summary,input,select,textarea,[role=button],[role=switch],[data-rig],.timeGrid')
-  if(!el || !state || el.title && !el.hasAttribute('data-auto-tip'))return
-  const action=el.dataset.action || ''
-  const specific={'compose:mission':'tipMission','compose:conversation':'tipChat','tool:appearance':'tipStyle'}
-  const label=el.labels?.[0]?.firstChild?.textContent?.trim()
-  const key=specific[action] || (el.classList.contains('timeGrid')?'tipZoom':
-    el.hasAttribute('data-rig')?'tipMove':'')
-  const text=el.matches('button,summary,[role=button]') ? el.textContent.trim().replace(/\s+/g,' ').slice(0,100) : ''
-  const tip=(key && t(key)) || el.getAttribute('aria-label') || label || el.placeholder || text ||
-    el.querySelector('img')?.alt || t(el.type==='range'?'tipRange':'tipOpen')
-  if(tip) {
-    el.title=tip
-    el.dataset.autoTip=''
-    if(!text&&!label&&!el.hasAttribute('aria-label'))el.setAttribute('aria-label',tip)
+  if(!state)return
+  const el=event.target.closest?.('button,summary,input,select,textarea,a[href],[role=button],[role=switch],[role=tab],[data-url],[data-rig],.timeGrid')
+  if(!el)return
+  if(el instanceof SVGElement){
+    if(el.closest('.rigStage,.rigPreview,.partPreview') && !el.querySelector('title')){
+      const title=document.createElementNS(el.namespaceURI,'title')
+      title.textContent=t('tipMove')
+      el.prepend(title)
+    }
+    return
   }
+  const action=el.dataset.action || ''
+  const specific=actionHints[action] || (action.startsWith('settingsTab:')?'settingsHelp_'+action.slice(12):
+    el.classList.contains('timeGrid')?'tipZoom':el.id==='keepMeet'?'meetKeep':el.id==='memLimitSlider'?'memoryContextHint':'')
+  if(!specific && el.title && !el.hasAttribute('data-auto-tip'))return
+  const parent=el.labels?.[0]
+  const label=parent && [...parent.childNodes].filter(n=>n!==el && (n.nodeType===3||n.matches('span,b'))).map(n=>n.textContent).join(' ').trim()
+  const text=el.matches('button,summary,[role=button],[role=tab]') ? el.textContent.trim().replace(/\s+/g,' ').slice(0,100) : ''
+  const tip=(specific && t(specific)) || el.getAttribute('aria-label') || label || el.placeholder ||
+    el.dataset.url || el.href || text || el.querySelector('img')?.alt || t(el.type==='range'?'tipRange':'tipOpen')
+  if(el.title!==tip)el.title=tip
+  el.dataset.autoTip=''
+  if(!text&&!label&&!el.getAttribute('aria-label'))el.setAttribute('aria-label',tip)
 }
 document.addEventListener('pointerover',controlHint,true)
 document.addEventListener('focusin',controlHint,true)

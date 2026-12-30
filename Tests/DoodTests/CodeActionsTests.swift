@@ -65,9 +65,13 @@ final class CodeActionsTests: XCTestCase {
     let sheet = try XCTUnwrap(host.attachedSheet)
     defer {host.endSheet(sheet)}
     let view = try XCTUnwrap(sheet.contentView as? WKWebView)
-    for _ in 0..<50 where view.isLoading { try await Task.sleep(nanoseconds:20_000_000) }
-    let body = try await view.evaluateJavaScript("document.body.innerText")
-    XCTAssertEqual(body as? String,"fixture")
+    var body = ""
+    for _ in 0..<200 {
+      body = (try? await view.evaluateJavaScript("document.readyState === 'complete' ? document.body?.innerText : ''")) as? String ?? ""
+      if !body.isEmpty { break }
+      try await Task.sleep(nanoseconds:50_000_000)
+    }
+    XCTAssertEqual(body,"fixture")
     XCTAssertFalse(view.configuration.defaultWebpagePreferences.allowsContentJavaScript)
   }
 }

@@ -1820,5 +1820,21 @@
   "shortcutDecline": "Refuser",
   "base_math_eval": "Calcul",
   "base_session_search": "Recherche dans les conversations",
-  "base_library_search": "Recherche dans la bibliothèque"
+  "base_library_search": "Recherche dans la bibliothèque",
+  "docTranscribing": "Transcription, segments de 5 min · {current}/{total}",
+  "settingsHelp_general": "Choisis la langue, le nombre de Doods et les vues à afficher.",
+  "settingsHelp_ai": "Choisis le modèle par défaut. Chaque Dood peut avoir le sien.",
+  "settingsHelp_memory": "Ajuste les souvenirs rappelés. Consulte les détails depuis la fiche de chaque Dood.",
+  "settingsHelp_schedule": "Ces réglages s’appliquent aux missions. Le Planning permet de changer les horaires.",
+  "settingsHelp_autonomy": "Décide quelles actions nécessitent ton accord et révise les autorisations GitHub.",
+  "settingsHelp_tools": "Gère les compétences, les serveurs MCP et la connexion au navigateur.",
+  "settingsHelp_desktop": "Règle la présence de tes Doods sur le bureau et au bord de l’écran.",
+  "settingsHelp_world": "Adapte les animations et la vie sur Nimbo. L’horloge du décor règle la météo.",
+  "tipActivity": "Voir le rôle, les missions, les veilles et les outils de ce Dood",
+  "tipMemory": "Comprendre ce que le Dood retient et ce qui est partagé",
+  "tipLibrary": "Consulter les fichiers et les documents accessibles à ce Dood",
+  "tipAttach": "Joindre jusqu’à trois fichiers pour ce message",
+  "tipDeliver": "Envoyer avec Entrée. Maj + Entrée ajoute une ligne.",
+  "tipFollow": "Recentrer la caméra sur le Dood et suivre ses déplacements",
+  "tipReturn": "Passer entre les messages et le dernier lieu visité"
 }

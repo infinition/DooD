@@ -785,6 +785,7 @@ struct RepositoryAPI {
         checkboxWithTitle: locale["ghTrustAllDoods"] ?? "Apply to all Doods on this repository",
         target: nil, action: nil)
       allDoodsCheck.frame = NSRect(x: 0, y: 168, width: 420, height: 20)
+      allDoodsCheck.toolTip = locale["ghTrustHelp"] ?? allDoodsCheck.title
       allDoodsCheck.state = .off
 
       let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 420, height: 160))

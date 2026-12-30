@@ -1820,5 +1820,21 @@
   "shortcutDecline": "Decline",
   "base_math_eval": "Calculation",
   "base_session_search": "Conversation search",
-  "base_library_search": "Library search"
+  "base_library_search": "Library search",
+  "docTranscribing": "Transcribing in 5-minute segments · {current}/{total}",
+  "settingsHelp_general": "Choose your language, team size and visible views.",
+  "settingsHelp_ai": "Choose the default model. Each Dood can have its own.",
+  "settingsHelp_memory": "Adjust recall. Review individual memories in the Dood’s profile.",
+  "settingsHelp_schedule": "These settings apply to missions. Adjust individual times in the planner.",
+  "settingsHelp_autonomy": "Choose which actions need approval and review GitHub permissions.",
+  "settingsHelp_tools": "Manage skills, MCP servers and the browser connection.",
+  "settingsHelp_desktop": "Adjust how Doods appear on your desktop and at the edge.",
+  "settingsHelp_world": "Adjust animation and life on Nimbo. Use the scene clock for weather.",
+  "tipActivity": "View this Dood’s role, missions, watchers and tools",
+  "tipMemory": "See what the Dood remembers and what is shared",
+  "tipLibrary": "Browse this Dood’s files and accessible documents",
+  "tipAttach": "Attach up to three files to this message",
+  "tipDeliver": "Press Return to send. Shift + Return adds a line.",
+  "tipFollow": "Center the camera on this Dood and follow its movements",
+  "tipReturn": "Switch between messages and the last place visited"
 }
