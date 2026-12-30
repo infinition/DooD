@@ -1,5 +1,7 @@
 # Reprise du développement
 
+**0.3.4, build 13, 30 décembre 2026.** Le correctif local `fe098b2` reprend la requête interrompue au réveil, y compris quand le modèle de secours est actif. Les [tests et limites](runtime.md) couvrent la veille simulée, la conservation des résultats d’outils et l’arrêt manuel. La prochaine validation porte sur une veille prolongée réelle, sans rejouer les anciennes missions. Application signée et image disque vérifiée localement.
+
 **Point de reprise du 30 décembre 2026 (`d3a5297`).** `/Applications/Dood.app` recompilé, signé, installé et relancé. 103 tests Node, 68 tests Swift (1 ignoré) et 8 tests Rust réussis. Parité EN/FR sur 1 667 clés. Aucun push distant.
 
 - **GitHub natif étendu** (`Sources/Dood/RepositoryAPI.swift`, `Sources/Dood/main.swift`, `Web/agent.js`, `Web/sessions.js`) : `push_branch` via `gh auth git-credential`, `create_branch`, `put_file`, `list_branches`, `get_file`. Trois niveaux d'accord (`write`, `push_main`, `merge`) et portée équipe (`*|<repo>|<niveau>`) pour tous les Doods actuels et futurs.

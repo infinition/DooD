@@ -2,11 +2,13 @@
 
 ## English
 
-### Current implementation (0.3.3)
+### Current implementation (0.3.4)
+
+Dood retries a model request once on timeout, lost connection or offline status, with up to two such retries per agent turn. After system sleep the retry waits for wake and a 1.5 second delay. The request keeps the active provider, turn and tool results. The new response replaces partial text in the same bubble. The user can stop the wait. Recovery requires Dood to stay open and a retry may incur provider charges.
 
 The native client keeps provider continuation fields only for the current tool loop. A mock transport exercises the streaming round trip and isolation. `mcp_resources` lists text sources on an allowed server and rechecks the exact URI in the same stdio session before reading. Binary payloads are ignored. The client never opens a resource URI directly.
 
-Dood 0.3.3 embeds an independent Rust state-machine engine (`engine/src/main.rs`, bundled as `dood-engine`) supervised on demand by `Sources/Dood/Engine.swift` over private stdin/stdout pipes. Credentials never cross into the Rust process.
+Dood 0.3.4 embeds an independent Rust state-machine engine (`engine/src/main.rs`, bundled as `dood-engine`) supervised on demand by `Sources/Dood/Engine.swift` over private stdin/stdout pipes. Credentials never cross into the Rust process.
 
 - **Agent loop**: `Web/inbox.js` routes conversations and scheduled missions to `runDoodTurn` in `Web/agent.js`. Each turn calls `dood-engine` for step limits, token/tool-call budgets, loop/repetition guards, history compaction, parallel read-only batching and SQLite execution journaling (`events.sqlite`, including interruption detection with `safeToResume` tracking).
 - **Providers & streaming**: `Sources/Dood/LLMClient.swift` and `Sources/Dood/ProviderAuth.swift` support local servers (Ollama, LM Studio, LAN endpoints), API keys (macOS Keychain) and OAuth. Each Dood can pick its own provider, model, tool packs, Soul fields and optional local MCP allowlist.
@@ -51,17 +53,19 @@ scripts/build_app.sh --dmg
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-The suite passed **85 Node tests, 60 Swift tests and 7 Rust tests**. Set `DOOD_OLLAMA_MODEL` and optionally `DOOD_OLLAMA_PORT` to run the opt-in loopback test. It passed with `qwen3:4b-instruct` for tool calls, replies and cancellation. API keys, OAuth and long sleep cycles still need live verification.
+The suite passed **108 Node tests, 69 Swift tests and 8 Rust tests**. Set `DOOD_OLLAMA_MODEL` and optionally `DOOD_OLLAMA_PORT` to run the opt-in loopback test. It passed with `qwen3:4b-instruct` for tool calls, replies and cancellation. API keys, OAuth and long sleep cycles still need live verification.
 
 `DOOD_BENCH_DOCUMENTS=1 swift test -c release --filter DocumentTests.testTenThousandDocuments` measured 112.49 seconds to write and index 10,000 synthetic short files with vectors. Ten reference queries averaged 19.65 ms. This measures a short-text workload, with one passage per file. PDF parsing and OCR can take considerably longer.
 
 ## Français
 
-### Fonctionnement actuel (0.3.3)
+### Fonctionnement actuel (0.3.4)
+
+Si la requête expire ou que la connexion se coupe, Dood réessaie une fois par requête, dans la limite de deux reprises par tour. En cas de veille du Mac, Dood attend le réveil puis 1,5 seconde. Il conserve le fournisseur actif, le tour et les résultats des outils. La nouvelle réponse remplace le texte partiel dans la même bulle. L’utilisateur peut arrêter l’attente. Dood doit rester ouvert et le fournisseur peut facturer la nouvelle requête.
 
 Les données de continuation restent en mémoire native pour la boucle en cours. Un transport de test vérifie la restitution et l’isolation des tours. `mcp_resources` liste les ressources d’un serveur autorisé et revalide chaque URI dans la session stdio avant lecture. Seul le texte associé à l’URI demandée est renvoyé. Le client ne résout jamais cette URI lui-même.
 
-Dood 0.3.3 embarque un moteur Rust autonome (`engine/src/main.rs`, compilé en `dood-engine`) supervisé à la demande par `Sources/Dood/Engine.swift` via des tubes privés stdin/stdout. Aucun identifiant ni secret ne transite vers le processus Rust.
+Dood 0.3.4 embarque un moteur Rust autonome (`engine/src/main.rs`, compilé en `dood-engine`) supervisé à la demande par `Sources/Dood/Engine.swift` via des tubes privés stdin/stdout. Aucun identifiant ni secret ne transite vers le processus Rust.
 
 - **Boucle agentique** : `Web/inbox.js` oriente les discussions et missions planifiées vers `runDoodTurn` dans `Web/agent.js`. Chaque tour passe par `dood-engine` pour les limites d’étapes, les budgets (jetons et appels d’outils), la détection de boucles, la compaction d’historique, le parallélisme des lectures et la journalisation SQLite (`events.sqlite`, avec détection des interruptions et indicateur `safeToResume`).
 - **Fournisseurs et diffusion** : `Sources/Dood/LLMClient.swift` et `Sources/Dood/ProviderAuth.swift` prennent en charge les serveurs locaux (Ollama, LM Studio, GPU réseau), les clés API (Trousseau macOS) et OAuth. Chaque Dood peut choisir son fournisseur, son modèle, ses packs d’outils, son profil et sa liste blanche MCP locale.
@@ -119,6 +123,6 @@ scripts/build_app.sh --dmg
 (cd dist && shasum -a 256 -c checksums-sha256.txt)
 ```
 
-La suite a validé **85 tests Node, 60 tests Swift et 7 tests Rust**. Le test facultatif avec `DOOD_OLLAMA_MODEL` et `DOOD_OLLAMA_PORT` sur la boucle locale a validé les appels d’outils, la réponse et l’annulation avec `qwen3:4b-instruct`. Les clés API, OAuth et le réveil prolongé restent à tester en conditions réelles.
+La suite a validé **108 tests Node, 69 tests Swift et 8 tests Rust**. Le test facultatif avec `DOOD_OLLAMA_MODEL` et `DOOD_OLLAMA_PORT` sur la boucle locale a validé les appels d’outils, la réponse et l’annulation avec `qwen3:4b-instruct`. Les clés API, OAuth et le réveil prolongé restent à tester en conditions réelles.
 
 `DOOD_BENCH_DOCUMENTS=1 swift test -c release --filter DocumentTests.testTenThousandDocuments` a mesuré 112,49 secondes pour écrire et indexer 10 000 fichiers synthétiques courts, avec un vecteur chacun. Les dix recherches de référence ont pris 19,65 ms en moyenne. La lecture des PDF et la reconnaissance de texte peuvent prendre beaucoup plus de temps.

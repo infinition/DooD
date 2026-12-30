@@ -4,7 +4,13 @@
 
 ## Suivi des demandes
 
-### En cours après 0.3.3, 30 décembre 2026 (`d3a5297`)
+### Version 0.3.4, build 13, 30 décembre 2026
+
+- [x] Reprendre la requête du modèle après une expiration ou une perte de connexion, y compris au réveil du Mac et sur le modèle de secours. Conserver les résultats des outils et remplacer la réponse partielle dans la même bulle. Voir [les limites de reprise](docs/runtime.md).
+- [x] Tester la veille simulée après un outil, la reprise sur le modèle de secours, les échecs répétés et l’arrêt manuel. 108 tests Node, 69 tests Swift et 8 tests Rust réussis.
+- [ ] Confirmer la reprise sur une mission planifiée lors d’une veille prolongée réelle avec un fournisseur distant.
+
+### Après 0.3.3, 30 décembre 2026 (`d3a5297`)
 
 **Installée et relancée sur le Mac.** 103 tests Node, 68 tests Swift (1 ignoré) et 8 tests Rust réussis. Parité EN/FR vérifiée sur 1 667 clés. Signature locale et DMG contrôlés. Aucune publication distante.
 
