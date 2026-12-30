@@ -1,4 +1,13 @@
-# Reprise de la version 0.3.3
+# Reprise du développement
+
+**Point de reprise du 30 décembre 2026 (`d3a5297`).** `/Applications/Dood.app` recompilé, signé, installé et relancé. 103 tests Node, 68 tests Swift (1 ignoré) et 8 tests Rust réussis. Parité EN/FR sur 1 667 clés. Aucun push distant.
+
+- **GitHub natif étendu** (`Sources/Dood/RepositoryAPI.swift`, `Sources/Dood/main.swift`, `Web/agent.js`, `Web/sessions.js`) : `push_branch` via `gh auth git-credential`, `create_branch`, `put_file`, `list_branches`, `get_file`. Trois niveaux d'accord (`write`, `push_main`, `merge`) et portée équipe (`*|<repo>|<niveau>`) pour tous les Doods actuels et futurs.
+- **OAuth et modèle de secours** (`Sources/Dood/ProviderAuth.swift`, `Web/agent.js`, `Web/app.js`, `Web/inbox.js`) : découverte dynamique Codex/xAI/API avec tri par visibilité et priorité, sélecteurs natifs `<select>` et réglage dédié `ai.fallbackModel`.
+- **Mémoire 3 niveaux et curateur** (`Sources/Dood/MemoryStore.swift`, `Web/curator.js`, `Web/app.js`, `Web/inbox.js`) : `core` permanent, `hot` plafonné par curseur (10 à 100 faits), `archive` SQL à la demande, curateur quotidien et bouton `Forcer le curateur` dans Réglages > Général.
+- **Parallélisme, rattrapage et sobriété** (`Web/agent.js`, `Web/schedule.js`, `engine/src/main.rs`, `Sources/Dood/DesktopWidget.swift`, `Sources/Dood/Edge.swift`) : fils parallèles avec pilotage en cours de tour (`steer`), rattrapage 12 h avec garde de proximité de récurrence, Tribus glisser-déposer, bord d'écran positionnable/transparent, taille 25 % du Dood de bureau et audit CPU/veille.
+
+### Archive du point 0.3.3 (29 décembre 2026)
 
 **Point de reprise du 29 décembre 2026.** Build 12 installé et relancé, signature et empreinte de l’image disque vérifiées. La [roadmap](../ROADMAP.md) suit les étapes. Aucun push.
 
