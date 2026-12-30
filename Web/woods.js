@@ -77,7 +77,7 @@ function forestSky(wide, id, rand) {
     )
   return `<svg class="scenery" aria-hidden="true" viewBox="${wide ? '0 0 3000' : '900 0 1200'} 560" preserveAspectRatio="none">${art}</svg>`
 }
-function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '') {
+function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '', active = false) {
   const r = round,
     b = point,
     ink = '#17172d',
@@ -85,7 +85,7 @@ function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '') {
   const path = (d, f = 'none', stroke = ink, w = 4) =>
     `<path d="${d}" fill="${f}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
   const eyes = (x, y) =>
-    '<g class="petEyes">'+[x, 160 - x].map((i) => b(i, y, 15, '#fff') + b(i - 2, y, 7, ink) + b(i + 1, y - 3, 2, 'white')).join('')+'</g>'
+    '<g class="petEyes">'+[x, 160 - x].map((i) => petEye(i, y, active, ink)).join('')+'</g>'
   if (k === 70)
     return (
       path('M39 143V15H92V33', 'none', '#694654', 12) +
@@ -111,10 +111,10 @@ function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '') {
       b(80, 96, 13, '#ed924c') +
       path('M76 83v25M85 83v25')
     )
-  const paws = `<g class="paw fore">${r(41, 129, 33, 17, c, 12)}</g><g class="paw hind">${r(86, 129, 33, 17, c, 12)}</g>`
+  const paws = k <= 75 ? petLegs(k, c, k === 75 ? '#ffb844' : c) : ''
   const marks =
     pattern === 1
-      ? b(55, 74, 22, '#17172d55')
+      ? coatSpot(k)
       : pattern === 2
         ? path('M71 46l3 9m9-14v11m10-6-2 8', 'none', ink, 5)
         : ''
@@ -143,15 +143,18 @@ function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '') {
     head = path('M37 54L41 6 69 37M91 38L126 8 120 62', c) + head + r(75, 90, 12, 16, fill)
   }
   if (k === 74)
-    head = b(43, 38, 22, c) + b(117, 38, 22, c) + head + r(57, 78, 46, 26, fill, 14) + b(80, 85, 8, ink)
-  if (k === 75)
+    head = b(43, 38, 22, c) + b(117, 38, 22, c) + head + r(62, 86, 36, 20, fill, 10) + b(80, 91, 6, ink)
+  if (k === 75) {
+    rear = `<g class="wingL">${path('M52 80Q-3 72 8 122Q10 143 43 114Z',c)}</g>
+      <g class="wingR">${path('M108 80Q163 72 152 122Q150 143 117 114Z',c)}</g>` + rear
     head =
       path('M24 12L77 43 135 12 126 78H35Z', c) +
-      head +
+      r(28, 32, 104, 75, c, 34) + marks +
       b(55, 70, 23, fill) +
       b(105, 70, 23, fill) +
       eyes(55, 71) +
       path('M68 85l12 15 13-15Z', '#ffb844')
+  }
   if (k === 76) {
     rear =
       `<g class="wings">${b(46, 44, 31, '#defaffbb')}${b(106, 35, 26, '#defaffbb')}</g>` +
@@ -161,22 +164,19 @@ function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '') {
   }
   if (k === 77)
     rear =
-      seq(4, (i) =>
-        path(
-          `M62 ${70 + i * 11}q-${64 - i * 7} -8 -${55 - i * 7} 34M99 ${70 + i * 11}q${64 - i * 7} -8 ${55 - i * 7} 34`,
-          'none',
-          ink,
-          6,
-        ),
-      ) + r(49, 70, 62, 54, c, 24)
+      seq(8, (i) => {
+        const side = i < 4 ? -1 : 1, row = i % 4
+        const d = `M${80+side*22} ${77+row*10}Q${80+side*(87-row*11)} ${46+row*18} ${80+side*(69-row*11)} ${123+row*8}`
+        return `<g class="spiderLeg ${(row + (side > 0 ? 1 : 0)) % 2 ? 'hind' : 'fore'}">${path(d,'none',ink,6)}</g>`
+      }) + r(49, 70, 62, 54, c, 24)
   if (k === 79) {
     rear =
-      '<g class="wag">' +
+      '<g class="feelers">' +
       seq(
         4,
         (i) =>
-          path(`M${48 + 21 * i} 90q-19 25 0 46t14-7`, 'none', ink, 15) +
-          path(`M${48 + 21 * i} 90q-19 25 0 46t14-7`, 'none', c, 8),
+          '<g class="tendril">' + path(`M${48 + 21 * i} 90q-19 25 0 46t14-7`, 'none', ink, 15) +
+          path(`M${48 + 21 * i} 90q-19 25 0 46t14-7`, 'none', c, 8) + '</g>',
       ) +
       '</g>'
     head =
@@ -188,8 +188,8 @@ function woodlandArt(k, c = '#f7b94f', pattern = 0, accessory = '') {
   }
   if (k === 78) {
     rear =
-      path('M71 79C151 131 26 103 34 130T150 115', 'none', ink, 29) +
-      path('M71 79C151 131 26 103 34 130T150 115', 'none', c, 20)
+      '<g class="glideFoot">' + path('M71 79C151 131 26 103 34 130T142 115', 'none', ink, 29) +
+      path('M71 79C151 131 26 103 34 130T142 115', 'none', c, 20) + '</g>'
     head += `<g class="flick">${path('M66 95l-32 19-9-3m9 3-4 9', 'none', '#f96d7b')}</g>`
   }
   return rear + `<g class="petHead">${head}</g>` + accessory

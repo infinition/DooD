@@ -89,8 +89,8 @@ function bodyArt(b, c, shape, id, wing, hat, eyes, mouth, hairLayer = '') {
  <g class="bodyShell">${human ? humanBody : ''}
  ${b.rig?.bodyPiece?.piece ? rigPart(b, 'bodyPiece') : `<path d="${shape}" fill="${c}"/><path d="${shape}" stroke="none" fill="url(#${id})"/>`}</g>
  ${b.rig?.bodyPiece?.piece ? '' : human && !hasCustomHair ? hair : '<g stroke="none" fill="#fff" opacity=".37"><ellipse cx="68" cy="69" rx="10" ry="5" transform="rotate(-30 68 69)"/><circle cx="83" cy="62" r="3"/></g>'}
- ${rigPart(b, 'hair', `<g class="hair" transform="${human ? 'translate(8 -10) scale(.9)' : ''}">${hairLayer}</g>`)}
- ${rigPart(b, 'hat', `<g class="hat" transform="${human ? 'translate(8 -7) scale(.92)' : ''}">${hat}</g>`)}
+ ${rigPart(b, 'hair', `<g transform="${human ? 'translate(8 -10) scale(.9)' : ''}"><g class="hair">${hairLayer}</g></g>`)}
+ ${rigPart(b, 'hat', `<g transform="${human ? 'translate(8 -7) scale(.92)' : ''}"><g class="hat">${hat}</g></g>`)}
  ${rigPart(b, 'antenna')}
  ${faceArt(b, eyes, mouth)}</g>`
 }

@@ -231,7 +231,11 @@ function updateVisitors() {
       node.style.top = y + '%'
       node.style.zIndex = floorDepth(item, y / 100)
       if (pet) node.style.animationDelay = -(i * 2.7 + slot * 1.6) + 's'
-      if (pet) node.style.setProperty('--shift', x < 0.5 ? '55%' : '-55%')
+      if (pet) {
+        node.style.setProperty('--shift', x < 0.5 ? '85%' : '-85%')
+        node.style.setProperty('--facing', x < 0.5 ? '-1' : '1')
+        node.dataset.gait = petPaces[item.kind]?.[0] || 'trot'
+      }
     }
     const g = groupForScene()
     const guests =

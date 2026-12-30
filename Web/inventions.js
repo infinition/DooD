@@ -217,20 +217,18 @@ function visitorArt(k, c, p, eye, accessory) {
     white = '#ffefda',
     dark = '#232239'
   const path = (d, col) => `<path d="${d}" fill="${col}"/>`
-  const feet = `<g class="paw fore">${round(44, 127, 29, 18, c)}</g><g class="paw hind">${round(86, 127, 29, 18, c)}</g>`
+  const feet = [61,63,65].includes(k) ? petLegs(k,c) : ''
   const head = round(32, 34, 96, 79, c, 38)
-  const wings = path(
-    'M45 67Q10 26 3 53L3 99Q11 86 23 107L52 89M115 67Q150 26 157 53V99Q149 86 137 107L108 89',
-    c,
-  )
-  let body = feet + round(50, 84, 60, 54, c, 24),
+  const wings = `<g class="wingL">${path('M45 67Q10 26 3 53L3 99Q11 86 23 107L52 89', c)}</g>
+    <g class="wingR">${path('M115 67Q150 26 157 53V99Q149 86 137 107L108 89', c)}</g>`
+  let body = '',
     face = head
   switch (k) {
     case 58:
       body = seq(
-        6,
+        8,
         (i) =>
-          `<path class="tendril" d="M${51 + i * 11} 93q${(i - 3) * 9} 14 ${(i - 3) * 12} 40" stroke="${c}" stroke-width="14" fill="none"/>`,
+          `<path class="tendril" d="M${52 + i * 8} 93q${(i - 3.5) * 8} 14 ${(i - 3.5) * 10} ${44 - i%2*6}" stroke="${c}" stroke-width="14" fill="none"/>`,
       )
       break
     case 59:
@@ -246,7 +244,7 @@ function visitorArt(k, c, p, eye, accessory) {
       face = point(80, 72, 50, c)
       break
     case 61:
-      body = path('M48 95Q25 157 109 137Q144 129 152 98L115 110L103 62Z', c) + feet
+      body = feet + path('M48 95Q25 148 109 131Q144 129 152 98L115 110L103 62Z', c)
       face =
         path('M51 40L68 16 76 34 96 10 101 33 130 27 119 56', gold) +
         head +
@@ -254,7 +252,7 @@ function visitorArt(k, c, p, eye, accessory) {
       break
     case 62:
       body =
-        round(12, 114, 139, 29, c, 17) +
+        `<g class="glideFoot">${round(12, 114, 139, 29, c, 17)}</g>` +
         round(91, 67, 61, 61, '#8480c8') +
         round(99, 80, 18, 19, gold) +
         round(127, 80, 18, 19, gold)
@@ -262,18 +260,18 @@ function visitorArt(k, c, p, eye, accessory) {
       break
     case 63:
       body = feet + path('M36 88H124L110 132H50Z', '#d17457')
-      face = path('M80 40Q28 43 23 6Q65 1 80 40Q110 3 140 10Q126 46 80 40', c) + head
+      face = `<g class="earTips">${path('M80 40Q28 43 23 6Q65 1 80 40Q110 3 140 10Q126 46 80 40', c)}</g>` + head
       break
     case 64:
-      body = point(80, 78, 72, '#afefff45') + path('M107 74l37-22v49Z', gold) + point(40, 40, 9, white)
+      body = point(80, 78, 72, '#afefff45') + `<g class="fin">${path('M107 74l37-22v49Z', gold)}</g>` + point(40, 40, 9, white)
       break
     case 65:
       body = feet
-      face = round(48, 24, 64, 63, gold, 17) + round(22, 49, 116, 73, c, 17) + round(132, 70, 13, 40, dark)
+      face = `<g class="toast">${round(48, 24, 64, 63, gold, 17)}</g>` + round(22, 49, 116, 73, c, 17) + round(132, 70, 13, 40, dark)
       break
   }
   const marks =
-    p === 1 ? point(55, 68, 22, '#25163644') : p === 2 ? path('M68 45l3 9m9-12v10m9-8-2 9', 'none') : ''
+    p === 1 ? coatSpot(k) : p === 2 ? path('M68 45l3 9m9-12v10m9-8-2 9', 'none') : ''
   const art =
     body +
     `<g class="petHead">${face}${marks}<g class="petEyes">${eye(58)}${eye(101)}</g>${path('M71 88q9 11 18 0', 'none')}</g>` +

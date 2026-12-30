@@ -38,7 +38,7 @@
 .actor.walking :is(.legs > g:nth-child(2) .foot, [data-rig='leftArm'] .arm) {
   animation-delay: calc(var(--pace) * -0.5);
 }
-.actor.walking :is(.hat, .hair, .tailFlip > g > .handmade, [data-rig='antenna'] .handmade) {
+.actor.walking :is(.hat, .tailFlip > g > .handmade, [data-rig='antenna'] .handmade) {
   transform-box: fill-box;
   transform-origin: center bottom;
   animation: trailStep calc(var(--pace) * 0.5) ease-in-out infinite;
@@ -442,14 +442,6 @@ body.lowPower.widgetMode :is(.scenery,.hall,.critter) * {
   transform-origin: center;
   transform-box: fill-box;
 }
-.critter.species-bumble .wings {
-  animation: flap 0.15s ease-in-out infinite alternate;
-}
-.critter.species-ribbonSnake.trotting .petHead {
-  animation: bodyStep 0.57s ease infinite;
-  --roll: 8deg;
-  --rise: 5px;
-}
 .chatOnly [data-action='traces'] {
   display: none !important;
 }
@@ -485,34 +477,6 @@ body.lowPower.widgetMode :is(.scenery,.hall,.critter) * {
 
 /* The right shoe sits inside a reflected rig. Reverse its local stride. */
 .actor.walking [data-rig="rightLeg"] .foot {--mirror:-1}
-.object.critter.trotting[data-gait] > svg {animation:petBound var(--beat) linear infinite}
-.object.critter.trotting[data-gait=stalk] > svg {animation-name:petStalk}
-.object.critter.trotting[data-gait=hover] > svg {animation:floatMove var(--beat) ease-in-out infinite alternate}
-.object.critter.trotting[data-gait=glide] > svg {animation:slugGlide var(--beat) ease-in-out infinite}
-.trotting:is([data-gait=stalk],[data-gait=bound]) .paw {transform-box:fill-box;transform-origin:center;animation:pawStep var(--beat) linear infinite}
-.trotting:is([data-gait=stalk],[data-gait=bound]) .paw.hind {animation-delay:calc(-.5 * var(--beat))}
-.trotting:is([data-gait=stalk],[data-gait=bound]) .petHead {animation:petNod var(--beat) ease-in-out infinite;transform-origin:80px 96px}
-.trotting .earTips {transform-origin:80px 56px;animation:earLag var(--beat) ease-in-out infinite}
-.trotting .wag {animation-duration:var(--beat)}
-@keyframes pawStep{
-  0%,100%{transform:translateX(calc(-1 * var(--step))) rotate(-6deg)}
-  50%{transform:translateX(var(--step)) rotate(7deg)}
-  74%{transform:translateY(-10px) rotate(12deg)}
-  92%{transform:translate(calc(-.92 * var(--step)),-4px)}
-}
-@keyframes petBound{
-  0%,100%{transform:scaleX(var(--dir,1)) scale(1.03,.96)}
-  29%{transform:scaleX(var(--dir,1)) translateY(-4%) rotate(2deg)}
-  56%{transform:scaleX(var(--dir,1)) translateY(-7%) rotate(-1deg)}
-  82%{transform:scaleX(var(--dir,1)) translateY(-2%) rotate(-3deg)}
-}
-@keyframes petStalk{
-  0%,50%,100%{transform:scaleX(var(--dir,1)) scaleY(.985)}
-  25%{transform:scaleX(var(--dir,1)) translateY(-2.2%) rotate(1deg)}
-  75%{transform:scaleX(var(--dir,1)) translateY(-2.2%) rotate(-1deg)}
-}
-@keyframes petNod{0%,100%{transform:rotate(-3deg)}52%{transform:translateY(3px) rotate(2deg)}}
-@keyframes earLag{20%{transform:rotate(5deg)}80%{transform:rotate(-3deg)}}
 @media(prefers-reduced-motion:reduce){
  :is(.hall,.scenery,.trotting,.walking) *{animation:none!important}
 }
@@ -608,3 +572,85 @@ body:is(.lowPower,.reduce) .scenery * {animation:none!important}
 .sky19,.sky22,.sky23,.sky24 {--color:#5df4ae}
 .sky25,.sky26 {--color:#ffb351}
 .sky27,.sky28 {--color:#ed62d3}
+/* Locomotion uses the same beat for the moving rig and its contact points. */
+:is(.trotting,.miniPet)[data-gait] > svg {animation:petStrideBody var(--beat) ease-in-out infinite}
+:is(.trotting,.miniPet)[data-gait=stalk] {--risePet:-1.6%;--rollPet:.7deg}
+:is(.trotting,.miniPet)[data-gait=lumber] {--risePet:-1%;--rollPet:2.6deg}
+:is(.trotting,.miniPet)[data-gait=waddle] {--risePet:-2.7%;--rollPet:4deg}
+:is(.trotting,.miniPet)[data-gait=scurry] {--risePet:-.8%;--rollPet:1.5deg}
+:is(.trotting,.miniPet)[data-gait=march] {--risePet:-2%;--rollPet:.4deg}
+:is(.trotting,.miniPet)[data-gait=bound] > svg {animation-name:squirrelSpring}
+:is(.trotting,.miniPet):is([data-gait=glide],[data-gait=slither]) > svg {animation:none}
+:is(.trotting,.miniPet):is([data-gait=flight],[data-gait=buzz],[data-gait=hover],[data-gait=pulse],[data-gait=swim],[data-gait=jet]) > svg {animation-name:petSoar}
+:is(.trotting,.miniPet)[data-gait=jet] {--pitch:7deg}
+:is(.trotting,.miniPet)[data-gait=flight] .paw {transform:translateY(-13px)}
+:is(.trotting,.miniPet):not([data-gait=flight]) :is(.paw,.spiderLeg) {
+  transform-box:fill-box;
+  transform-origin:50% 0;
+  animation:pawStep var(--beat) linear infinite;
+  animation-delay:var(--offset,0s);
+}
+:is(.trotting,.miniPet) :is(.paw.hind,.spiderLeg.hind) {--offset:calc(-.5 * var(--beat))}
+:is(.trotting,.miniPet) .paw.fore.far {--offset:calc(-.33 * var(--beat))}
+:is(.trotting,.miniPet) .paw.hind.far {--offset:calc(-.83 * var(--beat))}
+:is(.trotting,.miniPet) .paw.far {opacity:.78}
+:is(.trotting,.miniPet):not([data-gait=flight]) .pad {
+  transform-box:fill-box;transform-origin:center;
+  animation:padRoll var(--beat) var(--offset,0s) ease-in-out infinite;
+}
+:is(.trotting,.miniPet) .petHead {animation:petNod var(--beat) ease-in-out infinite;transform-origin:80px 96px}
+:is(.trotting,.miniPet) .earTips {transform-origin:80px 56px;animation:earLag var(--beat) ease-in-out infinite}
+:is(.trotting,.miniPet) .wag {animation-duration:var(--beat)}
+:is(.trotting,.miniPet) .glideFoot {transform-origin:80px 138px;animation:bellyFlow var(--beat) ease-in-out infinite}
+:is(.trotting,.miniPet)[data-gait=slither] .petHead {animation-name:snakeWeave}
+:is(.trotting,.miniPet) .wingL {transform-origin:48px 80px;animation:petFlap var(--beat) ease-in-out infinite}
+:is(.trotting,.miniPet) .wingR {transform-origin:112px 80px;--wingSign:-1;animation:petFlap var(--beat) ease-in-out infinite}
+:is(.trotting,.miniPet)[data-gait=buzz] .wings {transform-origin:75px 70px;animation:beeFan .12s ease-in-out infinite alternate}
+:is(.trotting,.miniPet) .fin {transform-origin:110px 74px;animation:finPaddle var(--beat) ease-in-out infinite}
+:is(.trotting,.miniPet) .toast {animation:toastBounce var(--beat) ease-in-out infinite}
+:is(.trotting,.miniPet) .tendril {
+  transform-box:fill-box;transform-origin:center top;
+  animation:petCurl var(--beat) ease-in-out infinite;
+}
+:is(.trotting,.miniPet) .tendril:nth-child(2n) {animation-delay:calc(-.5 * var(--beat))}
+:is(.trotting,.miniPet) .tendril:nth-child(4n+3) {animation-delay:calc(-.25 * var(--beat))}
+:is(.trotting,.miniPet) .tendril:nth-child(4n) {animation-delay:calc(-.75 * var(--beat))}
+@keyframes pawStep {
+  0%,100% {transform:translateX(calc(-.52 * var(--step))) rotate(7deg)}
+  26% {transform:translateY(2px)}
+  52% {transform:translateX(calc(.52 * var(--step))) rotate(-7deg)}
+  66% {transform:translate(calc(.36 * var(--step)),calc(-.65 * var(--lift))) rotate(-10deg)}
+  78% {transform:translateY(calc(-1 * var(--lift))) rotate(4deg)}
+  93% {transform:translate(calc(-.46 * var(--step)),calc(-.42 * var(--lift))) rotate(10deg)}
+}
+@keyframes padRoll {
+  0%,100% {transform:rotate(-7deg)}
+  52% {transform:rotate(7deg)}
+  68% {transform:rotate(22deg)}
+  90% {transform:rotate(-14deg)}
+}
+@keyframes petStrideBody {
+  0%,50%,100% {transform:scaleX(var(--dir,1))}
+  25% {transform:scaleX(var(--dir,1)) translateY(var(--risePet,-3%)) rotate(var(--rollPet,1.3deg))}
+  75% {transform:scaleX(var(--dir,1)) translateY(var(--risePet,-3%)) rotate(calc(-1 * var(--rollPet,1.3deg)))}
+}
+@keyframes squirrelSpring {
+  0%,100% {transform:scaleX(var(--dir,1))}
+  20% {transform:scaleX(var(--dir,1)) translateY(-4%) rotate(5deg)}
+  48% {transform:scaleX(var(--dir,1)) translateY(-12%) rotate(1deg)}
+  82% {transform:scaleX(var(--dir,1)) translateY(-1%) rotate(-5deg)}
+}
+@keyframes petSoar {
+  0%,100% {transform:scaleX(var(--dir,1)) translateY(-2%) rotate(var(--pitch,-3deg))}
+  52% {transform:scaleX(var(--dir,1)) translateY(-8%) rotate(2deg)}
+}
+@keyframes petNod {0%,100%{transform:rotate(-2deg)}52%{transform:translateY(3px) rotate(2deg)}}
+@keyframes earLag {20%{transform:rotate(5deg)}80%{transform:rotate(-4deg)}}
+@keyframes bellyFlow {0%,100%{transform:scaleX(.93) skewX(-5deg)}50%{transform:scaleX(1.05) skewX(8deg)}}
+@keyframes snakeWeave {0%,100%{transform:translate(-5px,3px) rotate(-5deg)}50%{transform:translate(6px,-5px) rotate(5deg)}}
+@keyframes petFlap {0%,100%{transform:rotate(calc(-15deg * var(--wingSign,1)))}48%{transform:rotate(calc(39deg * var(--wingSign,1))) scaleY(.78)}}
+@keyframes beeFan {to{transform:scaleY(.5) rotate(14deg)}}
+@keyframes finPaddle {50%{transform:rotate(18deg) scaleX(.68)}}
+@keyframes toastBounce {46%{transform:translateY(-10px)}}
+@keyframes petCurl {0%,100%{transform:rotate(-9deg)}50%{transform:rotate(12deg) scaleY(.75)}}
+@media(prefers-reduced-motion:reduce){.miniPet,.miniPet *{animation:none!important}}

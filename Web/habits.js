@@ -61,6 +61,27 @@ function releasePet(p) {
   p.napping = false
   p.el.classList.remove('dozing', 'trotting')
 }
+// Scene pixels per millisecond and distance travelled in one complete cycle.
+const petPaces = {
+  15: ['stalk', .205, 72], 16: ['trot', .28, 84], 17: ['glide', .10, 79],
+  19: ['scurry', .30, 65], 20: ['pulse', .14, 127], 21: ['jet', .26, 192],
+  58: ['pulse', .18, 123], 59: ['flight', .245, 93], 60: ['hover', .18, 179],
+  61: ['waddle', .19, 72], 62: ['glide', .095, 92], 63: ['waddle', .18, 62],
+  64: ['swim', .22, 126], 65: ['march', .225, 65], 72: ['march', .29, 72],
+  73: ['bound', .275, 113], 74: ['lumber', .145, 83], 75: ['flight', .21, 130],
+  76: ['buzz', .26, 160], 77: ['scurry', .27, 49], 78: ['slither', .17, 116],
+  79: ['pulse', .173, 109],
+}
+function petStride(kind, dx, dy, temperament) {
+  const [gait, speed, stride] = petPaces[kind] || ['trot', .21, 72]
+  const distance = Math.hypot(dx, dy)
+  const factor = { sprint: 1.28, doze: .79, shy: .9 }[temperament] || 1
+  const duration = clamp(distance / (speed * factor), 260, 8500)
+  const cycles = Math.max(1, Math.min(Math.round(distance / stride), Math.floor(duration / 165)))
+  // A planted foot travels backwards for half a beat. The 160 unit rig renders at 128px.
+  const step = clamp(Math.abs(dx) / (4 * .8 * cycles), 1, 23)
+  return { gait, duration, beat: duration / cycles, step, lift: clamp(distance / cycles * .14, 2, 13) }
+}
 function trot(p, x, y, done) {
   p.base = null
   clearTimeout(p.timer)
@@ -76,19 +97,13 @@ function trot(p, x, y, done) {
     dy = (y - p.y) * 560
   if (Math.abs(dx) > 4) p.el.classList.toggle('faceRight', dx > 0)
   p.el.classList.add('trotting')
-  const temperament=daily.trait(p.item)
-  const speed=({15:.205,16:.28,17:.10,19:.30,20:.14,21:.26,62:.125,72:.29,74:.16,78:.17}[p.kind]||.236)*
-    ({sprint:1.28,doze:.79,shy:.9}[temperament]||1)
-  const gait=[20,21,64,75,76].includes(p.kind)?'hover':[17,58,78].includes(p.kind)?'glide':[15,19,62,74,77].includes(p.kind)?'stalk':'bound'
-  const distance=Math.hypot(dx,dy)
-  const duration=state.reduce?75:clamp(distance/speed,330,4900)
-  const pace={hover:850,glide:660,stalk:510,bound:390}[gait]
-  const beats=Math.max(1,Math.round(duration/pace*(temperament==='sprint'?1.26:1)))
-  p.el.dataset.gait=gait
-  p.el.style.setProperty('--beat',duration/beats+'ms')
-  p.el.style.setProperty('--step',clamp(Math.abs(dx)/beats*.14,2,14)+'px')
+  const { gait, duration, beat, step, lift } = petStride(p.kind, dx, dy, daily.trait(p.item))
+  p.el.dataset.gait = gait
+  p.el.style.setProperty('--beat', beat + 'ms')
+  p.el.style.setProperty('--step', step + 'px')
+  p.el.style.setProperty('--lift', lift + 'px')
   p.goal={x,y}
-  p.motion=p.el.animate(groundFrames(p,dx,dy,y),{duration,easing:'cubic-bezier(.22,.14,.76,.9)'})
+  p.motion=p.el.animate(groundFrames(p,dx,dy,y),{duration:state.reduce ? 75 : duration, easing:'cubic-bezier(.13,.095,.87,.905)'})
   p.motion.onfinish = () => {
     p.x = x
     p.y = y

@@ -33,6 +33,34 @@ const coats = [
 const patterns = ['solid', 'patch', 'stripe']
 const collars = ['plain', 'scarf', 'bow', 'bell']
 const isAnimal = (k) => (k >= 15 && k <= 17) || (k >= 19 && k <= 21) || (k >= 58 && k <= 65) || (k>=72 && k<=79)
+function petEye(x, y, closed, ink = '#151328') {
+  if (closed) return `<path d="M${x - 10} ${y + 5}q10 -16 20 0" fill="none" stroke="${ink}"/>`
+  return point(x, y, 14, '#fff') +
+    `<g stroke="none">${point(x - 1, y + 1, 7, '#151328')}${point(x - 3, y - 2, 2.3, '#fff')}</g>`
+}
+function coatSpot(k) {
+  // Keep the marking above the eye line and clear of the bat's third eye.
+  const y = k === 21 || k === 72 ? 33 : 40
+  if (k === 65) return '<path class="coatPatch" d="M56 39q6-12 21-7t-6 10q-18 6-15-3" stroke="none" fill="#ae633c"/>'
+  return `<path class="coatPatch" d="M48 ${y + 6}q1-6 13-6t5 8q-8 7-16 3z" fill="#26194150" stroke="none"/>`
+}
+function petLegs(kind, coat, pad = coat) {
+  const quad = [15, 16, 19, 72, 74].includes(kind)
+  const mechanical = kind === 72 || kind === 65
+  const spread = kind === 19 ? 37 : kind === 74 ? 31 : 25
+  const leg = (side, far) => {
+    const x = 80 + side * (spread - (far ? 13 : 0))
+    const y = far ? 134 : 139
+    const width = kind === 74 ? 34 : kind === 19 ? 24 : 28
+    const shank = `M${x - side * 4} 114Q${x + side * 6} 125 ${x} ${y}`
+    const toes = kind === 19 ? `<path d="M${x-7} 142l-4 5m10-5-1 6m8-6 3 4" fill="none" stroke="${pad}"/>` : ''
+    return `<g class="paw ${side < 0 ? 'fore' : 'hind'}${far ? ' far' : ''}">
+      <path d="${shank}" stroke-width="${mechanical ? 16 : 21}" fill="none"/>
+      <path d="${shank}" stroke="${mechanical ? '#71718a' : coat}" stroke-width="${mechanical ? 8 : 13}" fill="none"/>
+      <g class="pad">${round(x-width/2-2,y-6,width,15,pad,mechanical ? 4 : 8)}${toes}</g></g>`
+  }
+  return (quad ? leg(-1,true) + leg(1,true) : '') + leg(-1,false) + leg(1,false)
+}
 function animalSVG(k, config = {}, active = false) {
   const cat = k === 15,
     dog = k === 16,
@@ -42,17 +70,14 @@ function animalSVG(k, config = {}, active = false) {
   const p = config.pattern ?? 1
   const solid = p === 0
   const darkCoat = c === '#16161d' || c === '#38364d'
-  const eye = (x) =>
-    active
-      ? `<path d="M${x - 10} 74q10 -16 20 0" fill="none" stroke="${darkCoat ? '#d8d8e8' : ink}"/>`
-      : point(x, 69, 14, '#fff') + point(x + 2, 70, 5, ink)
+  const eye = (x) => petEye(x, 69, active, darkCoat ? '#d8d8e8' : ink)
   const accessory = [
     '',
     '<path d="M48 99L115 95L84 127Z" fill="#ff655e"/><path d="M54 102l56 -5" stroke="#ffb870"/>',
     '<path d="M79 107L52 94V122L79 112L105 122V95Z" fill="#fe6caf"/>' + point(79, 106, 7, '#ffadd0'),
     '<path d="M54 100H109" stroke="#66ceff" stroke-width="9"/>' + point(80, 113, 11, '#ffd869'),
   ][config.collar ?? 3]
-  if(k>=72)return woodlandArt(k,c,p,accessory)
+  if(k>=72)return woodlandArt(k,c,p,accessory,active)
   if (k>=58) return visitorArt(k,c,p,eye,accessory)
   if (k >= 19 && k <= 21 && typeof companionArt === 'function') {
     return companionArt(k, c, p, eye, accessory)
@@ -76,12 +101,14 @@ function animalSVG(k, config = {}, active = false) {
     ? `${solid ? '' : '<ellipse cx="80" cy="87" rx="19" ry="12" fill="#fff1d2" stroke="none"/>'}<path d="M75 91q4 21 12 0" fill="#ff8daf"/>`
     : `<path d="M31 80L16 76M34 87L19 91M125 80L142 75M124 87L140 91" stroke="${outline}" stroke-width="3"/>`
   const nose = darkCoat ? '#5a5970' : '#1e1932'
-  return `${tail}<path d="M49 90Q24 133 55 142H103Q132 132 111 90Z" fill="${c}" stroke="${outline}"/>${solid ? '' : point(80, 120, 21, belly)}
- <g class="paw fore">${round(43,132,34,15,paw,9)}</g><g class="paw hind">${round(85,132,34,15,paw,9)}</g>
+  const feet = k === 17
+    ? `<path class="glideFoot" d="M34 126Q41 110 74 119Q127 139 143 122Q158 150 107 148H43Q24 148 34 126Z" fill="${c}"/>`
+    : petLegs(k,c,paw)
+  return `${tail}${feet}<path d="M49 90Q27 123 55 131H103Q132 123 111 90Z" fill="${c}" stroke="${outline}"/>${solid ? '' : point(80, 114, 16, belly)}
  <g class="petHead"><g class="earTips">${ears}</g><path fill="${c}" stroke="${outline}" d="M33 73C29 20 126 21 126 71Q129 105 81 104Q32 109 33 73Z"/>
- ${p === 1 ? point(57, 66, 21, darkCoat ? '#2c2c3c' : '#8e625d') : p === 2 ? `<path d="M67 42l4 10m9-14v12m14-9-5 10" stroke="${darkCoat ? '#3c3c4f' : '#573d4c'}" stroke-width="6"/>` : ''}
- <g class="petEyes">${eye(58)}${eye(101)}</g>
+ ${p === 1 ? coatSpot(k) : p === 2 ? `<path d="M67 42l4 10m9-14v12m14-9-5 10" stroke="${darkCoat ? '#3c3c4f' : '#573d4c'}" stroke-width="6"/>` : ''}
  ${muzzle}
+ <g class="petEyes">${eye(58)}${eye(101)}</g>
  <path d="M74 81H85L80 85Z" fill="${nose}" stroke="${outline}" stroke-width="1.5"/><path d="M68 90q6 6 12-3q4 8 12 2" fill="none" stroke="${outline}" stroke-width="3"/>
  </g>${accessory}`
 }

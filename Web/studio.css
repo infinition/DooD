@@ -226,7 +226,7 @@
 }
 .object.critter > svg {
   transform: scaleX(var(--dir, 1));
-  transition: transform 0.16s ease-out;
+  transition: none;
 }
 .object.critter.dozing > svg,
 .tile .dozing svg {
@@ -258,19 +258,6 @@
   transform-box: fill-box;
   transform-origin: center;
   transform: scaleY(0.13);
-}
-.trotting > svg {
-  animation: petHop 0.32s ease-in-out infinite;
-}
-.object.critter.species-lizard.trotting > svg {
-  animation: petHop 0.24s ease-in-out infinite;
-}
-.object.critter.species-slug.trotting > svg {
-  animation: slugGlide 0.65s ease-in-out infinite;
-}
-.object.critter.species-medusa.trotting > svg,
-.object.critter.species-minibot.trotting > svg {
-  animation: floatMove 0.75s ease-in-out infinite alternate;
 }
 .critter .flick,
 .animalPreview .flick {
@@ -333,32 +320,6 @@
   }
   to {
     transform: scaleX(var(--dir, 1)) translateY(-2%) rotate(4deg);
-  }
-}
-@keyframes petHop {
-  0%,
-  100% {
-    transform: scaleX(var(--dir, 1)) scale(1.055, 0.94);
-  }
-  50% {
-    transform: scaleX(var(--dir, 1)) translateY(-8%) rotate(4deg) scale(0.96, 1.05);
-  }
-}
-@keyframes slugGlide {
-  0%,
-  100% {
-    transform: scaleX(var(--dir, 1)) scale(1.07, 0.94);
-  }
-  50% {
-    transform: scaleX(var(--dir, 1)) scale(0.95, 1.04);
-  }
-}
-@keyframes floatMove {
-  from {
-    transform: scaleX(var(--dir, 1)) translateY(-6%) rotate(-4deg);
-  }
-  to {
-    transform: scaleX(var(--dir, 1)) translateY(2%) rotate(3deg);
   }
 }
 @keyframes tongueFlick {
@@ -556,10 +517,13 @@
 }
 .miniPet {
   width: 15%;
-  animation: amble 7s ease-in-out infinite alternate;
+  --beat: 860ms;
+  --step: 13px;
+  --lift: 10px;
+  animation: amble 5.16s linear infinite;
 }
 .miniPet svg {
-  animation: hop 0.65s ease-in-out infinite;
+  transform-origin: 50% 95%;
 }
 .miniItem.miniCrt .tube {
   padding: 2px 4px;
@@ -579,14 +543,10 @@
   padding: 4px 6px;
 }
 @keyframes amble {
-  0%,
-  20% {
-    transform: translate(-50%, -100%);
-  }
-  65%,
-  100% {
-    transform: translate(calc(-50% + var(--shift)), -90%);
-  }
+  0%, 100% {transform:translate(-50%, -100%) scaleX(var(--facing))}
+  49.99% {transform:translate(calc(-50% + var(--shift)), -100%) scaleX(var(--facing))}
+  50% {transform:translate(calc(-50% + var(--shift)), -100%) scaleX(calc(-1 * var(--facing)))}
+  99.99% {transform:translate(-50%, -100%) scaleX(calc(-1 * var(--facing)))}
 }
 .peeker > .toon {
   animation: peekBreath 3.2s ease-in-out var(--delay) infinite alternate;

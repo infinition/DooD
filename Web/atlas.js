@@ -181,7 +181,7 @@ const atlas = (() => {
         isAnimal(i) ? 2 : 3,
         t(key),
         [t('use' + i), tips[i] && t(tips[i])].filter(Boolean).join('\n'),
-        () => prop(i),
+        () => prop(i, false, isAnimal(i) ? { collar: 0 } : undefined),
         'specimen',
       ),
     )

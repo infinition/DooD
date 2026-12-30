@@ -5,10 +5,10 @@ const BOOKSHELF=32,AQUARIUM=33,COFFEE=34,SYNTH=35,BEANBAG=36,JUKEBOX=37,GLOBE=38
 const petColors={15:0,16:4,17:6,19:9,20:5,21:6,58:5,59:2,60:1,61:9,62:0,63:9,64:6,65:0,72:6,73:0,74:4,75:2,76:0,77:5,78:9,79:5}
 
 function companionArt(k,c,p,eye,accessory){
-  const marks=p===0?'':p===1?point(57,68,22,'#17143635'):`<path d="M66 41l4 9m9-14v13m14-10-4 9" opacity=".45" fill="none"/>`
-  const face=`${marks}${eye(58)}${eye(101)}<path d="M72 91q8 6 16-2" stroke-width="3" fill="none"/>`
+  const marks=p===0?'':p===1?coatSpot(k):`<path d="M66 41l4 9m9-14v13m14-10-4 9" opacity=".45" fill="none"/>`
+  const face=`${marks}<g class="petEyes">${eye(58)}${eye(101)}</g><path d="M72 91q8 6 16-2" stroke-width="3" fill="none"/>`
   if(k===19)return `<g class="wag"><path d="M88 128Q149 150 148 76Q134 110 102 104Z" fill="${c}"/></g>
-    <path d="M60 86l-12 37-21 18h38l10-17h11l9 17h36l-19-20-10-35" fill="${c}"/>
+    ${petLegs(k,c)}<path d="M54 86Q20 136 78 129Q137 136 106 86" fill="${c}"/>
     <g class="petHead"><path d="M41 54L26 27l28 9 5-23 23 19 23-19 2 28 24-5-15 24" fill="${p?'#ffd56b':c}"/>
     <path d="M28 66Q30 29 81 33Q131 35 132 66L122 85Q104 112 56 103Q21 99 28 66Z" fill="${c}"/>
     ${face}<path class="flick" d="M78 94q-10 19-33 10l-6-4m6 4-9 5" stroke-width="4" fill="none" stroke="#fd7b9b"/></g>${accessory}`
@@ -20,7 +20,7 @@ function companionArt(k,c,p,eye,accessory){
     ${round(53,92,55,41,c,15)}${round(62,127,37,8,'#575370')}
     <path class="jet" d="M70 136l11 15 11-15" fill="#6ffffa" stroke="none"/>
     <g class="petHead">${round(10,52,140,31,c,10)}${round(20,30,120,75,c,23)}
-    ${round(31,44,98,50,'#182742',19)}${marks}${eye(57)}${eye(103)}</g>${accessory}</g>`
+    ${round(31,44,98,50,'#182742',19)}${marks}<g class="petEyes">${eye(57)}${eye(103)}</g></g>${accessory}</g>`
 }
 
 function furnitureArt(n,on){

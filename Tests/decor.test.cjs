@@ -414,3 +414,25 @@ test('each panorama has one sky outside the scrolling layers, with jointed ceili
     }
   }
 })
+
+test('companion faces and locomotion cover the full catalogue', () => {
+  const ctx = loadDecorContext()
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../Web/habits.js'), 'utf8'), ctx)
+  const species = ctx._objects.map((_, i) => i).filter(ctx.isAnimal)
+  assert.equal(species.length, 22)
+  for (const k of species) {
+    const art = ctx.animalSVG(k, { pattern: 1, collar: 0 })
+    assert.doesNotMatch(art, /<circle cx="5[57]" cy="(66|68|74)" r="2[12]"/)
+    if (k !== 72) assert.equal((art.match(/class="petEyes"/g) || []).length, 1)
+    if ([15, 16, 19, 72, 74].includes(k)) assert.equal((art.match(/class="paw /g) || []).length, 4)
+    if (k === 77) assert.equal((art.match(/class="spiderLeg /g) || []).length, 8)
+    if (k === 58) assert.equal((art.match(/class="tendril"/g) || []).length, 8)
+    for (const dx of [0, 5, 120, 2700]) {
+      const stride = ctx.petStride(k, dx, 0, 'sprint')
+      assert.ok(stride.beat >= 165 && stride.duration <= 8500 && stride.step <= 23)
+      const cycles = stride.duration / stride.beat
+      assert.ok(Math.abs(cycles - Math.round(cycles)) < 1e-6)
+      assert.deepEqual(ctx.petStride(k, -dx, 0, 'sprint'), stride)
+    }
+  }
+})
