@@ -2418,7 +2418,10 @@ window.onLLMEvent = (raw) => {
   } else if (ev.type === 'stopped') {
     entry.resolve({ text: '', toolCalls: [], stopped: true })
   } else if (ev.type === 'error') {
-    entry.reject(new Error(ev.error || t('runtimeError')))
+    const interrupted = ev.code === 'transportInterrupted'
+    const error = new Error(interrupted ? t('transportInterrupted') : ev.error || t('runtimeError'))
+    error.interrupted = interrupted
+    entry.reject(error)
   }
 }
 
@@ -2773,9 +2776,37 @@ function advanceApprovals(){
   }
 }
 
+// Only a system sleep pauses recovery. A hidden window can still run missions.
+let modelAsleep = false
+const reconnecting = new Set()
+window.modelSleep = (asleep) => {
+  modelAsleep = asleep
+  for (const schedule of reconnecting) schedule()
+}
+function waitForReconnect(run) {
+  return new Promise((resolve) => {
+    let timer
+    function finish() {
+      clearTimeout(timer)
+      reconnecting.delete(schedule)
+      run.reconnectWaits.delete(finish)
+      resolve()
+    }
+    function schedule() {
+      clearTimeout(timer)
+      if (!modelAsleep) timer = setTimeout(finish, 1500)
+    }
+    run.reconnectWaits ||= new Set()
+    run.reconnectWaits.add(finish)
+    reconnecting.add(schedule)
+    schedule()
+  })
+}
+
 function cancelRun(run) {
   if(!run || run.cancelled)return
   run.cancelled=true
+  for (const finish of run.reconnectWaits || []) finish()
   for(const id of run.requestIds) post('llmCancel',id)
   for(let i=approvalQueue.length-1;i>=0;i--){
     if(approvalQueue[i].owner===run)approvalQueue.splice(i,1)[0].resolve(false)
@@ -3244,9 +3275,18 @@ async function performTurn({
   let lastModelMessages = messages
   setDoodLiveState(bot.id, liveMode, liveLabel || t('doodThinking').replace('{name}', bot.name))
   let windowSize = continuity.windowTokens(bot, resolved)
-  const requestModel = async (msgs, onChunk, toolsList) => {
+  function resetPartial(id, remove = false, prefix = '') {
+    const i = threadObj.lines.findLastIndex(l => l.stream === id && l.from === bot.id)
+    if (i < 0) return
+    if (remove) threadObj.lines.splice(i, 1)
+    else threadObj.lines[i].text = prefix
+  }
+  let recoveries = 0
+  const requestModel = async (msgs, onChunk, toolsList, resetStream) => {
     const suffix = msgs.slice(frame.messages?.length || 0)
     let hadChunk = false
+    let replacing = false
+    let retried = false
     for (let retry = 0; ; ) {
       const room = Math.min(windowSize, continuity.windowTokens(bot, resolved))
       const names = [...loadedTools].reverse()
@@ -3267,15 +3307,38 @@ async function performTurn({
             throw new Error(t('docChanged'))
           }
         }
-        return await callNativeLLM({
+        const response = await callNativeLLM({
           turn, providerId: resolved.id, kind: resolved.kind, authMode: resolved.authMode,
           baseURL: resolved.baseURL, model: resolved.model, tools,
           messages: pictures.length ? msgs.map((m,i)=> i===msgs.findLastIndex(msg=>msg.role==='user') ? {...m,doodImages:pictures} : m) : msgs,
           temperature: soul.temperature, reasoning: soul.reasoning,
           maxTokens: Math.min(stepMaxTokens(resolved), Math.floor(room / 4)),
-        }, chunk => { hadChunk = true; onChunk(chunk) }, run)
+        }, chunk => {
+          if (!chunk || run.cancelled) return
+          if (replacing) resetStream()
+          replacing = false
+          hadChunk = true
+          onChunk(chunk)
+        }, run)
+        if (replacing && !response.stopped && !run.cancelled) {
+          resetStream(!response.text)
+          if (response.text) onChunk(response.text)
+        }
+        return response
       } catch (err) {
-        if (run.cancelled || hadChunk) throw err
+        if (run.cancelled) return { stopped: true }
+        if (err.interrupted && !retried && recoveries < 2) {
+          // Keep the engine frame and turn id, including completed tool results.
+          retried = true
+          recoveries++
+          replacing = hadChunk
+          updateLiveStatus(t('reconnectModel'), threadKey, run)
+          await waitForReconnect(run)
+          if (run.cancelled) return { stopped: true }
+          updateLiveStatus(t('doodThinking').replace('{name}', bot.name), threadKey, run)
+          continue
+        }
+        if (hadChunk) throw err
         if (/context[_ ](?:length|window|limit)|too many (?:input )?tokens|prompt (?:is )?too long|input (?:is )?too long|exceeds?.{0,30}context/i.test(String(err?.message || err))) {
           if (++retry > 2) throw err
           windowSize = Math.max(2048, Math.floor(room * 0.6))
@@ -3310,6 +3373,10 @@ async function performTurn({
       updateLiveStatus(t('doodThinking').replace('{name}', bot.name), threadKey, run)
       let streamId = newID()
       let streamed = ''
+      const reset = (remove) => {
+        streamed = ''
+        resetPartial(streamId, remove)
+      }
       if (frame.compacted) pushActivityLine(threadObj, threadKey, t('contextShortened'))
       let result = await requestModel(
         frame.messages,
@@ -3319,6 +3386,7 @@ async function performTurn({
           streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
         },
         schemasForTools(loadedTools),
+        reset,
       )
 
       if (result.stopped || run.cancelled) return streamed
@@ -3346,6 +3414,7 @@ async function performTurn({
             streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
           },
           schemasForTools(loadedTools),
+          reset,
         )
         if (result.stopped || run.cancelled) return streamed
         text = (result.text || streamed || '').trim()
@@ -3372,6 +3441,7 @@ async function performTurn({
             streamIntoThread(threadObj, threadKey, bot, streamId, chunk)
           },
           [],
+          () => { extra = ''; resetPartial(streamId, false, text) },
         )
         if (!cont.stopped && !run.cancelled) {
           const added = (cont.text || extra || '').trim()
@@ -3528,7 +3598,9 @@ async function performTurn({
           streamIntoThread(threadObj, threadKey, bot, wrapStreamId, chunk)
         },
         [],
+        (remove) => { wrapStreamed = ''; resetPartial(wrapStreamId, remove) },
       )
+      if (wrapRes.stopped || run.cancelled) return wrapStreamed
       const wrapText = (wrapRes.text || wrapStreamed || '').trim()
       let wrapLine = threadObj.lines.findLast((l) => l.stream === wrapStreamId && l.from === bot.id)
       if (wrapText && !wrapLine) {

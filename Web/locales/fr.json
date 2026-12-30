@@ -1665,5 +1665,7 @@
   "curatorForceAll": "Forcer le curateur",
   "curatorProgress": "Curateur {i}/{total} ({name})…",
   "curatorAllDone": "{n} Dood(s) consolidé(s) : +{added}, {updated} maj, {archived} archivé.",
-  "curatorAllNothing": "Curateur vérifié ({n} Dood(s)) : rien de nouveau à retenir."
+  "curatorAllNothing": "Curateur vérifié ({n} Dood(s)) : rien de nouveau à retenir.",
+  "transportInterrupted": "Connexion au modèle interrompue. Les étapes déjà effectuées sont conservées dans le fil.",
+  "reconnectModel": "Connexion interrompue. Reprise de la réponse en attente…"
 }

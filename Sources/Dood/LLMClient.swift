@@ -90,6 +90,18 @@ final class LLMClient: @unchecked Sendable {
     lock.withLock { _ = tasks.removeValue(forKey: requestId) }
   }
 
+  static func failure(_ requestId: String, _ error: Error) -> [String: Any] {
+    var event: [String: Any] = ["id": requestId, "type": "error", "error": error.localizedDescription]
+    if let urlError = error as? URLError {
+      switch urlError.code {
+      case .timedOut, .networkConnectionLost, .notConnectedToInternet:
+        event["code"] = "transportInterrupted"
+      default: break
+      }
+    }
+    return event
+  }
+
   static func supportsVision(providerId: String, baseURL: String, model: String) -> Bool {
     let pid = providerId.lowercased()
     let url = baseURL.lowercased()
@@ -246,7 +258,7 @@ final class LLMClient: @unchecked Sendable {
       credential = try await resolveCredential(
         providerId: providerId, authMode: authMode, baseURL: baseURL, explicitKey: explicitKey)
     } catch {
-      onEvent(["id": requestId, "type": "error", "error": error.localizedDescription])
+      onEvent(Self.failure(requestId, error))
       return
     }
 
@@ -450,7 +462,7 @@ final class LLMClient: @unchecked Sendable {
     } catch let urlError as URLError where urlError.code == .cancelled {
       onEvent(["id": requestId, "type": "stopped"])
     } catch {
-      onEvent(["id": requestId, "type": "error", "error": error.localizedDescription])
+      onEvent(Self.failure(requestId, error))
     }
   }
 
@@ -713,7 +725,7 @@ final class LLMClient: @unchecked Sendable {
     } catch let urlError as URLError where urlError.code == .cancelled {
       onEvent(["id": requestId, "type": "stopped"])
     } catch {
-      onEvent(["id": requestId, "type": "error", "error": error.localizedDescription])
+      onEvent(Self.failure(requestId, error))
     }
   }
 
@@ -937,7 +949,7 @@ final class LLMClient: @unchecked Sendable {
     } catch let urlError as URLError where urlError.code == .cancelled {
       onEvent(["id": requestId, "type": "stopped"])
     } catch {
-      onEvent(["id": requestId, "type": "error", "error": error.localizedDescription])
+      onEvent(Self.failure(requestId, error))
     }
   }
 

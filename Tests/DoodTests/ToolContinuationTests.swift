@@ -22,6 +22,10 @@ private final class StreamFixture: URLProtocol {
     let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     let messages = body?["messages"] as? [[String: Any]] ?? []
     let fields = messages.compactMap { $0["reasoning_content"] as? String }
+    if body?["model"] as? String == "timeout-fixture" {
+      client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+      return
+    }
     let response = HTTPURLResponse(
       url: request.url!, statusCode: 200, httpVersion: nil,
       headerFields: ["Content-Type": "text/event-stream"])!
@@ -50,6 +54,32 @@ private final class StreamFixture: URLProtocol {
 }
 
 final class ToolContinuationTests: XCTestCase {
+  func testTransportFailureIsIndependentOfLocalizedMessage() async {
+    for code: URLError.Code in [.timedOut, .networkConnectionLost, .notConnectedToInternet] {
+      XCTAssertEqual(LLMClient.failure("id", URLError(code))["code"] as? String, "transportInterrupted")
+    }
+    for code: URLError.Code in [.cancelled, .badURL, .userAuthenticationRequired, .secureConnectionFailed] {
+      XCTAssertNil(LLMClient.failure("id", URLError(code))["code"])
+    }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [StreamFixture.self]
+    let session = URLSession(configuration: configuration)
+    defer { session.invalidateAndCancel() }
+    let client = LLMClient(session: session)
+    let code: String? = await withCheckedContinuation { result in
+      client.stream(requestId: "timeout", payload: [
+        "providerId": "fixture", "model": "timeout-fixture", "baseURL": "https://example.invalid",
+        "messages": [["role": "user", "content": "fixture"]],
+      ], apiKey: "test") { event in
+        if event["type"] as? String != "token" {
+          XCTAssertEqual(event["type"] as? String, "error")
+          result.resume(returning: event["code"] as? String)
+        }
+      }
+    }
+    XCTAssertEqual(code, "transportInterrupted")
+  }
+
   func testRoundTripAndIsolation() async throws {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [StreamFixture.self]

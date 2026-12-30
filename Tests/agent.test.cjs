@@ -2096,3 +2096,112 @@ test('remote git push in shell redirects to native github push_branch while read
   assert.ok(toolReply)
   assert.match(toolReply.content, /push_branch|github/)
 })
+
+function recoveryMission(respond, configure) {
+  const { ctx, state, posted } = sandbox()
+  configure?.(ctx)
+  const requests = []
+  const task = { id: 'morning', members: ['ooze'], text: 'Morning digest', running: true }
+  state.tasks.push(task)
+  state.job = { task: task.id, live: true }
+  const post = ctx.post
+  ctx.post = (action, value) => {
+    if (action !== 'llmRequest') return post(action, value)
+    const req = JSON.parse(value)
+    requests.push(req)
+    const send = (type, fields) => ctx.window.onLLMEvent(JSON.stringify({ id: req.id, type, ...fields }))
+    queueMicrotask(() => respond(requests.length, send, ctx))
+  }
+  return { ctx, requests, task, posted, lines: state.threads.ooze.lines, done: ctx.runLiveMission(task) }
+}
+
+test('mission recovery waits for wake and replaces partial text without replaying a tool', {timeout: 8000}, async () => {
+  let sleeping
+  const paused = new Promise(resolve => { sleeping = resolve })
+  const run = recoveryMission((step, send, ctx) => {
+    if (step === 1) {
+      send('done', { toolCalls: [{ id: 'lookup', name: 'session_search', arguments: '{"query":"test"}' }] })
+    } else if (step === 2) {
+      send('token', { text: 'Partial reply' })
+      ctx.window.modelSleep(true)
+      send('error', { code: 'transportInterrupted', error: 'timed out' })
+      sleeping()
+    } else {
+      send('token', { text: 'Complete' })
+      send('token', { text: ' reply' })
+      send('done', { text: 'Complete reply' })
+    }
+  })
+  await paused
+  await new Promise(resolve => setTimeout(resolve, 1650))
+  assert.equal(run.requests.length, 2)
+  assert.equal(run.task.running, true)
+  run.ctx.window.modelSleep(false)
+  run.ctx.window.modelSleep(false)
+  await run.done
+  assert.equal(run.requests.length, 3)
+  const [, interrupted, resumed] = run.requests
+  assert.equal(interrupted.turn, resumed.turn)
+  assert.equal(interrupted.model, resumed.model)
+  assert.equal(interrupted.providerId, resumed.providerId)
+  assert.deepEqual(interrupted.messages, resumed.messages)
+  assert.equal(resumed.messages.filter(m => m.role === 'tool').length, 1)
+  assert.equal(run.posted.filter(m => m.action === 'llmEndTurn').length, 1)
+  assert.deepEqual(run.lines.filter(l => l.stream).map(l => l.text), ['Complete reply'])
+  assert.equal(run.task.failed, false)
+})
+
+test('mission recovery honors stop while asleep', {timeout: 3000}, async () => {
+  const run = recoveryMission((step, send, ctx) => {
+    ctx.window.modelSleep(true)
+    send('error', { code: 'transportInterrupted' })
+    setImmediate(() => ctx.stopJob())
+  })
+  await run.done
+  assert.equal(run.task.cancelled, true)
+  assert.equal(run.task.failed, false)
+  assert.equal(run.requests.length, 1)
+  assert.equal(runInNewContext('reconnecting.size', run.ctx), 0)
+})
+
+test('mission recovery is bounded and keeps partial output on a repeated timeout', async () => {
+  const run = recoveryMission((step, send) => {
+    if (step === 1) send('token', { text: 'Existing fragment' })
+    send('error', { code: 'transportInterrupted' })
+  })
+  await run.done
+  assert.equal(run.requests.length, 2)
+  assert.equal(run.task.failed, true)
+  assert.equal(run.lines.filter(l => l.text === 'Existing fragment').length, 1)
+  assert.equal(run.lines.at(-1).noRecall, true)
+})
+
+test('mission recovery does not guess error codes from text', async () => {
+  const run = recoveryMission((step, send) => {
+    send('token', { text: 'Incomplete' })
+    send('error', { error: 'La requête a expiré.' })
+  })
+  await run.done
+  assert.equal(run.requests.length, 1)
+  assert.equal(run.task.failed, true)
+})
+
+test('mission recovery can retry a partial response from the already active fallback', async () => {
+  const run = recoveryMission((step, send) => {
+    if (step === 1) send('error', { error: 'provider busy' })
+    else if (step === 2) {
+      send('token', { text: 'Draft' })
+      send('error', { code: 'transportInterrupted' })
+    } else send('done', { text: 'Final answer' })
+  }, ctx => {
+    const ai = ctx.ensureAIConfig()
+    ai.fallbackProvider = 'codex'
+    ai.fallbackModel = 'test-fallback'
+    ctx.window.onAuthStatus({ apiKeys: { deepseek: true }, oauth: { codex: { connected: true } } })
+  })
+  await run.done
+  assert.deepEqual(run.requests.map(r => r.providerId), ['deepseek', 'codex', 'codex'])
+  assert.equal(run.requests[2].model, 'test-fallback')
+  assert.equal(run.task.failed, false)
+  assert.deepEqual(run.lines.filter(l => l.stream).map(l => l.text), ['Final answer'])
+})

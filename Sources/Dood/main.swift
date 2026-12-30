@@ -185,6 +185,17 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         self?.visibility()
       }
       let ws = NSWorkspace.shared.notificationCenter
+      for notification in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
+                           NSWorkspace.screensDidWakeNotification] {
+        ws.addObserver(forName: notification, object: nil, queue: .main) { [weak self] note in
+          guard let self else { return }
+          let asleep = note.name == NSWorkspace.willSleepNotification
+          for view in [self.main, self.edge.view].compactMap({ $0 }) {
+            view.callAsyncJavaScript("window.modelSleep?.(asleep)", arguments: ["asleep": asleep],
+              in: nil, in: .page)
+          }
+        }
+      }
       ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) {
         [weak self] _ in
         if self?.screensAsleep == false { self?.companion.spaceChanged() }

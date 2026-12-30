@@ -1665,5 +1665,7 @@
   "curatorForceAll": "Force curator now",
   "curatorProgress": "Curating {i}/{total} ({name})…",
   "curatorAllDone": "Curated {n} Dood(s): +{added}, {updated} updated, {archived} archived.",
-  "curatorAllNothing": "Curator checked {n} Dood(s): nothing new to save."
+  "curatorAllNothing": "Curator checked {n} Dood(s): nothing new to save.",
+  "transportInterrupted": "The connection to the model was interrupted. Completed steps remain in the conversation.",
+  "reconnectModel": "Connection interrupted. Waiting to resume the reply…"
 }
