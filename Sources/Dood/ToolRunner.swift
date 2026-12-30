@@ -353,6 +353,13 @@ enum ToolRunner {
         body: args["body"] as? String ?? "",
         folder: args["folder"] as? String ?? "")
 
+    case "imessage_recent":
+      let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Messages/chat.db")
+      return AppleMessages.recent(at: url, contact: args["contact"] as? String ?? "", limit: args["limit"] as? Int ?? 6)
+    case "imessage_notify":
+      return await AppleMessages.send(to: args["contact"] as? String ?? "", body: args["body"] as? String ?? "",
+                                     name: args["author"] as? String ?? "")
+
     case "mail_search":
       return await MacAppTools.mailSearch(
         query: args["query"] as? String ?? "",

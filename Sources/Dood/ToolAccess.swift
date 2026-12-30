@@ -23,6 +23,16 @@ struct ToolAccess {
       guard packs.contains("web") else { return nil }
       if let botName = bot["name"] as? String { checked["_bot_name"] = botName }
       if let botColor = bot["color"] as? Int { checked["_bot_color"] = botColor }
+    case "imessage_recent", "imessage_notify":
+      let read = name == "imessage_recent"
+      guard packs.contains("mac"), bot[read ? "imRead" : "imNotify"] as? Bool == true,
+        let contact = AppleMessages.address(bot["imContact"] as? String) else { return nil }
+      checked = ["contact": contact]
+      if read { checked["limit"] = args["limit"] as? Int ?? 6 }
+      else {
+        checked["author"] = bot["name"] as? String ?? id
+        checked["body"] = args["body"] as? String ?? ""
+      }
     case "open_mac", "clipboard_read", "clipboard_write", "list_windows", "mac_notify",
       "calendar_list", "calendar_add",
       "list_installed_apps",

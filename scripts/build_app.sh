@@ -39,8 +39,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>com.infinition.Dood</string>
 <key>CFBundleExecutable</key><string>Dood</string>
 <key>CFBundleIconFile</key><string>Dood.icns</string>
-<key>CFBundleVersion</key><string>14</string>
-<key>CFBundleShortVersionString</key><string>0.3.5</string>
+<key>CFBundleVersion</key><string>15</string>
+<key>CFBundleShortVersionString</key><string>0.3.6</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>fr</string>
 <key>CFBundleLocalizations</key><array><string>fr</string><string>en</string></array>
@@ -55,7 +55,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>NSCalendarsFullAccessUsageDescription</key><string>Dood accesses Calendar only when you enable the Mac &amp; Apps pack and ask a Dood to read or create events.</string>
 <key>NSRemindersUsageDescription</key><string>Dood accesses Reminders only when you enable the Mac &amp; Apps pack and ask a Dood to list, add, or complete reminders.</string>
 <key>NSRemindersFullAccessUsageDescription</key><string>Dood accesses Reminders only when you enable the Mac &amp; Apps pack and ask a Dood to list, add, or complete reminders.</string>
-<key>NSAppleEventsUsageDescription</key><string>Dood automates macOS apps (Mail, Notes, Calendar, Shortcuts) only when you enable the Mac &amp; Apps pack and approve the action.</string>
+<key>NSAppleEventsUsageDescription</key><string>Dood automates macOS apps (Messages, Mail, Notes, Calendar, Shortcuts) only when you enable the Mac &amp; Apps pack and approve the action.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict></plist>
 PLIST

@@ -39,6 +39,7 @@ fn is_mutating_tool(name: &str) -> bool {
             | "notes_create"
             | "mail_draft"
             | "mail_send"
+            | "imessage_notify"
             | "mail_organize"
             | "shortcuts_run"
             | "shortcuts_create"
