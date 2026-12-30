@@ -8,7 +8,7 @@ enum DocumentReader {
     "txt", "md", "mdx", "csv", "tsv", "log", "json", "xml", "html", "htm", "rst", "tex", "swift",
     "py", "js", "ts", "rs", "vtt", "srt",
   ]
-  static let office: Set<String> = ["docx", "xlsx", "pptx", "odt", "rtf"]
+  static let office: Set<String> = ["docx", "xlsx", "pptx", "odt", "rtf", "ods", "odp", "epub", "zip"]
   static let images: Set<String> = ["jpeg", "jpg", "png", "webp", "heic", "tiff", "bmp"]
   static let formats = plain.union(office).union(images).union(media).union(["pdf"])
   static let ignored: Set<String> = [
@@ -31,7 +31,7 @@ enum DocumentReader {
       for type in ["srt", "vtt"] where DocumentIndex.stamp(side.appendingPathExtension(type)) != nil
       { return [] }
       guard let model else { return [] }
-      return transcribe(url, model: model)
+      return (try? await transcribe(url, model: model, start: 0, split:false)) ?? []
     }
     if ext == "pdf" {
       guard let pdf = PDFDocument(url: url), !pdf.isLocked else { return [] }
@@ -58,7 +58,8 @@ enum DocumentReader {
       return out
     }
     guard size <= 32 * 1024 * 1024 else { return [] }
-    if images.contains(ext) || office.contains(ext) {
+    if office.contains(ext) && ext != "rtf" { return (try? OfficeReader.extract(url)) ?? [] }
+    if images.contains(ext) || ext=="rtf" {
       let result = await ExtendedTools.readExtract(path: url.path, maxChars: 24000)
       return Passage.split(result["content"] as? String ?? "", at: "")
     }
@@ -95,7 +96,26 @@ enum DocumentReader {
     flush()
     return result
   }
-  private static func transcribe(_ file: URL, model: URL) -> [Passage] {
+  static func seconds(_ locator:String) -> Double? {
+    let fields = locator.replacingOccurrences(of:",",with:".").split(separator:":")
+    guard (2...3).contains(fields.count) else { return nil }
+    var value = 0.0
+    for field in fields {
+      guard let number=Double(field), number>=0, number<100000 else { return nil }
+      value=value*60+number
+    }
+    return value
+  }
+  static func duration(_ file:URL) async throws -> Int {
+    guard let probe=["/opt/homebrew/bin/ffprobe","/usr/local/bin/ffprobe"].first(where:FileManager.default.isExecutableFile)
+    else { throw IndexError.invalid }
+    let raw = try OfficeReader.output(probe,["-v","error","-protocol_whitelist","file,pipe","-show_entries","format=duration",
+      "-of","default=nw=1:nk=1",file.path],limit:200)
+    guard let n=Double(String(decoding:raw,as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)),
+      n>0, n<86400*30 else { throw IndexError.invalid }
+    return Int(ceil(n/300))
+  }
+  static func transcribe(_ file: URL, model: URL, start:Int, split:Bool=true) async throws -> [Passage] {
     let fm = FileManager.default
     let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     do {
@@ -107,7 +127,8 @@ enum DocumentReader {
         (
           "ffmpeg",
           [
-            "-nostdin", "-protocol_whitelist", "file,pipe", "-i", file.path, "-vn", "-ac", "1",
+            "-nostdin", "-protocol_whitelist", "file,pipe", "-ss", String(start), "-i", file.path,
+            "-t", split ? "300" : "2592000", "-vn", "-ac", "1",
             "-ar", "16000", out + ".wav",
           ]
         ),
@@ -117,17 +138,22 @@ enum DocumentReader {
           let exe = ["/opt/homebrew/bin/", "/usr/local/bin/"].map({ $0 + tool }).first(where: {
             fm.isExecutableFile(atPath: $0)
           })
-        else { return [] }
+        else { throw IndexError.invalid }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
         p.standardError = FileHandle.nullDevice
         p.standardOutput = FileHandle.nullDevice
         try p.run()
-        p.waitUntilExit()
-        guard p.terminationStatus == 0 else { return [] }
+        await withTaskCancellationHandler(operation: { p.waitUntilExit() },
+          onCancel: { if p.isRunning { p.terminate() } })
+        guard p.terminationStatus == 0 else { throw IndexError.invalid }
       }
-      return captions(try String(contentsOfFile: out + ".srt", encoding: .utf8))
-    } catch { return [] }
+      return captions(try String(contentsOfFile: out + ".srt", encoding: .utf8)).map { p in
+        let ms = start*1000 + Int(((seconds(p.locator) ?? 0)*1000).rounded())
+        let stamp = String(format:"%02d:%02d:%02d,%03d",ms/3600000,ms/60000%60,ms/1000%60,ms%1000)
+        return Passage(locator:stamp,text:p.text)
+      }
+    } catch { throw error }
   }
 }

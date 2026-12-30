@@ -231,7 +231,7 @@ function localDocumentHTML(line) {
   return `<section class="localDocs"><strong>${esc(line.text)}</strong>${hits
     .map(
       (h) =>
-        `<div>${btn('source:' + Number(h.doc), esc(h.name + ' · ' + h.locator), 'docReveal', 'chipBtn')}<p>${esc(h.text)}</p></div>`,
+        `<div>${btn('source:' + Number(h.doc) + '~' + encodeURIComponent(h.locator||''), esc(h.name + ' · ' + h.locator), 'docReveal', 'chipBtn')}<p>${esc(h.text)}</p></div>`,
     )
     .join(
       '',
@@ -433,12 +433,12 @@ async function openDocuments(bot) {
       ? result.hits
           .map(
             (h) =>
-              `<article><button data-source="${h.doc}">${esc(h.name + ' ' + h.locator)}</button><small>${esc(h.text.slice(0, 320))}</small></article>`,
+              `<article><button data-source="${h.doc}" data-location="${esc(h.locator)}">${esc(h.name + ' ' + h.locator)}</button><small>${esc(h.text.slice(0, 320))}</small></article>`,
           )
           .join('')
       : `<small>${t(result.ok ? 'docEmpty' : 'docError')}</small>`
     for (const b of dialog.querySelectorAll('[data-source]'))
-      b.onclick = () => documentRequest(bot, 'reveal', Number(b.dataset.source))
+      b.onclick = () => documentRequest(bot, 'reveal', Number(b.dataset.source), b.dataset.location)
   }
   await update()
 }
@@ -449,7 +449,7 @@ function docNumbers(key, values) {
 function folderProgress(f) {
   const title = f.failed ? 'docReview' : f.running ? 'docActive' : f.automatic ? 'docSyncOn' : 'docSyncOff'
   const stage = f.total
-    ? docNumbers('docProcessing', { current: f.processed, total: f.total })
+    ? docNumbers(f.transcribing?'docTranscribing':'docProcessing', { current: f.processed, total: f.total })
     : f.current
       ? t('docReading')
       : t('docScanning')

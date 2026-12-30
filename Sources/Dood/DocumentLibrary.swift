@@ -12,7 +12,7 @@ actor DocumentLibrary {
   private var fullScan = Set<Int>()
   private var reports = [Int: Report]()
   private struct Report {
-    var read = 0, failed = false, processed = 0, total = 0, current = ""
+    var transcribing = false, read = 0, failed = false, processed = 0, total = 0, current = ""
     var counts = [String: Int]()
   }
   init(
@@ -27,6 +27,20 @@ actor DocumentLibrary {
     let db = try DocumentIndex(url: location)
     index = db
     return db
+  }
+  func retire(_ bot:String) {
+    guard FileManager.default.fileExists(atPath:location.path), let db=try? database(),
+      let roots=try? db.folders(bot:bot) else { return }
+    for id in roots.keys {
+      do {
+        try db.revoke(id,bot:bot)
+        if try !db.exists(id) {
+          detach(id)
+          jobs[id]?.cancel()
+          reports[id]=nil
+        }
+      } catch { reports[id]=Report(failed:true) }
+    }
   }
   func grantedBots() -> [String]? {
     guard FileManager.default.fileExists(atPath: location.path) else { return [] }
@@ -145,7 +159,8 @@ actor DocumentLibrary {
         ]
       case "reveal":
         guard let file = try db.source(bot: bot, id: root) else { return ["ok": false] }
-        await MainActor.run { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+        let target = try db.playableSource(bot:bot,id:root,file:file,locator:text)
+        await MainActor.run { DocumentPreview.shared.show(target,locator:text) }
         return ["ok": true]
       case "add":
         guard let folder = url?.resolvingSymlinksInPath().standardizedFileURL, folder.path != "/",
@@ -191,7 +206,7 @@ actor DocumentLibrary {
           "members": try db.members(id), "automatic": streams[id] != nil, "id": id,
           "name": folder.lastPathComponent,
           "running": jobs[id] != nil, "read": info.read,
-          "processed": info.processed, "total": info.total,
+          "transcribing": info.transcribing, "processed": info.processed, "total": info.total,
           "current": info.current, "skipped": info.counts["skipped"] ?? 0, "failed": info.failed,
           "counts": info.counts,
         ])
@@ -274,19 +289,45 @@ actor DocumentLibrary {
     _ id: Int, _ file: URL, _ relative: String, _ stamp: String, _ folder: URL, _ model: URL?
   ) async throws {
     reports[id]?.current = relative
-    defer { reports[id]?.current = "" }
-    let parts = await DocumentReader.extract(file, model: model)
+    defer {
+      reports[id]?.current = ""
+      reports[id]?.processed = 0
+      reports[id]?.total = 0
+      reports[id]?.transcribing = false
+    }
+    let parts:[Passage]
+    let base=file.deletingPathExtension()
+    if let model, DocumentReader.media.contains(file.pathExtension.lowercased()),
+       !["srt","vtt"].contains(where:{ DocumentIndex.stamp(base.appendingPathExtension($0)) != nil }) {
+      let db = try database()
+      let version = [stamp,model.path,DocumentIndex.stamp(model) ?? ""].joined(separator:"|")
+      var chunks = try db.resume(id,relative,version)
+      let total = try await DocumentReader.duration(file)
+      reports[id]?.transcribing = true
+      reports[id]?.total=total
+      reports[id]?.processed=chunks.count
+      while chunks.count < total {
+        try Task.checkCancellation()
+        guard ToolAccess.inside(file,root:folder), stamp == DocumentIndex.stamp(file) else { return }
+        let passages = try await DocumentReader.transcribe(file,model:model,start:chunks.count*300)
+        try Task.checkCancellation()
+        try db.checkpoint(id,relative,version,chunks.count,passages)
+        chunks.append(passages)
+        reports[id]?.processed=chunks.count
+      }
+      reports[id]?.transcribing = false
+      parts=chunks.flatMap { $0 }
+    } else {
+      parts=await DocumentReader.extract(file,model:model)
+    }
     try Task.checkCancellation()
     guard stamp == DocumentIndex.stamp(file), ToolAccess.inside(file, root: folder) else { return }
     let db = try database()
     // Keep searches and revocations responsive while embedding a long document.
     var vectors = [DocumentIndex.Vector?]()
     vectors.reserveCapacity(parts.count)
+    reports[id]?.processed = 0
     reports[id]?.total = parts.count
-    defer {
-      reports[id]?.processed = 0
-      reports[id]?.total = 0
-    }
     for part in parts {
       try Task.checkCancellation()
       vectors.append(autoreleasepool { db.encode(part) })
@@ -317,6 +358,7 @@ actor DocumentLibrary {
       return
     }
     var old = try db.stamps(id)
+    for path in try db.partialFiles(id) { old[path] = "" }
     var incomplete = false
     let keys: [URLResourceKey] = [
       .isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .contentModificationDateKey,

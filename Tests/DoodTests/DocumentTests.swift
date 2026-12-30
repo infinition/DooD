@@ -13,6 +13,40 @@ final class DocumentTests: XCTestCase {
     addTeardownBlock { try? FileManager.default.removeItem(at: url) }
     return url
   }
+  func testMediaCheckpoint() throws {
+    let dir = try sample()
+    let db = try DocumentIndex(url:dir.appendingPathComponent("index.sqlite"))
+    let root = try db.grant(dir,bot:"bot")
+    try db.checkpoint(root,"film.mp4","v1",0,[Passage(locator:"00:06:01,120",text:"film")])
+    let chunk = try db.resume(root,"film.mp4","v1")
+    XCTAssertEqual(DocumentReader.seconds(chunk[0][0].locator),361.12)
+    XCTAssertTrue(try db.resume(root,"film.mp4","v2").isEmpty)
+    try db.checkpoint(root,"film.mp4","v2",0,[])
+    try db.revoke(root,bot:"bot")
+    XCTAssertTrue(try db.partialFiles(root).isEmpty)
+  }
+
+  func testWorkbookIncludesLaterSheets() throws {
+    let dir=try sample()
+    let sheets=dir.appendingPathComponent("xl/worksheets")
+    try FileManager.default.createDirectory(at:sheets,withIntermediateDirectories:true)
+    try "<sst><si><t>Jupiter</t></si></sst>".write(to:dir.appendingPathComponent("xl/sharedStrings.xml"),atomically:true,encoding:.utf8)
+    for n in 1...3 {
+      try "<worksheet><row><c t=\"s\"><v>0</v></c><c><v>\(n)</v></c></row></worksheet>".write(
+        to:sheets.appendingPathComponent("sheet\(n).xml"),atomically:true,encoding:.utf8)
+    }
+    let zip=Process()
+    zip.currentDirectoryURL=dir
+    zip.executableURL=URL(fileURLWithPath:"/usr/bin/zip")
+    zip.arguments=["-qr","test.xlsx","xl"]
+    try zip.run()
+    zip.waitUntilExit()
+    let rows=try OfficeReader.extract(dir.appendingPathComponent("test.xlsx"))
+    XCTAssertEqual(rows.count,3)
+    XCTAssertTrue(rows.last!.text.contains("Jupiter"))
+    XCTAssertTrue(rows.last!.text.contains("3"))
+  }
+
   func testIsolationDeletionAndStaleness() throws {
     let root = try sample()
     let db = try DocumentIndex(url: root.appendingPathComponent("test.sqlite"))

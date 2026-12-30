@@ -30,6 +30,8 @@ function migrate() {
 function archive(bot) {
   const copy = clone(bot)
   delete copy.id
+  delete copy.libraryRoot
+  delete copy.shortcuts
   if (!state.gallery.some((g) => JSON.stringify(g) === JSON.stringify(copy))) state.gallery.unshift(copy)
 }
 const threadId = () => recipients.slice().sort().join('_')
@@ -901,7 +903,7 @@ function refreshInbox(older = false) {
                   seen.add(k)
                   return true
                 })
-                const chips = unique.map((h) => btn('source:' + Number(h.doc), esc(h.name + ' ' + h.locator), 'docReveal', 'chipBtn')).join('')
+                const chips = unique.map((h) => btn('source:' + Number(h.doc) + '~' + encodeURIComponent(h.locator||''), esc(h.name + ' ' + h.locator), 'docReveal', 'chipBtn')).join('')
                 if (unique.length > 4) {
                   return divider + `<details class="docSourcesFold"><summary><span>${esc(t('docSourcesCount').replace('{n}', String(unique.length)))}</span>${icon('down')}</summary><div class="docSources">${chips}</div></details>`
                 }
@@ -1334,7 +1336,7 @@ function inboxAction(k, v) {
     case 'nimboBook': nimbo.open(byID(recipients[0]),v); return true
     case 'documents': openDocuments(byID(recipients[0])); return true
     case 'source':
-      documentRequest(byID(recipients[0]),'reveal',Number(v)).then(r=>{if(!r.ok)toast(t('docError'))})
+      documentRequest(byID(recipients[0]),'reveal',parseInt(v,10),decodeURIComponent(v.slice(v.indexOf('~')+1))).then(r=>{if(!r.ok)toast(t('docError'))})
       return true
     case 'watchEdit': openWatchForm(v); return true
     case 'newTribe': openTribeForm(); return true

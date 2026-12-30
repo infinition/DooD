@@ -808,6 +808,18 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
             "window.onToolResult?.(val)", arguments: ["val": payload], in: nil, in: .page)
         }
       }
+    case "retireDocuments":
+      guard capture == nil, message.webView === main, !value.isEmpty else { return }
+      studioWrites.async { [weak self,file] in
+        guard let data=try? Data(contentsOf:file),
+          let scene=try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+          let bots=scene["bots"] as? [[String:Any]], !bots.isEmpty,
+          !bots.contains(where: { $0["id"] as? String == value }) else { return }
+        DispatchQueue.main.async {
+          guard let self, self.storedBot(value)==nil else { return }
+          Task { await DocumentLibrary.shared.retire(value) }
+        }
+      }
     case "documents":
       guard capture == nil, let target = message.webView,
         let request = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],

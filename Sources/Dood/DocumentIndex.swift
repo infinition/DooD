@@ -3,7 +3,7 @@ import Foundation
 import NaturalLanguage
 import SQLite3
 
-struct Passage: Sendable {
+struct Passage: Sendable, Codable {
   let locator: String
   let text: String
   static func split(_ input: String, at locator: String) -> [Passage] {
@@ -59,6 +59,11 @@ final class DocumentIndex {
         CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY AUTOINCREMENT,root INTEGER REFERENCES roots ON DELETE CASCADE,path TEXT,stamp TEXT,UNIQUE(root,path));
         CREATE TABLE IF NOT EXISTS parts(id INTEGER PRIMARY KEY,doc INTEGER REFERENCES docs ON DELETE CASCADE,ord INTEGER,loc TEXT,body TEXT,UNIQUE(doc,ord));
         CREATE TABLE IF NOT EXISTS vectors(part INTEGER PRIMARY KEY REFERENCES parts ON DELETE CASCADE,root INTEGER,model TEXT,vec BLOB);
+        CREATE TABLE IF NOT EXISTS slices(root INTEGER REFERENCES roots ON DELETE CASCADE,path TEXT,stamp TEXT,n INTEGER,data TEXT,PRIMARY KEY(root,path,n));
+        CREATE TABLE IF NOT EXISTS bands(part INTEGER PRIMARY KEY REFERENCES vectors ON DELETE CASCADE,root INTEGER,a INTEGER,b INTEGER,c INTEGER);
+        CREATE INDEX IF NOT EXISTS band_a ON bands(root,a);
+        CREATE INDEX IF NOT EXISTS band_b ON bands(root,b);
+        CREATE INDEX IF NOT EXISTS band_c ON bands(root,c);
         CREATE INDEX IF NOT EXISTS vectors_root ON vectors(root);
         CREATE VIRTUAL TABLE IF NOT EXISTS terms USING fts5(name,body,tokenize='unicode61 remove_diacritics 2');
         CREATE TRIGGER IF NOT EXISTS forget AFTER DELETE ON parts BEGIN DELETE FROM terms WHERE rowid=old.id; END;
@@ -243,12 +248,50 @@ final class DocumentIndex {
     guard let model = models[language], let vec = unit(model, item.text) else { return nil }
     return Vector(model: language + String(model.revision), bytes: vec.withUnsafeBytes { Data($0) })
   }
+  func resume(_ root:Int, _ path:String, _ stamp:String) throws -> [[Passage]] {
+    try query("DELETE FROM slices WHERE root=? AND path=? AND stamp<>?",[root,path,stamp])
+    var list = [[Passage]]()
+    try query("SELECT n,data FROM slices WHERE root=? AND path=? AND stamp=? ORDER BY n",[root,path,stamp]) { row in
+      if number(row) == list.count, let items = try? JSONDecoder().decode([Passage].self, from:Data(str(row,1).utf8)) {
+        list.append(items)
+      }
+    }
+    return list
+  }
+  func checkpoint(_ root:Int, _ path:String, _ stamp:String, _ n:Int, _ passages:[Passage]) throws {
+    let json = String(decoding: try JSONEncoder().encode(passages),as:UTF8.self)
+    try query("INSERT OR REPLACE INTO slices VALUES(?,?,?,?,?)",[root,path,stamp,n,json])
+  }
+  func partialFiles(_ root:Int) throws -> [String] {
+    var files = [String]()
+    try query("SELECT DISTINCT path FROM slices WHERE root=?",[root]) { files.append(str($0,0)) }
+    return files
+  }
+
+  // Three independent cosine sign sketches. Probe adjacent buckets, then score full vectors.
+  static func sketch(_ v: UnsafeBufferPointer<Float>) -> [Int] {
+    guard !v.isEmpty else { return [0,0,0] }
+    return (0..<3).map { band in
+      var mask = 0
+      for bit in 0..<6 {
+        let start = (band*6+bit)*13
+        var sum:Float = 0
+        for j in 0..<8 {
+          sum += v[((start+j)*97)%v.count] * (j.isMultiple(of:2) ? 1 : -1)
+        }
+        if sum > 0 { mask |= 1 << bit }
+      }
+      return mask
+    }
+  }
+
   func replace(
     _ root: Int, path: String, stamp: String, parts: [Passage], encoded: [Vector?]? = nil
   ) throws {
     let vectors = encoded ?? parts.map(encode)
     guard vectors.count == parts.count else { throw IndexError.invalid }
     try transaction {
+      try query("DELETE FROM slices WHERE root=? AND path=?", [root, path])
       try query("DELETE FROM docs WHERE root=? AND path=?", [root, path])
       guard !stamp.isEmpty else { return }
       // An empty stored stamp marks an extraction with no text. Retry it on the next scan.
@@ -268,6 +311,8 @@ final class DocumentIndex {
         if let vector = vectors[ord] {
           try query(
             "INSERT INTO vectors VALUES(?,?,?,?)", [part, root, vector.model, vector.bytes])
+          let keys = vector.bytes.withUnsafeBytes { Self.sketch($0.bindMemory(to: Float.self)) }
+          try query("INSERT INTO bands VALUES(?,?,?,?,?)",[part,root,keys[0],keys[1],keys[2]])
         }
       }
     }
@@ -291,6 +336,20 @@ final class DocumentIndex {
       if ToolAccess.inside(file, root: root), Self.stamp(file) == str(r, 2) { url = file }
     }
     return url
+  }
+  func playableSource(bot:String,id:Int,file:URL,locator:String) throws -> URL {
+    guard ["srt","vtt"].contains(file.pathExtension.lowercased()),
+          DocumentReader.seconds(locator) != nil else { return file }
+    var root:URL?
+    try query("SELECT roots.path FROM docs JOIN roots ON roots.id=docs.root JOIN access ON access.root=docs.root WHERE docs.id=? AND access.bot=? AND roots.id NOT IN (SELECT root FROM singles)",[id,bot]) {
+      root=URL(fileURLWithPath:str($0,0),isDirectory:true)
+    }
+    guard let root else { return file }
+    for ext in DocumentReader.media.sorted() {
+      let candidate=file.deletingPathExtension().appendingPathExtension(ext)
+      if DocumentIndex.stamp(candidate) != nil, ToolAccess.inside(candidate,root:root) { return candidate }
+    }
+    return file
   }
   func topics(bot: String) throws -> [String] {
     let roots = try folders(bot: bot).sorted(by: { $0.key < $1.key })
@@ -351,11 +410,27 @@ final class DocumentIndex {
     for (lang, m) in models { probes[lang + String(m.revision)] = unit(m, q) }
     if !probes.isEmpty {
       var near = [(id: Int, score: Float)]()
-      let vecSQL =
+      var vecSQL =
         fileNeedle.isEmpty
         ? "SELECT part,model,vec FROM vectors JOIN access USING(root) WHERE bot=? AND root IN (\(ids))"
         : "SELECT v.part,v.model,v.vec FROM vectors v JOIN parts p ON p.id=v.part JOIN docs d ON d.id=p.doc JOIN access a ON a.root=v.root WHERE a.bot=? AND v.root IN (\(ids)) AND instr(lower(d.path),lower(?))>0"
       let vecArgs: [Any] = fileNeedle.isEmpty ? [bot] : [bot, fileNeedle]
+      if fileNeedle.isEmpty {
+        var large = false
+        try query("SELECT 1 FROM bands WHERE root IN (\(ids)) LIMIT 1 OFFSET 20000") { _ in large = true }
+        if large {
+          let keys = probes.values.map { $0.withUnsafeBufferPointer(Self.sketch) }
+          var selects = [String]()
+          for (i,column) in ["a","b","c"].enumerated() {
+            let masks = keys.flatMap { key in [key[i]] + (0..<6).map { key[i] ^ (1 << $0) } }
+            let candidates = Set(masks).map(String.init).joined(separator:",")
+            selects.append("SELECT part FROM bands WHERE root IN (\(ids)) AND \(column) IN (\(candidates))")
+          }
+          // Older indexes can contain unbucketed rows until the next document update.
+          selects.append("SELECT part FROM vectors WHERE root IN (\(ids)) AND part NOT IN (SELECT part FROM bands)")
+          vecSQL += " AND part IN (" + selects.joined(separator:" UNION ") + ")"
+        }
+      }
       try query(vecSQL, vecArgs) {
         r in
         guard let v = probes[str(r, 1)], sqlite3_column_bytes(r, 2) == v.count * 4,
