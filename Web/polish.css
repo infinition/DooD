@@ -271,3 +271,57 @@ header .brandLink:hover{opacity:1;background:#ffffff0c}
 .agenda .profileLink span {min-width:0;white-space:normal;overflow-wrap:anywhere}
 .agenda .profileLink small {white-space:normal}
 .popup.settings .permHint {color:#b4b4b4;line-height:1.45}
+
+/* Keep the primary navigation accessible while exploring the map. */
+.mapShade,.sessionSheet.atlasSheet {
+  position:fixed;
+  inset:var(--nav-bottom,64px) 0 0;
+  z-index:2000;
+}
+.mapShade {background:#08080861}
+.sessionSheet.atlasSheet {
+  margin:auto;
+  z-index:2001;
+  max-height:calc(100dvh - var(--nav-bottom,64px) - 24px);
+  box-shadow:0 12px 32px #0005;
+}
+.hud .roomTools,.roomTools [data-action=rooms] {min-width:0}
+.roomTools [data-action=rooms] span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.roomTools .icon,.roomTools .square,.hud>div:last-child {flex-shrink:0}
+@media(max-width:600px){
+  .hud,.hud .roomTools {gap:5px}
+  .roomTools [data-action=rooms] {padding:0 7px;gap:4px}
+}
+.personName {display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.personRow:not(.pinned) .personCopy {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;
+  flex:1;min-width:0;column-gap:6px
+}
+.personCopy time {font:400 11px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums;color:#959595}
+.hasUnread .personCopy time {color:#b8e889;font-weight:500}
+.personCopy small {grid-column:1/-1}
+@media(min-width:761px) and (hover:hover) {
+  .personRow:not(.pinned) {position:relative;padding-right:6px}
+  .personRow:not(.pinned) .rowHoverOps,
+  .personRow:not(.pinned) .include {position:absolute;bottom:5px}
+  .personRow:not(.pinned) .rowHoverOps {right:10px;background:#191919}
+  .personRow:not(.pinned):has(.include) .rowHoverOps {right:36px}
+  .personRow.chosen:not(.pinned) .rowHoverOps {background:#222}
+  .personRow:not(.pinned) .include {right:8px;opacity:0;pointer-events:none}
+  .personRow:not(.pinned):is(:hover,:focus-within) .include {opacity:1;pointer-events:auto}
+  .personRow:not(.pinned):is(:hover,:focus-within) small {margin-right:54px}
+  .personRow:not(.pinned):has(.include):is(:hover,:focus-within) small {margin-right:105px}
+}
+@media(max-width:760px) {
+  .personRow:not(.pinned) .personCopy {display:flex;flex-direction:column;align-items:flex-start}
+  .personName{max-width:100%}
+  .personCopy time {font-size:10px}
+}
+
+@media(max-width:750px){
+  body:not(.drawerMode) #app>header nav {min-width:0;gap:3px;flex:1}
+  body:not(.drawerMode) #app>header nav button {font-size:0;gap:0;min-width:30px;padding:4px}
+  body:not(.drawerMode) #app>header .tools {flex:0 0 auto;gap:2px}
+}
+#app>header nav button[aria-expanded=true] {background:#252525;color:#fff}
+#app>header nav button[aria-expanded=true] .icon {color:#bcfb66}

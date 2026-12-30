@@ -36,14 +36,15 @@ function formatPlannedPreview(bot, now = Date.now()) {
   return t('plannedAtDay').replace('{day}', dayStr)
 }
 let plannedPreviewTimer = 0
-function schedulePlannedPreviewTick(hasNearPlanned) {
+function schedulePlannedPreviewTick(hasNearPlanned, hasDates = false) {
   clearTimeout(plannedPreviewTimer)
   plannedPreviewTimer = 0
-  if (!hasNearPlanned) return
+  if (!hasNearPlanned && !hasDates) return
   if (typeof page !== 'undefined' && page !== 'chat') return
   if (typeof visible !== 'undefined' && !visible) return
   if (typeof appActive !== 'undefined' && !appActive) return
-  const wait = 60000 - (Date.now() % 60000) + 120
+  const now = new Date()
+  const wait = hasNearPlanned ? 60000 - (now % 60000) + 120 : new Date(now).setHours(24,0,0,120) - now
   plannedPreviewTimer = setTimeout(() => {
     plannedPreviewTimer = 0
     if (typeof refreshPortraits === 'function' && document.querySelector('[data-preview]')) refreshPortraits()
@@ -82,6 +83,46 @@ function plainPreviewText(raw) {
   s = s.replace(/\|/g, ' ')
   return s.replace(/\s+/g, ' ').trim()
 }
+// Calendar boundaries follow local time, including the 23 and 25 hour days.
+let sidebarFormat
+function threadStamp(at, now, lang) {
+  if (!Number.isFinite(at) || at<=0) return null
+  const d=new Date(at)
+  if (!Number.isFinite(+d)) return null
+  if (sidebarFormat?.lang!==lang) {
+    const fmt=options=>new Intl.DateTimeFormat(lang,options)
+    sidebarFormat={lang, time:fmt({hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),
+      weekday:fmt({weekday:'long'}), date:fmt({day:'2-digit',month:'2-digit'}),
+      year:fmt({day:'2-digit',month:'2-digit',year:'2-digit'}), full:fmt({dateStyle:'long',timeStyle:'short'})}
+  }
+  const f=sidebarFormat
+  const day=date=>Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())
+  const diff=(day(new Date(now))-day(d))/86400000
+  const label=diff===0?f.time.format(d):diff===1?t('yesterday'):
+    diff>1 && diff<7?f.weekday.format(d):
+    (d.getFullYear()===new Date(now).getFullYear()?f.date:f.year).format(d)
+  return {label:label.charAt(0).toLocaleUpperCase(lang)+label.slice(1),full:f.full.format(d),iso:d.toISOString()}
+}
+function updateThreadStamp(row, at, now, names) {
+  const button=row.querySelector('.person')
+  const time=row.querySelector('time')
+  const cache=row.stampCache
+  if (cache && cache.at===at && cache.names===names && cache.lang===state.lang &&
+      now>=cache.start && now<cache.end && cache.offset===new Date(now).getTimezoneOffset()) return
+  const stamp=threadStamp(at,now,state.lang)
+  row.stampCache={at,names,lang:state.lang,start:now,end:new Date(now).setHours(24,0,0,0),offset:new Date(now).getTimezoneOffset()}
+  const detail=stamp?names+' · '+stamp.full:names
+  if (button.title!==detail) {
+    button.title=detail
+    button.setAttribute('aria-label',detail)
+  }
+  if (!time) return
+  time.hidden=!stamp
+  if (!stamp) return
+  if (time.textContent!==stamp.label)time.textContent=stamp.label
+  if (time.dateTime!==stamp.iso)time.dateTime=stamp.iso
+  if (time.title!==stamp.full)time.title=stamp.full
+}
 function refreshPortraits() {
   const states = new Map(state.bots.map((bot) => [bot.id, portraitActivity(bot)]))
   for (const node of document.querySelectorAll('.avatar[data-bot]')) {
@@ -93,7 +134,7 @@ function refreshPortraits() {
     if (mode === 'complete' && node.lastMode !== 'complete' && !state.reduce) express(node, 'laugh')
     node.lastMode = mode
   }
-  let hasNearPlanned = false
+  let hasNearPlanned = false, hasDates = false
   const nowTs = Date.now()
   for (const node of document.querySelectorAll('[data-preview]')) {
     const id = node.dataset.preview,
@@ -118,15 +159,17 @@ function refreshPortraits() {
               : plainPreviewText(last?.text) || (bot ? t(moods[bot.mood]) : t('group'))
     node.textContent = previewText
     node.classList.toggle('livePreview', Boolean(liveInfo))
-    node.parentNode.parentNode.setAttribute('aria-label', compactName(id.split('_')))
     const row = node.closest('.personRow')
     if (row) {
+      const at = last?.at || state.threads[id]?.lines.findLast(l=>l.at)?.at
+      if(at) hasDates=true
+      updateThreadStamp(row,at,nowTs,compactName(id.split('_')))
       row.classList.toggle('hasUnread', Boolean(state.threads[id]?.unread))
       const toggle = row.querySelector('.include')
       if (toggle) toggle.setAttribute('aria-pressed', String(recipients.includes(id)))
     }
   }
-  schedulePlannedPreviewTick(hasNearPlanned)
+  schedulePlannedPreviewTick(hasNearPlanned,hasDates)
   for (const group of document.querySelectorAll('.tribeGroup[data-tribe]')) {
     const tr = (state.tribes || []).find((x) => x.id === group.dataset.tribe)
     const unread = Boolean(tr?.members?.some((id) => state.threads[id]?.unread))

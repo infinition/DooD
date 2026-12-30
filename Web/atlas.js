@@ -53,6 +53,8 @@ const atlas = (() => {
   }
   function openMap() {
     if (state.chatOnly) return
+    const existing = document.querySelector('.atlasSheet[open]')
+    if (existing) return existing.close()
     const keys = ['home', 'pods', 'forge','library']
     const d = openSheet(
       t('planetOpen'),
@@ -61,8 +63,39 @@ const atlas = (() => {
    </section>
    <div class="tripFoot"><strong>${esc(t('mapHomes'))}</strong><button class="readAtlas" type="button">${icon('nimbo')}${esc(t('doodpedia'))}</button></div>
    <div class="homeList">${state.bots.map((bot, i) => `<button type="button" data-home="${i}">${thumbnail(bot)}<span>${esc(bot.name)}<small>${esc(t(worlds[bot.room]))}</small></span></button>`).join('')}</div>`,
+      false,
     )
     d.classList.add('atlasSheet')
+    const shade=document.createElement('div')
+    shade.className='mapShade'
+    d.before(shade)
+    shade.onclick=()=>d.close()
+    const header=app.querySelector('header')
+    const trigger=header.querySelector('[data-action="planetNav"]')
+    trigger?.setAttribute('aria-expanded','true')
+    const layout=()=>{
+      const top=(app.querySelector('header')||header).getBoundingClientRect().bottom
+      for(const node of [d,shade]) node.style.setProperty('--nav-bottom',Math.ceil(top)+'px')
+    }
+    const observer=new ResizeObserver(layout)
+    observer.observe(header)
+    observer.observe(app)
+    layout()
+    const exit=e=>{
+      if(e.key==='Escape' && d.open && !document.querySelector('dialog:modal')){
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        d.close()
+        trigger?.focus({preventScroll:true})
+      }
+    }
+    document.addEventListener('keydown',exit,true)
+    d.addEventListener('close',()=>{
+      observer.disconnect()
+      document.removeEventListener('keydown',exit,true)
+      shade.remove()
+      trigger?.setAttribute('aria-expanded','false')
+    },{once:true})
     setSky()
     d.addEventListener('close',setSky,{once:true})
     d.querySelector('.readAtlas').onclick = () => {

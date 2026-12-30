@@ -987,11 +987,16 @@ function scene() {
   return `<main class="habitat"><section class="frame panorama ${pod ? 'privateRoom' : 'publicRoom'} ${state.night ? 'night' : ''}">
  <div id="stage">${pod ? landscape(room, true) : commonRoom(room)}</div>${podTools(pod)}
  ${activeJob ? btn('quick', t(phase()), 'openChat', 'glass jobControl') : ''}
- <div class="hud">${btn('rooms', icon('room') + t((pod ? worlds : venues)[room]) + icon('down'), 'room', 'glass')}<div>${btn('skySettings',icon('night')+'<span></span>','nimboClock','glass skyButton')}${ib('help', 'help', 'glass')}</div></div>
+ <div class="hud"><div class="roomTools">${btn('rooms', icon('room') + '<span>'+esc(t((pod ? worlds : venues)[room]))+'</span>' + icon('down'), 'room', 'glass')}${pod?'':btn('selectedPod',icon('pods'),'pods','glass square')}</div><div>${btn('skySettings',icon('night')+'<span></span>','nimboClock','glass skyButton')}${ib('help', 'help', 'glass')}</div></div>
  ${isWidget?'':furnitureBar()}</section>
  <footer></footer></main>`
 }
 function controls() {
+  const home=$('[data-action="selectedPod"]')
+  if(home) {
+    home.title=t('selectedPodHint').replace('{name}',()=>current().name)
+    home.setAttribute('aria-label',home.title)
+  }
   const foot = $('footer')
   if (!foot) return
   let n = state.bots.length
@@ -1427,6 +1432,7 @@ function prepare(edit) {
   forgeStartState=JSON.stringify(draft)
 }
 window.pageTo = function (p, create = false) {
+  document.querySelector('.atlasSheet[open]')?.close()
   menu = ''
   if(!isEdge&&['home','pods'].includes(page)&&!['home','pods'].includes(p)){
     const host=actors.find(a=>!a.guest)?.bot||current()
@@ -1441,6 +1447,12 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  const map=document.querySelector('.atlasSheet[open]')
+  if(map && key!=='planetNav'){
+    map.close()
+    if (key==='page:'+page) return
+  }
+  if(key==='selectedPod')return pageTo('pods')
   if (key === 'voiceDraft') return toggleVoice()
   if (key === 'pickFiles') return pickFiles()
   if (key === 'ghTrust') return post('repositoryApprovals', '')

@@ -147,7 +147,7 @@ function botRow(ids, action, idx, pinned=false) {
       ? ''
       : btn('recipient:' + idx, icon(recipients.includes(ids[0]) ? 'save' : 'add'), 'addToChat', 'include')
   return `<div class="personRow ${pinned?'pinned':''} ${selected ? 'chosen' : ''} ${unread ? 'hasUnread' : ''}" data-thread="${key}">
- ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}<span class="unreadDot" aria-hidden="true"></span></span><span class="personCopy">${esc(names)}<small data-preview="${key}"></small></span>`, 'openChat', 'person')}
+ ${btn(action, `<span data-id="${ids[0]}" class="portrait ${ids.length > 1 ? 'stacked' : ''}">${avatars}<span class="unreadDot" aria-hidden="true"></span></span><span class="personCopy"><span class="personName">${esc(names)}</span>${pinned?'':'<time hidden></time>'}<small data-preview="${key}"></small></span>`, 'openChat', 'person')}
  ${rowOps}${toggle}</div>`
 }
 const TRIBE_PALETTES = [

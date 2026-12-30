@@ -43,7 +43,7 @@ async function compareReplies(bots, question, run, line) {
   return ask(bots[0], 'sessionResult', t('sessionCombine') + '\n' + notes + '\n' + critique)
 }
 
-function openSheet(title, html) {
+function openSheet(title, html, modal = true) {
   const dialog = document.createElement('dialog')
   dialog.className = 'sessionSheet'
   dialog.setAttribute('aria-label', title)
@@ -51,7 +51,8 @@ function openSheet(title, html) {
   document.body.append(dialog)
   dialog.querySelector('header button').onclick = () => dialog.close()
   dialog.addEventListener('close', () => dialog.remove(), { once: true })
-  dialog.showModal()
+  if (modal) dialog.showModal()
+  else dialog.show()
   return dialog
 }
 

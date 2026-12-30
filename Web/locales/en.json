@@ -1836,5 +1836,6 @@
   "tipAttach": "Attach up to three files to this message",
   "tipDeliver": "Press Return to send. Shift + Return adds a line.",
   "tipFollow": "Center the camera on this Dood and follow its movements",
-  "tipReturn": "Switch between messages and the last place visited"
+  "tipReturn": "Switch between messages and the last place visited",
+  "selectedPodHint": "Visit {name}’s Pod"
 }

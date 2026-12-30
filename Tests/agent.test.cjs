@@ -2229,3 +2229,16 @@ test('proposed shortcuts require review and reject shell targets or revoked gran
   bot.shortcuts=[]
   assert.equal((await use()).ok,false)
 })
+
+test('sidebar uses local dates, exact hover time and a compact past year',()=>{
+  const ctx={t:key=>key==='yesterday'?'Hier':key}
+  runInNewContext(readFileSync(resolve(__dirname,'../Web/portraits.js'),'utf8'),ctx)
+  const now=+new Date(2026,0,6,0,5)
+  const stamp=(day,hour=23)=>ctx.threadStamp(+new Date(2026,0,day,hour,4),now,'fr')
+  assert.equal(stamp(6,0).label,'00:04')
+  assert.equal(stamp(5).label,'Hier')
+  assert.equal(stamp(4).label,'Dimanche')
+  assert.equal(stamp(-1).label,'30/12/25')
+  assert.match(stamp(5).full,/5 janvier 2026.*23:04/)
+  assert.equal(ctx.threadStamp(undefined,now,'fr'),null)
+})

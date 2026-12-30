@@ -1836,5 +1836,6 @@
   "tipAttach": "Joindre jusqu’à trois fichiers pour ce message",
   "tipDeliver": "Envoyer avec Entrée. Maj + Entrée ajoute une ligne.",
   "tipFollow": "Recentrer la caméra sur le Dood et suivre ses déplacements",
-  "tipReturn": "Passer entre les messages et le dernier lieu visité"
+  "tipReturn": "Passer entre les messages et le dernier lieu visité",
+  "selectedPodHint": "Aller dans le Pod de {name}"
 }
