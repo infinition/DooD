@@ -434,6 +434,7 @@ function capabilityControls(bot, targetKey) {
    <div class="capRow">
     <div class="capHead">
      <span class="capLabel">${t('skills')}</span>
+     ${bot.shortcuts?.length && targetKey!=='draft'?btn('shortcuts:'+bot.id,t('shortcuts'),'shortcuts','chipBtn'):''}
      ${bridge&&targetKey!=='draft'?btn('newProcedure:'+targetKey,icon('add'), 'skillNew','chipBtn'):''}
      ${bridge ? `<div class="capMiniOps">${btn('refreshSkills', t('refreshSkills'), 'refreshSkills', 'chipBtn')}${btn('openSkillsFolder', t('openSkills'), 'openSkills', 'chipBtn')}</div>` : ''}
     </div>
@@ -926,6 +927,9 @@ function refreshInbox(older = false) {
                 const isImg = /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(line.url) || line.url.includes('wikimedia.org')
                 const preview = isImg ? `<img src="${esc(line.url)}" alt="${esc(line.title || '')}" loading="lazy">` : ''
                 return `${divider}<div class="mediaCard">${preview}<a class="mdLink" href="${esc(line.url)}" data-url="${esc(line.url)}">${esc(line.title || line.url)}</a></div>`
+              }
+              if (line.kind==='reviewTool' && byID(line.botId)) {
+                return `${divider}<div class="activityPill"><span>${esc(line.text)}</span>${btn('shortcuts:'+line.botId,t('shortcuts'),'shortcuts','chipBtn')}</div>`
               }
               if (line.kind === 'suggestProcedure' && line.botId) {
                 return `${divider}<div class="activityPill"><span>${esc(line.text)}</span>${btn('saveSuggestedProc:' + encodeURIComponent(line.botId) + ':' + encodeURIComponent(line.procTitle || '') + ':' + encodeURIComponent(line.procSteps || ''), t('saveAsProc'), 'saveAsProc', 'chipBtn')}</div>`

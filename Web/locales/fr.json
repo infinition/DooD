@@ -1809,5 +1809,16 @@
   "voiceStop": "Arrêter la dictée et garder le texte",
   "voiceListening": "Dictée en cours, une minute maximum.",
   "voiceDenied": "Autorise le micro et la reconnaissance vocale dans les réglages de confidentialité de macOS.",
-  "voiceUnavailable": "Dictée locale indisponible. Vérifie le micro et la langue de dictée de ce Mac."
+  "voiceUnavailable": "Dictée locale indisponible. Vérifie le micro et la langue de dictée de ce Mac.",
+  "shortcuts": "Raccourcis",
+  "toolProposed": "Raccourci proposé, en attente de validation · {name}",
+  "shortcutHint": "Teste le remplacement de {input} avant d’activer ce raccourci pour ce Dood. L’aperçu ne lance aucune action.",
+  "shortcutEmpty": "Aucun raccourci.",
+  "shortcutTry": "Essayer avec une valeur",
+  "shortcutAccept": "Valider et activer",
+  "shortcutRevoke": "Révoquer",
+  "shortcutDecline": "Refuser",
+  "base_math_eval": "Calcul",
+  "base_session_search": "Recherche dans les conversations",
+  "base_library_search": "Recherche dans la bibliothèque"
 }

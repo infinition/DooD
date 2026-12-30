@@ -1809,5 +1809,16 @@
   "voiceStop": "Stop dictating and keep the text",
   "voiceListening": "Listening for up to one minute.",
   "voiceDenied": "Allow microphone and speech recognition in macOS privacy settings.",
-  "voiceUnavailable": "Local dictation unavailable. Check your microphone and dictation language on this Mac."
+  "voiceUnavailable": "Local dictation unavailable. Check your microphone and dictation language on this Mac.",
+  "shortcuts": "Shortcuts",
+  "toolProposed": "Shortcut awaiting review · {name}",
+  "shortcutHint": "Try replacing {input} before enabling this shortcut for this Dood. Previewing runs no actions.",
+  "shortcutEmpty": "No shortcuts.",
+  "shortcutTry": "Try a sample value",
+  "shortcutAccept": "Approve and enable",
+  "shortcutRevoke": "Revoke",
+  "shortcutDecline": "Decline",
+  "base_math_eval": "Calculation",
+  "base_session_search": "Conversation search",
+  "base_library_search": "Library search"
 }

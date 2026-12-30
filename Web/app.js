@@ -1473,6 +1473,7 @@ function action(key) {
   if (key === 'commonRules') return editCommonRules()
   if (key === 'memoryMore') return requestMemories(recipients[0], memoryOffsets.get(recipients[0]))
   if(key.startsWith('shareFact:'))return shareFact(...key.split(':').slice(1))
+  if(key.startsWith('shortcuts:'))return reviewShortcuts(key.slice(10))
   if(key.startsWith('newProcedure:'))return newProcedure(key.slice(13))
   const sep = key.indexOf(':')
   const k = sep < 0 ? key : key.slice(0, sep)

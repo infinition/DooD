@@ -420,3 +420,41 @@ window.showApprovals = items => {
   form.append(heading, repoInput, scopesWrap, submit)
   panel.append(form)
 }
+
+function reviewShortcuts(id) {
+  const bot=byID(id)
+  if (!bot) return
+  const sheet=openSheet(t('shortcuts'),`<div class="stack"><small>${t('shortcutHint')}</small><div class="shortcutRows"></div></div>`)
+  const rows=sheet.querySelector('.shortcutRows')
+  function refresh() {
+    rows.replaceChildren()
+    if(!bot.shortcuts?.length)rows.textContent=t('shortcutEmpty')
+    for (const item of bot.shortcuts||[]) {
+      const row=document.createElement('section')
+      row.className='stack'
+      row.innerHTML=`<b>${esc(item.name)} · ${t('base_'+item.base)}</b><code>${esc(item.pattern)}</code>
+        <input maxlength="160" placeholder="${t('shortcutTry')}"><output></output>
+        <div><button class="chipBtn" ${item.enabled?'hidden':'disabled'}>${t('shortcutAccept')}</button>
+        <button class="chipBtn danger">${t(item.enabled?'shortcutRevoke':'shortcutDecline')}</button></div>`
+      const input=row.querySelector('input'),[accept,remove]=row.querySelectorAll('button')
+      input.oninput=()=>{
+        row.querySelector('output').textContent=item.pattern.replace('{input}',()=>input.value)
+        accept.disabled=!input.value.trim()||!validShortcut(item)||!allowedToolNames(bot).includes(item.base)
+      }
+      accept.onclick=()=>{
+        if(accept.disabled || byID(id)!==bot)return
+        item.enabled=true
+        save()
+        refresh()
+      }
+      remove.onclick=()=>{
+        bot.shortcuts=bot.shortcuts.filter(x=>x!==item)
+        save()
+        refresh()
+      }
+      rows.append(row)
+    }
+  }
+  refresh()
+  sheet.addEventListener('close',()=>render(),{once:true})
+}

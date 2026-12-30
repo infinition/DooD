@@ -2213,3 +2213,19 @@ test('watch alerts separate ordinary updates, reviews and critical changes',()=>
     assert.equal(ctx.watchImportance(event,{}),level)
   }
 })
+
+test('proposed shortcuts require review and reject shell targets or revoked grants',async()=>{
+  const {ctx,state}=sandbox(),bot=state.bots[0],threadObj={lines:[]}
+  const params={bot,threadObj,threadKey:bot.id,groupIds:[bot.id],hop:0,
+    allowedNames:new Set(['propose_tool','math_eval','use_shortcut','run_shell'])}
+  const proposal={name:'double_it',base:'math_eval',pattern:'2*({input})'}
+  const run=(name,args)=>ctx.executeAgentTool(name,args,params)
+  assert.equal((await run('propose_tool',{...proposal,base:'run_shell'})).ok,false)
+  assert.equal((await run('propose_tool',proposal)).pending_user_review,true)
+  const use=()=>run('use_shortcut',{name:proposal.name,input:'2'})
+  assert.equal((await use()).ok,false)
+  bot.shortcuts[0].enabled=true
+  assert(ctx.allowedToolNames(bot).includes('use_shortcut'))
+  bot.shortcuts=[]
+  assert.equal((await use()).ok,false)
+})

@@ -235,7 +235,24 @@ const NATIVE_TOOLS = new Set([
   'computer',
 ])
 
+const shortcutBases = ['math_eval','session_search','library_search']
+function validShortcut(item) {
+  return typeof item?.name==='string' && /^[a-z][a-z0-9_]{1,39}$/.test(item.name) &&
+    shortcutBases.includes(item.base) && typeof item.pattern==='string' &&
+    item.pattern.length<=180 && item.pattern.split('{input}').length===2 &&
+    !/[\x00-\x1f{}]/.test(item.pattern.replace('{input}',''))
+}
+function shortcutTool(name,summary,properties) {
+  return {pack:'core',hot:false,summary,keywords:'custom shortcut raccourci outil personnalisé',
+    schema:{type:'function',function:{name,description:summary,parameters:{
+      type:'object',properties,required:Object.keys(properties),additionalProperties:false}}}}
+}
 const TOOL_CATALOG = {
+  propose_tool:shortcutTool('propose_tool','Propose a named local template with one {input}. User must review and activate it in the Dood profile.',{
+    name:{type:'string',description:'lowercase snake_case, 2 to 40 characters'},
+    base:{type:'string',enum:shortcutBases},pattern:{type:'string'}}),
+  use_shortcut:shortcutTool('use_shortcut','Run an activated shortcut by name with one input.',{
+    name:{type:'string'},input:{type:'string'}}),
   github: {
     pack:'core',hot:false,summary:'Read, push branches, commit files and manage issues and pull requests using the native GitHub session.',
     keywords:'github repo issue PR merge review comment push branch file commit',
@@ -2140,6 +2157,8 @@ function allowedToolNames(bot, allowAskDood = true, delegated = false) {
   const names = []
   for (const [name, entry] of Object.entries(TOOL_CATALOG)) {
     if (!packs.has(entry.pack)) continue
+    if (delegated && ['use_shortcut','propose_tool'].includes(name))continue
+    if (name==='use_shortcut' && !bot.shortcuts?.some(x=>x.enabled&&validShortcut(x)))continue
     if (name==='github' && (state.githubAccess==='off'||delegated)) continue
     if (name === 'ask_dood' && (!allowAskDood || state.bots.length <= 1)) continue
     if (delegated && ['create_dood', 'schedule_mission', 'create_watcher', 'update_watcher', 'delete_watcher'].includes(name)) {
@@ -2309,6 +2328,8 @@ function buildSystemPrompt(bot, groupIds = [], extraNote = '', loadedTools = nul
     soul.style ? `[Communication Style]\n${soul.style}` : '',
     soul.rules ? `[Rules & Boundaries]\n${soul.rules}` : '',
     state.commonPrompt?.trim() ? `[Standing Instructions for all Doods]\n${state.commonPrompt.trim().slice(0,4000)}` : '',
+    groupIds.length===1 && bot.shortcuts?.some(x=>x.enabled&&validShortcut(x))
+      ? 'Approved local templates for use_shortcut(name,input): '+bot.shortcuts.filter(x=>x.enabled&&validShortcut(x)).map(x=>x.name+' ('+x.base+')').join(', ') : '',
     bot.prompt?.trim() ? `[Standing Instructions]\n${bot.prompt.trim()}` : '',
     bot.workspace?.trim()
       ? `Pod Workspace: ${bot.workspace.trim()} (relative file paths, shell commands and git tools default to this folder).`
@@ -3128,6 +3149,12 @@ async function performTurn({
     if (allowedNames.has('create_watcher')) loadedTools.add('create_watcher')
   }
   const privateTurn = !isDelegated && groupIds.length===1 && threadKey===bot.id
+  if (!privateTurn || threadObj.temporary) {
+    for(const key of ['use_shortcut','propose_tool']) {allowedNames.delete(key);loadedTools.delete(key)}
+  } else {
+    if (allowedNames.has('use_shortcut'))loadedTools.add('use_shortcut')
+    if (/raccourci|shortcut|outil personnalis|custom tool/i.test(lastUserText))loadedTools.add('propose_tool')
+  }
   const personalLookup = !watcherPrompt && !chatRequest?.files?.length && bridge && personalDocumentRequest(lastUserText)
   if (personalLookup) restrictDocumentTurn(allowedNames, loadedTools)
   const canRecall = privateTurn && bot.autoRecall!==false
@@ -3673,6 +3700,27 @@ async function executeAgentTool(name, args, ctx) {
       ok: false,
       error: `Tool "${name}" is not enabled in ${bot.name}'s Tool Packs. Ask the user to enable the corresponding pack in the Dood profile.`,
     }
+  }
+
+  if (name==='propose_tool' || name==='use_shortcut') {
+    if (threadKey!==bot.id || groupIds?.length!==1 || hop>0 || threadObj.temporary ||
+        !allowedNames?.has(name))return {ok:false}
+    const existing = (bot.shortcuts||[]).find(x=>x.name===args.name)
+    if (name==='propose_tool') {
+      const item={name:args.name,pattern:args.pattern,base:args.base,enabled:false}
+      if (existing || !validShortcut(item) || !allowedNames.has(item.base) || (bot.shortcuts||[]).length>=16)
+        return {ok:false,error:'Invalid or duplicate template, unavailable tool or limit reached.'}
+      ;(bot.shortcuts??=[]).push(item)
+      threadObj.lines.push({activity:true,kind:'reviewTool',botId:bot.id,at:Date.now(),
+        from:bot.id,text:t('toolProposed').replace('{name}',item.name)})
+      save()
+      return {ok:true,pending_user_review:true}
+    }
+    if (!existing?.enabled || !validShortcut(existing) || !allowedNames.has(existing.base) ||
+        !allowedToolNames(bot).includes(existing.base) || typeof args.input!=='string' || args.input.length>512)
+      return {ok:false}
+    const value=existing.pattern.replace('{input}',()=>args.input)
+    return executeAgentTool(existing.base,existing.base==='math_eval'?{expression:value}:{query:value},ctx)
   }
 
   if (name==='library_search'){
