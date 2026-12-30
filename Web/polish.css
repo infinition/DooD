@@ -325,3 +325,6 @@ header .brandLink:hover{opacity:1;background:#ffffff0c}
 }
 #app>header nav button[aria-expanded=true] {background:#252525;color:#fff}
 #app>header nav button[aria-expanded=true] .icon {color:#bcfb66}
+#app > header .tools .companionButton .icon { width:20px; height:20px }
+#app > header .tools .companionButton.active { color:#baf578 }
+#app > header .tools .companionButton:hover .icon { transform:rotate(-8deg) }

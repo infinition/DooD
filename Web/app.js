@@ -44,6 +44,7 @@ const icons = {
   pin: 'M8 3h8l-1 7 4 4v1H5v-1l4-4zM12 15v7',
   meet: 'M3 6h12v12H3ZM15 10l6 -3v10l-6 -3',
   settings: 'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4',
+  companion: 'M9 6 6 2m9 4 3-4M5 18C1 15 2 6 9 6h6c7 0 8 9 4 12Q12 23 5 18ZM9 11v2m6-2v2M5 18l-2 2m16-2 2 2',
   float: 'M13 4h7v7m0 -7L9 15M9 5H4v15h15v-5',
   night: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12',
   day: 'M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0 -10M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1 -1M18 6l1 -1',
@@ -262,7 +263,13 @@ function toast(text) {
 window.saveError = () => toast(t('failed'))
 window.setDetached = (val) => {
   detached = val
-  $('[data-action="float"]')?.classList.toggle('active', val)
+  const button = $('[data-action="float"]')
+  if (button) {
+    button.classList.toggle('active', val)
+    button.title=t(val?'hideCompanion':'showCompanion')
+    button.setAttribute('aria-label',button.title)
+    button.setAttribute('aria-pressed',String(!!val))
+  }
 }
 window.setWidgetActive = (val) => {
   widgetActive = !!val
@@ -336,23 +343,23 @@ window.onBrowserStatus = (raw) => {
   if (menu === 'settings') render()
 }
 let loginItem = ''
-function loginControls(){
+function loginControls(failed=false){
   const enabled = loginItem === 'enabled'
   const approval = loginItem === 'approval'
-  const unavailable = loginItem === 'unavailable'
-  return `<button type="button" role="switch" aria-checked="${enabled}" data-action="loginItem" ${unavailable ? 'disabled' : ''}>
+  return `<button type="button" role="switch" aria-checked="${enabled}" data-action="loginItem">
     ${esc(t('loginStart'))}<span class="switch ${enabled?'on':''}"></span></button>
-    ${approval || unavailable ? `<small role="status" class="permHint">${esc(t(approval?'loginApproval':'loginUnavailable'))}</small>` : ''}
+    ${approval || failed ? `<small role="status" class="permHint">${esc(t(approval?'loginApproval':'loginUnavailable'))}</small>` : ''}
+    ${failed && !approval ? btn('loginSettings',t('loginSettings'),'loginSettings','chipBtn'):''}
     ${approval ? btn('loginCancel',t('loginCancel'),'loginCancel','chipBtn') : ''}`
 }
 window.onLoginItem = (status, failed) => {
   const box = $('#loginControls')
-  const changed = status !== loginItem
   loginItem = status
   if(box){
     const focus = box.contains(document.activeElement)
-    if(changed)box.innerHTML=loginControls()
-    else if(status!=='unavailable')box.querySelector('button').disabled=false
+    if(!box.querySelector('button')?.disabled && !failed && box.dataset.status===status)return
+    box.innerHTML=loginControls(failed)
+    box.dataset.status=status
     if(focus)box.querySelector('button').focus({preventScroll:true})
   }
   if(failed)toast(t('loginError'))
@@ -706,7 +713,7 @@ function header() {
   const label=esc(page==='pods'||page==='home'?t('backToThread'):t('backHabitat').replace('{name}',target))
   return `<header><div class="brand"><button type="button" class="brandLink" data-action="backHabitat" title="${label}" aria-label="${label}"><img src="dood.webp" width="1344" height="756" alt="${esc(t('brand'))}" decoding="async"></button></div>
  <nav>${pages.map((k) => k==='planetNav'?btn('planetNav',icon('nimbo')+t(k),k,['home','pods','forge'].includes(page)?'active':''):btn('page:' + k, icon(k) + t(k), k, k === page ? 'active' : '')).join('')}</nav>
- <div class="tools">${platformCaps.desktopWidget ? ib('widget', 'toggleWidget', widgetActive ? 'active' : '') : ''}${ib('float', 'float', detached ? 'active' : '')}${ib('settings')}</div></header>`
+ <div class="tools">${platformCaps.desktopWidget ? ib('widget', 'toggleWidget', widgetActive ? 'active' : '') : ''}${btn('float',icon('companion'),detached?'hideCompanion':'showCompanion','square companionButton'+(detached?' active':''))}${ib('settings')}</div></header>`
 }
 function popup() {
   if (!menu) return ''
@@ -1456,12 +1463,13 @@ function action(key) {
   if (key === 'voiceDraft') return toggleVoice()
   if (key === 'pickFiles') return pickFiles()
   if (key === 'ghTrust') return post('repositoryApprovals', '')
+  if(key==='loginSettings')return post('loginItem','settings')
   if(key==='loginItem' || key==='loginCancel'){
-    if(!loginItem || loginItem==='unavailable')return
+    if(!loginItem)return
     if(loginItem==='approval' && key==='loginItem')return post('loginItem','settings')
     const button=$('#loginControls button')
     if(button)button.disabled=true
-    return post('loginItem',loginItem==='off'?'enable':'disable')
+    return post('loginItem',key==='loginCancel'||loginItem==='enabled'?'disable':'enable')
   }
   if(key==='backHabitat')return returnHabitat()
   if(key==='skySettings')return nimboSky.options()

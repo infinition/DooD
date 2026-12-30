@@ -1551,7 +1551,7 @@
   "petSize": "Dood size",
   "loginStart": "Start Dood at login",
   "loginApproval": "Approval pending. Click the switch to open Login Items in System Settings.",
-  "loginUnavailable": "macOS could not find Dood. Open the app from Applications.",
+  "loginUnavailable": "macOS did not confirm the change. Retry or check Dood in Login Items.",
   "loginCancel": "Cancel request",
   "loginError": "Could not update this setting. Check Login Items in System Settings.",
   "seatTaken": "Someone’s already sitting there.",
@@ -1837,5 +1837,8 @@
   "tipDeliver": "Press Return to send. Shift + Return adds a line.",
   "tipFollow": "Center the camera on this Dood and follow its movements",
   "tipReturn": "Switch between messages and the last place visited",
-  "selectedPodHint": "Visit {name}’s Pod"
+  "selectedPodHint": "Visit {name}’s Pod",
+  "loginSettings": "Open Login Items",
+  "showCompanion": "Show desktop Dood",
+  "hideCompanion": "Hide desktop Dood"
 }

@@ -33,6 +33,16 @@ final class LoginItemTests: XCTestCase {
     XCTAssertEqual(LoginItem.state(service), .off)
   }
 
+  func testMissingEntryCanBeRegisteredFromSettings() throws {
+    let service = Service()
+    service.status = .notFound
+    try LoginItem.set(false, on: service)
+    XCTAssertTrue(service.calls.isEmpty)
+    try LoginItem.set(true, on: service)
+    XCTAssertEqual(LoginItem.state(service), .enabled)
+    XCTAssertEqual(service.calls, [true])
+  }
+
   func testApprovalRevocationAndFailureNeverShowEnabled() throws {
     let service = Service()
     service.status = .requiresApproval

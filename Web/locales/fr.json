@@ -1551,7 +1551,7 @@
   "petSize": "Taille du Dood",
   "loginStart": "Démarrer Dood avec ce Mac",
   "loginApproval": "Autorisation en attente. Clique sur le bouton pour ouvrir les options de connexion de macOS.",
-  "loginUnavailable": "macOS ne trouve pas Dood. Ouvre l’app depuis le dossier Applications.",
+  "loginUnavailable": "macOS n’a pas confirmé le changement. Réessaie ou vérifie Dood dans les éléments d’ouverture.",
   "loginCancel": "Retirer la demande",
   "loginError": "Modification impossible. Vérifie les éléments d’ouverture dans les Réglages Système.",
   "seatTaken": "Cette place est déjà prise.",
@@ -1837,5 +1837,8 @@
   "tipDeliver": "Envoyer avec Entrée. Maj + Entrée ajoute une ligne.",
   "tipFollow": "Recentrer la caméra sur le Dood et suivre ses déplacements",
   "tipReturn": "Passer entre les messages et le dernier lieu visité",
-  "selectedPodHint": "Aller dans le Pod de {name}"
+  "selectedPodHint": "Aller dans le Pod de {name}",
+  "loginSettings": "Ouvrir les éléments d’ouverture",
+  "showCompanion": "Afficher le Dood sur le bureau",
+  "hideCompanion": "Masquer le Dood du bureau"
 }

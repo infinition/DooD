@@ -404,9 +404,11 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         if value == "enable" || value == "disable" {
           try LoginItem.set(value == "enable", on: SMAppService.mainApp)
         }
-        pushLoginItem()
+        let status = LoginItem.state(SMAppService.mainApp)
+        pushLoginItem(failed: value == "enable" && status != .enabled && status != .approval)
       } catch {
-        pushLoginItem(failed: true)
+        let status = LoginItem.state(SMAppService.mainApp)
+        pushLoginItem(failed: status != .approval && (value == "enable" ? status != .enabled : status == .enabled))
       }
     case "save", "saveScene":
       guard capture == nil else { return }

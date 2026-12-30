@@ -22,7 +22,8 @@ enum LoginItem {
 
   static func set(_ enabled: Bool, on service: LoginService) throws {
     switch (enabled, state(service)) {
-    case (true, .off): try service.register()
+    // A missing entry can precede the first registration or follow a bundle replacement.
+    case (true, .off), (true, .unavailable): try service.register()
     case (false, .enabled), (false, .approval): try service.unregister()
     default: break
     }
