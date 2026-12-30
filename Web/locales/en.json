@@ -1840,5 +1840,8 @@
   "selectedPodHint": "Visit {name}’s Pod",
   "loginSettings": "Open Login Items",
   "showCompanion": "Show desktop Dood",
-  "hideCompanion": "Hide desktop Dood"
+  "hideCompanion": "Hide desktop Dood",
+  "showChatPod": "Show pod above conversation",
+  "hideChatPod": "Hide conversation pod",
+  "sizeChatPod": "Pod height. Drag or use arrow keys. Double-click to reset."
 }

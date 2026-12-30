@@ -1143,7 +1143,67 @@ function refreshProfile(tabOnly = false) {
 function draftKey() {
   return threadId() + compose
 }
+function mountChatPod() {
+  const button = $('header .podToggle')
+  const thread = $('.thread')
+  const host = byID(recipients[0])
+  if (!thread) return
+  thread.querySelector('.chatPod')?.remove()
+  if (!button || !host || isEdge || state.chatOnly) return
+  const on = !!state.chatPod
+  button.classList.toggle('active', on)
+  button.setAttribute('aria-pressed', String(on))
+  button.title = t(on ? 'hideChatPod' : 'showChatPod')
+  button.setAttribute('aria-label', button.title)
+  if (!on) return
+
+  // Reuse the meeting view without starting another world simulation.
+  const panel = document.createElement('div')
+  panel.className = 'chatPod'
+  const title = esc(t(recipients.length > 1 ? 'gather' : 'visit'))
+  panel.innerHTML = `<button type="button" class="podWindow" data-action="visit" title="${title}" aria-label="${title}">
+    ${miniRoom(host)}<span class="podExpand">${icon('float')}</span></button>
+    <div role="separator" aria-orientation="horizontal" tabindex="0" aria-valuemin="15" aria-valuemax="60"
+     class="podDivider" aria-label="${esc(t('sizeChatPod'))}" title="${esc(t('sizeChatPod'))}"></div>`
+  thread.querySelector('.threadHead').after(panel)
+  updateVisitors()
+  const divider = panel.querySelector('.podDivider')
+  const resize = value => {
+    const height = clamp(Math.round(value), 15, 60)
+    panel.style.setProperty('--podHeight', height + '%')
+    divider.setAttribute('aria-valuenow', height)
+    divider.setAttribute('aria-valuetext', height + '%')
+  }
+  const commit = () => {
+    state.chatPodHeight = Number(divider.getAttribute('aria-valuenow'))
+    saveScene()
+  }
+  resize(Number(state.chatPodHeight) || 30)
+  divider.onpointerdown = e => {
+    if (e.button !== 0 || !e.isPrimary) return
+    const top = panel.getBoundingClientRect().top
+    const height = thread.clientHeight
+    divider.setPointerCapture(e.pointerId)
+    divider.onpointermove = move => {
+      if (move.pointerId === e.pointerId) resize((move.clientY - top + 6) * 100 / height)
+    }
+    divider.onlostpointercapture = () => {
+      divider.onpointermove = null
+      commit()
+    }
+  }
+  divider.ondblclick = () => { resize(30); commit() }
+  divider.onkeydown = e => {
+    const value = Number(divider.getAttribute('aria-valuenow'))
+    const next = { ArrowUp: value - 3, ArrowDown: value + 3, Home: 15, End: 60 }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    resize(next)
+    commit()
+  }
+}
 function wireInbox() {
+  mountChatPod()
   refreshInbox()
   renderFiles()
   $('#searchBot').oninput = (e) => {
@@ -1269,6 +1329,11 @@ function deliver() {
 }
 function inboxAction(k, v) {
   switch (k) {
+    case 'chatPod':
+      state.chatPod = !state.chatPod
+      mountChatPod()
+      saveScene()
+      return true
     case 'pinChat': {
       const id=state.bots[+v]?.id
       const pins=favoriteIds()

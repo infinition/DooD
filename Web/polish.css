@@ -328,3 +328,61 @@ header .brandLink:hover{opacity:1;background:#ffffff0c}
 #app > header .tools .companionButton .icon { width:20px; height:20px }
 #app > header .tools .companionButton.active { color:#baf578 }
 #app > header .tools .companionButton:hover .icon { transform:rotate(-8deg) }
+
+.chatPod {
+  display:flex;
+  flex-direction:column;
+  flex:0 1 var(--podHeight,30%);
+  max-height:calc(100% - 240px);
+  min-height:min(70px,13%);
+}
+.chatPod .podWindow {
+  position:relative;
+  container-type:size;
+  isolation:isolate;
+  overflow:hidden;
+  flex:1;
+  min-height:0;
+  background:#181818;
+  border:1px solid #ffffff20;
+  padding:0;
+  border-radius:17px;
+}
+.chatPod .miniRoom .model {
+  position:absolute;
+  bottom:7%;
+  width:min(30%,76cqh);
+  left:50%;
+  transform:translateX(-50%);
+}
+.chatPod .hosting .model {left:32%}
+.chatPod .guestSlot {
+  left:50%;
+  max-width:48%;
+  width:auto;
+  display:flex;
+  bottom:7%;
+}
+.chatPod .guestSlot svg {width:min(27cqw,65cqh);min-width:0}
+.chatPod .miniItem {width:min(16%,58cqh)}
+.chatPod .miniPet {width:min(13%,36cqh)}
+.chatPod .miniMat {width:min(25%,80cqh)}
+.chatPod .miniCrt {width:min(21%,50cqh)}
+.podExpand {
+  display:grid;place-items:center;
+  position:absolute;right:9px;top:9px;
+  background:#121212a8;border-radius:9px;
+  width:29px;height:29px;opacity:0;
+}
+.podWindow:is(:hover,:focus-visible) .podExpand {opacity:1}
+.podDivider {
+  display:grid;place-items:center;flex:none;
+  height:16px;cursor:row-resize;touch-action:none;
+  user-select:none;
+}
+.podDivider:after {content:"";width:44px;height:4px;background:#ffffff42;border-radius:4px}
+.podDivider:is(:focus-visible,:hover,:active):after {background:#bcfb66}
+@media (max-width:480px) {
+  body:not(.drawerMode) #app>header .tools .square {width:26px;min-width:26px;padding:2px}
+  body:not(.drawerMode) #app>header .brandLink img {max-width:58px}
+}

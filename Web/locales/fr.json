@@ -1840,5 +1840,8 @@
   "selectedPodHint": "Aller dans le Pod de {name}",
   "loginSettings": "Ouvrir les éléments d’ouverture",
   "showCompanion": "Afficher le Dood sur le bureau",
-  "hideCompanion": "Masquer le Dood du bureau"
+  "hideCompanion": "Masquer le Dood du bureau",
+  "showChatPod": "Afficher le pod au-dessus de la conversation",
+  "hideChatPod": "Masquer le pod de la conversation",
+  "sizeChatPod": "Hauteur du pod. Glisse ou utilise les flèches. Double-clic pour réinitialiser."
 }

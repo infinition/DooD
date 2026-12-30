@@ -200,6 +200,7 @@ function updateVisitors() {
   document.querySelectorAll('.miniRoom').forEach((room, i) => {
     const bot = (room.dataset.bot ? byID(room.dataset.bot) : null) || state.bots[i]
     if (!bot) return
+    const split = !!room.closest('.chatPod')
     const botIdx = state.bots.indexOf(bot)
     const inv = typeof podInventory === 'function' ? podInventory(bot) : bot.items
     let pets = 0
@@ -227,6 +228,15 @@ function updateVisitors() {
         }
         occupied.push({ x, y })
       }
+      if (split) {
+        if (pet) {
+          x = [.12,.88,.33,.67][slot % 4]
+          y = 96 - 9 * (slot % 2)
+        } else if (item.kind === CRT) {
+          x = item.x > .5 ? .82 : .18
+          y = 64
+        }
+      }
       node.style.left = x * 100 + '%'
       node.style.top = y + '%'
       node.style.zIndex = floorDepth(item, y / 100)
@@ -238,8 +248,9 @@ function updateVisitors() {
       }
     }
     const g = groupForScene()
-    const guests =
-      phase() === 'collab' && state.job?.lead === botIdx
+    const guests = split && recipients.length > 1
+        ? recipients.slice(1).map(byID).filter(Boolean)
+        : phase() === 'collab' && state.job?.lead === botIdx
         ? [state.bots[state.job.peer]].filter(Boolean)
         : g?.ids[0] === bot.id
           ? g.ids.slice(1).map(byID).filter(Boolean)
