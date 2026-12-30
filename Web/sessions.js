@@ -317,16 +317,106 @@ function validRepo(value) {
 window.showApprovals = items => {
   const panel = document.querySelector('.repositoryRules') || openSheet(t('ghTrust'),'<div class="repositoryRules"></div>').querySelector('.repositoryRules')
   panel.replaceChildren()
-  if (!items.length) panel.textContent = t('ghEmpty')
+  const listWrap = document.createElement('div')
+  listWrap.className = 'ghRulesList'
+  const itemSet = new Set(items || [])
+  if (!items.length) {
+    const empty = document.createElement('p')
+    empty.className = 'permHint'
+    empty.textContent = t('ghEmpty')
+    listWrap.append(empty)
+  }
   for (const key of items) {
     const [id, repo, level] = key.split('|')
-    const row = document.createElement('p')
-    row.textContent = [byID(id)?.name || id, repo, t('gh_'+level)].join(' · ')+' '
+    const row = document.createElement('div')
+    row.className = 'ghRuleRow'
+    const label = document.createElement('span')
+    const who = id === '*' ? t('ghAllDoods') : byID(id)?.name || id
+    label.textContent = [who, repo, t('gh_' + level)].join(' · ')
+    const ops = document.createElement('span')
+    ops.className = 'ghRuleOps'
+    if (id !== '*' && !itemSet.has('*|' + repo + '|' + level)) {
+      const promote = document.createElement('button')
+      promote.type = 'button'
+      promote.className = 'chipBtn'
+      promote.textContent = '+ ' + t('ghPromoteAll')
+      promote.onclick = () => post('repositoryApprovals', '+*|' + repo + '|' + level)
+      ops.append(promote)
+    }
     const remove = document.createElement('button')
+    remove.type = 'button'
     remove.className = 'chipBtn'
     remove.textContent = t('ghRevoke')
     remove.onclick = () => post('repositoryApprovals', key)
-    row.append(remove)
-    panel.append(row)
+    ops.append(remove)
+    row.append(label, ops)
+    listWrap.append(row)
   }
+  panel.append(listWrap)
+
+  const form = document.createElement('form')
+  form.className = 'ghAddRepoForm'
+  const heading = document.createElement('strong')
+  heading.textContent = t('ghAddRepoTitle')
+  const repoInput = document.createElement('input')
+  repoInput.type = 'text'
+  repoInput.placeholder = t('ghAddRepoPlaceholder')
+  repoInput.autocomplete = 'off'
+  repoInput.spellcheck = false
+  const knownRepos = [...new Set([
+    ...(items || []).map(k => k.split('|')[1]),
+    ...((state?.watchers || []).filter(w => w.kind === 'github').map(w => w.target)),
+  ].filter(Boolean))]
+  if (knownRepos.length) {
+    const dl = document.createElement('datalist')
+    dl.id = 'ghKnownReposList'
+    for (const r of knownRepos) {
+      const opt = document.createElement('option')
+      opt.value = r
+      dl.append(opt)
+    }
+    repoInput.setAttribute('list', dl.id)
+    form.append(dl)
+  }
+
+  const scopesWrap = document.createElement('div')
+  scopesWrap.className = 'ghScopesChecks'
+  const mkCheck = (scope, labelKey, checked) => {
+    const lb = document.createElement('label')
+    const cb = document.createElement('input')
+    cb.type = 'checkbox'
+    cb.value = scope
+    cb.checked = checked
+    const sp = document.createElement('span')
+    sp.textContent = t(labelKey)
+    lb.append(cb, sp)
+    return { lb, cb }
+  }
+  const cWrite = mkCheck('write', 'ghScopeWrite', true)
+  const cMain = mkCheck('push_main', 'ghScopePushMain', false)
+  const cMerge = mkCheck('merge', 'ghScopeMerge', false)
+  scopesWrap.append(cWrite.lb, cMain.lb, cMerge.lb)
+
+  const submit = document.createElement('button')
+  submit.type = 'submit'
+  submit.className = 'chipBtn'
+  submit.textContent = t('ghAddRule')
+
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const repo = repoInput.value.trim().toLowerCase()
+    if (!validRepo(repo)) {
+      if (typeof toast === 'function') toast(t('watchInvalid'))
+      return
+    }
+    const chosen = [cWrite, cMain, cMerge].filter(x => x.cb.checked).map(x => x.cb.value)
+    if (!chosen.length) return
+    for (const level of chosen) {
+      post('repositoryApprovals', '+*|' + repo + '|' + level)
+    }
+    repoInput.value = ''
+  }
+
+  form.append(heading, repoInput, scopesWrap, submit)
+  panel.append(form)
 }

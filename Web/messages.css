@@ -2387,6 +2387,64 @@ details.activityPill.handoffLine summary:hover {
   opacity: 0.55;
   cursor: wait;
 }
+.repositoryRules {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ghRulesList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ghRuleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #ffffff08;
+  border: 1px solid #ffffff12;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.ghRuleOps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ghAddRepoForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff16;
+  font-size: 12px;
+}
+.ghAddRepoForm input[type='text'] {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #141414;
+  border: 1px solid #ffffff1a;
+  color: #ededed;
+  font-size: 12px;
+}
+.ghScopesChecks {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ghScopesChecks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: #d6d6d6;
+}
 .memStrength {
   margin-left: auto;
   font-size: 10px;

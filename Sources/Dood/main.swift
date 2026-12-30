@@ -827,7 +827,14 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
       }
     case "repositoryApprovals":
       guard message.webView === main else { return }
-      if !value.isEmpty { RepositoryAPI.approvals.removeAll { $0 == value } }
+      if value.hasPrefix("+") {
+        let candidate = String(value.dropFirst())
+        if RepositoryAPI.validApprovalKey(candidate) {
+          RepositoryAPI.approvals = Array(Set(RepositoryAPI.approvals + [candidate])).sorted()
+        }
+      } else if !value.isEmpty {
+        RepositoryAPI.approvals.removeAll { $0 == value }
+      }
       main.callAsyncJavaScript("window.showApprovals(items)", arguments:["items":RepositoryAPI.approvals],in:nil,in:.page)
     case "runTool":
       let targetView = message.webView
@@ -842,7 +849,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         Task {
           let result: [String:Any]
           if name == "github", let bot, let id = bot["id"] as? String, let api = RepositoryAPI(args), let dict = locales[locale] {
-            result = await api.perform(botID:id, botName:bot["name"] as? String ?? id, locale:dict) {
+            result = await api.perform(botID:id, botName:bot["name"] as? String ?? id, locale:dict, workspace:bot["workspace"] as? String) {
               guard let scene = try? JSONSerialization.jsonObject(with: Data(self.studioSnapshot.scene.utf8)) as? [String:Any] else { return "off" }
               return scene["githubAccess"] as? String ?? "write"
             }

@@ -2071,3 +2071,28 @@ test('fallback model override and forced curator batch run work cleanly', async 
   assert.equal(saved[0].source, 'curator')
   assert.equal(ctx.memoryCurator.isAnyRunning(), false)
 })
+
+test('remote git push in shell redirects to native github push_branch while read/write github scopes stay accurate', async () => {
+  const calls = []
+  const { ctx, state } = sandbox((req) => {
+    calls.push(req)
+    if (calls.length === 1) {
+      return { toolCalls: [{ id: 'p1', name: 'run_shell', arguments: JSON.stringify({ command: 'git push origin axiome/exp1' }) }] }
+    }
+    return { text: 'Using github push_branch instead.' }
+  })
+  assert.equal(ctx.isMutatingTool('github', { action: 'list_branches' }), false)
+  assert.equal(ctx.isMutatingTool('github', { action: 'get_file', path: 'README.md' }), false)
+  assert.equal(ctx.isMutatingTool('github', { action: 'create_branch', branch: 'feat/a' }), true)
+  assert.equal(ctx.isMutatingTool('github', { action: 'put_file', path: 'a.md', content: 'hi', message: 'msg' }), true)
+  assert.equal(ctx.isMutatingTool('github', { action: 'push_branch', branch: 'main' }), true)
+
+  await ctx.runLiveConversation(
+    { id: 'r-push', kind: 'conversation', members: ['ooze'], text: 'Pousse ma branche sur infinition/rhizome', created: 20 },
+    'ooze',
+  )
+  assert.equal(calls.length, 2)
+  const toolReply = calls[1].messages.find((m) => m.role === 'tool' && m.tool_call_id === 'p1')
+  assert.ok(toolReply)
+  assert.match(toolReply.content, /push_branch|github/)
+})
