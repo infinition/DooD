@@ -4,7 +4,7 @@
 const duets = (() => {
   const active = new Set()
   const last = new WeakMap()
-  const moves = ['comet', 'mirror', 'socks', 'clap', 'hat', 'stare', 'cup', 'feint']
+  const moves = ['comet', 'mirror', 'socks', 'clap', 'hat', 'stare', 'cup', 'feint', 'picnic', 'salute']
   const tricks = { socks: 29, hat: 27, stare: 34, cup: 26, feint: 28 }
   function remember(a, b, move, counter) {
     if (counter) delete nimbo.record(a).prank
@@ -196,7 +196,36 @@ const duets = (() => {
       face(actor, actor === a ? b : a)
     }
     const duration = move === 'socks' ? 1840 : move === 'clap' ? 1600 : 2480
-    if (move === 'mirror') {
+    if (move === 'picnic' || move === 'salute') {
+      const picnic = move === 'picnic'
+      pair.actors.forEach((actor,i)=>{
+        const sign = i ? -dir : dir
+        const lag = i * 210
+        const reach = picnic ? [0,26,63,74,63,74,31,0] : [0,48,128,95,142,88,50,0]
+        arm(pair,actor,sign,reach,2050,lag)
+        arm(pair,actor,-sign,reach.map(n=>picnic?n:n*.76),2050,lag)
+        motion(pair,actor.el.querySelector('.bounce'),[0,-.04,.02,-.05,0].map((v)=>({
+          transform:`translateY(${size*v}px) rotate(${sign*v*75}deg)`,
+        })),1740,lag)
+        if(picnic) {
+          const snack=document.createElement('span')
+          snack.className='duetToken'
+          snack.setAttribute('aria-hidden','true')
+          snack.innerHTML=prop(28,false,{fruit:Math.floor(pair.actors[0].lastPair/1000)%12})
+          const tall=actor.el.offsetHeight
+          snack.style.width=(actor.el.offsetWidth*.24)+'px'
+          snack.style.left=actor.x*100+'%'
+          snack.style.top=actor.y*100+'%'
+          actor.stage.append(snack)
+          pair.nodes.push(snack)
+          const mouth=tall*(actor.bot.form >= 7 ? .46 : .31)
+          motion(pair,snack,[[0,0,.1,0],[.2,.25,.17,1],[.4,0,.01,1],[.55,.09,.13,.68],[.72,0,.02,.68],[.92,0,.02,0],[1,0,.02,0]].map(([offset,x,y,k])=>({
+            offset,opacity:1,transform:`translate(-50%,-50%) translate(${sign*x*size}px,${tall*y-mouth}px) scale(${k})`
+          })),2060,lag)
+          motion(pair,actor.el.querySelector('.mouth'),[1,1,1.52,.9,1.43,.88,1].map(k=>({scale:`1 ${k}`})),1770,lag)
+        } else express(actor.el,'laugh')
+      })
+    } else if (move === 'mirror') {
       pair.actors.forEach((actor, i) => {
         const sign = i ? -dir : dir
         const delay = i * 230
@@ -330,7 +359,7 @@ const duets = (() => {
       express(b.el, sock ? 'love' : 'surprised')
     }
     const trick = tricks[move]
-    const chat = daily.bondType(a.bot, b.bot) || 5 + moves.indexOf(move)
+    const chat = move === 'picnic' ? 13 : move === 'salute' ? 14 : daily.bondType(a.bot, b.bot) || 5 + moves.indexOf(move)
     const line = counter
       ? t('peerPayback').replace('{name}', () => b.bot.name)
       : trick

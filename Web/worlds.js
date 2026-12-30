@@ -1,5 +1,5 @@
 'use strict'
-const worlds = ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen', 'skyFlat', 'starship', 'scrapYard', 'alienHouse', 'polarBase', 'spaceMotel', 'reefHome', 'moonDeck', 'paperOffice', 'turboGarage', 'honeyWood']
+const worlds = ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen', 'skyFlat', 'starship', 'scrapYard', 'alienHouse', 'polarBase', 'spaceMotel', 'reefHome', 'moonDeck', 'paperOffice', 'turboGarage', 'honeyWood', 'crystalPeak', 'snowVillage', 'shellBay', 'blueGlacier', 'northLights', 'redWood', 'tropic', 'cenote', 'cactusMesa', 'sandPyramids', 'futureCity', 'neonCity']
 const objects = [
   'vat',
   'terminal',
@@ -61,6 +61,7 @@ function landscape(n, wide = false) {
   let seed = 173 + n
   const rand = (m) => ((seed = (seed * 16807) % 2147483647) / 2147483647) * m
   const oval = (x, y, w, h, c) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
+  if(n>=17 && n<worlds.length)return wildHorizon(n,wide,id,rand)
   if(n===16)return forestSky(wide,id,rand)
   if(n>=6 && n<worlds.length)return frontier(n,wide,id,rand)
   const colors = [

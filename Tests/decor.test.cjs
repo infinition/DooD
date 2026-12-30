@@ -200,7 +200,7 @@ test('furnitureArt renders CRT, rug, fridge, stove, mat and punching bag cleanly
 test('new pod worlds 3..5 and presence levels work cleanly without shifting 0..2', () => {
   const ctx = loadDecorContext()
   const worlds = [...vm.runInContext('worlds', ctx)]
-  assert.equal(worlds.length,17)
+  assert.equal(worlds.length,29)
   assert.deepEqual(worlds.slice(0,6), ['lab', 'grove', 'abyss', 'workshop', 'dome', 'nightKitchen'])
   for (let i = 0; i < worlds.length; i++) {
     assert.match(ctx.landscape(i), /<svg class="scenery"/)
@@ -286,13 +286,13 @@ test('map and Doodpedia cover the catalogue, both languages and all the room pre
   const ctx=nimboWorld()
   const {atlas,groups,worlds,objects}=vm.runInContext('({atlas,groups,worlds,objects})',ctx)
   assert.deepEqual([...new Set(groups.flat())].sort((a,b)=>a-b),Array.from(objects,(_,i)=>i))
-  assert.equal(worlds.length,17)
+  assert.equal(worlds.length,29)
   assert.equal(objects.length,80)
   for(const lang of ['en','fr']){
     ctx.state.lang=lang
     ctx.t=k=>{assert.ok(ctx.locales[lang][k],k);return ctx.locales[lang][k]}
     const pages=atlas.entries()
-    assert.equal(pages.filter(e=>e.part===1).length,21)
+    assert.equal(pages.filter(e=>e.part===1).length,33)
     assert.equal(pages.filter(e=>e.part===2).length,22)
     assert.equal(pages.filter(e=>e.part===3).length,58)
     for(const entry of pages){

@@ -584,3 +584,27 @@ body.lowPower.widgetMode :is(.scenery,.hall,.critter) * {
 .petMode :is([data-desktop="drag"],[data-desktop="fall"]) .shadow { opacity:0 }
 .petMode [data-desktop="land"] .foot { transform-origin:center bottom }
 @keyframes dangling { from {rotate:-19deg;translate:-4px -3px} to {rotate:19deg;translate:4px 1px} }
+
+@keyframes polarBreathe {to {transform:translate(96px,-24px) scaleY(1.23);opacity:.65}}
+@keyframes liftRide {to {transform:translate(550px,22.5px)}}
+@keyframes palmWind {to {transform:rotate(7deg)}}
+@keyframes warmAir {to {transform:translate(18px,-63px);opacity:.1}}
+@keyframes fallingFoam {from {transform:translateY(-13px);opacity:.25}to {transform:translateY(60px);opacity:.84}}
+@keyframes tideRock {to {transform:translate(23px,-5px)}}
+@keyframes skimmer {from {transform:translateX(-930px)}to {transform:translateX(1100px)}}
+@keyframes spinBramble {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion:no-preference) {
+ .polarWind {animation:polarBreathe 9s ease-in-out infinite alternate}
+ .skyLift {animation:liftRide 28s linear infinite}
+ .frondSway {animation:palmWind 4s ease-in-out infinite alternate}
+ .frostSmoke {animation:warmAir 4s ease-in-out infinite alternate}
+ .waterRush {animation:fallingFoam 1.65s ease-in infinite}
+ .bayRipple {animation:tideRock 5s ease-in-out infinite alternate}
+ .tumbleAcross {animation:skimmer 18s linear infinite alternate}
+ .tumbleSpin {animation:spinBramble 1.4s linear infinite}
+}
+body:is(.lowPower,.reduce) .scenery * {animation:none!important}
+.sky17,.sky18,.sky20,.sky21 {--color:#9fefff}
+.sky19,.sky22,.sky23,.sky24 {--color:#5df4ae}
+.sky25,.sky26 {--color:#ffb351}
+.sky27,.sky28 {--color:#ed62d3}

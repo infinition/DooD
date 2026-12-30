@@ -291,6 +291,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
             "edgeOverlay": true,
             "nativeMenuBar": true,
           ] as [String: Any],
+          "capture": capture != nil,
           "state": (view === mini || view === desktopWidget.view) ? studioSnapshot.scene : state, "locales": locales,
           "lang": capture == nil ? locale : "fr",
           "reduced": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,

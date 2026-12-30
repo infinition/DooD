@@ -322,3 +322,13 @@
 .readingAtlas .entry p {white-space:pre-line;font-size:16px;line-height:1.65}
 .readingAtlas h2 {margin:8px 0 12px}
 .readingAtlas small {color:#b6ed92}
+
+.atlasSearch,.nimboGuide footer {display:flex;align-items:center;gap:10px;justify-content:space-between}
+.atlasSearch input {min-width:0;order:-1}
+.atlasSearch button {flex:none;gap:6px}
+.nimboGuide .guidePortrait {background:radial-gradient(ellipse at 50% 120%,#396365,#242237 62%,#1b1924);border-radius:20px;display:grid;place-items:center}
+.nimboGuide .guidePortrait .toon {position:static;width:min(205px,40vw,28vh);height:auto}
+.nimboGuide p {font-size:16px;line-height:1.55;min-height:6em;padding:0 10px}
+.nimboGuide small {color:#bdbdbd}
+.nimboGuide footer {flex-wrap:wrap}
+.nimboGuide footer button {padding:8px 14px}

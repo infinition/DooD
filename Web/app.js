@@ -460,6 +460,7 @@ window.boot = (args) => {
     syncPetAvatars()
   }
   render()
+  if(firstRun && !isEdge && !isPet && !isWidget && !args.capture) welcomeNimbo()
 }
 let lastPetSig = ''
 window.setPetBot = (id) => {
@@ -1456,6 +1457,7 @@ function action(key) {
   if(key.startsWith('docDismiss:') && page==='chat')return resolveDocumentChoice(threadId(),key.slice(11),'dismiss')
   if(key==='planetNav')return atlas.openMap()
   if(key==='doodpedia')return atlas.openBook()
+  if(key==='welcomeNimbo')return welcomeNimbo()
   if(key==='oddAction'){contextOpen=false;refreshContext();surprises.tick(actors[0],true);return}
   if(key==='nimbo')return nimbo.open(current())
   if(key==='myProfile')return openOwnerProfile()
@@ -2525,3 +2527,24 @@ window.showDrawer = (selection, fromMenuBar = false, threadKey = '') => {
 }
 
 window.addEventListener('blur',()=>drag?.abort())
+
+// Resolve hints on demand so live chat updates and world animations need no DOM observer.
+function controlHint(event) {
+  const el=event.target.closest?.('button,summary,input,select,textarea,[role=button],[role=switch],[data-rig],.timeGrid')
+  if(!el || !state || el.title && !el.hasAttribute('data-auto-tip'))return
+  const action=el.dataset.action || ''
+  const specific={'compose:mission':'tipMission','compose:conversation':'tipChat','tool:appearance':'tipStyle'}
+  const label=el.labels?.[0]?.firstChild?.textContent?.trim()
+  const key=specific[action] || (el.classList.contains('timeGrid')?'tipZoom':
+    el.hasAttribute('data-rig')?'tipMove':'')
+  const text=el.matches('button,summary,[role=button]') ? el.textContent.trim().replace(/\s+/g,' ').slice(0,100) : ''
+  const tip=(key && t(key)) || el.getAttribute('aria-label') || label || el.placeholder || text ||
+    el.querySelector('img')?.alt || t(el.type==='range'?'tipRange':'tipOpen')
+  if(tip) {
+    el.title=tip
+    el.dataset.autoTip=''
+    if(!text&&!label&&!el.hasAttribute('aria-label'))el.setAttribute('aria-label',tip)
+  }
+}
+document.addEventListener('pointerover',controlHint,true)
+document.addEventListener('focusin',controlHint,true)

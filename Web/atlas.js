@@ -165,9 +165,10 @@ const atlas = (() => {
   function openBook(category = 0) {
     const d = openSheet(
       t('doodpedia'),
-      `<div class="atlasSearch"><input type="search" aria-label="${esc(t('atlasSearch'))}" placeholder="${esc(t('atlasSearch'))}"></div><div class="bookTabs">${sections.map((key, i) => `<button data-index="${i}" type="button">${icon(chapterIcons[i])}${esc(t(key))}</button>`).join('')}</div><div class="bookGrid"></div>`,
+      `<div class="atlasSearch"><button class="hostAgain" type="button">${icon('nimbo')}${esc(t('guideReplay'))}</button><input type="search" aria-label="${esc(t('atlasSearch'))}" placeholder="${esc(t('atlasSearch'))}"></div><div class="bookTabs">${sections.map((key, i) => `<button data-index="${i}" type="button">${icon(chapterIcons[i])}${esc(t(key))}</button>`).join('')}</div><div class="bookGrid"></div>`,
     )
     d.classList.add('encyclopedia')
+    d.querySelector('.hostAgain').onclick = () => welcomeNimbo()
     const input = d.querySelector('input'),
       grid = d.querySelector('.bookGrid')
     const all = entries()
@@ -271,3 +272,26 @@ const atlas = (() => {
   }
   return { openMap, openBook, entries, globe }
 })()
+
+function welcomeNimbo() {
+  const host={...starter(4),form:5,eyes:4,hat:5,hair:0,back:3,color:7,mouth:2,iris:'#52369f'}
+  const d=openSheet(t('guideName'),`<div class="guidePortrait">${creature(host)}</div>
+    <p aria-live="polite"></p><footer><button class="skipGuide">${t('guideSkip')}</button>
+    <small></small><button class="nextGuide primary"></button></footer>`)
+  d.classList.add('nimboGuide')
+  const steps=['guideIntro','guideWork','guideWorld']
+  let step=0
+  const next=d.querySelector('.nextGuide')
+  function show() {
+    d.querySelector('p').textContent=t(steps[step])
+    d.querySelector('small').textContent=(step+1)+' / '+steps.length
+    next.textContent=t(step===2?'guideDone':'guideNext')
+    if(!state.reduce) d.querySelector('.toon').animate([
+      {transform:'rotate(-4deg)'},{transform:'translateY(-8px) rotate(5deg)'},{transform:'none'}
+    ],{duration:480,easing:'ease-out'})
+  }
+  d.querySelector('.skipGuide').onclick=()=>d.close()
+  next.onclick=()=>++step<steps.length?show():d.close()
+  d.onpointermove=e=>aim(d.querySelectorAll('.pupil'),e.clientX,e.clientY,4)
+  show()
+}

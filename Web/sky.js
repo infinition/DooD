@@ -33,6 +33,9 @@ const nimboSky = (() => {
     for (const c of key) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619)
     seed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b) >>> 0
     const roll = seed % 100
+    if (['snowVillage','northLights','blueGlacier','crystalPeak'].includes(key)) return roll<(key==='snowVillage'?70:32)?'snow':'dry'
+    if (['shellBay','tropic','cenote','neonCity'].includes(key)) return roll<(key==='shellBay'?14:39)?'rain':'dry'
+    if (['sandPyramids','cactusMesa'].includes(key)) return roll<2?'rain':'dry'
     return key === 'polarBase' ? (roll < 50 ? 'snow' : 'dry') : roll < 6 ? 'snow' : roll < 23 ? 'rain' : 'dry'
   }
   function location() {
@@ -122,6 +125,9 @@ const nimboSky = (() => {
       sky.querySelector('.skyStars').setAttribute('opacity', 1 - s.light)
       move(sky, s, false)
     }
+    root.querySelector('.polarCurtain')?.setAttribute('opacity', (1-s.light)*.96)
+    root.querySelector('.bayTide')?.setAttribute('transform', 'translate(0 '+(15-32*s.tide)+')')
+    root.querySelector('.cityGlow')?.setAttribute('opacity', .18+.82*(1-s.light))
     const rain = root.querySelector('.skyRain')
     if (!rain || rain.dataset.kind === precip) return
     rain.dataset.kind = precip
