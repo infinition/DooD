@@ -13,17 +13,18 @@ struct WatcherSpec: Codable, Equatable {
   var lastCheck: Double?
   var rule: String?
   var root: String?
+  var reviews: Bool?
   var key: String {
     fingerprint(
       Data(
-        [id, botId, kind, root ?? "", target, keyword ?? "", rule ?? ""].joined(separator: "\0")
+        ([id, botId, kind, root ?? "", target, keyword ?? "", rule ?? ""] + (reviews == true ? ["reviews"] : [])).joined(separator: "\0")
           .utf8))
   }
   static func == (lhs: WatcherSpec, rhs: WatcherSpec) -> Bool {
     lhs.id == rhs.id && lhs.botId == rhs.botId && lhs.name == rhs.name && lhs.kind == rhs.kind
       && lhs.target == rhs.target && lhs.keyword == rhs.keyword
       && lhs.intervalMinutes == rhs.intervalMinutes && lhs.active == rhs.active
-      && lhs.created == rhs.created && lhs.rule == rhs.rule && lhs.root == rhs.root
+      && lhs.created == rhs.created && lhs.rule == rhs.rule && lhs.root == rhs.root && lhs.reviews == rhs.reviews
   }
 }
 
@@ -33,6 +34,8 @@ struct WatchSample: Codable, Equatable {
   var hit = false
   var status = 0
   var summary: String?
+  var activityID: String?
+  var reviewState: String?
   func event(after previous: Self?, rule: String) -> String? {
     guard let previous else { return nil }
     if !ok { return previous.ok && rule != "up" ? "watchDown" : nil }
@@ -156,6 +159,7 @@ final class WatcherMonitor: @unchecked Sendable {
         guard pending[spec.id] == ticket, specs[spec.id] == spec else { return }
         pending[spec.id] = nil
         var event: String?
+        let activityChanged = result.activityID != nil && result.activityID != baselines[spec.key]?.activityID
         if spec.kind == "timer" {
           event = "watchTick"
         } else {
@@ -176,6 +180,7 @@ final class WatcherMonitor: @unchecked Sendable {
           "id": spec.id, "reason": reason, "ok": result.ok, "manual": manual,
           "status": result.status, "hit": result.hit,
           "github": result.summary ?? "",
+          "review": activityChanged ? (result.reviewState ?? "comment") : "",
           "at": Int64(Date().timeIntervalSince1970 * 1000),
         ]
         DispatchQueue.main.async { [weak self] in self?.onTrigger(payload) }
@@ -197,11 +202,24 @@ final class WatcherMonitor: @unchecked Sendable {
     do {
       switch spec.kind {
       case "github":
-        guard let rows = await RepositoryAPI.list(spec.target),
+        guard let rows = await RepositoryAPI.watch(spec.target, detailed: spec.reviews == true),
           let data = try? JSONSerialization.data(withJSONObject: rows, options:.sortedKeys) else { return bad }
         var result = sample(data, 200)
         if let latest = rows.first, let id = latest["number"] as? Int {
           result.summary = "#\(id) " + String((latest["title"] as? String ?? "").prefix(140))
+        }
+        if spec.reviews == true {
+          func date(_ row: [String:Any]) -> String {
+            row["submitted_at"] as? String ?? row["updated_at"] as? String ?? ""
+          }
+          if let row = rows.filter({ $0["id"] != nil }).max(by: { date($0) < date($1) }),
+             let link = row["html_url"] as? String {
+            result.activityID = link + date(row)
+            result.reviewState = row["state"] as? String
+            if date(row) >= (rows.first?["updated_at"] as? String ?? "") {
+              result.summary = [row["login"] as? String, result.reviewState, link].compactMap { $0 }.joined(separator:" · ")
+            }
+          }
         }
         return result
       case "url":

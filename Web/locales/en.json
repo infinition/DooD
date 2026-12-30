@@ -1791,5 +1791,18 @@
   "tipStyle": "Choose features, colors and accessories",
   "tipMove": "Drag to move",
   "tipRange": "Adjust the value",
-  "tipOpen": "Open details"
+  "tipOpen": "Open details",
+  "watchPriority": "Alert me about",
+  "watchLevel1": "All changes",
+  "watchLevel2": "Important or critical events",
+  "watchLevel3": "Critical events",
+  "watchLevels": "Recoveries and GitHub discussions are important. Outages, reminders, keywords and requested changes are critical. Below the threshold, only the last status changes.",
+  "watchReviews": "Include comments and reviews of the three most recently updated open PRs",
+  "timeLog": "Change history",
+  "timeDisplayZone": "Display time zone",
+  "timeLogHelp": "Last 100 edits and deletions. Changing the time zone here does not reschedule missions.",
+  "timeNoChanges": "No changes recorded.",
+  "timeDeleted": "Deleted",
+  "logSeries": "Series",
+  "logSingle": "Occurrence"
 }

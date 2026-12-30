@@ -2271,6 +2271,7 @@ function action(key) {
     for (const task of state.tasks)
       if (!task.start && task.members.includes(current().id)) task.cancelled = true
     archive(current())
+    state.scheduleHistory=(state.scheduleHistory||[]).filter(r=>!r.members.includes(current().id))
     state.bots.splice(state.selected, 1)
     state.selected = 0
     audience = -1

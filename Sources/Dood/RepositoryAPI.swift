@@ -511,6 +511,32 @@ struct RepositoryAPI {
     return false
   }
 
+  // Detailed mode deliberately limits fan-out on busy repositories.
+  static func watch(_ repo: String, detailed: Bool) async -> [[String: Any]]? {
+    guard isValidRepo(repo) else { return nil }
+    if !detailed { return await list(repo) }
+    func rows(_ suffix: String, _ fields: String) async -> [[String: Any]]? {
+      let response = await fetchAPI(method:"GET", path:"repos/\(repo)/\(suffix)", query:"map(\(fields))")
+      return response["data"] as? [[String: Any]]
+    }
+    let ordered = "sort=updated&direction=desc&per_page=100"
+    guard var issues = await rows("issues?state=all&" + ordered,
+      "{number,title,state,updated_at,comments,pr:(.pull_request != null)}") else { return nil }
+    let active = issues.filter { $0["pr"] as? Bool == true && $0["state"] as? String == "open" }
+    for endpoint in ["issues/comments", "pulls/comments"] {
+      guard let comments = await rows(endpoint + "?" + ordered,
+        "{id,updated_at,html_url,login:.user.login,body:(.body[0:180])}") else { return nil }
+      issues += comments
+    }
+    for pr in active.prefix(3) {
+      guard let id = pr["number"] as? Int,
+        let reviews = await rows("pulls/\(id)/reviews?per_page=100",
+          "{id,submitted_at,state,html_url,login:.user.login,body:(.body[0:180])}") else { return nil }
+      issues += reviews
+    }
+    return issues
+  }
+
   static func list(_ repo: String) async -> [[String: Any]]? {
     guard let req = RepositoryAPI(["action": "list", "repo": repo]) else { return nil }
     return await req.fetch()["data"] as? [[String: Any]]

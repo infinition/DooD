@@ -40,7 +40,8 @@ function timelineHTML() {
    </div>${planButton('timeNew', icon('add') + t('timeNew'), 'timeNew', 'timePrimary')}</div>
    <div class="timeGrid" tabindex="0" aria-label="${t('timeMove')}"></div>
    <section class="nextTimes"><div class="nextTop"><h2>${t('timeUpcoming')}</h2>
-   <select id="timeFilter" aria-label="${t('timeFilter')}"><option value="">${t('timeAll')}</option>${state.bots.map((b) => `<option value="${esc(b.id)}" ${planner.filter === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
+   ${planButton('timeLog',icon('repeat'))}
+   <select id="timeFilter"  aria-label="${t('timeFilter')}"><option value="">${t('timeAll')}</option>${state.bots.map((b) => `<option value="${esc(b.id)}" ${planner.filter === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
    </div><div class="nextList"></div></section>
    <dialog class="planDialog"></dialog></main>`
 }
@@ -250,6 +251,7 @@ function wireTimeline() {
       return
     }
     if (plan?.startsWith('lane:')) return editPlan({ bot: state.bots[+plan.split(':')[1]] })
+    if (plan === 'timeLog') return scheduleChanges()
     if (plan === 'timeNew') return editPlan({})
     if (plan === 'timeNow') centerNow()
     if (plan === 'timePrev') p.start -= p.span
@@ -468,4 +470,24 @@ function editPlan({ m, at, due, bot }) {
   dialog.onclose = () => {
     if (!dialog.open) paintTimeline()
   }
+}
+
+function scheduleChanges() {
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zones = new Set([local,'UTC',...(Intl.supportedValuesOf?.('timeZone') || ['Europe/Paris','America/New_York','Asia/Tokyo'])])
+  const dialog = openSheet(t('timeLog'),`<div class="stack"><label>${t('timeDisplayZone')} <select>${[...zones].map(z=>`<option>${esc(z)}</option>`).join('')}</select></label><small>${t('timeLogHelp')}</small><div class="timeEvents"></div></div>`)
+  const select=dialog.querySelector('select')
+  select.onchange=()=>{
+    const format = zone=>new Intl.DateTimeFormat(state.lang,{timeZone:zone,dateStyle:'medium',timeStyle:'short'})
+    const rows=(state.scheduleHistory||[]).filter(r=>r.members.some(byID)&&(!planner.filter||r.members.includes(planner.filter)))
+    dialog.querySelector('.timeEvents').innerHTML=rows.map(r=>{
+      const times=zone=>{
+        const fmt=format(zone)
+        return esc(zone+' · '+fmt.format(r.from)+' → '+(r.to?fmt.format(r.to):t('timeDeleted')))
+      }
+      return `<article><b>${esc(r.title)}</b><br><small>${esc(r.members.map(byID).filter(Boolean).map(b=>b.name).join(', '))} · ${format(select.value).format(r.at)} · ${t(r.series?'logSeries':'logSingle')}</small>
+      <p>${times(select.value)}${r.zone!==select.value?'<br>'+times(r.zone):''}</p></article>`
+    }).join('') || t('timeNoChanges')
+  }
+  select.onchange()
 }

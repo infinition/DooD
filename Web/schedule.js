@@ -76,6 +76,10 @@ function following(m, after = m.due) {
 }
 function changeOccurrence(m, at, values, series) {
   if (!state.tasks.includes(m) || m.start || m.cancelled) return false
+  const log = state.scheduleHistory ??= []
+  log.unshift({at:Date.now(), zone:Intl.DateTimeFormat().resolvedOptions().timeZone, title:(m.text||'').slice(0,120),
+    members:m.members||[], from:at, to:values?.due, series:!!series, rule:values?.repeat})
+  if(log.length>100)log.length=100
   if (repeatsFor(m) === 'once' || series) {
     if (!values) m.cancelled = true
     else {

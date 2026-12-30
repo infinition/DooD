@@ -1791,5 +1791,18 @@
   "tipStyle": "Choisir les traits, les couleurs et les accessoires",
   "tipMove": "Faire glisser pour déplacer",
   "tipRange": "Ajuster la valeur",
-  "tipOpen": "Ouvrir les détails"
+  "tipOpen": "Ouvrir les détails",
+  "watchPriority": "M’avertir pour",
+  "watchLevel1": "Tout changement",
+  "watchLevel2": "Événements importants ou critiques",
+  "watchLevel3": "Événements critiques",
+  "watchLevels": "Les rétablissements et les discussions GitHub sont importants. Les pannes, rappels, mots clés et demandes de correction sont critiques. En dessous du seuil, seul le dernier état change.",
+  "watchReviews": "Inclure les commentaires et les revues des trois PR ouvertes les plus récentes",
+  "timeLog": "Historique des modifications",
+  "timeDisplayZone": "Fuseau d’affichage",
+  "timeLogHelp": "Les 100 dernières modifications et suppressions. Changer de fuseau ici ne décale aucune mission.",
+  "timeNoChanges": "Aucune modification enregistrée.",
+  "timeDeleted": "Supprimée",
+  "logSeries": "Série",
+  "logSingle": "Occurrence"
 }

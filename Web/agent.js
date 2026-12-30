@@ -420,6 +420,8 @@ const TOOL_CATALOG = {
             rule: { type:'string',enum:['change','appears','vanishes','down','up','health'] },
             keyword: { type: 'string', description: 'Required for appears or vanishes. File paths are relative to the workspace.' },
             interval_minutes: { type: 'number', description: 'Check interval in minutes (minimum 0.5, default 5).' },
+            threshold: {type:'integer',enum:[1,2,3],description:'1 all, 2 significant, 3 critical alerts only'},
+            reviews: {type:'boolean',description:'Include GitHub comments and recent PR reviews'},
             auto_react: {
               type: 'boolean',
               description: 'Wake the owning Dood to inspect and analyze the alert when triggered (default true). Set false for silent zero-token alerts.',
@@ -469,6 +471,8 @@ const TOOL_CATALOG = {
             active: { type: 'boolean', description: 'Set true to enable, false to pause/disable.' },
             interval_minutes: { type: 'number', description: 'Optional new interval in minutes.' },
             keyword: { type: 'string', description: 'Optional updated keyword filter.' },
+            threshold: {type:'integer',enum:[1,2,3],description:'1 all, 2 significant, 3 critical alerts only'},
+            reviews: {type:'boolean',description:'Include GitHub comments and recent PR reviews'},
             auto_react: { type: 'boolean', description: 'Set true to wake the Dood on trigger, false for silent zero-token alerts.' },
             instructions: { type: 'string', description: 'Optional updated instructions when triggered.' },
           },
@@ -4028,6 +4032,8 @@ async function executeAgentTool(name, args, ctx) {
       target,
       keyword: args.keyword ? String(args.keyword).trim() : '',
       intervalMinutes,
+      threshold: [1,2,3].includes(args.threshold)?args.threshold:1,
+      reviews: args.reviews===true && args.kind==='github',
       autoReact: args.auto_react !== false,
       instructions: args.instructions ? String(args.instructions).trim().slice(0, 400) : '',
       active: true,
@@ -4070,6 +4076,8 @@ async function executeAgentTool(name, args, ctx) {
       w.intervalMinutes = clamp(Number(args.interval_minutes), 0.5, 1440)
     }
     if (typeof args.keyword === 'string') w.keyword = args.keyword.trim()
+    if ([1,2,3].includes(args.threshold)) w.threshold=args.threshold
+    if (typeof args.reviews==='boolean' && w.kind==='github') w.reviews=args.reviews
     if (typeof args.auto_react === 'boolean') w.autoReact = args.auto_react
     if (typeof args.instructions === 'string') w.instructions = args.instructions.trim().slice(0, 400)
     save()
@@ -4081,7 +4089,7 @@ async function executeAgentTool(name, args, ctx) {
       name: w.name,
       active: w.active,
       intervalMinutes: w.intervalMinutes,
-      autoReact: w.autoReact !== false,
+      autoReact: w.autoReact !== false, threshold:w.threshold||1, reviews:!!w.reviews,
       instructions: w.instructions || '',
     }
   }
@@ -4116,7 +4124,7 @@ async function executeAgentTool(name, args, ctx) {
         target: w.target,
         active: w.active,
         intervalMinutes: w.intervalMinutes,
-        autoReact: w.autoReact !== false,
+        autoReact: w.autoReact !== false, threshold:w.threshold||1, reviews:!!w.reviews,
         instructions: w.instructions || '',
         lastSummary: w.lastSummary,
       })),
@@ -4490,6 +4498,11 @@ async function runLiveMission(m) {
 
 const activeWatcherAlerts = new Set()
 
+function watchImportance(ev,watcher) {
+  if(ev.ok===false || ['watchDown','watchAppeared','watchVanished','watchTick'].includes(ev.reason) ||
+    ev.review==='CHANGES_REQUESTED' || watcher.kind==='timer')return 3
+  return ev.review || ev.reason==='watchUp' ? 2 : 1
+}
 function watcherShouldReact(watcher) {
   if (!watcher) return false
   if (watcher.autoReact === false) return false
@@ -4590,6 +4603,11 @@ window.onWatcherFired = async (raw) => {
   watcher.lastCheck = ev.at || Date.now()
   watcher.lastSummary = [ev.summary || t(ev.reason || 'watchOK'), ev.github || (watcher.kind==='github' && !ev.ok ? t('githubUnavailable') : ''), ev.status ? `HTTP ${ev.status}` : '',
     watcher.kind === 'timer' ? watcher.target : watcher.keyword ? t(ev.hit ? 'watchPresent':'watchAbsent') : ''].filter(Boolean).join(' · ')
+  const importance=watchImportance(ev,watcher)
+  if (!ev.manual && importance<(watcher.threshold||1)) {
+    save()
+    return
+  }
   const key = bot.id
   const threadObj = (state.threads[key] ??= { id: newID(), lines: [] })
   const detailLines = [

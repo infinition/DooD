@@ -2205,3 +2205,11 @@ test('mission recovery can retry a partial response from the already active fall
   assert.equal(run.task.failed, false)
   assert.deepEqual(run.lines.filter(l => l.stream).map(l => l.text), ['Final answer'])
 })
+
+test('watch alerts separate ordinary updates, reviews and critical changes',()=>{
+  const {ctx}=sandbox()
+  for (const [event,level] of [[{reason:'watchChange'},1],[{review:'APPROVED'},2],
+    [{review:'CHANGES_REQUESTED'},3],[{reason:'watchDown'},3],[{reason:'watchTick'},3]]) {
+    assert.equal(ctx.watchImportance(event,{}),level)
+  }
+})
