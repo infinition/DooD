@@ -984,7 +984,7 @@
   "docRemoveHelp": "Ce Dood ne pourra plus chercher dans ce dossier. Dood supprimera son index si aucun autre Dood ne l’utilise. Les originaux et les réponses déjà reçues restent intacts.",
   "docEmpty": "Aucun passage trouvé.",
   "docSources": "Sources consultées",
-  "docReveal": "Afficher dans le Finder",
+  "docReveal": "Ouvrir la source à la page ou au minutage disponible, sinon dans le Finder",
   "curatorSaved": "Souvenir enregistré en privé",
   "myProfile": "Mon profil",
   "ownerTab_identity": "Identité",

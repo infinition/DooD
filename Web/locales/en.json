@@ -984,7 +984,7 @@
   "docRemoveHelp": "This Dood will lose access. Dood removes the index when no other Dood uses it. Original files and past answers are unchanged.",
   "docEmpty": "No matching passages.",
   "docSources": "Sources consulted",
-  "docReveal": "Show in Finder",
+  "docReveal": "Open the cited page or timestamp when available, otherwise show in Finder",
   "curatorSaved": "Saved to private memory",
   "myProfile": "My profile",
   "ownerTab_identity": "Identity",
