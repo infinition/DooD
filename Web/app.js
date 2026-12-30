@@ -2,6 +2,8 @@
 const $ = (s) => document.querySelector(s)
 const app = $('#app')
 const icons = {
+  sproutLeaf: 'M4 20L17 7M7 17Q1 5 21 3Q22 21 7 17Z',
+  heartPet: 'M5 19Q1 17 7 13L10 10Q12 8 14 10L18 14Q23 19 16 20L12 18Z M3 9a1.6 2 0 1 0 3 0a1.6 2 0 1 0-3 0M9 5a1 2 0 1 0 2 0a1 2 0 1 0-2 0M14 5a1 2 0 1 0 2 0a1 2 0 1 0-2 0M19 9a1 2 0 1 0 2 0a1 2 0 1 0-2 0',
   change: 'M3 21l5-1L21 7l-4-4L4 16ZM14 6l4 4',
   nimbo:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M5 11Q-1 16 2 17C7 20 24 11 22 7Q21 5 17 6',
   person: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21a8 6 0 0 1 16 0',
@@ -756,11 +758,17 @@ function popup() {
         ? `<small class="localNote">${t('localNoKeyHint')}</small>`
         : `<label class="stackField">${t('apiKey')}<input id="aiKey" type="password" autocomplete="off" placeholder="${esc(ready ? t('keySaved') : t('keyPlaceholder'))}"></label>
   <div class="aiActions">${btn('saveApiKey', t('saveKey'), 'saveKey', 'primary')}${ready ? btn('clearApiKey', t('clearKey'), 'clearKey', 'danger') : ''}</div>`
-    const tabs = bridge ? ['general', 'ai', 'autonomy'] : ['general']
+    const sections = {
+      general:'settings', ai:'chat', memory:'context', schedule:'plan', autonomy:'focus',
+      tools:'forge', desktop:'pods', world:'nimbo',
+    }
+    const tabs = Object.keys(sections).filter(k => (bridge || ['general','schedule','world'].includes(k)) &&
+      (!state.chatOnly || k !== 'desktop'))
     const curTab = tabs.includes(settingsTab) ? settingsTab : 'general'
-    const tabBody =
-      curTab === 'ai'
-        ? `<div class="settingsBody">
+    const switches = keys => `${keys.map((k) =>
+    `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}`
+    const panes = {
+      ai: () => `
   ${btn('toggleAI', t('liveAI') + `<span class="switch ${ai.enabled ? 'on' : ''}"></span>`, 'liveAI')}
   <label>${t('provider')}<select id="aiPreset">${providerList
     .map((k) => {
@@ -802,18 +810,16 @@ function popup() {
     }<label class="stackField">${fbModels.length ? '' : t('fallbackModel')}<input id="aiFallbackModel" list="aiFallbackModelList" aria-label="${esc(t('fallbackModel'))}" value="${esc(fbCurModel)}" placeholder="${esc(fbCfg.model || '')}"></label><datalist id="aiFallbackModelList">${fbListHtml}</datalist>`
   })()}
   <div class="aiActions">${btn('discoverModels', t('loadModels'), 'loadModels')}${btn('testApi', t('testAI'), 'testAI')}</div>
-  <small id="aiTestStatus" role="status">${esc(aiTestMessage || (ready ? t('providerReady') : t('setupAIHint')))}</small>
- </div>`
-        : curTab === 'autonomy'
-          ? `<div class="settingsBody">
+  <small id="aiTestStatus" role="status">${esc(aiTestMessage || (ready ? t('providerReady') : t('setupAIHint')))}</small>`,
+      autonomy: () => `
   <label>${t('permMode')}<select id="settingsPermMode">${['ask', 'auto', 'full']
     .map((m) => `<option value="${m}" ${permMode === m ? 'selected' : ''}>${esc(t('perm_' + m))}</option>`)
     .join('')}</select></label>
   <p class="permExplain">${esc(t('permTip_' + permMode))}</p>
   <label>${t('githubTools')}<select id="githubAccess">${['write','read','off'].map(k=>`<option value="${k}" ${(state.githubAccess||'write')===k?'selected':''}>${esc(t('ghAccess_'+k))}</option>`).join('')}</select></label>
   <p class="permExplain">${t('ghTrustHelp')}</p>
-  ${!isEdge ? btn('ghTrust',t('ghTrust'),'ghTrust','chipBtn') : ''}
-  <div class="settingsDivider"></div>
+  ${!isEdge ? btn('ghTrust',t('ghTrust'),'ghTrust','chipBtn') : ''}`,
+      tools: () => `
   <div class="permRow"><span>${t('skills')} (${(installedSkills || []).length})</span><div class="capMiniOps">${btn('importSkill', t('importSkill'), 'importSkill', 'chipBtn')}${btn('refreshSkills', t('refreshSkills'), 'refreshSkills', 'chipBtn')}${btn('openSkillsFolder', t('openSkills'), 'openSkills', 'chipBtn')}</div></div>
   <small class="permHint">${t('skillsHint')}</small>
   ${
@@ -842,34 +848,6 @@ function popup() {
    ${btn('addMCP', t('new'), 'new', 'chipBtn')}
   </div>
   ${mcpTestStatus ? `<small role="status">${esc(mcpTestStatus)}</small>` : ''}
- </div>`
-          : `<div class="settingsBody">
-  ${loginItem ? `<div id="loginControls">${loginControls()}</div>` : ''}
-  <button type="button" role="switch" aria-checked="${!!state.chatOnly}" data-action="chatOnly">${esc(t('chatOnly'))}<span class="switch ${state.chatOnly?'on':''}"></span></button>
-  <small class="permHint">${esc(t('chatOnlyHint'))}</small>
-  ${btn('doodpedia', t('doodpedia')+icon('nimbo'), 'doodpedia')}
-  ${bridge ? btn('documentCenter', t('docCenter') + icon('context'), 'docCenter') : ''}
-  ${
-    !state.chatOnly && platformCaps.desktopWidget
-      ? (() => {
-          const w = ensureWidgetConfig()
-          return `<div class="edgePicker">
-   <button type="button" role="switch" aria-checked="${!!w.enabled}" data-action="toggleWidget">${esc(t('desktopWidget'))}<span class="switch ${w.enabled ? 'on' : ''}"></span></button>
-   ${
-     w.enabled
-       ? `<label>${t('widgetScene')}<select id="widgetScene">
-     <option value="home" ${w.view !== 'pods' ? 'selected' : ''}>${esc(t('home'))}</option>
-     ${state.bots.map((b) => `<option value="pod:${esc(b.id)}" ${w.view === 'pods' && w.botId === b.id ? 'selected' : ''}>${esc(t('pods') + ' · ' + b.name)}</option>`).join('')}
-    </select></label>
-    <label>${t('widgetSize')}<select id="widgetSize">${['medium', 'large', 'wide', ...(w.size === 'custom' ? ['custom'] : [])].map((sz) => `<option value="${sz}" ${(w.size || 'medium') === sz ? 'selected' : ''}>${esc(sz === 'custom' ? t('widgetSize_custom').replace('{w}', String(Math.round(w.width || 400))).replace('{h}', String(Math.round(w.height || 240))) : t('widgetSize_' + sz))}</option>`).join('')}</select></label>
-    <button type="button" role="switch" aria-checked="${!!w.floating}" data-action="widgetToggleFloat">${esc(t('widgetFloating'))}<span class="switch ${w.floating ? 'on' : ''}"></span></button>
-    <button type="button" role="switch" aria-checked="${!!w.locked}" data-action="widgetToggleLock">${esc(t('widgetLocked'))}<span class="switch ${w.locked ? 'on' : ''}"></span></button>`
-       : `<small class="permHint">${t('widgetHint')}</small>`
-   }
-  </div>`
-        })()
-      : ''
-  }
   ${
     bridge
       ? `<div class="edgePicker">
@@ -882,10 +860,19 @@ function popup() {
    </div>
   </div>`
       : ''
-  }
-  ${!isEdge&&!state.chatOnly?soundscape.controls():''}
-  ${['auto', 'reduce', 'skyClock', 'traces', 'quietHours', 'catchUpMissed', 'memoryCurator', ...(bridge ? ['edge', 'eyesOnly', ...(state.edge ? ['edgeRecent'] : [])] : [])].map((k) =>
-    `<button type="button" role="switch" aria-checked="${!!state[k]}" data-action="${k}">${esc(t(k))}<span class="switch ${state[k] ? 'on' : ''}"></span></button>`).join('')}
+  }`,
+      general: () => `
+  <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
+  ${loginItem ? `<div id="loginControls">${loginControls()}</div>` : ''}
+  <button type="button" role="switch" aria-checked="${!!state.chatOnly}" data-action="chatOnly">${esc(t('chatOnly'))}<span class="switch ${state.chatOnly?'on':''}"></span></button>
+  <small class="permHint">${esc(t('chatOnlyHint'))}</small>
+  <label>${t('maxDoods')}<select id="maxBots">${[4, 6, 8, 10, 12, 16, 20, 24].map((n) => `<option value="${n}" ${maxBotsLimit() === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+  ${switches(['reduce'])}`,
+      schedule: () => `
+  ${switches(['quietHours','catchUpMissed'])}`,
+      memory: () => `
+  ${bridge ? btn('documentCenter', t('docCenter') + icon('context'), 'docCenter') : ''}
+  ${switches(['memoryCurator'])}
   ${
     bridge
       ? (() => {
@@ -902,7 +889,14 @@ function popup() {
   </div>`
         })()
       : ''
-  }
+  }`,
+      world: () => `
+  ${btn('doodpedia', t('doodpedia')+icon('nimbo'), 'doodpedia')}
+  <label>${t('presenceLevel')}<select id="presenceLevel">${['calm', 'balanced', 'lively'].map((k) => `<option value="${k}" ${(state.presence || 'balanced') === k ? 'selected' : ''}>${esc(t('presence_' + k))}</option>`).join('')}</select></label>
+  ${switches(['auto','skyClock','traces'])}
+  ${!isEdge&&!state.chatOnly?soundscape.controls():''}`,
+      desktop: () => `
+  ${switches(['edge','eyesOnly',...(state.edge ? ['edgeRecent'] : [])])}
   ${
     bridge && !state.chatOnly && state.edge
       ? (() => {
@@ -931,15 +925,33 @@ function popup() {
         })()
       : ''
   }
-  <label>${t('maxDoods')}<select id="maxBots">${[4, 6, 8, 10, 12, 16, 20, 24].map((n) => `<option value="${n}" ${maxBotsLimit() === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-  <label>${t('presenceLevel')}<select id="presenceLevel">${['calm', 'balanced', 'lively'].map((k) => `<option value="${k}" ${(state.presence || 'balanced') === k ? 'selected' : ''}>${esc(t('presence_' + k))}</option>`).join('')}</select></label>
-  <label>${t('language')}<select id="lang">${['fr', 'en'].map((k) => `<option value="${k}" ${state.lang === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
-  <div class="settingsDivider"></div>
   ${!state.chatOnly && bridge && state.edge ? btn('previewEdge', icon('follow') + t('previewEdge'), 'previewEdge') : ''}
   ${state.chatOnly?'':'<p>'+t('edgeHint')+'</p><p>'+t('desktopHint')+'</p>'}
- </div>`
+  ${
+    !state.chatOnly && platformCaps.desktopWidget
+      ? (() => {
+          const w = ensureWidgetConfig()
+          return `<div class="edgePicker">
+   <button type="button" role="switch" aria-checked="${!!w.enabled}" data-action="toggleWidget">${esc(t('desktopWidget'))}<span class="switch ${w.enabled ? 'on' : ''}"></span></button>
+   ${
+     w.enabled
+       ? `<label>${t('widgetScene')}<select id="widgetScene">
+     <option value="home" ${w.view !== 'pods' ? 'selected' : ''}>${esc(t('home'))}</option>
+     ${state.bots.map((b) => `<option value="pod:${esc(b.id)}" ${w.view === 'pods' && w.botId === b.id ? 'selected' : ''}>${esc(t('pods') + ' · ' + b.name)}</option>`).join('')}
+    </select></label>
+    <label>${t('widgetSize')}<select id="widgetSize">${['medium', 'large', 'wide', ...(w.size === 'custom' ? ['custom'] : [])].map((sz) => `<option value="${sz}" ${(w.size || 'medium') === sz ? 'selected' : ''}>${esc(sz === 'custom' ? t('widgetSize_custom').replace('{w}', String(Math.round(w.width || 400))).replace('{h}', String(Math.round(w.height || 240))) : t('widgetSize_' + sz))}</option>`).join('')}</select></label>
+    <button type="button" role="switch" aria-checked="${!!w.floating}" data-action="widgetToggleFloat">${esc(t('widgetFloating'))}<span class="switch ${w.floating ? 'on' : ''}"></span></button>
+    <button type="button" role="switch" aria-checked="${!!w.locked}" data-action="widgetToggleLock">${esc(t('widgetLocked'))}<span class="switch ${w.locked ? 'on' : ''}"></span></button>`
+       : `<small class="permHint">${t('widgetHint')}</small>`
+   }
+  </div>`
+        })()
+      : ''
+  }`,
+    }
+    const tabBody = `<section class="settingsBody" aria-label="${esc(t('settingsTab_'+curTab))}">${panes[curTab]()}</section>`
     html = `<div class="modalHead"><h3>${t('settings')}</h3>${ib('close', 'dismiss')}</div>
- <div class="settingsTabs">${tabs.map((tb) => btn('settingsTab:' + tb, t('settingsTab_' + tb), 'settingsTab_' + tb, curTab === tb ? 'active' : '')).join('')}</div>
+ <div class="settingsTabs">${tabs.map((tb) => btn('settingsTab:' + tb, icon(sections[tb])+t('settingsTab_' + tb), 'settingsTab_' + tb, curTab === tb ? 'active' : '')).join('')}</div>
  ${tabBody}`
   }
   if (menu === 'newChat') {
@@ -1130,22 +1142,23 @@ function meet() {
   meetInvited = meetInvited.filter(byID)
   if (!meetActive) {
     const picked = new Set(meetInvited)
-    return `<main class="meetLobbyWrap"><section class="meetLobby">
-  <div class="meetIntro"><div class="meetLobbyHead"><h2>${t('meetLobbyTitle')}</h2><p>${t('meetLobbyHint')}</p></div>${btn('pastMeet',icon('archive')+t('meetHistory'),'meetHistory','chipBtn')}</div>
+    return `<main class="meetHub"><aside class="meetRail"><h3>${t('meetHistory')}</h3>
+    <button type="button" class="newMeet">${icon('add')}${t('meetNewRoom')}</button>
+    <div class="meetRooms"></div></aside><div class="meetPane"><div class="meetLobbyWrap"><section class="meetLobby">
+  <div class="meetIntro"><div class="meetLobbyHead"><h2>${t('meetLobbyTitle')}</h2><p>${t('meetLobbyHint')}</p></div></div>
   <label class="meetTopicField"><span>${t('meetTopicLabel')}</span><input id="meetTopicInput" maxlength="90" value="${esc(meetTopic)}" placeholder="${esc(t('meetTopicHint'))}"></label>
   <div class="meetPickTop"><span class="capLabel">${t('meetInvitees')} (${picked.size}/${state.bots.length})</span><div class="capMiniOps">${btn('meetSelectAll', t('selectAll'), 'selectAll', 'chipBtn')}${btn('meetSelectNone', t('clearKey'), 'clearKey', 'chipBtn')}</div></div>
   <div class="meetGrid">${state.bots
     .map((b) => {
       const on = picked.has(b.id)
-      const eng = typeof resolveProviderForBot === 'function' ? resolveProviderForBot(b) : null
-      return `<button type="button" class="meetInviteCard ${on ? 'on' : ''}" data-action="toggleMeetInvite:${b.id}">${thumbnail(b)}<div class="meetInviteInfo"><strong>${esc(b.name)}</strong><small>${esc(defaultRole(b))}</small><small class="meetModelTag">${esc(eng ? eng.model : '')}</small></div><span class="pickCheck">${on ? icon('save') : ''}</span></button>`
+      return `<button type="button" class="meetInviteCard ${on ? 'on' : ''}" data-action="toggleMeetInvite:${b.id}">${thumbnail(b)}<div class="meetInviteInfo"><strong>${esc(b.name)}</strong><small>${esc(defaultRole(b))}</small></div><span class="pickCheck">${on ? icon('save') : ''}</span></button>`
     })
     .join('')}</div>
   <div class="meetLobbyFoot">
    <label><input id="keepMeet" type="checkbox" ${(meetings.current?.keep??state.keepMeet!==false)?'checked':''} ${meetings.current?'disabled':''}>${t('meetKeep')}</label>
    ${btn('startMeet', icon('meet') + t('startCall') + (picked.size ? ` (${picked.size})` : ''), 'startCall', 'primary startCallBtn')}
   </div>
- </section></main>`
+ </section></div><section class="pastCalls meetRecord" hidden></section></div></main>`
   }
   const formatTime = (ts) => (typeof formatMessageTime === 'function' ? formatMessageTime(ts) : '')
   const formatMeta = (l) => (typeof formatMessageMeta === 'function' ? formatMessageMeta(l) : '')
@@ -1383,6 +1396,7 @@ function render() {
           submit()
         }
     } else {
+      meetings.hub()
       refreshPortraits()
     }
   } else {
@@ -1574,6 +1588,13 @@ function action(key) {
     }
     render()
     return
+  }
+  if (k === 'styleBot') {
+    const index = state.bots.findIndex(b => b.id === arg)
+    if (index < 0 || isEdge) return
+    menu = ''
+    page = 'forge'
+    return pickForgeTarget(index)
   }
   if (k === 'editAbout') {
     detailView = 'activity'

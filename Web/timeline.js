@@ -266,21 +266,20 @@ function wireTimeline() {
     e.preventDefault()
     if (pinch) scaleTo(pinch / e.scale)
   })
+  grid.addEventListener('gestureend', () => { pinch = null })
   grid.onwheel = (e) => {
-    if (
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.shiftKey &&
-      Math.abs(e.deltaY) > Math.abs(e.deltaX) &&
-      grid.scrollHeight > grid.clientHeight
-    )
+    if (e.ctrlKey) {
+      // Chromium exposes trackpad pinch as a control-wheel event.
+      e.preventDefault()
+      if (pinch) return
+      const offset = clamp((e.clientX - grid.getBoundingClientRect().left - p.label) / p.width, 0, 1)
+      scaleTo(p.span * Math.exp(e.deltaY * 0.005), offset)
       return
+    }
+    if (!e.shiftKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) return
     e.preventDefault()
-    const offset = clamp((e.clientX - grid.getBoundingClientRect().left - p.label) / p.width, 0, 1)
-    if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-      p.start += ((e.deltaX || e.deltaY) * p.span) / p.width
-      paintTimeline()
-    } else scaleTo(p.span * Math.exp(e.deltaY * 0.005), offset)
+    p.start += ((e.deltaX || e.deltaY) * p.span) / p.width
+    paintTimeline()
   }
   grid.onkeydown = (e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {

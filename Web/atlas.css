@@ -297,3 +297,28 @@
   white-space: normal;
   height: auto;
 }
+
+.encyclopedia .bookTabs button,.chapterNav button {display:inline-flex;align-items:center;gap:6px}
+.encyclopedia .bookTabs .icon {width:16px}
+.bookGrid .entry {position:relative;border:1px solid #ffffff0f;background:#202020}
+.entry [data-read] {position:absolute;inset:0;z-index:2;background:none;border:none;width:100%;height:100%;cursor:pointer;border-radius:inherit}
+.bookGrid:not(.readingAtlas) .entry:hover {background:#292929;border-color:#ffffff30}
+.bookGrid:not(.readingAtlas) .entry p {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bookGrid .entry.folklore {grid-column:auto}
+.folklore [data-art],.readingAtlas .specimen [data-art] {height:118px;padding:12px;background:radial-gradient(ellipse at 50% 110%,#414136,#25292a 70%)}
+.folklore:nth-child(3n+1) [data-art] {background:radial-gradient(ellipse at bottom,#364450,#1e202b)}
+.folklore:nth-child(3n+2) [data-art] {background:radial-gradient(ellipse at bottom,#513952,#2f2530)}
+.folklore [data-art] svg,.readingAtlas [data-art] svg {transition:scale .22s}
+@media(prefers-reduced-motion:no-preference){
+ .entry:hover [data-art] svg {scale:1.04}
+ .readingAtlas .entry [data-art] * {animation-play-state:running!important}
+}
+.bookGrid.readingAtlas {display:block}
+.readingAtlas .chapterNav {display:flex;align-items:center;gap:6px;position:sticky;top:0;background:#191919;z-index:3;padding:6px 0}
+.chapterNav span {margin-left:auto;font-size:12px;color:#aaa}
+.readingAtlas .entry {display:block}
+.readingAtlas .entry:not(.vista) [data-art] {width:100%;height:clamp(128px,25vh,234px);margin:0;padding:14px}
+.readingAtlas .entry section {padding:clamp(14px,4vw,36px);max-width:680px;margin:auto}
+.readingAtlas .entry p {white-space:pre-line;font-size:16px;line-height:1.65}
+.readingAtlas h2 {margin:8px 0 12px}
+.readingAtlas small {color:#b6ed92}

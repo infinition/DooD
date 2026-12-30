@@ -195,3 +195,79 @@ header .brandLink:hover{opacity:1;background:#ffffff0c}
 .workbench .preview .presets .sample { flex:none;width:clamp(38px, 7vh, 60px);max-width:none;scroll-snap-align:start }
 .workbench .editor .colors {flex-wrap:wrap;justify-content:flex-start}
 
+
+/* Profile navigation */
+.profileContent { min-width:0; overflow-wrap:anywhere }
+.profileNameRow h3 { min-width:0; overflow-wrap:anywhere }
+.profileNameRow .miniDel { flex:none; width:28px;height:28px;display:grid;place-items:center;padding:0 }
+.profileNameRow .miniDel:hover { background:#ffffff12 }
+.agenda .profileFold { border-bottom:1px solid #ffffff10; margin:0; padding:0 4px; min-width:0 }
+.agenda .profileFold>summary,.agenda .profileLink {
+  display:flex;gap:9px;align-items:center;text-align:left;width:100%;list-style:none;padding:11px 4px;
+  color:#e7e7e7;background:none;border:0;border-radius:8px;font-size:13px;font-weight:500;
+}
+.agenda .profileLink small,.agenda .profileFold>p {font-size:12px;line-height:1.5;color:#ababab;display:block;margin:3px 0 10px}
+.agenda .profileLink small {margin-bottom:0}
+.agenda .profileFold summary::-webkit-details-marker {display:none}
+.agenda .profileFold summary .icon,.agenda .profileLink .icon {flex:none;color:#b8b8b8;width:16px}
+.agenda .profileFold summary .icon:last-child {margin-left:auto;transition:transform .15s ease;width:13px}
+.agenda .profileFold[open]>summary .icon:last-child {transform:rotate(180deg)}
+.agenda .profileFold summary:hover,.agenda .profileLink:hover {background:#ffffff08}
+.agenda .profileFold .promptSnippet {max-height:34vh;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;display:block;padding:8px;line-height:1.55}
+.agenda .briefAbout {padding:4px}
+.agenda .briefAbout>p {font-size:13px;line-height:1.45;margin:4px;color:#cecece}
+.agenda .memAddOps {flex-wrap:wrap}
+.agenda .memAddOps select {min-width:0;max-width:100%}
+.popup.settings {display:grid;grid-template-columns:172px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);width:min(738px,95vw);height:min(590px,88dvh);gap:10px 18px;overflow:hidden}
+.popup.settings .modalHead {grid-column:1/-1}
+.popup.settings .settingsTabs {display:flex;flex-direction:column;background:none;border:0;border-right:1px solid #ffffff14;border-radius:0;padding:0 12px 0 0;overflow:auto;overscroll-behavior:contain}
+.popup.settings .settingsTabs button {flex:none;gap:10px;justify-content:flex-start!important;min-height:36px;font-size:13px!important}
+.settingsTabs .active .icon {color:#b6ed92}
+.popup.settings .settingsBody {min-width:0;overflow:auto;overscroll-behavior:contain;padding-right:6px;gap:8px}
+.settingsBody>* {flex-shrink:0;min-width:0;overflow-wrap:anywhere}
+.popup.settings .settingsBody label {gap:8px;flex-wrap:wrap}
+.settingsBody select,.settingsBody input {min-width:0;max-width:100%}
+@media(max-width:620px){
+  .popup.settings {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);padding:12px}
+  .popup.settings .settingsTabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;border:0;padding:0;margin:0}
+  .popup.settings .settingsTabs button {justify-content:center!important;flex-direction:column;gap:4px;padding:4px 1px;font-size:10px!important;overflow-wrap:anywhere}
+}
+
+
+.meetHub {display:grid;grid-template-columns:clamp(235px,25vw,325px) minmax(0,1fr);flex:1;min-height:0;overflow:hidden;background:#101010}
+.meetRail {padding:20px 12px;border-right:1px solid #ffffff14;display:flex;flex-direction:column;min-height:0}
+.meetRail h3 {margin:2px 8px 18px;font-size:16px}
+.meetRail button {gap:10px;justify-content:flex-start;background:none;text-align:left;width:100%;border-radius:13px;padding:12px}
+.meetRail button[aria-pressed=true],.meetRail button:hover {background:#232323}
+.meetRail .newMeet {color:#bef48e;margin-bottom:12px}
+.meetRooms {overflow:auto;overscroll-behavior:contain;color:#aaa;font-size:13px;line-height:1.55}
+.meetRooms button>span:last-child {min-width:0}
+.meetRooms strong,.meetRooms small {font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meetRooms small,.meetRecord small {color:#aaa;font-size:12px;margin-top:3px}
+.meetFaces {display:flex;align-items:center;min-width:36px;flex:none}
+.meetFaces .toon {width:36px;height:36px;position:static;background:#080808;border-radius:50%}
+.meetFaces .toon+.toon {margin-left:-17px}
+.meetPane,.meetPane>* {min-width:0;min-height:0;overflow:hidden}
+.meetPane>[hidden] {display:none!important}
+.meetPane>.meetLobbyWrap {height:100%;overflow:auto;align-items:safe center}
+.meetPane .meetRecord {height:100%;max-height:none;display:flex;flex-direction:column;padding:0 4%}
+.meetRecordHead {display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:18px 0;border-bottom:1px solid #ffffff16}
+.meetRecordHead h3 {margin:0 0 5px}
+.meetRecordHead>div {flex:1;min-width:160px;overflow-wrap:anywhere}
+.recordLines {overflow:auto;overscroll-behavior:contain;padding-bottom:24px}
+.recordLines article {display:flex;align-items:flex-start;gap:12px;padding:18px 0;background:none}
+.recordLines article>div:last-child {min-width:0;overflow-wrap:anywhere}
+@media(max-width:750px){
+  .meetHub {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .meetRail {padding:6px;flex-direction:row;align-items:center;border-bottom:1px solid #fff1}
+  .meetRail h3 {display:none}
+  .meetRail .newMeet {max-width:107px;margin:0;font-size:11px;padding:7px;gap:4px}
+  .meetRooms {display:flex;gap:5px}
+  .meetRooms button {max-width:210px;flex:none;padding:7px;width:auto}
+  .meetPane>.meetLobbyWrap {padding:6px}
+}
+
+.agenda .profileLink {justify-content:flex-start;white-space:normal;line-height:1.35}
+.agenda .profileLink span {min-width:0;white-space:normal;overflow-wrap:anywhere}
+.agenda .profileLink small {white-space:normal}
+.popup.settings .permHint {color:#b4b4b4;line-height:1.45}

@@ -161,19 +161,71 @@ const atlas = (() => {
     for (const { b, l } of history.slice(0, 60)) add(5, b.name + ' · ' + stamp(l.at), nimbo.text(l))
     return out
   }
+  const chapterIcons = ['nimbo','pods','heartPet','boxShape','sproutLeaf','context']
   function openBook(category = 0) {
     const d = openSheet(
       t('doodpedia'),
-      `<div class="atlasSearch"><input type="search" aria-label="${esc(t('atlasSearch'))}" placeholder="${esc(t('atlasSearch'))}"></div><div class="bookTabs">${sections.map((key, i) => `<button data-index="${i}" type="button">${esc(t(key))}</button>`).join('')}</div><div class="bookGrid"></div>`,
+      `<div class="atlasSearch"><input type="search" aria-label="${esc(t('atlasSearch'))}" placeholder="${esc(t('atlasSearch'))}"></div><div class="bookTabs">${sections.map((key, i) => `<button data-index="${i}" type="button">${icon(chapterIcons[i])}${esc(t(key))}</button>`).join('')}</div><div class="bookGrid"></div>`,
     )
     d.classList.add('encyclopedia')
     const input = d.querySelector('input'),
       grid = d.querySelector('.bookGrid')
     const all = entries()
+    const pictures = [38,7,69,33,71,34,39,54,30,35,75,70,0,45,43,27,15,24,26,13]
+    all.filter(e=>e.part===0).forEach((entry,i)=>{
+      entry.picture = i===0 ? globe : () => prop(pictures[i] ?? 38)
+      entry.extra = 'folklore'
+    })
+    all.filter(e=>e.part===5).forEach(entry=>{
+      const b = state.bots.find(b=>entry.name.startsWith(b.name+' · '))
+      if(b) entry.picture = () => creature(b)
+      entry.extra = 'specimen'
+    })
+    let matches = [], savedTop = 0, selected = -1
+    function read(i) {
+      if(!matches.length)return
+      if(selected<0) savedTop=grid.scrollTop
+      selected=(i+matches.length)%matches.length
+      const item=matches[selected]
+      observer.disconnect()
+      grid.classList.add('readingAtlas')
+      grid.innerHTML=`<div class="chapterNav"><button type="button" data-index-back>${icon('left')}${esc(t('atlasBack'))}</button>
+      <span>${selected+1} / ${matches.length}</span>
+      <button type="button" aria-label="${t('atlasPrev')}" data-prev>${icon('left')}</button>
+      <button type="button" aria-label="${t('atlasNext')}" data-next>${icon('right')}</button></div>
+      <article class="entry ${item.extra}"><div data-art>${item.picture?.() || ''}</div>
+      <section><small>${esc(t(sections[item.part]))}</small><h2>${esc(item.name)}</h2><p>${esc(item.body)}</p></section></article>`
+      grid.querySelector('[data-index-back]').onclick=()=>{
+        const was=selected
+        show()
+        grid.scrollTop=savedTop
+        grid.querySelector(`[data-read="${was}"]`)?.focus({preventScroll:true})
+      }
+      grid.querySelector('[data-next]').onclick=()=>read(selected+1)
+      grid.querySelector('[data-prev]').onclick=()=>read(selected-1)
+      grid.scrollTop=0
+      grid.querySelector('[data-index-back]').focus({preventScroll:true})
+    }
+    grid.onclick = e=>{
+      const card=e.target.closest('[data-read]')
+      if(card) read(+card.dataset.read)
+    }
+    d.addEventListener('keydown',e=>{
+      if(selected<0||e.target===input)return
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft') {
+        e.preventDefault()
+        read(selected+(e.key==='ArrowRight'?1:-1))
+      } else if(e.key==='Escape'){
+        e.preventDefault()
+        grid.querySelector('[data-index-back]').click()
+      }
+    })
     const normalize = (s) => s.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
     function show() {
       const query = normalize(input.value.trim())
-      const matches = all.filter((e) =>
+      selected=-1
+      grid.classList.remove('readingAtlas')
+      matches = all.filter((e) =>
         query ? normalize(e.name + ' ' + e.body).includes(query) : e.part === category,
       )
       d.querySelectorAll('[data-index]').forEach((n) =>
@@ -183,7 +235,7 @@ const atlas = (() => {
         matches
           .map(
             (e, i) =>
-              `<article class="entry ${e.extra}">${e.picture ? `<div data-art="${i}"></div>` : ''}<section><strong>${esc(e.name)}</strong><p>${esc(e.body)}</p></section></article>`,
+              `<article class="entry ${e.extra}"><button type="button" data-read="${i}" aria-label="${esc(t('atlasRead')+' · '+e.name)}"></button>${e.picture ? `<div data-art="${i}"></div>` : ''}<section><strong>${esc(e.name)}</strong><p>${esc(e.body)}</p></section></article>`,
           )
           .join('') || `<p>${esc(t(category === 5 && !query ? 'atlasEmpty' : 'atlasNone'))}</p>`
       grid.scrollTop = 0

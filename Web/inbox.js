@@ -560,8 +560,8 @@ function profile(tasks, watchersHTML = '', contentOnly = false) {
       const role = typeof defaultRole === 'function' ? defaultRole(bot) : ''
       const items = (state.chatOnly?[role,c.personality]:[role, c.personality, c.habitat, ...c.animals.map((a) => a.name)]).filter(Boolean).join(' · ')
       const soul = typeof botSoul === 'function' ? botSoul(bot) : null
-      const soulPieces = [soul?.identity, soul?.style, soul?.rules, bot.prompt?.trim()].filter(Boolean)
-      const promptNote = soulPieces.length ? `<small class="promptSnippet">${esc(soulPieces.join('\n'))}</small>` : ''
+      const soulPieces = [...new Set([soul?.identity, soul?.style, soul?.rules, bot.prompt].map(v=>v?.trim()).filter(Boolean))]
+      const promptNote = soulPieces.length ? `<details class="profileFold" data-section="instructions-${i}"><summary>${icon('context')}${t('readInstructions')}${icon('down')}</summary><small class="promptSnippet">${esc(soulPieces.join('\n\n'))}</small></details>` : ''
       return `<article class="about briefAbout">${bots.length > 1 ? '<strong>' + esc(c.name) + '</strong>' : ''}<p>${esc(items)}</p>${promptNote}</article>`
     })
     .join('')
@@ -605,44 +605,48 @@ function profile(tasks, watchersHTML = '', contentOnly = false) {
           const sum = b.lastCuratedSummary
           const sumStats =
             sum && (sum.added || sum.updated || sum.archived)
-              ? ` (+${sum.added || 0}, ${sum.updated || 0} maj, ${sum.archived || 0} arch.)`
+              ? ' · '+t('memStats').replace('{add}',sum.added||0).replace('{change}',sum.updated||0).replace('{archive}',sum.archived||0)
               : ''
           const curatorBar = bridge
             ? `<div class="memCuratorBar"><small>${esc(lastWhen ? t('curatorLastRun').replace('{when}', lastWhen) + sumStats : t('curatorNeverRun'))}</small>${typeof isLiveAI === 'function' && isLiveAI(b) ? btn('runCurator:' + b.id, esc(curatorBusy ? t('curatorRunning') : t('curatorRunNow')), 'curatorRunNow', 'chipBtn') : ''}</div>`
             : ''
-          const blocks = []
-          if (coreRows.length) {
-            blocks.push(
-              `<div class="memTierGroup"><div class="memTierHead"><span>${esc(t('memSectionCore'))}</span><small>${coreRows.length}</small></div>${coreRows.map(renderMemCard).join('')}</div>`,
-            )
-          }
-          if (hotRows.length) {
-            blocks.push(
-              `<div class="memTierGroup"><div class="memTierHead"><span>${esc(t('memSectionHot'))}</span><small>${hotRows.length}/${hotLimit}</small></div>${hotRows.map(renderMemCard).join('')}</div>`,
-            )
-          }
-          if (archiveRows.length) {
-            blocks.push(
-              `<details class="memTierArchive"><summary><span>${esc(t('memSectionArchive'))}</span><small>${archiveRows.length}</small>${icon('down')}</summary>${archiveRows.map(renderMemCard).join('')}</details>`,
-            )
-          }
+          const blocks = [
+            ['Core', coreRows], ['Hot', hotRows], ['Archive', archiveRows],
+          ].map(([kind, items]) => `<details class="profileFold" data-section="tier${kind}">
+            <summary>${icon(kind === 'Archive' ? 'archive' : kind === 'Core' ? 'focus' : 'chat')}${t('memSection'+kind)}
+              <small>${items.length}${kind==='Hot'?'/'+hotLimit:''}</small>${icon('down')}</summary>
+            <p>${esc(t('tier'+kind+'Help'))}</p>${items.map(renderMemCard).join('') || `<small>${t('noMemories')}</small>`}</details>`)
           const itemsHTML = blocks.length ? blocks.join('') : `<small class="capEmpty">${t('noMemories')}</small>`
-          return `${btn('commonRules',icon('change')+t('commonRules'),'commonRules','roomLink')}<h4>${t('memory')}</h4>${curatorBar}<div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps"><select id="memScope" aria-label="${t('memScope')}" class="chipToggle"><option value="private">${t('memPrivate')}</option>${b.workspace?`<option value="project">${t('memProject')}</option>`:''}<option value="shared">${t('memShared')}</option></select><select id="memTier" aria-label="${t('memTierCore')}" class="chipToggle"><option value="hot">${t('memTierHot')}</option><option value="core">${t('memTierCore')}</option></select>${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div>${itemsHTML}${memoryOffsets.get(b.id) ? btn('memoryMore',t('memoryMore'),'memoryMore','chipBtn') : ''}`
+          return `<h4>${t('memSee')}</h4>${itemsHTML}${memoryOffsets.get(b.id) ? btn('memoryMore',t('memoryMore'),'memoryMore','chipBtn') : ''}
+          <details class="profileFold" data-section="addMemory"><summary>${icon('add')}${t('memAddTitle')}${icon('down')}</summary><p>${t('memScopeHint')}</p><div class="memAddBox"><textarea id="memInput" rows="2" maxlength="500" placeholder="${esc(t('addMemoryHint'))}"></textarea><div class="memAddOps"><select id="memScope" aria-label="${t('memScope')}" class="chipToggle"><option value="private">${t('memPrivate')}</option>${b.workspace?`<option value="project">${t('memProject')}</option>`:''}<option value="shared">${t('memShared')}</option></select><select id="memTier" aria-label="${t('memTierCore')}" class="chipToggle"><option value="hot">${t('memTierHot')}</option><option value="core">${t('memTierCore')}</option></select>${btn('addMemory:' + b.id, t('save'), 'save', 'chipBtn')}</div></div></details>
+          ${curatorBar?`<details class="profileFold" data-section="curator"><summary>${icon('settings')}${t('memManage')}${icon('down')}</summary>${curatorBar}</details>`:''}`
         })()
       : ''
   const creationsHTML = detailView === 'library' && singleBot ? renderCreationsSection(singleBot) : ''
   const isArchived = !!state.threads[threadId()]?.archived
-  const content = ` ${detailView==='memory' && bots.length===1 && !isEdge ? btn('shareOwner:'+bots[0].id,icon('person')+t('ownerAccess'),'ownerAccess','roomLink'):''}
- ${detailView==='library' && !state.chatOnly && bots.length===1 && !isEdge ? btn('nimboBook',icon('nimbo')+t('nimboTitle'),'nimboTitle','roomLink'):''}
- ${detailView==='library' && bots.length===1 && bridge && !isEdge ? btn('documents',icon('plan')+t('docTitle'),'docTitle','roomLink')+btn('documentCenter',icon('library')+t('docCenter'),'docCenter','roomLink'):''}
- ${creationsHTML}
- ${detailView === 'memory' ? btn('threadMemory',icon('plan')+t('threadMemory'),'threadMemory','roomLink')+memorySection : `<h4>${t(detailView === 'activity' ? 'about' : state.chatOnly?'library':'pods')}${detailView === 'activity' && singleBot && !isEditingAbout ? ' ' + btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</h4>${list}`}
- ${detailView === 'activity' ? `<h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}<h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML}${singleCaps}` : ''}
- ${btn('visit', icon('pods') + t(recipients.length>1?'gather':'visit'), 'visit', 'roomLink')}`
+  const link = (action, symbol, title, hint) => btn(action,icon(symbol)+`<span>${esc(t(title))}<small>${esc(t(hint))}</small></span>`,title,'profileLink')
+  let content
+  if (detailView === 'memory') {
+    content = `${memorySection}<h4>${t('memOther')}</h4>
+      ${link('threadMemory','chat','threadMemory','memThreadHelp')}
+      ${singleBot && !isEdge ? link('shareOwner:'+singleBot.id,'person','ownerAccess','memOwnerHelp') : ''}
+      ${singleBot ? link('commonRules','context','commonRules','memRuleHelp') : ''}`
+  } else if (detailView === 'library') {
+    content = `${!state.chatOnly && singleBot && !isEdge ? btn('nimboBook',icon('nimbo')+t('nimboTitle'),'nimboTitle','roomLink'):''}
+      ${singleBot && bridge && !isEdge ? btn('documents',icon('plan')+t('docTitle'),'docTitle','roomLink')+btn('documentCenter',icon('library')+t('docCenter'),'docCenter','roomLink'):''}
+      ${creationsHTML}${state.chatOnly?'':`<h4>${t('pods')}</h4>${list}`}`
+  } else {
+    content = `${list}
+      <h4>${t('scheduleBrief')} ${btn('page:timeline',icon('timeline')+t('timeline'),'timeOpen','chipBtn')}</h4>
+      ${tasks || btn('compose:mission', icon('add') + t('sendMission'), 'sendMission', 'createTask')}
+      <h4>${t('watchers')} ${btn('watchEdit',icon('add'),'watchNew','chipBtn')}</h4>${watchersHTML}
+      ${singleCaps}`
+  }
+  if (!state.chatOnly && detailView !== 'memory') content += btn('visit',icon('pods')+t(recipients.length>1?'gather':'visit'),'visit','roomLink')
   if (contentOnly) return content
   return `<div class="detailTop"><div class="detailLeftOps">${btn('archiveThread:' + threadId(), icon('archive'), isArchived ? 'unarchiveThread' : 'archiveThread', 'square')}${ib('erase', 'clearThread')}</div>${ib('close', 'plan')}</div>
  <div class="profilePic">${bots.slice(0, 3).map(thumbnail).join('')}</div>
- <div class="profileNameRow"><h3>${esc(compactName(recipients))}</h3>${singleBot ? btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}</div>
+ <div class="profileNameRow"><h3>${esc(compactName(recipients))}</h3>${singleBot ? btn('editAbout:' + singleBot.id, icon('change'), 'editAbout', 'miniDel') : ''}${singleBot && !isEdge ? btn('styleBot:'+singleBot.id,icon('forge'),'editAppearance','miniDel'):''}</div>
  <div class="detailTabs">${['activity', 'memory', 'library'].map((k) => btn('profile:' + k, t(k), k, k === detailView ? 'active' : '')).join('')}</div>
  <div class="profileContent">${content}</div>`
 }
@@ -1050,6 +1054,8 @@ function refreshProfile(tabOnly = false) {
   const taskDate = new Intl.DateTimeFormat(state.lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const viewer = detailView === 'memory' && recipients.length === 1 ? recipients[0] : null
   const keepDraft = viewer && memoryViewer === viewer && agenda.querySelector('#memInput')
+  const openSections = Array.from(agenda.querySelectorAll('details[data-section][open]'),el=>el.dataset.section)
+  const tier = agenda.querySelector('#memTier')?.value
   const scope = agenda.querySelector('#memScope')?.value
   const top = agenda.scrollTop
   if (viewer !== memoryViewer && viewer) requestMemories(viewer)
@@ -1077,7 +1083,11 @@ function refreshProfile(tabOnly = false) {
     }).join(''),
     watchers, reuse,
   )
+  for(const el of agenda.querySelectorAll('details[data-section]')) {
+    if(openSections.includes(el.dataset.section)) el.open = true
+  }
   if (keepDraft && agenda.querySelector('#memInput')) {
+    if(tier) agenda.querySelector('#memTier').value = tier
     agenda.querySelector('#memInput').value = keepDraft.value
     if (scope) agenda.querySelector('#memScope').value = scope
     agenda.scrollTop = top
