@@ -41,7 +41,7 @@ test('precipitation batches equal drops and never rebuilds an unchanged layer', 
   const skyView = { childElementCount: 1, querySelector: () => ({ setAttribute() {} }) }
   const stage = {
     dataset: { view: 'pods' },
-    querySelector: (q) => q === '.skyRain' ? rain : q === '.skyView' ? skyView : null,
+    querySelector: (q) => q === '.skyRain' ? rain : ['.scenery,.hall','.skyView'].includes(q) ? skyView : null,
   }
   const room = { skyClock: false, weather: { grove: 'rain' } }
   const scene = vm.runInNewContext(fs.readFileSync(require.resolve('../Web/sky.js'),'utf8')+'\nnimboSky', {

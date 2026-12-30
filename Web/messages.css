@@ -3174,3 +3174,4 @@ dialog.terminalPanel { width:min(770px,94vw);max-width:94vw }
 .terminalOps output { flex:1;font-size:12px;color:#ccc }
 .terminalPanel .terminalOps button[type=button] { background:#3a2727;color:#ffbdbd }
 .scrollLog .olderMessages { align-self:center; color:#ccc; font-size:12px; padding:7px 14px; border-radius:17px; background:#ffffff0b }
+.textRow button[data-action="voiceDraft"][aria-pressed="true"] {background:#803030;color:white}

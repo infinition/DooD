@@ -372,7 +372,7 @@ function inbox() {
  <div class="composer"><div class="liveStatus" ${typeof isGeneratingForThread === 'function' && isGeneratingForThread() ? '' : 'hidden'}><span>${esc(typeof liveStatusForThread === 'function' ? liveStatusForThread() : '')}</span>${btn('stopStream', t('stop'), 'stop', 'danger')}</div><div class="composeModes">${['conversation', 'mission'].map((k) => btn('compose:' + k, (k === 'mission' ? icon('plan') : '') + t(k), k, k === compose ? 'active' : '')).join('')}${compose==='conversation'?btn('session', icon(recipients.length>1?'group':'ephemeral'),recipients.length>1?'sessionTeam':'sessionTemp','tempSession'):''}${permHTML}
  ${compose === 'mission' ? `<select id="missionRepeat" aria-label="${t('timeRepeat')}">${repeatOptions('once')}</select><input type="datetime-local" id="due" aria-label="${t('planTime')}" title="${t('planTime')}">` : typeof isLiveAI === 'function' && isLiveAI(primaryBot) ? '' : `<button type="button" class="setupLink" data-action="settings">${t('openAISettings')}</button>`}</div>
  ${compose==='conversation'?'<div id="fileDraft"></div>':''}
- <div class="textRow">${compose==='conversation'&&bridge?btn('pickFiles',icon('add'),'pickFiles','attachFile'):''}<textarea id="quick"  rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${ib('up', 'deliver', 'primary')}</div></div></section>
+ <div class="textRow">${compose==='conversation'&&bridge?btn('pickFiles',icon('add'),'pickFiles','attachFile'):''}<textarea id="quick"  rows="1" maxlength="4000" aria-label="${esc(hint)}" placeholder="${esc(hint)}"></textarea>${bridge&&!isEdge?btn('voiceDraft',icon('mic'),'voiceDraft','attachFile'):''}${ib('up', 'deliver', 'primary')}</div></div></section>
  <section class="agenda"></section>
  </main>`
 }
@@ -1158,6 +1158,7 @@ function wireInbox() {
   const field = $('#quick'),
     key = draftKey()
   field.value = drafts.get(key)?.text || ''
+  if(window.dictating)showVoice()
   const keepPinned = () => {
     const log = $('.scrollLog')
     if (log && reading.pinned) {
@@ -1205,6 +1206,7 @@ function wireInbox() {
   cueActivity()
 }
 function deliver() {
+  if(window.dictating)stopVoice()
   const files = chatFiles.get(draftKey()) || []
   if (pendingFiles === draftKey()) return toast(t('readingFiles'))
   const message = $('#quick').value.trim() || (files.length ? t('analyzeFiles') : '')

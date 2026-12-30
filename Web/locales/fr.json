@@ -1804,5 +1804,10 @@
   "timeNoChanges": "Aucune modification enregistrée.",
   "timeDeleted": "Supprimée",
   "logSeries": "Série",
-  "logSingle": "Occurrence"
+  "logSingle": "Occurrence",
+  "voiceDraft": "Dicter sur ce Mac, sans envoi automatique",
+  "voiceStop": "Arrêter la dictée et garder le texte",
+  "voiceListening": "Dictée en cours, une minute maximum.",
+  "voiceDenied": "Autorise le micro et la reconnaissance vocale dans les réglages de confidentialité de macOS.",
+  "voiceUnavailable": "Dictée locale indisponible. Vérifie le micro et la langue de dictée de ce Mac."
 }

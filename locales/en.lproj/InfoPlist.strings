@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Dictate a draft locally on this Mac.";
+"NSSpeechRecognitionUsageDescription" = "Turn speech into editable text on this Mac.";

@@ -164,3 +164,52 @@ function showCodeAction(button) {
 window.terminalOutput = (id, ...args) => {
   if (id === activeTerminal?.id) activeTerminal.update(...args)
 }
+
+function showVoice() {
+  const button = document.querySelector('[data-action="voiceDraft"]')
+  if (!button) return
+  const label = t(window.dictating ? 'voiceStop' : 'voiceDraft')
+  button.title = label
+  button.setAttribute('aria-label',label)
+  button.setAttribute('aria-pressed',String(!!window.dictating))
+  button.innerHTML = icon(window.dictating ? 'stop' : 'mic')
+}
+function stopVoice() {
+  if (!window.dictating) return
+  window.dictating = null
+  post('voiceDraft','')
+  showVoice()
+}
+function toggleVoice() {
+  if (window.dictating) return stopVoice()
+  const field = $('#quick')
+  if (!field) return
+  const start = field.selectionStart
+  const id = newID()
+  window.dictating = { id, key:draftKey(), before:field.value.slice(0,start), after:field.value.slice(start), last:field.value }
+  showVoice()
+  post('voiceDraft',JSON.stringify({id,lang:state.lang}))
+}
+window.voiceResult = (id,status,text)=>{
+  const session = window.dictating
+  if (session?.id !== id) return
+  const field = $('#quick')
+  if (!field || draftKey()!==session.key || session.last!==field.value) return stopVoice()
+  if (status==='listening') return toast(t('voiceListening'))
+  if (status!=='text') {
+    window.dictating=null
+    showVoice()
+    if (status!=='done')toast(t(status))
+    return
+  }
+  const insert = (/\S$/.test(session.before)?' ':'')+text+(/^\S/.test(session.after)?' ':'')
+  const prefix=session.before+insert.slice(0,field.maxLength-session.before.length-session.after.length)
+  session.last=field.value=prefix+session.after
+  field.setSelectionRange(prefix.length,prefix.length)
+  field.dispatchEvent(new Event('input',{bubbles:true}))
+  if (field.value.length>=field.maxLength)stopVoice()
+}
+document.addEventListener('input',e=>{
+  if(e.target.id==='quick'&&e.isTrusted&&window.dictating)stopVoice()
+},true)
+window.addEventListener('pagehide',stopVoice)

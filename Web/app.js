@@ -29,6 +29,8 @@ const icons = {
   group: 'M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a7 5 0 0 1 14 0v2M17 5a4 4 0 0 1 0 7m2 3q3 1 3 6',
   follow: 'M3 12Q12 -3 21 12Q12 27 3 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
   chat: 'M3 4H21V17H10L5 21V17H3ZM7 9h10m-10 4h6',
+  stop: 'M6 6h12v12H6z',
+  mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4M8 22h8',
   repeat: 'M4 10V8a3 3 0 0 1 3-3h13m-4-4 4 4-4 4M20 14v2a3 3 0 0 1-3 3H4m4-4-4 4 4 4',
   timeline: 'M4 3v18M8 6h8v3H8zm5 9h8v3h-8z',
   plan: 'M3 5H21V21H3ZM3 10H21M8 3v5m8-5v5M8 14h2m4 0h2m-8 3h2',
@@ -1227,6 +1229,7 @@ function submit() {
   runLiveMeet(s, audience, meetInvited, meetTopic)
 }
 function render() {
+  if (window.dictating && (page!=='chat' || window.dictating.key!==draftKey()))stopVoice()
   if (page !== 'chat' && typeof reading !== 'undefined') reading.detach()
   if(state.chatOnly && ['home','pods','meet'].includes(page))page='chat'
   document.body.classList.toggle('chatOnly',!!state.chatOnly)
@@ -1438,6 +1441,7 @@ window.pageTo = function (p, create = false) {
   render()
 }
 function action(key) {
+  if (key === 'voiceDraft') return toggleVoice()
   if (key === 'pickFiles') return pickFiles()
   if (key === 'ghTrust') return post('repositoryApprovals', '')
   if(key==='loginItem' || key==='loginCancel'){

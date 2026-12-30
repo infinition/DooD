@@ -23,6 +23,10 @@ codesign --force --sign - --identifier com.infinition.Dood.engine "$app/Contents
 iconutil -c icns dist/Dood.iconset -o "$app/Contents/Resources/Dood.icns"
 cp dist/menubar-icon.png dist/menubar-icon@2x.png "$app/Contents/Resources/"
 ditto Web "$app/Contents/Resources/Web"
+for lang in en fr; do
+  mkdir -p "$app/Contents/Resources/$lang.lproj"
+  cp "locales/$lang.lproj/InfoPlist.strings" "$app/Contents/Resources/$lang.lproj/"
+done
 if [ -d extension-chrome ]; then
  ditto extension-chrome "$app/Contents/Resources/extension-chrome"
 fi
@@ -45,6 +49,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSHumanReadableCopyright</key><string>Copyright (c) 2026 infinition</string>
+<key>NSMicrophoneUsageDescription</key><string>Dictate a draft locally on this Mac.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Turn speech into editable text on this Mac.</string>
 <key>NSCalendarsUsageDescription</key><string>Dood accesses Calendar only when you enable the Mac &amp; Apps pack and ask a Dood to read or create events.</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>Dood accesses Calendar only when you enable the Mac &amp; Apps pack and ask a Dood to read or create events.</string>
 <key>NSRemindersUsageDescription</key><string>Dood accesses Reminders only when you enable the Mac &amp; Apps pack and ask a Dood to list, add, or complete reminders.</string>

@@ -64,6 +64,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   private var main: WKWebView!
   private var pet: PetPanel?
   private var mini: WKWebView?
+  private let voice = VoiceDraft()
   private let terminal = ChatTerminal()
   private let htmlPreview = HTMLPreview()
   private let companion = DesktopPetMotion()
@@ -217,6 +218,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
   }
 
   func applicationWillTerminate(_ note: Notification) {
+    voice.stop()
     scheduleWake?.cancel()
     BrowserBridge.shared.stop()
     engine.stop()
@@ -258,7 +260,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         && action.request.url?.isFileURL == true ? .allow : .cancel)
   }
 
-  func webViewWebContentProcessDidTerminate(_ view: WKWebView) { view.reload() }
+  func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+    if view === main { voice.stop() }
+    view.reload()
+  }
 
   func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
     Task { @MainActor in
@@ -687,6 +692,15 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
         DispatchQueue.main.async {
           target?.callAsyncJavaScript("window.onToolResult?.(val)", arguments:["val":str], in:nil,in:.page)
         }
+      }
+    case "voiceDraft":
+      guard capture == nil, let view = message.webView, view === main else { return }
+      guard !value.isEmpty else { return voice.stop() }
+      guard window.isVisible, let request = try? JSONDecoder().decode([String:String].self, from:Data(value.utf8)),
+        let key = request["id"] else { return }
+      voice.start(locale: request["lang"] == "fr" ? "fr-FR" : "en-US") { [weak view] status, text in
+        view?.callAsyncJavaScript("window.voiceResult(id,status,text)",
+          arguments:["id":key,"status":status,"text":text],in:nil,in:.page)
       }
     case "pickChatFiles":
       guard let view = message.webView, let host = view.window else { return }
@@ -1370,6 +1384,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScr
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     guard sender === window, capture == nil, statusItem?.button != nil else { return true }
+    voice.stop()
     sender.orderOut(nil)
     visibility()
     NSApp.setActivationPolicy(.accessory)

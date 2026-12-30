@@ -1804,5 +1804,10 @@
   "timeNoChanges": "No changes recorded.",
   "timeDeleted": "Deleted",
   "logSeries": "Series",
-  "logSingle": "Occurrence"
+  "logSingle": "Occurrence",
+  "voiceDraft": "Dictate on this Mac without sending",
+  "voiceStop": "Stop dictating and keep the text",
+  "voiceListening": "Listening for up to one minute.",
+  "voiceDenied": "Allow microphone and speech recognition in macOS privacy settings.",
+  "voiceUnavailable": "Local dictation unavailable. Check your microphone and dictation language on this Mac."
 }
