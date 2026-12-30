@@ -4,6 +4,17 @@
 
 ## Suivi des demandes
 
+### Version 0.3.5, build 14, 30 décembre 2026
+
+- [x] Premier lancement avec Ooze, Brainy et Glitch. Miro, maire de Nimbo, présente la planète en trois étapes. Visite facultative et rejouable, hors équipe et sans requête au modèle.
+- [x] Forge avec 14 modèles de départ, quatre nouvelles silhouettes féminines, 24 options de coiffure, 24 yeux et 20 bouches.
+- [x] Douze décors animés supplémentaires, dont le pôle et ses aurores nocturnes. 29 décors de Pods. Salutations à deux mains et fruits partagés.
+- [x] Fiches compactes, consignes repliables, mémoire expliquée, raccourci de modification, Doodpédia illustrée, huit onglets de réglages et aide au survol ou à la prise de focus.
+- [x] Planning avec défilement, pincement et historique des 100 dernières exceptions. DoodMeet avec historique latéral, lecture sans appel et réutilisation des participants.
+- [x] Veilles filtrées, GitHub détaillé, dictée sur le Mac, raccourcis proposés, reprise des médias et citations. Voir P2 à P5 et le [guide](README.md#francais).
+- [x] 110 tests JavaScript, 71 Swift et 8 Rust réussis. Huit vues natives capturées. Signature ad hoc, contenu du paquet, empreintes et DMG vérifiés. Le test d’aperçu attend le document chargé avant de lire son contenu.
+- [ ] Essais manuels reportés, notamment dictée sur plusieurs configurations et mesure du rappel sur un gros corpus réel. Les cases ouvertes plus bas détaillent les validations terrain.
+
 ### Version 0.3.4, build 13, 30 décembre 2026
 
 - [x] Reprendre la requête du modèle après une expiration ou une perte de connexion, y compris au réveil du Mac et sur le modèle de secours. Conserver les résultats des outils et remplacer la réponse partielle dans la même bulle. Voir [les limites de reprise](docs/runtime.md).
@@ -46,10 +57,10 @@
 **En cours ou à vérifier**
 
 - [ ] Tester les pièces jointes sur chaque fournisseur distant. Valider les limites des petits contextes et les images de documents difficiles à lire. Les tests locaux ne transmettent pas les fichiers de l’utilisateur aux fournisseurs.
-- [ ] Étendre si nécessaire la veille GitHub au suivi détaillé des revues et des commentaires au-delà des 30 dernières issues et PR mises à jour.
+- [x] Veille GitHub détaillée facultative, avec commentaires et revues récentes. Limites explicites dans le README.
 - [ ] Essayer le geste de balayage sur plusieurs bureaux et écrans physiques avec différentes configurations du Dock.
 - [ ] Tester publication et fusion sur un dépôt de test avec autorisation. Aucune écriture GitHub pendant la validation locale.
-- [ ] Plus tard, concevoir la saisie micro et choisir entre note vocale et conversation directe.
+- [x] Dictée locale dans un brouillon modifiable. Aucun envoi automatique ni mode de conversation vocale en direct.
 
 ### Fait en 0.3.2
 
@@ -100,9 +111,9 @@
 - [ ] **Performances en charge**. Mesurer plusieurs heures sur différents Mac, avec 24 Doods, accessoires complexes, changements répétés de décor et écran externe. Contrôler les pics de mémoire, le temps des images lentes et le retour au repos. Les mesures courtes ne démontrent ni absence de fuite ni fluidité constante.
 - [ ] **Ouverture de session**. Vérifier la réouverture après une déconnexion réelle sur un Mac ayant activé l’option. Les tests de bascule utilisent un service simulé afin de préserver le choix de l’utilisateur.
 - [ ] **Recette macOS**. Vérifier manuellement le clic droit du Dood flottant, le placement du champ près des bords sur plusieurs écrans et le retour de veille prolongée. Le test AppKit couvre la répartition des clics simulés.
-- [ ] **Animations**. Étendre les gestes à deux mains et les repas partagés. Observer sur plusieurs semaines la fréquence des visites, des répliques et des surprises.
-- [ ] **Modèles et documents**. Tester l’expiration OAuth, les API distantes et les très longs fils en conditions réelles. Mesurer le rappel sur des dizaines de milliers de vrais documents. P3 précise les formats et la reprise des médias qui restent à étendre.
-- [ ] **Évolutions facultatives**. Proposition de nouveaux outils avec validation et révocation, évaluation d’ACP et seuils d’importance des veilles. Voir les cases ouvertes de P2, P4 et P5.
+- [ ] Observer sur plusieurs semaines la fréquence des visites, des répliques et des surprises.
+- [ ] Tester OAuth et les conversations très longues sur plusieurs fournisseurs. Mesurer la pertinence sur les documents réels.
+- [x] Raccourcis révocables, seuils et décision sur ACP documentés en P2, P4 et P5.
 
 ### Vérifications de la version 0.3.1
 
@@ -176,7 +187,7 @@
 - [x] Écrire une procédure personnelle, la relire, l’activer pour un Dood et la charger à la demande.
 - [x] Proposer une procédure à partir d’une mission réussie multi-étapes. Présenter le texte dans la boîte de relecture et demander confirmation avant activation.
 - [x] Documents locaux (PDF, DOCX, XLSX, PPTX, RTF, images OCR), médias en fil et calendrier système macOS intégrés nativement avec permissions par pack. Connecteurs cloud externes en option via MCP.
-- [ ] Création d’outils sur proposition avec validation, tests et révocation. Aucune exécution de code importé automatiquement.
+- [x] Propositions de raccourcis déclaratifs avec aperçu et activation manuelle par Dood. Calcul et recherche dans les conversations ou la bibliothèque. Vérification des droits à chaque utilisation et révocation. Aucun code importé.
 
 ## P3. Souvenirs
 
@@ -198,8 +209,8 @@
 - [x] Bibliothèque commune, partage par avatar et nom, détail par fichier avec progression, recherche et filtre des extractions ignorées.
 - [x] Recherche locale explicite `/docs` et intersection des droits en groupe. Pour les demandes personnelles reconnues, bloquer le recours au shell même si la recherche est vide.
 - [x] Étendre les tests de détection RAG aux reformulations (`mes doc`, `mes docs`, `mes guides`, `bouquins`, `my records`) et aux questions de suivi, avec filtrage par fichier et seuil de pertinence relatif.
-- [ ] Progression persistante et reprise des médias après interruption. Recherche vectorielle accélérée pour les très grands corpus.
-- [ ] Couvrir les classeurs et diaporamas complets, les formats bureautiques supplémentaires, les archives et les transcriptions longues. Ouvrir à la page ou au minutage exact. Documenter les droits et la suppression lors du retrait d’un Dood.
+- [x] Reprise de la transcription par segments dans SQLite. Au-delà de 20 000 vecteurs munis de signatures, présélection approximative par bandes puis comparaison des vecteurs complets. Les anciens vecteurs restent consultables.
+- [x] Toutes les feuilles XLSX et diapositives PPTX dans les limites de lecture, DOCX, ODT, ODS, ODP, EPUB et texte des ZIP. Transcription longue, pages PDF, minutage sur formats compatibles et retrait des droits. Voir le README.
 - [ ] Évaluer les corrections implicites et l’oubli sur des conversations longues, avec plusieurs fournisseurs et fenêtres de contexte.
 
 ## P4. Développement
@@ -208,17 +219,17 @@
 - [x] Durée de conservation des sauvegardes Undo (14 jours / 100 entrées max) avec purge automatique dans `Checkpoints.swift`.
 - [x] Espace Git isolé par mission (`git_worktree` : création, revue de diff et statut principal, fusion contrôlée `--no-ff` refusant un dépôt principal sale et annulant en cas de conflit, suppression propre) avec panneau visuel Worktrees dans la fiche Dood. Ne publie jamais automatiquement.
 - [x] Tester deux Doods en parallèle dans deux espaces (`git_worktree`), la revue sur le même état, la fusion contrôlée `--no-ff` et le nettoyage des branches (`testParallelTwoDoodWorktreesReviewMergeAndCleanup`).
-- [ ] Évaluer ACP comme intégration facultative pour l’éditeur et les agents externes. Garder le développement utilisable sans abonnement ni agent externe.
+- [x] Évaluation ACP terminée. Intégration écartée pour cette version. Dood dispose déjà du terminal, des worktrees, de sa boucle et de MCP. Un second agent exigerait un arbitrage des écritures, du contexte transmis et des confirmations. Revoir si un éditeur externe devient une cible. Aucun client ACP livré.
 
 ## P5. Missions et collaboration
 
 - [x] Planning par Dood et par groupe, avatars, filtres, zoom continu de six heures à trente jours, navigation à la date et déplacement des missions avec validation.
 - [x] Planifier depuis le fil et le planning, répéter, suspendre, décaler ou ignorer une occurrence. Suivre la fin réelle, même après 90 secondes. Détecter les interruptions sans rejouer les actions.
 - [x] Heures calmes configurables (22 h–7 h) reportant automatiquement les missions non urgentes au matin.
-- [ ] Réveil après veille prolongée sur Mac réel et historique des exceptions sur plusieurs fuseaux horaires.
+- [ ] Confirmer le réveil après veille prolongée sur Mac réel. L’historique des exceptions et la conversion de fuseau sont intégrés.
 - [x] Bandeau de reprise après coupure distinguant interruption sans effet de bord (reprise directe) et interruption post-mutation (vérification préalable).
 - [x] Routines sur URL, fichier et minuterie. Délégation entre Doods et notifications par fil.
-- [ ] Tester les demandes en langage naturel avec chaque fournisseur et ajouter les seuils d’importance.
+- [ ] Tester la création de veilles en langage naturel avec chaque fournisseur. Les trois seuils sont intégrés.
 - [x] Réunir des avis indépendants, une critique et une synthèse à la demande, sans rôle permanent ni coût systématique.
 - [x] Connexions MCP locales facultatives par Dood (`MCPClient.swift` en JSON-RPC stdio à la demande, gestion dans Réglages > Autonomie, liste blanche cochable dans la fiche Dood et validation native). HTTP authentifié et connecteurs distants ensuite.
 

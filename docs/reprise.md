@@ -1,5 +1,7 @@
 # Reprise du développement
 
+**0.3.5, build 14.** Voir le [suivi](../ROADMAP.md) et le [guide](../README.md#francais). Les profils existants gardent leur équipe. Relancer la visite de Miro depuis la Doodpédia. Ne pas confondre le DMG généré avec une installation dans Applications. Les données SQLite évoluent par ajout de tables, sans reconstruction obligatoire. Les essais prolongés et sur fournisseurs distants restent à faire.
+
 **0.3.4, build 13, 30 décembre 2026.** Le correctif local `fe098b2` reprend la requête interrompue au réveil, y compris quand le modèle de secours est actif. Les [tests et limites](runtime.md) couvrent la veille simulée, la conservation des résultats d’outils et l’arrêt manuel. La prochaine validation porte sur une veille prolongée réelle, sans rejouer les anciennes missions. Application signée et image disque vérifiée localement.
 
 **Point de reprise du 30 décembre 2026 (`d3a5297`).** `/Applications/Dood.app` recompilé, signé, installé et relancé. 103 tests Node, 68 tests Swift (1 ignoré) et 8 tests Rust réussis. Parité EN/FR sur 1 667 clés. Aucun push distant.

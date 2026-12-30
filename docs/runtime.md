@@ -126,3 +126,9 @@ scripts/build_app.sh --dmg
 La suite a validé **108 tests Node, 69 tests Swift et 8 tests Rust**. Le test facultatif avec `DOOD_OLLAMA_MODEL` et `DOOD_OLLAMA_PORT` sur la boucle locale a validé les appels d’outils, la réponse et l’annulation avec `qwen3:4b-instruct`. Les clés API, OAuth et le réveil prolongé restent à tester en conditions réelles.
 
 `DOOD_BENCH_DOCUMENTS=1 swift test -c release --filter DocumentTests.testTenThousandDocuments` a mesuré 112,49 secondes pour écrire et indexer 10 000 fichiers synthétiques courts, avec un vecteur chacun. Les dix recherches de référence ont pris 19,65 ms en moyenne. La lecture des PDF et la reconnaissance de texte peuvent prendre beaucoup plus de temps.
+
+### Contrôle local 0.3.5
+
+Le processus AppKit a produit huit captures avec des données de démonstration. Sur cet intervalle court, le maximum RSS observé était de 241 104 Kio et le maximum CPU de 40,9 % d’un cœur. Ces maxima échantillonnés pendant les captures ne représentent ni le repos ni la somme des processus WebKit et du moteur. La mesure de longue durée reste ouverte. Test des huit onglets WebKit à 1230 × 810, sans dépassement horizontal des sections. Le test de dictée simule le retour d’une transcription sans activer le microphone.
+
+Les segments média de cinq minutes sont associés à la version du fichier et au modèle. Ils sont retirés après écriture complète ou suppression de la source. Les archives sont lues en mémoire, sans décompression sur disque, avec 1 000 entrées sélectionnées au maximum, 32 Mio par membre et 64 Mio au total. L’indexation des documents bureautiques couvre le texte et les valeurs enregistrées, sans exécuter les macros ni recalculer les formules.
